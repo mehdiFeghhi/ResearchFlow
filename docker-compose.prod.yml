@@ -1,0 +1,139 @@
+# Production self-hosting stack. Usage:
+#   cp .env.example .env      # then fill in every REQUIRED value
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Security defaults:
+#   - Postgres, MinIO and Redis are NOT published to the host (Redis is not
+#     used by the application and is deliberately absent from this stack).
+#   - The app is published on 127.0.0.1:3000 only — terminate TLS with a
+#     reverse proxy (see DEPLOYMENT.md) and forward to that address.
+#   - All credentials come from .env / environment; nothing is in the image.
+
+name: researchflow
+
+x-app-image: &app-image researchflow-app:local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-paper_viewer}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  # One-shot bucket creation. No console/API port is published on the host.
+  create-bucket:
+    image: minio/mc:RELEASE.2025-04-22T22-12-26Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MC_HOST_local: http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@minio:9000
+    entrypoint: ["/bin/sh", "-c"]
+    command: "mc mb --ignore-existing local/${S3_BUCKET:-paper-pdfs}"
+    restart: "no"
+
+  # One-shot migration on every start/restart; `migrate deploy` is idempotent.
+  migrate:
+    image: *app-image
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+      DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - pnpm
+      - --filter
+      - "@paper-viewer/db"
+      - exec
+      - prisma
+      - migrate
+      - deploy
+      - --schema
+      - prisma/schema.prisma
+    restart: "no"
+
+  app:
+    image: *app-image
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+      DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+      # Override the localhost default from .env with the internal service name.
+      S3_ENDPOINT: http://minio:9000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      create-bucket:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+  # Independent task worker: same image, no published ports. Override the
+  # command exactly like the one-shot `migrate` service. Scales by adding
+  # more replicas (optimistic claims prevent duplicate execution).
+  worker:
+    image: *app-image
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+      DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+      S3_ENDPOINT: http://minio:9000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    command:
+      - pnpm
+      - --filter
+      - "@paper-viewer/db"
+      - exec
+      - tsx
+      - ../../apps/web/scripts/task-worker.ts
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  minio_data:

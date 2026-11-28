@@ -1,6 +1,12 @@
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
+import {
+  effectiveCommentVisibility,
+  visibleAnnotationWhere,
+  visibleCommentWhere
+} from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
+import { recordContributionActivity } from "@/lib/background/activities";
 
 const commentSchema = z.object({
   body: z.string().min(1).max(5000),
@@ -60,35 +66,79 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   // A reply always carries its parent's exact annotationId (null included), so an
   // annotation's comment thread is fully identified by annotationId alone.
   let annotationId: string | null = input.annotationId ?? null;
+  // P3-T04: the thread's effective visibility decides whether this mutation is
+  // a workspace contribution. PERSONAL threads emit nothing.
+  let threadVisibility: "PERSONAL" | "WORKSPACE" = "WORKSPACE";
 
+  // P3-T02-R1: resolving a parent or an annotation is itself a protected read.
+  // Both lookups are scoped by the central predicates in SQL, so a hidden
+  // PERSONAL thread, a missing row and a cross-workspace row are all reported
+  // identically — no existence oracle and no write into an inaccessible thread.
   if (input.parentId) {
-    const parent = await prisma.comment.findUnique({ where: { id: input.parentId } });
-    if (!parent || parent.workspaceId !== user.workspaceId || parent.paperId !== paperId) {
+    const parent = await prisma.comment.findFirst({
+      where: {
+        id: input.parentId,
+        workspaceId: user.workspaceId,
+        paperId,
+        ...visibleCommentWhere(user.id)
+      },
+      include: { annotation: { select: { visibility: true } } }
+    });
+    if (!parent) {
       return Response.json({ error: "Invalid parent comment" }, { status: 400 });
     }
     if (input.annotationId && input.annotationId !== parent.annotationId) {
       return Response.json({ error: "Reply must stay in its parent's thread" }, { status: 400 });
     }
     annotationId = parent.annotationId;
+    threadVisibility = effectiveCommentVisibility(parent);
   } else if (annotationId) {
-    const annotation = await prisma.annotation.findUnique({ where: { id: annotationId } });
-    if (!annotation || annotation.workspaceId !== user.workspaceId || annotation.paperId !== paperId) {
+    const annotation = await prisma.annotation.findFirst({
+      where: {
+        id: annotationId,
+        workspaceId: user.workspaceId,
+        paperId,
+        ...visibleAnnotationWhere(user.id)
+      }
+    });
+    if (!annotation) {
       return Response.json({ error: "Invalid annotation" }, { status: 400 });
     }
+    threadVisibility = annotation.visibility;
   }
 
-  const comment = await prisma.comment.create({
-    data: {
-      workspaceId: user.workspaceId,
-      paperId,
-      authorId: user.id,
-      body: input.body,
-      pageNumber: input.pageNumber ?? null,
-      quotedText: input.quotedText ?? null,
-      parentId: input.parentId ?? null,
-      annotationId
-    },
-    include: commentInclude
+  // P3-T04: create and WORKSPACE-only activity are atomic. Body/quoted text
+  // stay out of the metadata allowlist.
+  const comment = await prisma.$transaction(async (tx) => {
+    const created = await tx.comment.create({
+      data: {
+        workspaceId: user.workspaceId,
+        paperId,
+        authorId: user.id,
+        body: input.body,
+        pageNumber: input.pageNumber ?? null,
+        quotedText: input.quotedText ?? null,
+        parentId: input.parentId ?? null,
+        annotationId
+      },
+      include: commentInclude
+    });
+
+    if (threadVisibility === "WORKSPACE") {
+      await recordContributionActivity(tx, {
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+        type: "COMMENT_CREATED",
+        resourceType: "comment",
+        resourceId: created.id,
+        metadata: {
+          paperId,
+          ...(annotationId ? { annotationId } : {}),
+          ...(input.parentId ? { parentId: input.parentId } : {})
+        }
+      });
+    }
+    return created;
   });
 
   return Response.json({ comment }, { status: 201 });

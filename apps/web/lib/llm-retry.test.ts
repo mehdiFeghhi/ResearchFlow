@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestChatCompletions } from "./llm";
 import type { LlmRuntimeConfig } from "./llm-config";
+import { stubSafeFetch, unstubSafeFetch } from "./safe-fetch-testkit";
 
 const config: LlmRuntimeConfig = {
   baseUrl: "https://llm.example/v1",
@@ -16,6 +17,7 @@ const config: LlmRuntimeConfig = {
 describe("requestChatCompletions", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    unstubSafeFetch();
   });
 
   function stubFetch(responses: Response[]) {
@@ -24,7 +26,7 @@ describe("requestChatCompletions", () => {
       if (!next) throw new Error("fetch called more often than stubbed");
       return next;
     });
-    vi.stubGlobal("fetch", fetchMock);
+    stubSafeFetch(fetchMock);
     return fetchMock;
   }
 

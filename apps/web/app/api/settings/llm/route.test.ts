@@ -6,6 +6,8 @@ import {
   serializeEnvelope,
   type SecretKey
 } from "@/lib/encryption";
+import { decryptApiKey } from "@/lib/llm-key-store";
+import { stubSafeFetch, unstubSafeFetch } from "@/lib/safe-fetch-testkit";
 
 const { llmConfig, researchPreferences, requireCurrentUser, getEnv } = vi.hoisted(() => ({
   llmConfig: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
@@ -80,7 +82,7 @@ function stubFetch(): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
     new Response(JSON.stringify({ data: [{ id: "test-model" }] }), { status: 200 })
   );
-  vi.stubGlobal("fetch", fetchMock);
+  stubSafeFetch(fetchMock);
   return fetchMock;
 }
 
@@ -113,6 +115,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllGlobals();
+  unstubSafeFetch();
 });
 
 describe("PUT /api/settings/llm", () => {
@@ -188,6 +191,109 @@ describe("PUT /api/settings/llm", () => {
     ).rejects.toThrow();
     expect(storedRow).toBeNull();
     expect(llmConfig.update).not.toHaveBeenCalled();
+  });
+
+  it("GET -> PUT with the exact returned mask retains the stored credential", async () => {
+    storedRow = rowFor(BASE_URL);
+    const envelope = storedRow.apiKeyEnvelope!;
+    const getJson = (await body(await GET())).json;
+    expect(getJson.apiKeyMasked).toBe(MASKED);
+
+    const response = await PUT(request("PUT", { baseUrl: BASE_URL, model: "test-model", apiKey: MASKED }));
+    const { text, json } = await body(response);
+
+    expect(response.status).toBe(200);
+    expect(llmConfig.upsert).not.toHaveBeenCalled();
+    expect(llmConfig.update).toHaveBeenCalledWith({
+      where: { workspaceId: "ws-1" },
+      data: { baseUrl: BASE_URL, model: "test-model" }
+    });
+    expect(storedRow!.apiKeyEnvelope).toBe(envelope);
+    expect(storedRow!.apiKeyDestination).toBe(BASE_URL);
+    expect(decryptApiKey(storedRow!.apiKeyEnvelope!)).toBe(PLAINTEXT);
+    expect(json).toMatchObject({ apiKeyMasked: MASKED, keyChanged: false });
+    assertNoCredentialLeak(text, json, envelope);
+  });
+
+  it("encrypts an explicit replacement key and rebinds the destination", async () => {
+    storedRow = rowFor(BASE_URL);
+    const oldEnvelope = storedRow.apiKeyEnvelope!;
+    const replacement = "sk-replacement-key-1234";
+    const newUrl = "https://provider-b.example/v2";
+
+    const response = await PUT(request("PUT", { baseUrl: newUrl, model: "test-model", apiKey: replacement }));
+    const { json } = await body(response);
+
+    expect(response.status).toBe(200);
+    const update = (llmConfig.upsert.mock.calls[0]![0] as {
+      update: { apiKeyEnvelope: string; apiKeyDestination: string; apiKey: string };
+    }).update;
+    expect(update.apiKeyEnvelope).not.toBe(oldEnvelope);
+    expect(update.apiKeyEnvelope).not.toContain(replacement);
+    expect(decryptApiKey(update.apiKeyEnvelope)).toBe(replacement);
+    expect(update.apiKeyDestination).toBe(newUrl);
+    expect(update.apiKey).toBe("");
+    expect(decryptApiKey(storedRow!.apiKeyEnvelope!)).toBe(replacement);
+    expect(json).toMatchObject({ apiKeyMasked: "sk-***1234", keyChanged: true });
+  });
+
+  it("rejects a foreign masked value without changing the credential", async () => {
+    storedRow = rowFor(BASE_URL);
+    const envelope = storedRow.apiKeyEnvelope!;
+
+    const response = await PUT(request("PUT", { baseUrl: BASE_URL, model: "test-model", apiKey: "sk-***zzzz" }));
+
+    expect(response.status).toBe(400);
+    expect(llmConfig.upsert).not.toHaveBeenCalled();
+    expect(llmConfig.update).not.toHaveBeenCalled();
+    expect(storedRow!.apiKeyEnvelope).toBe(envelope);
+    expect(storedRow!.apiKeyDestination).toBe(BASE_URL);
+  });
+
+  it("rejects a mask-shaped value on first-time configuration", async () => {
+    const response = await PUT(request("PUT", { baseUrl: BASE_URL, model: "test-model", apiKey: MASKED }));
+
+    expect(response.status).toBe(400);
+    expect(llmConfig.upsert).not.toHaveBeenCalled();
+    expect(storedRow).toBeNull();
+  });
+
+  it("preserves the stored credential when the submitted key is empty", async () => {
+    storedRow = rowFor(BASE_URL);
+    const envelope = storedRow.apiKeyEnvelope!;
+
+    const response = await PUT(request("PUT", { baseUrl: BASE_URL, model: "test-model", apiKey: "   " }));
+    const { json } = await body(response);
+
+    expect(response.status).toBe(200);
+    expect(llmConfig.upsert).not.toHaveBeenCalled();
+    expect(storedRow!.apiKeyEnvelope).toBe(envelope);
+    expect(decryptApiKey(storedRow!.apiKeyEnvelope!)).toBe(PLAINTEXT);
+    expect(json).toMatchObject({ apiKeyMasked: MASKED, keyChanged: false });
+  });
+
+  it("can replace an unreadable credential without decrypting the old envelope", async () => {
+    const parsed = parseEnvelope(encrypted(PLAINTEXT));
+    const tampered = serializeEnvelope({
+      ...parsed,
+      ct: (parsed.ct.charAt(0) === "A" ? "B" : "A") + parsed.ct.slice(1)
+    });
+    storedRow = { ...rowFor(BASE_URL), apiKeyEnvelope: tampered };
+    const replacement = "sk-recovery-replacement-1234";
+    // Sanity check: the old envelope really is unreadable under the current KEK.
+    expect(() => decryptApiKey(tampered)).toThrow();
+
+    const response = await PUT(request("PUT", { baseUrl: BASE_URL, model: "test-model", apiKey: replacement }));
+    const { json } = await body(response);
+
+    expect(response.status).toBe(200);
+    const update = (llmConfig.upsert.mock.calls[0]![0] as {
+      update: { apiKeyEnvelope: string; apiKeyDestination: string; apiKey: string };
+    }).update;
+    expect(decryptApiKey(update.apiKeyEnvelope)).toBe(replacement);
+    expect(update.apiKeyDestination).toBe(BASE_URL);
+    expect(decryptApiKey(storedRow!.apiKeyEnvelope!)).toBe(replacement);
+    expect(json).toMatchObject({ keyChanged: true });
   });
 });
 

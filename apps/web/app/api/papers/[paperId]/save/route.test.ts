@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const ensurePdfSnapshot = vi.fn();
+const canRunDeferredWorkspaceWrite = vi.fn(async () => true);
 const scheduled: (() => Promise<void>)[] = [];
 
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => scheduled.push(task) }));
@@ -8,6 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireCurrentUser: async () => ({ id: "u-1", wor
 vi.mock("@/lib/paper-access", () => ({ canAccessPaper: async () => true }));
 vi.mock("@/lib/library-dedup", () => ({ findLibraryDuplicate: async () => null }));
 vi.mock("@/lib/pdf-snapshot", () => ({ ensurePdfSnapshot }));
+vi.mock("@/lib/background/workspace-guard", () => ({ canRunDeferredWorkspaceWrite }));
 vi.mock("@/lib/daily-digest", () => ({
   analysisTags: async () => [],
   analyzePaperOnDemand: vi.fn(),
@@ -34,5 +36,17 @@ describe("saving a paper", () => {
 
     await Promise.all(scheduled.map((task) => task()));
     expect(ensurePdfSnapshot).toHaveBeenCalledWith("p-1", "ws-1");
+  });
+
+  it("skips the deferred write when the workspace became non-writable after the response", async () => {
+    canRunDeferredWorkspaceWrite.mockResolvedValueOnce(false);
+    ensurePdfSnapshot.mockClear();
+    const before = scheduled.length;
+    await POST(new Request("http://localhost/api/papers/p-2/save", { method: "POST" }), {
+      params: Promise.resolve({ paperId: "p-2" })
+    });
+    await Promise.all(scheduled.slice(before).map((task) => task()));
+    expect(canRunDeferredWorkspaceWrite).toHaveBeenCalledWith("ws-1", "p-2");
+    expect(ensurePdfSnapshot).not.toHaveBeenCalled();
   });
 });

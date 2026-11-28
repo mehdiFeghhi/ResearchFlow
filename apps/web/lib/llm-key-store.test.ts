@@ -11,6 +11,7 @@ import {
 import {
   assertLlmDestination,
   buildSecretKeyLookup,
+  countEnvelopesNeedingHistoricalKeys,
   decryptApiKey,
   encryptApiKey,
   getServerKeyLookup,
@@ -18,9 +19,12 @@ import {
   migrateLegacyLlmApiKeys,
   normalizeLlmDestination,
   readStoredApiKey,
+  rotateEmbeddingApiKeys,
   rotateLlmApiKeys,
+  type EmbeddingKeyRotationClient,
   type LlmKeyMigrationClient,
-  type LlmKeyRotationClient
+  type LlmKeyRotationClient,
+  type RotationReadinessClient
 } from "./llm-key-store";
 
 const { getEnv } = vi.hoisted(() => ({ getEnv: vi.fn() }));
@@ -81,6 +85,27 @@ function rotationFixture(rows: StoredRow[]) {
     findMany,
     updateMany,
     client: { llmConfig: { findMany, updateMany } } as unknown as LlmKeyRotationClient
+  };
+}
+
+function embeddingRotationFixture(rows: StoredRow[]) {
+  const state = rows.map((row) => ({ ...row }));
+  const findMany = vi.fn(async () =>
+    state
+      .filter((row) => row.apiKeyEnvelope !== null)
+      .map((row) => ({ id: row.id, apiKeyEnvelope: row.apiKeyEnvelope }))
+  );
+  const updateMany = vi.fn(async (args: { where: { id: string; apiKeyEnvelope: string }; data: { apiKeyEnvelope: string } }) => {
+    const row = state.find((candidate) => candidate.id === args.where.id);
+    if (!row || row.apiKeyEnvelope !== args.where.apiKeyEnvelope) return { count: 0 };
+    row.apiKeyEnvelope = args.data.apiKeyEnvelope;
+    return { count: 1 };
+  });
+  return {
+    state,
+    findMany,
+    updateMany,
+    client: { embeddingConfig: { findMany, updateMany } } as unknown as EmbeddingKeyRotationClient
   };
 }
 
@@ -294,6 +319,66 @@ describe("key rotation", () => {
 
     expect(summary.failed).toBe(1);
     expect(fixture.state[0]!.apiKeyEnvelope).toBe(oldEnvelope);
+  });
+
+  it("re-encrypts an embedding credential into the active version", async () => {
+    const v1 = key(1, "embedding-v1-material-");
+    const v2 = key(2, "embedding-v2-material-");
+    const oldEnvelope = encryptApiKey("sk-embedding-rotate", v1);
+    const fixture = embeddingRotationFixture([{ id: "row-1", apiKey: "", apiKeyEnvelope: oldEnvelope }]);
+
+    const summary = await rotateEmbeddingApiKeys(fixture.client, {
+      activeKey: v2,
+      lookup: buildSecretKeyLookup([v1, v2])
+    });
+
+    expect(summary).toEqual({ scanned: 1, rotated: 1, upToDate: 0, conflicted: 0, failed: 0 });
+    const rotated = fixture.state[0]!.apiKeyEnvelope!;
+    expect(parseEnvelope(rotated).kid).toBe(2);
+    expect(decryptApiKey(rotated, buildSecretKeyLookup([v1, v2]))).toBe("sk-embedding-rotate");
+  });
+
+  it("rotates LLM and embedding credentials together without weakening destination binding", async () => {
+    const v1 = key(1, "combined-v1-material-");
+    const v2 = key(2, "combined-v2-material-");
+    const lookup = buildSecretKeyLookup([v1, v2]);
+    const llmFixture = rotationFixture([{ id: "llm-1", apiKey: "", apiKeyEnvelope: encryptApiKey("sk-llm", v1) }]);
+    const embeddingFixture = embeddingRotationFixture([
+      { id: "emb-1", apiKey: "", apiKeyEnvelope: encryptApiKey("sk-embedding", v1) }
+    ]);
+
+    const llm = await rotateLlmApiKeys(llmFixture.client, { activeKey: v2, lookup });
+    const embedding = await rotateEmbeddingApiKeys(embeddingFixture.client, { activeKey: v2, lookup });
+
+    expect(llm.rotated).toBe(1);
+    expect(embedding.rotated).toBe(1);
+    expect(parseEnvelope(llmFixture.state[0]!.apiKeyEnvelope!).kid).toBe(2);
+    expect(parseEnvelope(embeddingFixture.state[0]!.apiKeyEnvelope!).kid).toBe(2);
+    // Only apiKeyEnvelope is ever written by the update.
+    expect(embeddingFixture.updateMany.mock.calls[0]?.[0].data).toEqual({
+      apiKeyEnvelope: embeddingFixture.state[0]!.apiKeyEnvelope
+    });
+    const readiness = await countEnvelopesNeedingHistoricalKeys(
+      { llmConfig: llmFixture.client.llmConfig, embeddingConfig: embeddingFixture.client.embeddingConfig } as RotationReadinessClient,
+      2
+    );
+    expect(readiness).toEqual({ llm: 0, embedding: 0, total: 0 });
+  });
+
+  it("reports any embedding envelope still on an old KEK as requiring the historical key", async () => {
+    const v1 = key(1, "readiness-v1-material-");
+    const v2 = key(2, "readiness-v2-material-");
+    const llmFixture = rotationFixture([{ id: "llm-1", apiKey: "", apiKeyEnvelope: encryptApiKey("sk-llm", v2) }]);
+    const embeddingFixture = embeddingRotationFixture([
+      { id: "emb-1", apiKey: "", apiKeyEnvelope: encryptApiKey("sk-embedding", v1) }
+    ]);
+
+    const readiness = await countEnvelopesNeedingHistoricalKeys(
+      { llmConfig: llmFixture.client.llmConfig, embeddingConfig: embeddingFixture.client.embeddingConfig } as unknown as RotationReadinessClient,
+      2
+    );
+
+    expect(readiness).toEqual({ llm: 0, embedding: 1, total: 1 });
   });
 });
 

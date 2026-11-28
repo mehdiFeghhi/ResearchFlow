@@ -30,9 +30,15 @@ export async function GET(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Every workspace, not every ResearchPreferences row: that table has no
-  // foreign key, so a deleted workspace can leave its row behind, and a run for
-  // it would spend LLM calls on directions it cannot store.
-  const workspaces = await prisma.workspace.findMany({ select: { id: true }, orderBy: { createdAt: "asc" } });
+  // Every *active* workspace, not every ResearchPreferences row: that table has
+  // no foreign key, so a deleted workspace can leave its row behind, and a run
+  // for it would spend LLM calls on directions it cannot store. P1-T10-B:
+  // archived and soft-deleted workspaces are skipped here and re-checked in
+  // runResearchers at execution time.
+  const workspaces = await prisma.workspace.findMany({
+    where: { status: "ACTIVE", deletedAt: null },
+    select: { id: true },
+    orderBy: { createdAt: "asc" }
+  });
   return Response.json({ ok: true, ...(await runResearchers(workspaces.map((row) => row.id))) });
 }

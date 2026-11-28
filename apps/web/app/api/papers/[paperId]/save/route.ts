@@ -5,6 +5,8 @@ import { canAccessPaper } from "@/lib/paper-access";
 import { findLibraryDuplicate } from "@/lib/library-dedup";
 import { ensurePdfSnapshot } from "@/lib/pdf-snapshot";
 import { requireCurrentUser } from "@/lib/auth";
+import { canRunDeferredWorkspaceWrite } from "@/lib/background/workspace-guard";
+import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
 
 // The post-save analysis and PDF pinning run in after(), side by side; give
 // them the same budget as /analyze.
@@ -36,7 +38,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
   // takes the same path as a first save and is revived at the end.
   const existing = await prisma.workspacePaper.findUnique({
     where: { workspaceId_paperId: { workspaceId: user.workspaceId, paperId } },
-    select: { id: true, state: true }
+    select: { id: true, state: true, tags: true }
   });
   if (existing?.state === "visible") {
     return Response.json({ saved: true });
@@ -68,21 +70,58 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
     // and the date are rewritten because the library shows them side by side as
     // "when this entered the library, and who put it there", and this is that
     // moment; the tags are left alone, since the team may have curated them.
-    await prisma.workspacePaper.update({
-      where: { id: existing.id },
-      data: { state: "visible", importedById: user.id, createdAt: new Date() }
-    });
-  } else {
-    try {
-      await prisma.workspacePaper.create({
-        data: {
+    // P2-T05 still projects those curated tags into canonical links.
+    if (existing.tags.length > 0) {
+      await prisma.$transaction(async (tx) => {
+        await tx.workspacePaper.update({
+          where: { id: existing.id },
+          data: { state: "visible", importedById: user.id, createdAt: new Date() }
+        });
+        await syncPaperTopicsInTransaction(tx, {
           workspaceId: user.workspaceId,
           paperId,
-          importedById: user.id,
-          // The digest's analysis keywords become the starting library tags.
-          tags: await analysisTags(user.workspaceId, paperId)
-        }
+          actorId: user.id,
+          newTopicNames: existing.tags,
+          mode: "fill"
+        });
       });
+    } else {
+      await prisma.workspacePaper.update({
+        where: { id: existing.id },
+        data: { state: "visible", importedById: user.id, createdAt: new Date() }
+      });
+    }
+  } else {
+    const initialTags = await analysisTags(user.workspaceId, paperId);
+    try {
+      if (initialTags.length === 0) {
+        await prisma.workspacePaper.create({
+          data: {
+            workspaceId: user.workspaceId,
+            paperId,
+            importedById: user.id,
+            tags: []
+          }
+        });
+      } else {
+        await prisma.$transaction(async (tx) => {
+          await tx.workspacePaper.create({
+            data: {
+              workspaceId: user.workspaceId,
+              paperId,
+              importedById: user.id,
+              tags: []
+            }
+          });
+          await syncPaperTopicsInTransaction(tx, {
+            workspaceId: user.workspaceId,
+            paperId,
+            actorId: user.id,
+            newTopicNames: initialTags,
+            mode: "replace"
+          });
+        });
+      }
     } catch (error) {
       if (!isUniqueViolation(error)) {
         throw error;
@@ -95,6 +134,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
   // in the library the live copy and the "snapshot unavailable" notice.
   after(async () => {
     try {
+      // P1-T10-B: re-verify at execution time; the workspace may have been
+      // archived/deleted or the paper removed after the response was sent.
+      if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId))) return;
       await ensurePdfSnapshot(paperId, user.workspaceId);
     } catch (error) {
       console.error("[save] pdf snapshot failed", paperId, error);
@@ -112,6 +154,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
   if (!analyzed) {
     after(async () => {
       try {
+        if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId))) return;
         await analyzePaperOnDemand(user.workspaceId, paperId);
       } catch (error) {
         console.error("[save] post-save analysis failed", paperId, error);

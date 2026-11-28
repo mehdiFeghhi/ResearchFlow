@@ -57,6 +57,13 @@ describe("pruning the store", () => {
     expect(list).not.toHaveBeenCalled();
   });
 
+  it("does not prune at all during a legacy migration cutover", async () => {
+    getEnv.mockReturnValue({ BLOB_READ_WRITE_TOKEN: "blob-token", P1_LEGACY_MIGRATION_CUTOVER: "true" });
+    await expect(pruneSnapshots(NOW)).resolves.toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+  });
+
   it("reads every page of the listing", async () => {
     list
       .mockResolvedValueOnce({ blobs: [snapshot("saved", 30)], hasMore: true, cursor: "page-2" })

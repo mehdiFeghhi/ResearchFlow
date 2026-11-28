@@ -21,6 +21,7 @@ import type { CreateAnnotationInput } from "./pdf-annotator";
 import type { ReadingState } from "@paper-viewer/core/paper-status";
 import { canRemovePaper, type WorkspaceRole } from "@paper-viewer/core/permissions";
 import type { AnnotationView, LabelView } from "@/lib/annotation-types";
+import type { DeepLinkSelection } from "@/lib/contribution-ui";
 import { livePdfPath } from "@/lib/paper-pdf";
 import type { PdfOutlineEntry } from "@/lib/pdf-outline";
 
@@ -32,6 +33,10 @@ const PdfAnnotator = dynamic(() => import("./pdf-annotator").then((m) => m.PdfAn
 
 type PaperData = {
   id: string;
+  /** Authoritative workspace id from the server, used for the T05 share route. */
+  workspaceId: string;
+  /** Archived workspaces are read-only; the share control is hidden there. */
+  workspaceActive: boolean;
   title: string;
   authors: string[];
   arxivId: string | null;
@@ -89,13 +94,25 @@ type WorkspaceErrorKey =
  */
 const SIDEBAR_TABS = ["analysis", "annotations", "comments", "chat"] as const;
 
-export function PaperWorkspace({ paper, viewMode }: { paper: PaperData; viewMode: ViewMode }) {
+export function PaperWorkspace({
+  paper,
+  viewMode,
+  initialSelection
+}: {
+  paper: PaperData;
+  viewMode: ViewMode;
+  /** Validated T06 deep link; the selection is applied once data is loaded. */
+  initialSelection?: DeepLinkSelection | null;
+}) {
   const t = useTranslations("workspace");
   const tCommon = useTranslations("common");
+  const tDeepLink = useTranslations("deepLink");
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<SidebarTab>("analysis");
   const [annotations, setAnnotations] = useState<AnnotationView[]>([]);
+  const [annotationsLoaded, setAnnotationsLoaded] = useState(false);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
+  const [deepLinkNotice, setDeepLinkNotice] = useState(false);
   const [actionError, setActionError] = useState<WorkspaceErrorKey | null>(null);
   const scrollToAnnotation = useRef<((annotation: AnnotationView) => void) | null>(null);
   // Embedded PDF bookmarks, reported by the annotator once the document loads;
@@ -128,6 +145,7 @@ export function PaperWorkspace({ paper, viewMode }: { paper: PaperData; viewMode
     lastAppliedRaw.current = raw;
     const data = JSON.parse(raw) as { annotations: AnnotationView[] };
     setAnnotations(data.annotations);
+    setAnnotationsLoaded(true);
   }, [paper.id]);
 
   useEffect(() => {
@@ -142,6 +160,84 @@ export function PaperWorkspace({ paper, viewMode }: { paper: PaperData; viewMode
     const timer = setInterval(() => void refreshAnnotations(), 30_000);
     return () => clearInterval(timer);
   }, [refreshAnnotations, bumpMutation, viewMode]);
+
+  const focusCommentId = initialSelection?.type === "comment" ? initialSelection.id : null;
+  /**
+   * The URL is authoritative. Next keeps this component mounted across
+   * `searchParams` changes, so a one-shot boolean froze the selection at the
+   * first deep link. Reconcile per URL key instead: a changed key invalidates
+   * the previous selection/notice, and an unchanged key is a no-op (so the
+   * 30s annotation poll cannot re-apply or re-scroll a resolved link).
+   */
+  const deepLinkSync = useRef<{ key: string; reconciled: boolean } | null>(null);
+
+  // Deep links are resolved only against datasets the viewer is already
+  // authorized to receive. Missing, deleted, hidden, wrong-paper/wrong-workspace
+  // and inaccessible targets all produce the same neutral notice — no oracle.
+  useEffect(() => {
+    if (!annotationsLoaded) return;
+    const key = initialSelection ? `${initialSelection.type}:${initialSelection.id}` : "none";
+    const previous = deepLinkSync.current;
+    if (previous?.key !== key) {
+      deepLinkSync.current = { key, reconciled: false };
+      setDeepLinkNotice(false);
+      setSelectedAnnotationId(null);
+      if (!initialSelection) {
+        // Deep link removed: no stale selection or notice may survive it.
+        deepLinkSync.current = { key, reconciled: true };
+        return;
+      }
+    }
+    if (deepLinkSync.current?.reconciled || !initialSelection) return;
+    const selection = initialSelection;
+
+    if (selection.type === "annotation") {
+      const found = annotations.find((annotation) => annotation.id === selection.id);
+      if (!found) {
+        setDeepLinkNotice(true);
+      } else {
+        setSelectedAnnotationId(found.id);
+        setActiveTab("annotations");
+        scrollToAnnotation.current?.(found);
+      }
+      deepLinkSync.current = { key, reconciled: true };
+      return;
+    }
+    if (paper.comments.some((comment) => comment.id === selection.id && comment.parentId === null)) {
+      // Paper-level roots live in the comments tab; CommentPanel focuses the anchor.
+      setActiveTab("comments");
+      deepLinkSync.current = { key, reconciled: true };
+      return;
+    }
+    const owner = annotations.find((annotation) =>
+      annotation.comments.some((comment) => comment.id === selection.id)
+    );
+    if (owner) {
+      // Annotation threads live in the annotations tab; the sidebar expands the
+      // thread and focuses the anchored row.
+      setSelectedAnnotationId(owner.id);
+      setActiveTab("annotations");
+    } else {
+      setDeepLinkNotice(true);
+    }
+    deepLinkSync.current = { key, reconciled: true };
+  }, [initialSelection, annotationsLoaded, annotations, paper.comments]);
+
+  /** T05 share success: mirror the new WORKSPACE visibility locally, then re-read. */
+  const handleShare = useCallback(
+    async (annotationId: string) => {
+      bumpMutation();
+      setAnnotations((previous) =>
+        previous.map((annotation) =>
+          annotation.id === annotationId
+            ? { ...annotation, visibility: "WORKSPACE" as const }
+            : annotation
+        )
+      );
+      await refreshAnnotations();
+    },
+    [bumpMutation, refreshAnnotations]
+  );
 
   const handleCreateAnnotation = useCallback(
     async (input: CreateAnnotationInput) => {
@@ -451,6 +547,17 @@ export function PaperWorkspace({ paper, viewMode }: { paper: PaperData; viewMode
           </p>
         ) : null}
 
+        {/* One identical neutral message for every unavailable deep-link target. */}
+        {deepLinkNotice ? (
+          <p
+            role="alert"
+            data-testid="deep-link-unavailable"
+            className="rounded border border-border bg-surface px-3 py-2 text-xs text-muted"
+          >
+            {tDeepLink("unavailable")}
+          </p>
+        ) : null}
+
         {/* Tab switcher */}
         <div className="flex shrink-0 rounded border border-border bg-white shadow-card overflow-hidden">
           {SIDEBAR_TABS.map((tab) => {
@@ -498,6 +605,11 @@ export function PaperWorkspace({ paper, viewMode }: { paper: PaperData; viewMode
             onDeleteComment={handleDeleteComment}
             onUpdateLabels={handleUpdateLabels}
             onDelete={handleDeleteAnnotation}
+            paperId={paper.id}
+            workspaceId={paper.workspaceId}
+            workspaceActive={paper.workspaceActive}
+            onShare={handleShare}
+            focusCommentId={focusCommentId}
           />
         ) : activeTab === "analysis" ? (
           <AnalysisPanel
@@ -515,6 +627,7 @@ export function PaperWorkspace({ paper, viewMode }: { paper: PaperData; viewMode
             comments={paper.comments}
             currentUserId={paper.currentUserId}
             currentUserRole={paper.currentUserRole}
+            focusCommentId={focusCommentId}
           />
         )}
         </div>

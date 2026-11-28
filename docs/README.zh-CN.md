@@ -1,7 +1,7 @@
 <h1 align="center">Paper Viewer</h1>
 
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong>
+  <a href="../README.md">English</a> · <strong>简体中文</strong>
 </p>
 
 <p align="center">

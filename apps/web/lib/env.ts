@@ -21,8 +21,16 @@ const envSchema = z.object({
   S3_BUCKET: blankAsUndefined(z.string().min(1).default("paper-pdfs")),
   S3_FORCE_PATH_STYLE: blankAsUndefined(z.enum(["true", "false"]).default("true")),
   BLOB_READ_WRITE_TOKEN: blankAsUndefined(z.string().min(1).optional()),
+  // P1-T10-C: set to "true" for the duration of a legacy storage migration.
+  // The snapshot pruner walks the same legacy `papers/` prefix and must not be
+  // allowed to delete an object before it has been copied to private storage.
+  P1_LEGACY_MIGRATION_CUTOVER: blankAsUndefined(z.enum(["true", "false"]).default("false")),
   MAX_PDF_UPLOAD_MB: blankAsUndefined(z.coerce.number().int().positive().default(50)),
   INGEST_API_KEY: z.string().min(16),
+  // P1: binds the deployment-wide ingest credential to one workspace. When
+  // multiple workspaces exist this MUST be set; a client-supplied workspaceId
+  // is never used to choose the tenant.
+  INGEST_WORKSPACE_ID: blankAsUndefined(z.string().min(1).optional()),
   // Vercel Cron authentication. When unconfigured, /api/cron/* simply 404s; it
   // is off by default locally so the endpoint is never left exposed.
   CRON_SECRET: blankAsUndefined(z.string().min(16).optional()),

@@ -43,18 +43,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   const { message } = chatSchema.parse(body);
 
   // Get paper text content (prefer the full text, falling back to the abstract/title when it cannot be fetched)
-  const paperContent = (await getPaperText(paperId)) ?? wp.paper.abstract ?? wp.paper.title;
+  const paperContent = (await getPaperText(paperId, user.workspaceId)) ?? wp.paper.abstract ?? wp.paper.title;
 
-  // Save user message
+  // Save user message (workspace-scoped: chat history is personal but tenant-owned)
   await prisma.paperChatMessage.create({
-    data: { paperId, userId: user.id, role: "user", content: message }
+    data: { paperId, workspaceId: user.workspaceId, userId: user.id, role: "user", content: message }
   });
 
   // Last 20 messages for context — fetched newest-first then flipped, since
   // asc+take would keep the OLDEST 20 and drop recent turns as the chat grows.
   const history = (
     await prisma.paperChatMessage.findMany({
-      where: { paperId, userId: user.id },
+      where: { paperId, workspaceId: user.workspaceId, userId: user.id },
       orderBy: { createdAt: "desc" },
       take: 20
     })
@@ -145,7 +145,13 @@ ${paperContent.slice(0, 60000)}`
         // Save assistant message
         if (fullContent) {
           await prisma.paperChatMessage.create({
-            data: { paperId, userId: user.id, role: "assistant", content: fullContent }
+            data: {
+              paperId,
+              workspaceId: user.workspaceId,
+              userId: user.id,
+              role: "assistant",
+              content: fullContent
+            }
           });
         }
 
@@ -172,7 +178,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
   const { paperId } = await params;
 
   const messages = await prisma.paperChatMessage.findMany({
-    where: { paperId, userId: user.id },
+    where: { paperId, workspaceId: user.workspaceId, userId: user.id },
     orderBy: { createdAt: "asc" }
   });
 

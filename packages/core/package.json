@@ -4,10 +4,15 @@
   "type": "module",
   "exports": {
     "./permissions": "./src/permissions.ts",
+    "./visibility": "./src/visibility.ts",
     "./labels": "./src/labels.ts",
     "./llm-config": "./src/llm-config.ts",
     "./notify": "./src/notify.ts",
     "./paper-status": "./src/paper-status.ts",
+    "./topic-backfill": "./src/topic-backfill.ts",
+    "./topic-classification": "./src/topic-classification.ts",
+    "./topic-graph": "./src/topic-graph.ts",
+    "./topic-tree": "./src/topic-tree.ts",
     "./upload-validation": "./src/upload-validation.ts"
   },
   "scripts": {

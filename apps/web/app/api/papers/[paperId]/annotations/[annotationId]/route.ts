@@ -1,8 +1,10 @@
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canDeleteAnnotation } from "@paper-viewer/core/permissions";
+import { visibleAnnotationWhere, visibleCommentWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { annotationInclude, toAnnotationView } from "@/lib/annotation-view";
+import { recordContributionActivity } from "@/lib/background/activities";
 
 const updateAnnotationSchema = z.object({
   labelIds: z.array(z.string()).max(10)
@@ -16,14 +18,35 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
   }
 }
 
-async function findAnnotation(annotationId: string, workspaceId: string, paperId: string) {
-  const annotation = await prisma.annotation.findUnique({
-    where: { id: annotationId },
-    // Counts the whole thread: replies always inherit the parent's annotationId
-    // (enforced in the comments route), so no thread comment is missed here.
-    include: { _count: { select: { comments: true } } }
+/**
+ * P3-T02-R1: the direct-id lookup is scoped by the central predicate in SQL, so
+ * another member's PERSONAL annotation reads as `null` for members, admins and
+ * owners alike (D-02a). Hidden, missing and cross-workspace rows are all treated
+ * identically by the callers, which return a uniform 404.
+ *
+ * The derived comment count is filtered by the comment predicate too: a reply
+ * always inherits its thread's annotationId, so a visible annotation's whole
+ * thread remains countable while hidden content can never inflate the count.
+ */
+async function findAnnotation(
+  annotationId: string,
+  workspaceId: string,
+  paperId: string,
+  viewerId: string
+) {
+  return prisma.annotation.findFirst({
+    where: {
+      id: annotationId,
+      workspaceId,
+      paperId,
+      ...visibleAnnotationWhere(viewerId)
+    },
+    include: {
+      _count: {
+        select: { comments: { where: visibleCommentWhere(viewerId) } }
+      }
+    }
   });
-  return annotation && annotation.workspaceId === workspaceId && annotation.paperId === paperId ? annotation : null;
 }
 
 export async function PATCH(
@@ -36,7 +59,7 @@ export async function PATCH(
   }
 
   const { paperId, annotationId } = await params;
-  const annotation = await findAnnotation(annotationId, user.workspaceId, paperId);
+  const annotation = await findAnnotation(annotationId, user.workspaceId, paperId, user.id);
   if (!annotation) {
     return Response.json({ error: "Annotation not found" }, { status: 404 });
   }
@@ -57,17 +80,36 @@ export async function PATCH(
     }
   }
 
-  await prisma.$transaction([
-    prisma.annotationLabel.deleteMany({ where: { annotationId } }),
-    prisma.annotationLabel.createMany({
+  // P3-T04: label rewrite, timestamp and WORKSPACE-only activity share one
+  // transaction. A failure rolls all of them back, so no event is left behind.
+  await prisma.$transaction(async (tx) => {
+    await tx.annotationLabel.deleteMany({ where: { annotationId } });
+    await tx.annotationLabel.createMany({
       data: labelIds.map((labelId, order) => ({ annotationId, labelId, order }))
-    }),
+    });
     // @updatedAt does not fire for an empty-data update, so set it explicitly.
-    prisma.annotation.update({ where: { id: annotationId }, data: { updatedAt: new Date() } })
-  ]);
+    await tx.annotation.update({ where: { id: annotationId }, data: { updatedAt: new Date() } });
+    if (annotation.visibility === "WORKSPACE") {
+      await recordContributionActivity(tx, {
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+        type: "ANNOTATION_UPDATED",
+        resourceType: "annotation",
+        resourceId: annotationId,
+        metadata: { paperId, annotationId, labelCount: labelIds.length }
+      });
+    }
+  });
 
-  const updated = await prisma.annotation.findUniqueOrThrow({
-    where: { id: annotationId },
+  // Re-read through the same SQL-level predicate as the authorization lookup,
+  // so the response can never serialize a row outside the viewer's visibility.
+  const updated = await prisma.annotation.findFirstOrThrow({
+    where: {
+      id: annotationId,
+      workspaceId: user.workspaceId,
+      paperId,
+      ...visibleAnnotationWhere(user.id)
+    },
     include: annotationInclude
   });
 
@@ -84,16 +126,32 @@ export async function DELETE(
   }
 
   const { paperId, annotationId } = await params;
-  const annotation = await findAnnotation(annotationId, user.workspaceId, paperId);
+  const annotation = await findAnnotation(annotationId, user.workspaceId, paperId, user.id);
   if (!annotation) {
     return Response.json({ error: "Annotation not found" }, { status: 404 });
   }
 
-  if (!canDeleteAnnotation(user.role, annotation.authorId === user.id)) {
+  // P3-T03: the author always deletes their own annotation; OWNER/ADMIN
+  // moderate WORKSPACE annotations only. PERSONAL rows are never overridable.
+  if (!canDeleteAnnotation(user.role, annotation.authorId === user.id, annotation.visibility)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  await prisma.annotation.delete({ where: { id: annotationId } });
+  // P3-T04: deletion and its WORKSPACE-only event are atomic. Cascaded comments
+  // are not separately emitted — the user's mutation is this one annotation.
+  await prisma.$transaction(async (tx) => {
+    await tx.annotation.delete({ where: { id: annotationId } });
+    if (annotation.visibility === "WORKSPACE") {
+      await recordContributionActivity(tx, {
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+        type: "ANNOTATION_DELETED",
+        resourceType: "annotation",
+        resourceId: annotationId,
+        metadata: { paperId, annotationId }
+      });
+    }
+  });
 
   return Response.json({ ok: true, deletedComments: annotation._count.comments });
 }

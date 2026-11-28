@@ -1,6 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
 import { canAccessPaper } from "@/lib/paper-access";
+import { safeFetchUrl } from "@/lib/safe-fetch-url";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
@@ -16,9 +17,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
     return new Response("Paper not found", { status: 404 });
   }
 
-  const pdfRes = await fetch(`https://arxiv.org/pdf/${paper.arxivId}`, {
-    headers: { "User-Agent": "PaperViewer/1.0" }
-  });
+  const pdfRes = await safeFetchUrl(
+    `https://arxiv.org/pdf/${paper.arxivId}`,
+    { headers: { "User-Agent": "PaperViewer/1.0" } },
+    { timeoutMs: 60_000 }
+  );
 
   if (!pdfRes.ok || !pdfRes.body) {
     return new Response("Failed to fetch PDF from arXiv", { status: 502 });
@@ -27,7 +30,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
   return new Response(pdfRes.body, {
     headers: {
       "Content-Type": "application/pdf",
-      "Cache-Control": "public, max-age=86400"
+      "Cache-Control": "private, no-store"
     }
   });
 }

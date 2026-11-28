@@ -36,11 +36,16 @@ describe("researchers cron", () => {
     expect(runResearchers).not.toHaveBeenCalled();
   });
 
-  it("runs every workspace in one run", async () => {
+  it("runs every active workspace in one run", async () => {
     const response = await call();
     expect(response.status).toBe(200);
     expect(runResearchers).toHaveBeenCalledTimes(1);
     expect(runResearchers).toHaveBeenCalledWith(["ws-a", "ws-b"]);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { status: "ACTIVE", deletedAt: null },
+      select: { id: true },
+      orderBy: { createdAt: "asc" }
+    });
     await expect(response.json()).resolves.toMatchObject({ ok: true, sync: { linked: 0 } });
   });
 });

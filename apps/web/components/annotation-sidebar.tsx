@@ -1,17 +1,20 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { annotationColor } from "@paper-viewer/core/labels";
 import { canDeleteAnnotation, canModifyComment, type WorkspaceRole } from "@paper-viewer/core/permissions";
 import type { AnnotationView, LabelView } from "@/lib/annotation-types";
+import { commentDomId } from "@/lib/contribution-ui";
 import { Avatar } from "./avatar";
 import { CommentRow } from "./comment-row";
 import { ConfirmDialog } from "./confirm-dialog";
 import { LabelChip } from "./label-chip";
 import { RowMenu, type RowMenuItem } from "./row-menu";
+import { ShareAnnotationButton } from "./share-annotation-button";
 import { TimeStamp } from "./time-stamp";
 import { toast } from "./toast";
+import { VisibilityBadge } from "./visibility-badge";
 
 type SortOrder = "position" | "newest" | "oldest";
 
@@ -34,7 +37,12 @@ export function AnnotationSidebar({
   onEditComment,
   onDeleteComment,
   onUpdateLabels,
-  onDelete
+  onDelete,
+  paperId,
+  workspaceId,
+  workspaceActive,
+  onShare,
+  focusCommentId
 }: {
   annotations: AnnotationView[];
   labels: LabelView[];
@@ -49,6 +57,13 @@ export function AnnotationSidebar({
   onDeleteComment: (commentId: string) => Promise<void>;
   onUpdateLabels: (annotationId: string, labelIds: string[]) => Promise<void>;
   onDelete: (annotation: AnnotationView) => Promise<void>;
+  /** P3-T07: T05 share route coordinates come from the page, never the client. */
+  paperId: string;
+  workspaceId: string;
+  workspaceActive: boolean;
+  onShare?: (annotationId: string) => Promise<void>;
+  /** P3-T07: deep-linked comment; expand its thread and focus its row once. */
+  focusCommentId?: string | null;
 }) {
   const t = useTranslations("annotations");
   const tCommon = useTranslations("common");
@@ -68,6 +83,32 @@ export function AnnotationSidebar({
   const [draftLabelIds, setDraftLabelIds] = useState<string[]>([]);
   const [draftComment, setDraftComment] = useState("");
   const [savingEdits, setSavingEdits] = useState(false);
+
+  // A deep-linked comment may sit past the collapsed-thread threshold. Expand
+  // its owning thread, then focus the anchor once the expanded rows are mounted.
+  // The ref prevents the 30s annotation poll from re-focusing it repeatedly.
+  const lastFocusedComment = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusCommentId || lastFocusedComment.current === focusCommentId) return;
+    const owner = annotations.find((annotation) =>
+      annotation.comments.some((comment) => comment.id === focusCommentId)
+    );
+    if (!owner) return;
+    setExpandedThreads((current) => {
+      if (current.has(owner.id)) return current;
+      const next = new Set(current);
+      next.add(owner.id);
+      return next;
+    });
+    const timer = setTimeout(() => {
+      const element = document.getElementById(commentDomId(focusCommentId));
+      element?.scrollIntoView({ block: "center" });
+      element?.focus({ preventScroll: true });
+      // Mark after focusing so a StrictMode effect replay still performs it.
+      lastFocusedComment.current = focusCommentId;
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [focusCommentId, annotations]);
 
   const authors = useMemo(() => {
     const map = new Map<string, string>();
@@ -252,9 +293,14 @@ export function AnnotationSidebar({
               ? [{ label: t("edit"), onSelect: () => startEditing(annotation) }]
               : []),
             // Plain "Delete": the menu belongs to one annotation card, so the
-            // object being deleted is never in question. Open to admins on
-            // anyone's annotation, matching comments.
-            ...(canDeleteAnnotation(currentUserRole, annotation.author.id === currentUserId)
+            // object being deleted is never in question. P3-T03: the author
+            // deletes their own (including PERSONAL); OWNER/ADMIN moderate
+            // WORKSPACE annotations only. The API enforces the same rule.
+            ...(canDeleteAnnotation(
+              currentUserRole,
+              annotation.author.id === currentUserId,
+              annotation.visibility
+            )
               ? [{ label: t("delete"), onSelect: () => setPendingDelete(annotation), danger: true }]
               : [])
           ];
@@ -273,6 +319,7 @@ export function AnnotationSidebar({
               </h3>
             ) : null}
             <article
+              data-selected={selectedId === annotation.id}
               // A click anywhere on the card makes it the current annotation
               // (blue edge) — users read the whole card as one object, not just
               // the quote/image jump button. The annotator's selection effect
@@ -310,6 +357,7 @@ export function AnnotationSidebar({
                     <span className="text-[11px] text-muted">
                       {annotation.type === "area" ? t("typeArea") : t("typeHighlight")}
                     </span>
+                    <VisibilityBadge visibility={annotation.visibility} />
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-muted">
                     <TimeStamp value={annotation.createdAt} />
@@ -322,8 +370,24 @@ export function AnnotationSidebar({
                 </div>
                 {/* Copying the quote is useful to everyone; deleting the
                     annotation is the author's own action. An area annotation by
-                    someone else leaves nothing to offer, and gets no menu. */}
-                {menuItems.length > 0 ? <RowMenu items={menuItems} /> : null}
+                    someone else leaves nothing to offer, and gets no menu.
+                    P3-T07: the share control is rendered only for the author of
+                    a PERSONAL annotation in an active workspace (T05 gate). */}
+                <span className="flex shrink-0 items-center gap-1">
+                  {onShare ? (
+                    <ShareAnnotationButton
+                      workspaceId={workspaceId}
+                      paperId={paperId}
+                      annotationId={annotation.id}
+                      visibility={annotation.visibility}
+                      authorId={annotation.author.id}
+                      currentUserId={currentUserId}
+                      workspaceActive={workspaceActive}
+                      onShared={() => void onShare(annotation.id)}
+                    />
+                  ) : null}
+                  {menuItems.length > 0 ? <RowMenu items={menuItems} /> : null}
+                </span>
               </div>
               {/* Labels sit above the quote — they say what kind of note this
                   is, which is what to read before the passage itself — and
@@ -422,12 +486,15 @@ export function AnnotationSidebar({
                     className={comment.parentId ? "border-l border-border pl-2.5 ml-2" : ""}
                   >
                     <CommentRow
+                      commentId={comment.id}
+                      visibility={annotation.visibility}
                       author={comment.author}
                       createdAt={comment.createdAt}
                       body={comment.body}
                       canModify={canModifyComment(
                         currentUserRole,
-                        comment.author.id === currentUserId
+                        comment.author.id === currentUserId,
+                        annotation.visibility
                       )}
                       replyCount={
                         annotation.comments.filter((it) => it.parentId === comment.id).length

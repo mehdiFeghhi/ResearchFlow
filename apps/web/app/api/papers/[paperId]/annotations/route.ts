@@ -1,10 +1,12 @@
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { annotationTypes } from "@paper-viewer/core/labels";
+import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { annotationInclude, toAnnotationView } from "@/lib/annotation-view";
 import { annotationInvolvesUser, readViewMode, VIEW_MODE_COOKIE } from "@/lib/view-mode";
+import { recordContributionActivity } from "@/lib/background/activities";
 
 const scaledRect = z.object({
   x1: z.number(),
@@ -79,17 +81,26 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
+  // P3-T02: access is scoped in SQL, never by the view cookie. The central
+  // predicate keeps another member's PERSONAL annotations out of the result
+  // before any in-memory lens runs.
   const annotations = await prisma.annotation.findMany({
-    where: { workspaceId: user.workspaceId, paperId },
+    where: {
+      workspaceId: user.workspaceId,
+      paperId,
+      ...visibleAnnotationWhere(user.id)
+    },
     orderBy: [{ pageNumber: "asc" }, { createdAt: "asc" }],
     include: annotationInclude
   });
 
-  // The personal view narrows to annotations that involve the caller — their
-  // own, or ones they joined the discussion on. Filtered here rather than in
-  // the query so "involves" can look at the comment authors, and because this
-  // one endpoint feeds both the sidebar list and the in-PDF highlights, which
-  // must agree.
+  // The personal view is now a UI-only lens over the already-scoped rows: it
+  // narrows to annotations that involve the caller — their own, or ones they
+  // joined the discussion on. It cannot reveal content the SQL filter removed,
+  // and switching back restores only what SQL allows. Filtered here rather
+  // than in the query so "involves" can look at the comment authors, and
+  // because this one endpoint feeds both the sidebar list and the in-PDF
+  // highlights, which must agree.
   const viewMode = readViewMode((await cookies()).get(VIEW_MODE_COOKIE)?.value);
   const visible =
     viewMode === "mine"
@@ -122,33 +133,53 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     }
   }
 
-  const annotation = await prisma.annotation.create({
-    data: {
-      workspaceId: user.workspaceId,
-      paperId,
-      authorId: user.id,
-      type: input.type,
-      pageNumber: input.pageNumber,
-      position: input.position,
-      quotedText: input.quotedText ?? null,
-      areaImage: input.areaImage ?? null,
-      labels: {
-        create: labelIds.map((labelId, index) => ({ labelId, order: index }))
-      },
-      ...(input.firstComment
-        ? {
-            comments: {
-              create: {
-                workspaceId: user.workspaceId,
-                paperId,
-                authorId: user.id,
-                body: input.firstComment
+  // P3-T04: create and its WORKSPACE-only activity are one transaction, so a
+  // rolled-back create leaves no event and a successful create emits exactly one.
+  const annotation = await prisma.$transaction(async (tx) => {
+    const created = await tx.annotation.create({
+      data: {
+        workspaceId: user.workspaceId,
+        paperId,
+        authorId: user.id,
+        type: input.type,
+        pageNumber: input.pageNumber,
+        position: input.position,
+        quotedText: input.quotedText ?? null,
+        areaImage: input.areaImage ?? null,
+        labels: {
+          create: labelIds.map((labelId, index) => ({ labelId, order: index }))
+        },
+        ...(input.firstComment
+          ? {
+              comments: {
+                create: {
+                  workspaceId: user.workspaceId,
+                  paperId,
+                  authorId: user.id,
+                  body: input.firstComment
+                }
               }
             }
-          }
-        : {})
-    },
-    include: annotationInclude
+          : {})
+      },
+      include: annotationInclude
+    });
+
+    if (created.visibility === "WORKSPACE") {
+      await recordContributionActivity(tx, {
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+        type: "ANNOTATION_CREATED",
+        resourceType: "annotation",
+        resourceId: created.id,
+        metadata: {
+          paperId,
+          annotationType: created.type,
+          labelCount: labelIds.length
+        }
+      });
+    }
+    return created;
   });
 
   return Response.json({ annotation: toAnnotationView(annotation) }, { status: 201 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { listDataFiles, paperCountOf, parseCatalogManifest } from "./conference-sync";
+import { stubSafeFetch, unstubSafeFetch } from "./safe-fetch-testkit";
 
 /**
  * How the catalog sync learns which files exist.
@@ -67,6 +68,7 @@ describe("paperCountOf", () => {
 describe("listDataFiles", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    unstubSafeFetch();
   });
 
   /** Answers the given URLs; anything else is a network error. */
@@ -79,7 +81,7 @@ describe("listDataFiles", () => {
       if (body === "404") return new Response("Not Found", { status: 404 });
       return new Response(JSON.stringify(body), { status: 200 });
     });
-    vi.stubGlobal("fetch", fetchMock);
+    stubSafeFetch(fetchMock);
     return seen;
   }
 

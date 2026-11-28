@@ -1,0 +1,66 @@
+import { z } from "zod";
+import { prisma } from "@paper-viewer/db";
+import { canAssociatePaperTopic, canReadTopics } from "@paper-viewer/core/permissions";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { booleanParam, forbiddenError, validationError } from "@/lib/topic-api";
+import {
+  associatePaperTopic,
+  listTopicsForPaper,
+  topicErrorResponse
+} from "@/lib/topic-service";
+
+type Params = { params: Promise<{ workspaceId: string; paperId: string }> };
+
+const associateSchema = z.object({ topicId: z.string().min(1).max(200) });
+
+export async function GET(request: Request, { params }: Params) {
+  const { workspaceId, paperId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) {
+    return resolved.error;
+  }
+  if (!canReadTopics(resolved.context.role)) {
+    return forbiddenError();
+  }
+
+  const includeArchived = booleanParam(new URL(request.url), "includeArchived", false);
+  try {
+    return Response.json({
+      topics: await listTopicsForPaper(prisma, {
+        workspaceId,
+        paperId,
+        includeArchived
+      })
+    });
+  } catch (error) {
+    return topicErrorResponse(error);
+  }
+}
+
+export async function POST(request: Request, { params }: Params) {
+  const { workspaceId, paperId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) {
+    return resolved.error;
+  }
+  if (!canAssociatePaperTopic(resolved.context.role)) {
+    return forbiddenError();
+  }
+
+  const parsed = associateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return validationError();
+  }
+
+  try {
+    const topic = await associatePaperTopic(prisma, {
+      workspaceId,
+      actorId: resolved.context.user.id,
+      paperId,
+      topicId: parsed.data.topicId
+    });
+    return Response.json({ topic }, { status: 201 });
+  } catch (error) {
+    return topicErrorResponse(error);
+  }
+}

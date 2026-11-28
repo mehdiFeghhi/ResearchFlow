@@ -1,19 +1,35 @@
 import { prisma } from "@paper-viewer/db";
+import { visibleCommentWhere } from "@paper-viewer/core/visibility";
+import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { PaperPreview } from "@/components/paper-preview";
 import { PaperWorkspace } from "@/components/paper-workspace";
 import type { LabelView } from "@/lib/annotation-types";
-import { requireCurrentUser } from "@/lib/auth";
+import { parseDeepLinkParams } from "@/lib/contribution-ui";
 import { filterThreadsByParticipant, readViewMode, VIEW_MODE_COOKIE } from "@/lib/view-mode";
+import { getWorkspaceContext } from "@/lib/workspace-context";
 import { canAccessPaper, isDigestPaper } from "@/lib/paper-access";
 import { hasStoredPdf, isPreprintPdf } from "@/lib/paper-pdf";
 import { ensurePdfSnapshot } from "@/lib/pdf-snapshot";
+import { canRunDeferredWorkspaceWrite } from "@/lib/background/workspace-guard";
 
-export default async function PaperPage({ params }: { params: Promise<{ paperId: string }> }) {
-  const user = await requireCurrentUser();
+export default async function PaperPage({
+  params,
+  searchParams
+}: {
+  params: Promise<{ paperId: string }>;
+  searchParams: Promise<{ workspaceId?: string; artifact?: string; artifactId?: string }>;
+}) {
+  const context = await getWorkspaceContext({ allowSessionDefault: true });
+  if (!context.ok) notFound();
+  const user = { id: context.user.id, workspaceId: context.workspaceId, role: context.role };
   const { paperId } = await params;
+  // P3-T07: the T06 deep-link convention. Invalid/mismatched values are ignored;
+  // a valid target that cannot be resolved yields one neutral notice below.
+  const initialSelection = parseDeepLinkParams(await searchParams, user.workspaceId);
+  const tDeepLink = await getTranslations("deepLink");
 
   // findFirst rather than findUnique on (workspaceId, paperId): an archived row
   // is not library membership. Removing a paper keeps its row so annotations
@@ -86,6 +102,8 @@ export default async function PaperPage({ params }: { params: Promise<{ paperId:
     if (!previewHasPdf) {
       after(async () => {
         try {
+          // P1-T10-B: re-verify at execution time, not just request time.
+          if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId))) return;
           await ensurePdfSnapshot(paperId, user.workspaceId);
         } catch {
           /* A failed snapshot does not block reading */
@@ -95,6 +113,18 @@ export default async function PaperPage({ params }: { params: Promise<{ paperId:
 
     const previewAnalysis = previewPaper.analyses[0];
     return (
+      <>
+      {/* The preview branch loads no annotations/comments, so any valid deep
+          link is unresolved here: show the same neutral notice as the workspace. */}
+      {initialSelection ? (
+        <p
+          role="alert"
+          data-testid="deep-link-unavailable"
+          className="mb-3 rounded border border-border bg-surface px-3 py-2 text-xs text-muted"
+        >
+          {tDeepLink("unavailable")}
+        </p>
+      ) : null}
       <PaperPreview
         fromDigest={await isDigestPaper(user.workspaceId, paperId)}
         paper={{
@@ -128,6 +158,7 @@ export default async function PaperPage({ params }: { params: Promise<{ paperId:
             : null
         }}
       />
+      </>
     );
   }
 
@@ -159,8 +190,15 @@ export default async function PaperPage({ params }: { params: Promise<{ paperId:
     prisma.comment.findMany({
       // annotationId: null keeps annotation-thread comments out of the paper-level
       // Discussion list; parentId stays unfiltered so replies to paper-level
-      // comments (which inherit annotationId null) remain visible.
-      where: { workspaceId: user.workspaceId, paperId, annotationId: null },
+      // comments (which inherit annotationId null) remain visible. The central
+      // predicate derives effective visibility (paper-level = WORKSPACE) and
+      // keeps any personal thread out of this read at the SQL level.
+      where: {
+        workspaceId: user.workspaceId,
+        paperId,
+        annotationId: null,
+        ...visibleCommentWhere(user.id)
+      },
       include: { author: true },
       orderBy: { createdAt: "asc" }
     }),
@@ -213,8 +251,11 @@ export default async function PaperPage({ params }: { params: Promise<{ paperId:
   return (
     <PaperWorkspace
       viewMode={viewMode}
+      initialSelection={initialSelection}
       paper={{
         id: paper.id,
+        workspaceId: user.workspaceId,
+        workspaceActive: context.writable,
         title: paper.title,
         authors: Array.isArray(paper.authors) ? paper.authors as string[] : [],
         arxivId: paper.arxivId,

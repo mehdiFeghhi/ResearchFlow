@@ -1,6 +1,7 @@
 import type { LlmRuntimeConfig } from "./llm-config";
 import type { OutputLanguage } from "@paper-viewer/core/llm-config";
 import type { ArxivPaper } from "./arxiv";
+import { safeFetchUrl } from "./safe-fetch-url";
 import { analysisPrompt, isCompleteOverview, overviewPrompt, type Prompt, type SourceMaterial } from "./prompts";
 
 export type PaperAnalysisResult = {
@@ -75,30 +76,30 @@ async function fetchChatCompletions(
   // leaving e.g. the digest lock stuck); a thrown AbortError is handled
   // cleanly. For streams only the wait for response headers is bounded here —
   // the caller reads the body under the route's own time limit.
+  //
+  // P1-T03: the request goes through safeFetchUrl — the destination is
+  // DNS-validated and the socket is pinned to the validated IP, and because
+  // this call carries the API key, redirects are rejected outright rather than
+  // followed (no hop may ever receive the Authorization header).
+  const url = `${config.baseUrl}/chat/completions`;
+  const init: RequestInit = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${config.apiKey}`
+    },
+    body: JSON.stringify(payload)
+  };
+  const options = { redirect: "error" as const, timeoutMs };
+
   if (!streaming) {
-    return fetch(`${config.baseUrl}/chat/completions`, {
-      method: "POST",
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${config.apiKey}`
-      },
-      body: JSON.stringify(payload)
-    });
+    return safeFetchUrl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }, options);
   }
 
   const controller = new AbortController();
   const headerTimer = setTimeout(() => controller.abort(), 30_000);
   try {
-    return await fetch(`${config.baseUrl}/chat/completions`, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${config.apiKey}`
-      },
-      body: JSON.stringify(payload)
-    });
+    return await safeFetchUrl(url, { ...init, signal: controller.signal }, { ...options, timeoutMs: 30_000 });
   } finally {
     clearTimeout(headerTimer);
   }

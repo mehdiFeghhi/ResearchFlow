@@ -218,6 +218,21 @@ export interface LlmKeyRotationClient {
   };
 }
 
+/** Minimal Prisma surface needed to rotate embedding credentials. */
+export interface EmbeddingKeyRotationClient {
+  embeddingConfig: {
+    // `apiKeyEnvelope` is NOT NULL on this table, so no `not: null` filter is
+    // needed (or accepted by Prisma's generated types).
+    findMany(args: {
+      select: { id: true; apiKeyEnvelope: true };
+    }): Promise<Array<{ id: string; apiKeyEnvelope: string }>>;
+    updateMany(args: {
+      where: { id: string; apiKeyEnvelope: string };
+      data: { apiKeyEnvelope: string };
+    }): Promise<{ count: number }>;
+  };
+}
+
 export interface LlmKeyRotationSummary {
   scanned: number;
   rotated: number;
@@ -226,17 +241,21 @@ export interface LlmKeyRotationSummary {
   failed: number;
 }
 
-/** Re-encrypt envelopes whose `kid` differs from the active key version. */
-export async function rotateLlmApiKeys(
-  client: LlmKeyRotationClient = prisma as unknown as LlmKeyRotationClient,
+type EnvelopeRotationRow = { id: string; apiKeyEnvelope: string | null };
+
+/** Storage-agnostic rotation loop shared by LLM and embedding credentials. */
+type EnvelopeRotationDelegate = {
+  findMany(): Promise<readonly EnvelopeRotationRow[]>;
+  updateIfUnchanged(id: string, envelope: string, rotated: string): Promise<boolean>;
+};
+
+async function rotateEnvelopeRows(
+  delegate: EnvelopeRotationDelegate,
   options: { activeKey?: SecretKey; lookup?: SecretKeyLookup } = {}
 ): Promise<LlmKeyRotationSummary> {
   const activeKey = options.activeKey ?? getActiveEncryptionKey();
   const lookup = options.lookup ?? getServerKeyLookup();
-  const rows = await client.llmConfig.findMany({
-    where: { apiKeyEnvelope: { not: null } },
-    select: { id: true, apiKeyEnvelope: true }
-  });
+  const rows = await delegate.findMany();
 
   const summary: LlmKeyRotationSummary = {
     scanned: rows.length,
@@ -257,15 +276,97 @@ export async function rotateLlmApiKeys(
       // historical KEK is missing this throws and the row stays untouched.
       const plaintext = decryptSecret(envelope, lookup);
       const rotated = serializeEnvelope(encryptSecret(plaintext, activeKey));
-      const result = await client.llmConfig.updateMany({
-        where: { id: row.id, apiKeyEnvelope: envelope },
-        data: { apiKeyEnvelope: rotated }
-      });
-      if (result.count === 1) summary.rotated += 1;
+      // Conditional on the exact envelope read: a concurrent credential change
+      // (including a new destination binding) is never overwritten.
+      const changed = await delegate.updateIfUnchanged(row.id, envelope, rotated);
+      if (changed) summary.rotated += 1;
       else summary.conflicted += 1;
     } catch {
       summary.failed += 1;
     }
   }
   return summary;
+}
+
+/** Re-encrypt LLM envelopes whose `kid` differs from the active key version. */
+export async function rotateLlmApiKeys(
+  client: LlmKeyRotationClient = prisma as unknown as LlmKeyRotationClient,
+  options: { activeKey?: SecretKey; lookup?: SecretKeyLookup } = {}
+): Promise<LlmKeyRotationSummary> {
+  return rotateEnvelopeRows(
+    {
+      findMany: () =>
+        client.llmConfig.findMany({
+          where: { apiKeyEnvelope: { not: null } },
+          select: { id: true, apiKeyEnvelope: true }
+        }),
+      updateIfUnchanged: async (id, envelope, rotated) => {
+        const result = await client.llmConfig.updateMany({
+          where: { id, apiKeyEnvelope: envelope },
+          data: { apiKeyEnvelope: rotated }
+        });
+        return result.count === 1;
+      }
+    },
+    options
+  );
+}
+
+/**
+ * Re-encrypt embedding envelopes under the active KEK. Only `apiKeyEnvelope` is
+ * written: `apiKeyDestination`, `baseUrl` and every other field are untouched,
+ * so a credential never becomes usable for a destination that was not approved.
+ */
+export async function rotateEmbeddingApiKeys(
+  client: EmbeddingKeyRotationClient = prisma as unknown as EmbeddingKeyRotationClient,
+  options: { activeKey?: SecretKey; lookup?: SecretKeyLookup } = {}
+): Promise<LlmKeyRotationSummary> {
+  return rotateEnvelopeRows(
+    {
+      findMany: () =>
+        client.embeddingConfig.findMany({ select: { id: true, apiKeyEnvelope: true } }),
+      updateIfUnchanged: async (id, envelope, rotated) => {
+        const result = await client.embeddingConfig.updateMany({
+          where: { id, apiKeyEnvelope: envelope },
+          data: { apiKeyEnvelope: rotated }
+        });
+        return result.count === 1;
+      }
+    },
+    options
+  );
+}
+
+/** Both delegates are needed to decide whether a historical KEK may be removed. */
+export type RotationReadinessClient = {
+  llmConfig: LlmKeyRotationClient["llmConfig"];
+  embeddingConfig: EmbeddingKeyRotationClient["embeddingConfig"];
+};
+
+/**
+ * Count envelopes that still depend on a KEK other than the active version.
+ * A malformed envelope is counted too (fail closed): its `kid` cannot prove it
+ * is safe to drop historical keys. A non-zero total means the old KEK must stay.
+ */
+export async function countEnvelopesNeedingHistoricalKeys(
+  client: RotationReadinessClient,
+  activeVersion: number
+): Promise<{ llm: number; embedding: number; total: number }> {
+  const select = { id: true, apiKeyEnvelope: true } as const;
+  const [llmRows, embeddingRows] = await Promise.all([
+    client.llmConfig.findMany({ where: { apiKeyEnvelope: { not: null } }, select }),
+    client.embeddingConfig.findMany({ select })
+  ]);
+  const count = (rows: readonly EnvelopeRotationRow[]): number =>
+    rows.filter((row) => {
+      if (!row.apiKeyEnvelope) return false;
+      try {
+        return parseEnvelope(row.apiKeyEnvelope).kid !== activeVersion;
+      } catch {
+        return true;
+      }
+    }).length;
+  const llm = count(llmRows);
+  const embedding = count(embeddingRows);
+  return { llm, embedding, total: llm + embedding };
 }

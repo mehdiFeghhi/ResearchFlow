@@ -1,3 +1,4 @@
+import { prisma } from "@paper-viewer/db";
 import { ensureMonthlyIssue, type IssueResult } from "@/lib/researcher-digest";
 import {
   classifyPendingPapers, syncResearchers, type ClassifyResult, type ResearcherSyncResult
@@ -47,6 +48,17 @@ export async function runResearchers(workspaceIds: readonly string[]): Promise<R
 
   const workspaces: WorkspaceRun[] = [];
   for (const workspaceId of workspaceIds) {
+    // P1-T10-B: re-verify at execution time. A workspace can be archived or
+    // soft-deleted after the cron enumerated it; skip it rather than spend LLM
+    // budget on a tenant that can no longer store the result.
+    const live = await prisma.workspace.findFirst({
+      where: { id: workspaceId, status: "ACTIVE", deletedAt: null },
+      select: { id: true }
+    });
+    if (!live) {
+      workspaces.push({ workspaceId, issue: { status: "error", message: "workspace unavailable" } });
+      continue;
+    }
     if (Date.now() > deadline) {
       // The next run picks this workspace up.
       workspaces.push({ workspaceId, issue: { status: "deferred" } });

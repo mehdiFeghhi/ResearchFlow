@@ -33,6 +33,7 @@ import type { SourceMaterial } from "@/lib/prompts";
 import { toOutputLanguage, type OutputLanguage } from "@paper-viewer/core/llm-config";
 import { resolveLlmConfig, type LlmRuntimeConfig } from "@/lib/llm-config";
 import { ensurePdfSnapshot } from "@/lib/pdf-snapshot";
+import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
 
 export type DigestRunStatus =
   | "done"
@@ -482,7 +483,7 @@ async function processPaper(params: {
   if (abstract) {
     source = { kind: "abstract", text: abstract };
   } else {
-    const fullText = (await getPaperText(paperId))?.trim();
+    const fullText = (await getPaperText(paperId, workspaceId))?.trim();
     if (!fullText) {
       console.warn("[analysis] skipped: no abstract and no readable PDF", paperId);
       return false;
@@ -533,11 +534,26 @@ async function processPaper(params: {
   // The analysis keywords double as library tags, but the WorkspacePaper row
   // only exists once someone saves the paper — updateMany is a no-op until
   // then and fills the tags in for papers that were saved before analysis
-  // finished (manual discover while someone reads along).
-  await prisma.workspacePaper.updateMany({
-    where: { workspaceId, paperId, tags: { isEmpty: true } },
-    data: { tags: analysis.keywords.slice(0, MAX_TAGS) }
-  });
+  // finished (manual discover while someone reads along). The same transaction
+  // projects those tags into canonical Topic links.
+  const analysisTagsForLibrary = analysis.keywords.slice(0, MAX_TAGS);
+  if (analysisTagsForLibrary.length > 0) {
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.workspacePaper.updateMany({
+        where: { workspaceId, paperId, tags: { isEmpty: true } },
+        data: { tags: analysisTagsForLibrary }
+      });
+      if (updated.count > 0) {
+        await syncPaperTopicsInTransaction(tx, {
+          workspaceId,
+          paperId,
+          actorId: null,
+          newTopicNames: analysisTagsForLibrary,
+          mode: "fill"
+        });
+      }
+    });
+  }
   return true;
 }
 
@@ -650,6 +666,18 @@ export async function runDailyDigest(
   workspaceId: string,
   opts: { deadline: number }
 ): Promise<DigestRunResult> {
+  // P1-T10-B: execution-time re-verification. The cron route filters workspaces
+  // before enqueueing this run, but a workspace may be archived/deleted between
+  // enumeration and here; never write or spend quota for one that is no longer
+  // active.
+  const liveWorkspace = await prisma.workspace.findFirst({
+    where: { id: workspaceId, status: "ACTIVE", deletedAt: null },
+    select: { id: true }
+  });
+  if (!liveWorkspace) {
+    return { status: "error", processed: 0, remaining: 0, message: "workspace unavailable" };
+  }
+
   const prefs = await prisma.researchPreferences.findUnique({ where: { workspaceId } });
   if (!prefs) {
     return { status: "error", processed: 0, remaining: 0, message: "尚未配置研究偏好" };

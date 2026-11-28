@@ -1,4 +1,12 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectAclCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client
+} from "@aws-sdk/client-s3";
 import type { ObjectStorageConfig, StoredObject } from "./object-storage";
 
 export type PdfObjectKeyInput = {
@@ -53,4 +61,54 @@ export async function getPdfObject(params: { client: S3Client; bucket: string; k
       Key: params.key
     })
   );
+}
+
+/** P1-T10-C: confirm a private object actually exists after a write. */
+export async function headPdfObject(params: { client: S3Client; bucket: string; key: string }) {
+  return params.client.send(new HeadObjectCommand({ Bucket: params.bucket, Key: params.key }));
+}
+
+/**
+ * P1-T10-C: read the object ACL so a public grant can be detected. Some S3
+ *-compatible stores do not implement ACLs; callers must treat a thrown error
+ * as "indeterminate" and never as "private".
+ */
+export async function getPdfObjectAcl(params: { client: S3Client; bucket: string; key: string }) {
+  return params.client.send(new GetObjectAclCommand({ Bucket: params.bucket, Key: params.key }));
+}
+
+/** P1/D-06: used when a private object is replaced or its owning workspace is purged. */
+export async function deletePdfObject(params: { client: S3Client; bucket: string; key: string }) {
+  await params.client.send(
+    new DeleteObjectCommand({
+      Bucket: params.bucket,
+      Key: params.key
+    })
+  );
+}
+
+/** P1/D-06c: enumerate objects under a workspace prefix for the legacy migration. */
+export async function listPdfObjects(params: {
+  client: S3Client;
+  bucket: string;
+  prefix: string;
+}): Promise<string[]> {
+  const keys: string[] = [];
+  let continuationToken: string | undefined;
+  do {
+    const page = await params.client.send(
+      new ListObjectsV2Command({
+        Bucket: params.bucket,
+        Prefix: params.prefix,
+        ContinuationToken: continuationToken
+      })
+    );
+    for (const object of page.Contents ?? []) {
+      if (object.Key) {
+        keys.push(object.Key);
+      }
+    }
+    continuationToken = page.IsTruncated ? (page.NextContinuationToken ?? undefined) : undefined;
+  } while (continuationToken);
+  return keys;
 }

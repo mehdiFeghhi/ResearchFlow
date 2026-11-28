@@ -14,6 +14,38 @@ enum WorkspaceRole {
   member
 }
 
+/// P1 workspace lifecycle. Only ACTIVE workspaces grant write access.
+enum WorkspaceStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// P1 membership state. Only ACTIVE memberships grant a workspace context.
+enum MembershipStatus {
+  ACTIVE
+  DISABLED
+}
+
+/// P1 append-only security audit actions. Never update or delete AuditEvent rows.
+enum AuditAction {
+  WORKSPACE_CREATED
+  WORKSPACE_UPDATED
+  WORKSPACE_ARCHIVED
+  WORKSPACE_UNARCHIVED
+  WORKSPACE_DELETED
+  WORKSPACE_RESTORED
+  WORKSPACE_PURGED
+  OWNERSHIP_TRANSFERRED
+  MEMBER_INVITED
+  INVITATION_ACCEPTED
+  INVITATION_REVOKED
+  MEMBER_ROLE_CHANGED
+  MEMBER_REMOVED
+  MEMBER_LEFT
+  CREDENTIAL_CHANGED
+  CONTENT_SHARED
+}
+
 enum ReadingState {
   new
   reading
@@ -38,9 +70,71 @@ enum LabelScope {
   paper
 }
 
+/// P2-T03 — semantic relationship types between two workspace Topics.
+/// `RELATED_TO` is symmetric; `PREREQUISITE_OF` is directional and acyclic.
+/// The enum is intentionally small and extensible: adding a value is a normal
+/// additive migration, not a redesign of the edge table.
+enum TopicRelationType {
+  RELATED_TO
+  PREREQUISITE_OF
+}
+
 enum AnnotationType {
   highlight
   area
+}
+
+/// P3-T01 — per-contribution visibility vocabulary.
+///
+/// `PERSONAL` is readable only by the author; `WORKSPACE` is readable by active
+/// workspace members. New annotations default to `WORKSPACE`, preserving the
+/// existing all-shared behavior. Enforcement is introduced in P3-T02; this
+/// schema alone does not filter any read path.
+enum Visibility {
+  PERSONAL
+  WORKSPACE
+}
+
+enum TaskStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ActivityType {
+  PAPER_CREATED
+  PAPER_UPDATED
+  PAPER_DELETED
+  PDF_UPLOADED
+  PAPER_PROCESSED
+  AI_ANALYSIS_REQUESTED
+  AI_ANALYSIS_COMPLETED
+  RESEARCH_COLLECTION_MODIFIED
+  USER_SETTINGS_CHANGED
+  TASK_CREATED
+  TASK_COMPLETED
+  TASK_FAILED
+  TASK_CANCELLED
+  // P1 workspace/membership collaboration events. Security-sensitive events
+  // are additionally recorded in AuditEvent (a separate, append-only log).
+  WORKSPACE_CREATED
+  MEMBER_INVITED
+  MEMBER_JOINED
+  MEMBER_REMOVED
+  OWNERSHIP_TRANSFERRED
+  // P3-T04 — contribution mutations. Only WORKSPACE-visible artifacts emit;
+  // PERSONAL mutations emit nothing. CONTENT_SHARED is declared here for T05,
+  // which owns the share endpoint and its AuditEvent emission.
+  ANNOTATION_CREATED
+  ANNOTATION_UPDATED
+  ANNOTATION_DELETED
+  COMMENT_CREATED
+  COMMENT_UPDATED
+  COMMENT_DELETED
+  CONTENT_SHARED
 }
 
 model User {
@@ -56,6 +150,15 @@ model User {
   importedPapers WorkspacePaper[]
   annotations   Annotation[]
   passwordResets PasswordReset[]
+  createdTasks  BackgroundTask[]
+  activities    Activity[]
+  // P1: AuditEvent keeps actor/workspace as immutable string snapshots (no FK),
+  // so there is intentionally no relation field here.
+  createdWorkspaces Workspace[] @relation("WorkspaceCreatedBy")
+  sentInvitations Invitation[] @relation("InvitationInvitedBy")
+  createdTopics Topic[] @relation("TopicCreatedBy")
+  createdPaperTopicLinks WorkspacePaperTopic[] @relation("WorkspacePaperTopicCreatedBy")
+  createdTopicRelations TopicRelation[] @relation("TopicRelationCreatedBy")
 }
 
 /**
@@ -78,6 +181,11 @@ model PasswordReset {
 model Workspace {
   id              String                @id @default(cuid())
   name            String
+  /// P1 lifecycle status. ARCHIVED workspaces are read-only for all members.
+  status          WorkspaceStatus       @default(ACTIVE)
+  deletedAt       DateTime?
+  createdById     String?
+  slug            String?               @unique
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
   memberships     WorkspaceMembership[]
@@ -86,19 +194,34 @@ model Workspace {
   labels          Label[]
   paperDirections PaperDirection[]
   researcherDigests ResearcherDigest[]
+  backgroundTasks BackgroundTask[]
+  activities       Activity[]
+  embeddingConfig  EmbeddingConfig?
+  analyses        PaperAnalysis[]
+  files           PaperFile[]
+  extractions     PaperFileExtract[]
+  topics          Topic[]
+  topicRelations  TopicRelation[]
+  createdBy       User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, deletedAt])
 }
 
 model WorkspaceMembership {
-  id          String        @id @default(cuid())
+  id          String           @id @default(cuid())
   workspaceId String
   userId      String
   role        WorkspaceRole
-  createdAt   DateTime      @default(now())
-  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Only ACTIVE memberships grant context. A disabled owner does not count
+  /// toward the >=1 active OWNER invariant.
+  status      MembershipStatus @default(ACTIVE)
+  createdAt   DateTime         @default(now())
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, userId])
   @@index([userId])
+  @@index([workspaceId, status])
 }
 
 model Invitation {
@@ -108,11 +231,15 @@ model Invitation {
   role        WorkspaceRole
   tokenHash   String        @unique
   acceptedAt  DateTime?
+  revokedAt   DateTime?
   expiresAt   DateTime
   createdAt   DateTime      @default(now())
+  invitedById String?
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy   User?         @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, email])
+  @@index([workspaceId, revokedAt])
 }
 
 model Paper {
@@ -145,7 +272,7 @@ model Paper {
 }
 
 model PaperAnalysis {
-  id              String    @id @default(cuid())
+  id              String     @id @default(cuid())
   paperId         String
   workspaceId     String?
   summary         String
@@ -154,12 +281,15 @@ model PaperAnalysis {
   method          String?
   keyFindings     String?
   whyItMatters    String?
-  keywords        String[]  @default([])
+  keywords        String[]   @default([])
   model           String?
-  createdAt       DateTime  @default(now())
-  paper           Paper     @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  createdAt       DateTime   @default(now())
+  paper           Paper      @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  /// P1/D-07: previously a bare String? with no FK, allowing orphaned analyses.
+  workspace       Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([paperId])
+  @@index([workspaceId])
 }
 
 // A paper's membership in a top-conference program (e.g. SOSP 2025). Rows are
@@ -257,23 +387,35 @@ model ResearchPreferences {
 }
 
 model PaperChatMessage {
-  id          String   @id @default(cuid())
+  id          String         @id @default(cuid())
   paperId     String
+  /// P1/D-07: chat history is intrinsically personal but was tenant-less.
+  workspaceId String?
   userId      String
   role        String   // "user" | "assistant"
   content     String
-  createdAt   DateTime @default(now())
+  createdAt   DateTime       @default(now())
+  /// Composite tenant FK: a chat message may only reference a paper association
+  /// that exists in the same workspace.
+  workspacePaper WorkspacePaper? @relation("PaperChatWorkspacePaper", fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
 
   @@index([paperId, userId])
+  @@index([workspaceId, paperId, userId])
 }
 
-// Stores Kimi file_id for uploaded PDFs to avoid re-uploading
+/// Cached extracted text. P1/D-06: ownership is keyed by (workspaceId, paperId,
+/// sha256) in application caches; this row is keyed by (ownerWorkspaceId,
+/// paperId) so a cached extraction of one workspace's private upload can never
+/// be read from another workspace.
 model PaperFileExtract {
-  id            String   @id @default(cuid())
-  paperId       String   @unique
-  textContent   String
-  createdAt     DateTime @default(now())
+  id               String    @id @default(cuid())
+  paperId          String
+  ownerWorkspaceId String?
+  textContent      String
+  createdAt        DateTime  @default(now())
+  ownerWorkspace   Workspace? @relation(fields: [ownerWorkspaceId], references: [id], onDelete: Cascade)
 
+  @@unique([ownerWorkspaceId, paperId])
   @@index([paperId])
 }
 
@@ -322,28 +464,165 @@ model WorkspacePaper {
   workspace     Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   paper         Paper               @relation(fields: [paperId], references: [id], onDelete: Cascade)
   importedBy    User?               @relation(fields: [importedById], references: [id], onDelete: SetNull)
+  /// P1/D-06: opaque per-workspace storage reference. Never a public URL.
+  blobUrl       String?
   comments      Comment[]
   readingStates ReadingStateRecord[]
   annotations   Annotation[]
   labelLinks    WorkspacePaperLabel[]
+  files         PaperFile[]         @relation("PaperFileWorkspacePaper")
+  chatMessages  PaperChatMessage[]  @relation("PaperChatWorkspacePaper")
+  topicLinks    WorkspacePaperTopic[]
 
   @@unique([workspaceId, paperId])
   @@index([paperId])
 }
 
-model PaperFile {
-  id          String          @id @default(cuid())
+/**
+ * P2-T01/P2-T03 — canonical, workspace-scoped research topic (graph node).
+ *
+ * The hierarchy is an adjacency list. A topic belongs to exactly one workspace,
+ * and the composite self-FK `(workspaceId, parentId) → (workspaceId, id)` makes
+ * a cross-workspace parent impossible at the database level. `depth` is cached
+ * hierarchical metadata; it is not the source of truth for cycle safety and has
+ * no arbitrary domain maximum in P2-T03.
+ *
+ * `parentId` is nullable for roots. PostgreSQL treats NULLs as distinct, so the
+ * Prisma `@@unique([workspaceId, parentId, name])` does not protect root names.
+ * The migration adds case-insensitive partial unique indexes for roots and
+ * siblings. A CHECK constraint rejects self-parenting and negative cached
+ * depth; hierarchy cycles remain an application-level, locked-write invariant.
+ */
+model Topic {
+  id          String    @id @default(cuid())
+  workspaceId String
+  parentId    String?
+  name        String
+  /// Deterministic per-workspace identity, used by the P2-T02 backfill for
+  /// idempotent upserts. Unique within the workspace.
+  slug        String
+  description String?
+  /// Deterministic sibling ordering; ties fall back to lower(name), then id.
+  sortOrder   Int       @default(0)
+  /// Cached hierarchical depth (root = 0). Derived, non-negative, no domain cap.
+  depth       Int       @default(0)
+  /// Archive is the default destructive-looking action. Archived topics keep
+  /// their paper associations and subtree; they are hidden from navigation.
+  archivedAt  DateTime?
+  /// P2-T03.1 archive operation identity. Every topic archived by one request
+  /// shares this UUID; an independently archived topic keeps its own id. NULL
+  /// on visible topics and on legacy archived rows created before this column,
+  /// whose original batch membership cannot be reconstructed safely.
+  archiveBatchId String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  workspace  Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Composite tenant FK. Restrict prevents hard-deleting a topic that still
+  /// has children; children must be moved or deleted explicitly first.
+  parent     Topic?                @relation("TopicTree", fields: [workspaceId, parentId], references: [workspaceId, id], onDelete: Restrict)
+  children   Topic[]               @relation("TopicTree")
+  createdBy  User?                 @relation("TopicCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  paperLinks WorkspacePaperTopic[]
+  relationsFrom TopicRelation[]    @relation("TopicRelationSource")
+  relationsTo   TopicRelation[]    @relation("TopicRelationTarget")
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, slug])
+  @@unique([workspaceId, parentId, name])
+  @@index([workspaceId, parentId, sortOrder])
+  @@index([workspaceId, archivedAt])
+  /// Restore looks up one archive operation by (workspaceId, archiveBatchId).
+  @@index([workspaceId, archiveBatchId])
+}
+
+/**
+ * P2-T01 — explicit many-to-many association between a paper in a workspace and
+ * a topic in the same workspace.
+ *
+ * Both composite FKs include `workspaceId`, so the database proves that the
+ * WorkspacePaper and the Topic belong to the same workspace. The composite
+ * primary key prevents duplicate associations. Deleting a WorkspacePaper
+ * cascades its topic links; deleting a Topic with paper links is restricted so
+ * research classification is never removed silently.
+ */
+model WorkspacePaperTopic {
+  workspaceId String
   paperId     String
-  objectKey   String          @unique
-  fileName    String
-  contentType String
-  byteLength  Int
-  sha256      String
-  pageCount   Int?
-  status      PaperFileStatus @default(uploaded)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  paper       Paper           @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  topicId     String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
+  topic          Topic          @relation(fields: [workspaceId, topicId], references: [workspaceId, id], onDelete: Restrict)
+  createdBy      User?          @relation("WorkspacePaperTopicCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@id([workspaceId, paperId, topicId])
+  @@index([workspaceId, topicId])
+  @@index([topicId])
+}
+
+/**
+ * P2-T03 — typed semantic edge between two Topics in the same workspace.
+ *
+ * This is deliberately separate from `Topic.parentId`:
+ *   - `parentId` is the single hierarchical organization edge (tree view);
+ *   - `TopicRelation` is the arbitrary semantic graph (multiple edges per node).
+ *
+ * Both composite FKs include `workspaceId`, so the database proves that both
+ * endpoints belong to the same workspace. Self-edges are rejected by CHECK.
+ * `RELATED_TO` is symmetric and stored in canonical id order, so A→B and B→A
+ * are the same edge; `PREREQUISITE_OF` is directional and its cycles are
+ * rejected by the locked application write path. `ON DELETE RESTRICT` on both
+ * endpoints means a topic with relationships cannot be hard-deleted silently.
+ */
+model TopicRelation {
+  id            String            @id @default(cuid())
+  workspaceId   String
+  sourceTopicId String
+  targetTopicId String
+  type          TopicRelationType
+  createdById   String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sourceTopic Topic     @relation("TopicRelationSource", fields: [workspaceId, sourceTopicId], references: [workspaceId, id], onDelete: Restrict)
+  targetTopic Topic     @relation("TopicRelationTarget", fields: [workspaceId, targetTopicId], references: [workspaceId, id], onDelete: Restrict)
+  createdBy   User?     @relation("TopicRelationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  /// Directional duplicate guard. Symmetric RELATED_TO rows are canonicalised to
+  /// sourceTopicId < targetTopicId, so the reverse order cannot be inserted.
+  @@unique([workspaceId, type, sourceTopicId, targetTopicId])
+  @@index([workspaceId, sourceTopicId, type])
+  @@index([workspaceId, targetTopicId, type])
+  @@index([workspaceId, type])
+}
+
+model PaperFile {
+  id               String          @id @default(cuid())
+  paperId          String
+  /// P1/D-06: the workspace that owns these bytes. Reads MUST filter by this
+  /// column; `files[0]` without an owner filter is a cross-tenant disclosure.
+  ownerWorkspaceId String?
+  objectKey        String          @unique
+  fileName         String
+  contentType      String
+  byteLength       Int
+  sha256           String
+  pageCount        Int?
+  status           PaperFileStatus @default(uploaded)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  paper            Paper           @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  ownerWorkspace   Workspace?      @relation(fields: [ownerWorkspaceId], references: [id], onDelete: Cascade)
+  /// Composite tenant FK: the owning workspace must actually have this paper
+  /// in its library. Enforced at database level, not only in application code.
+  ownerWorkspacePaper WorkspacePaper? @relation("PaperFileWorkspacePaper", fields: [ownerWorkspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
+
+  @@index([ownerWorkspaceId, paperId])
+  @@index([ownerWorkspaceId, sha256])
 }
 
 model Label {
@@ -372,6 +651,11 @@ model Annotation {
   quotedText     String?
   /// PNG data URL screenshot of the selected region; only set for `area` annotations.
   areaImage      String?
+  /// P3-T01 — read visibility. Existing rows and new rows default to WORKSPACE.
+  visibility     Visibility        @default(WORKSPACE)
+  /// P3-T01 — set only when an explicit PERSONAL → WORKSPACE share occurs.
+  /// Nullable; existing and default-WORKSPACE rows intentionally remain null.
+  sharedAt       DateTime?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
   workspacePaper WorkspacePaper    @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
@@ -380,6 +664,8 @@ model Annotation {
   comments       Comment[]
 
   @@index([workspaceId, paperId])
+  @@index([workspaceId, visibility, authorId])
+  @@index([workspaceId, paperId, visibility])
 }
 
 model AnnotationLabel {
@@ -442,4 +728,173 @@ model ReadingStateRecord {
 
   @@unique([workspaceId, paperId, userId])
   @@index([userId])
+}
+
+/**
+ * P1-T05 — durable background work. PostgreSQL is the queue: no Redis or
+ * managed broker is required. Claims are optimistic conditional updates on
+ * (status, lockedAt), so several workers can poll the same table safely.
+ *
+ * Allowed transitions (see lib/background/task-state.ts):
+ *   PENDING -> QUEUED | RUNNING | CANCELLED
+ *   QUEUED  -> RUNNING | CANCELLED
+ *   RUNNING -> COMPLETED | FAILED                 (worker/system only)
+ *   FAILED  -> PENDING (retry) | CANCELLED
+ *   COMPLETED, CANCELLED -> terminal
+ * Stale RUNNING rows may be returned to PENDING by stale-task recovery.
+ *
+ * payload/result are metadata only: handlers must never store API keys,
+ * document contents or webhook URLs in these columns.
+ */
+model BackgroundTask {
+  id              String     @id @default(cuid())
+  workspaceId     String
+  createdById     String
+  type            String
+  payload         Json
+  status          TaskStatus @default(PENDING)
+  idempotencyKey  String?
+  runAfter        DateTime   @default(now())
+  attempts        Int        @default(0)
+  maxAttempts     Int        @default(3)
+  progress        Int        @default(0)
+  progressMessage String?
+  lockedAt        DateTime?
+  lockedBy        String?
+  queuedAt        DateTime?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  lastError       String?
+  result          Json?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  workspace       Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy       User       @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, idempotencyKey])
+  @@index([status, runAfter])
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, type])
+}
+
+/**
+ * P1-T05 — general application activity feed (NOT a security audit log).
+ * metadata is a sanitized, size-capped subset of caller data: no credentials,
+ * full documents or unnecessary personal information. Retention/cleanup is an
+ * operational policy (see DEPLOYMENT.md), not automatic deletion.
+ */
+model Activity {
+  id           String       @id @default(cuid())
+  workspaceId  String
+  actorId      String
+  type         ActivityType
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  createdAt    DateTime     @default(now())
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor        User         @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, type])
+  @@index([workspaceId, resourceType, resourceId])
+}
+
+/**
+ * P1-T06 — external embedding provider configuration (one row per workspace).
+ *
+ * ResearchFlow never hosts or runs an embedding model: it only calls a
+ * configurable OpenAI-compatible `/embeddings` endpoint. The API key is stored
+ * as a P1-T01 versioned envelope (never plaintext) and is bound to the exact
+ * normalized destination approved when it was saved, mirroring LlmConfig.
+ *
+ * There is deliberately no plaintext `apiKey` column: this model was introduced
+ * after P1-T02, so there is no legacy data to migrate. `dimensions` is required
+ * because every response is validated against it before use.
+ */
+model EmbeddingConfig {
+  id                String   @id @default(cuid())
+  workspaceId       String   @unique
+  provider          String   @default("openai-compatible")
+  baseUrl           String
+  model             String
+  dimensions        Int
+  apiKeyEnvelope    String
+  /** Normalized destination (scheme + host[:port] + base path) approved with the key. */
+  apiKeyDestination String
+  batchSize         Int      @default(32)
+  timeoutMs         Int      @default(30000)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+/**
+ * P1/D-08 — append-only security/administrative audit log. Deliberately has NO
+ * foreign keys: actor and workspace are immutable snapshots so that deleting a
+ * user or purging a workspace never erases history. There is no update/delete
+ * API; retention is an operational policy (12/24 months + 30-day recovery,
+ * accepted 2026-11-22). Metadata must pass the sanitizer and may never contain
+ * document content, credentials, quotes or storage paths.
+ */
+model AuditEvent {
+  id            String      @id @default(cuid())
+  workspaceId   String?
+  workspaceName String
+  actorId       String?
+  actorName     String
+  action        AuditAction
+  targetType    String
+  targetId      String?
+  metadata      Json?
+  createdAt     DateTime    @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, action])
+  @@index([workspaceId, targetType, targetId])
+}
+
+/**
+ * P1 migration safety: rows whose owning workspace cannot be proven are flagged
+ * here instead of being assigned a guessed tenant. Operators resolve them before
+ * the contract step adds NOT NULL. Never exposed through the application API.
+ */
+model MigrationIssue {
+  id         String    @id @default(cuid())
+  entityType String
+  entityId   String
+  /// Current diagnostic reason. P1-T12: it may advance as new observations
+  /// arrive, but `firstReason` and the event log preserve the original.
+  reason     String
+  /// Immutable first observation. The most specific original diagnosis is never
+  /// lost when a later run reports a less specific failure.
+  firstReason      String?
+  detail           String?
+  firstDetail      String?
+  observationCount Int      @default(1)
+  lastObservedAt   DateTime @default(now())
+  /// Why the issue was closed. Empty resolutions are rejected in code.
+  resolutionReason String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @default(now()) @updatedAt
+  resolvedAt       DateTime?
+  events           MigrationIssueEvent[]
+
+  @@index([entityType, resolvedAt])
+}
+
+/// P1-T12: append-only diagnostic history for a MigrationIssue. Rows are only
+/// ever inserted (never updated or deleted by application code), so an
+/// operator can reconstruct first observation → later observations → resolution.
+model MigrationIssueEvent {
+  id        String   @id @default(cuid())
+  issueId   String
+  /// OBSERVED | REOPENED | RESOLVED
+  kind      String
+  reason    String?
+  detail    String?
+  createdAt DateTime @default(now())
+  issue     MigrationIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([issueId, createdAt])
 }

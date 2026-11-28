@@ -1,9 +1,11 @@
 import { prisma } from "@paper-viewer/db";
+import type { CanonicalTopicAssignment } from "@paper-viewer/core/topic-classification";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { getEnv } from "@/lib/env";
 import { resolveLlmConfig } from "@/lib/llm-config";
 import { getExistingTopics, assignTopics } from "@/lib/topics";
+import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
 
 const paperEntrySchema = z.object({
   title: z.string().min(1),
@@ -69,10 +71,25 @@ export async function POST(request: Request) {
 
   const { date, papers } = parsed.data;
 
-  // Find the first workspace (single-workspace MVP)
-  const workspace = await prisma.workspace.findFirst();
-  if (!workspace) {
-    return Response.json({ error: "No workspace found" }, { status: 500 });
+  // P1/D-09: the ingest API key is a deployment-wide machine credential.
+  // Its target workspace is bound server-side by INGEST_WORKSPACE_ID; a
+  // workspace id from the request body is never trusted. Legacy single-workspace
+  // installs without the setting continue to work, but ambiguity fails closed.
+  const configuredId = getEnv().INGEST_WORKSPACE_ID;
+  const workspace = configuredId
+    ? await prisma.workspace.findUnique({
+        where: { id: configuredId },
+        select: { id: true, status: true, deletedAt: true }
+      })
+    : await prisma.workspace.findFirst({ select: { id: true, status: true, deletedAt: true } });
+  if (!workspace || workspace.deletedAt !== null || workspace.status !== "ACTIVE") {
+    return Response.json({ error: "No active workspace configured for ingest" }, { status: 409 });
+  }
+  if (!configuredId) {
+    const count = await prisma.workspace.count();
+    if (count > 1) {
+      return Response.json({ error: "Configure INGEST_WORKSPACE_ID before multi-workspace ingest" }, { status: 409 });
+    }
   }
 
   const results: { paperId: string; title: string; created: boolean }[] = [];
@@ -111,52 +128,63 @@ export async function POST(request: Request) {
       });
     }
 
-    // Assign normalized topics
-    let paperTopics: string[];
+    // Assign canonical topics. Without an LLM, source keywords become new root
+    // suggestions; the sync helper reuses existing identities atomically.
+    let topicAssignment: CanonicalTopicAssignment;
     try {
       if (!llm) throw new Error("LLM not configured");
-      paperTopics = await assignTopics({
+      topicAssignment = await assignTopics({
         config: llm,
         title: entry.title,
         abstract: entry.abstract ?? "",
         keywords: entry.keywords,
         existingTopics
       });
-      for (const t of paperTopics) {
-        if (!existingTopics.includes(t)) existingTopics.push(t);
-      }
     } catch {
-      paperTopics = entry.keywords.slice(0, 3);
+      topicAssignment = {
+        topicIds: [],
+        newTopicNames: entry.keywords.slice(0, 3)
+      };
     }
 
-    await prisma.workspacePaper.upsert({
-      where: {
-        workspaceId_paperId: {
+    await prisma.$transaction(async (tx) => {
+      await tx.workspacePaper.upsert({
+        where: {
+          workspaceId_paperId: {
+            workspaceId: workspace.id,
+            paperId: paper.id
+          }
+        },
+        update: {},
+        create: {
           workspaceId: workspace.id,
-          paperId: paper.id
+          paperId: paper.id,
+          tags: []
         }
-      },
-      update: { tags: paperTopics },
-      create: {
-        workspaceId: workspace.id,
-        paperId: paper.id,
-        tags: paperTopics
-      }
-    });
+      });
 
-    // Create analysis
-    await prisma.paperAnalysis.create({
-      data: {
-        paperId: paper.id,
+      await syncPaperTopicsInTransaction(tx, {
         workspaceId: workspace.id,
-        summary: entry.summary,
-        problem: entry.problem ?? null,
-        method: entry.method ?? null,
-        keyFindings: entry.keyFindings ?? null,
-        whyItMatters: entry.whyItMatters ?? null,
-        keywords: entry.keywords,
-        model: "hermes"
-      }
+        paperId: paper.id,
+        actorId: null,
+        topicIds: topicAssignment.topicIds,
+        newTopicNames: topicAssignment.newTopicNames,
+        mode: "replace"
+      });
+
+      await tx.paperAnalysis.create({
+        data: {
+          paperId: paper.id,
+          workspaceId: workspace.id,
+          summary: entry.summary,
+          problem: entry.problem ?? null,
+          method: entry.method ?? null,
+          keyFindings: entry.keyFindings ?? null,
+          whyItMatters: entry.whyItMatters ?? null,
+          keywords: entry.keywords,
+          model: "hermes"
+        }
+      });
     });
 
     results.push({ paperId: paper.id, title: entry.title, created });

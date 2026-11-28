@@ -33,6 +33,23 @@ export async function canAccessPaper(workspaceId: string, paperId: string): Prom
 }
 
 /**
+ * Narrow check for features that operate on the workspace's saved library.
+ *
+ * `canAccessPaper` deliberately also accepts digest/shared catalog papers, but
+ * `embedding.generate` loads a `WorkspacePaper` row in the worker. Requiring
+ * that same relationship at creation time prevents tasks that are accepted by
+ * the API and then fail permanently during execution. It never weakens tenant
+ * isolation: the join row is keyed by (workspaceId, paperId).
+ */
+export async function canUsePaperForEmbedding(workspaceId: string, paperId: string): Promise<boolean> {
+  const saved = await prisma.workspacePaper.findUnique({
+    where: { workspaceId_paperId: { workspaceId, paperId } },
+    select: { workspaceId: true }
+  });
+  return saved !== null;
+}
+
+/**
  * Whether this workspace met the paper through a daily digest. The digest run
  * writes an intro for every paper it picks, so a digest paper with no intro
  * means the run failed on it — which is a different thing to say than "save it

@@ -1,3 +1,5 @@
+import type { VisibilityValue } from "@paper-viewer/core/visibility";
+
 export type LabelView = {
   id: string;
   name: string;
@@ -32,6 +34,14 @@ export type AnnotationView = {
    * annotation it would ride along on every 30s poll.
    */
   areaImageUrl: string | null;
+  /**
+   * P3-T03 — effective visibility of this annotation. Only rows the viewer may
+   * read reach the client (P3-T02 SQL scoping), so exposing this scalar does
+   * not disclose hidden content. It lets the UI gate moderation controls with
+   * the same rule the API enforces; every comment in the thread inherits it
+   * (D-02e).
+   */
+  visibility: VisibilityValue;
   createdAt: string;
   author: { id: string; email: string; name: string | null };
   labels: LabelView[];

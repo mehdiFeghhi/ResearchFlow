@@ -1,6 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { labelScopes } from "@paper-viewer/core/labels";
+import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import type { LabelListItem, LabelView } from "@/lib/annotation-types";
 
@@ -38,7 +39,16 @@ export async function GET() {
   const labels = await prisma.label.findMany({
     where: { workspaceId: user.workspaceId },
     orderBy: [{ scope: "asc" }, { createdAt: "asc" }],
-    include: { _count: { select: { annotationLinks: true, paperLinks: true } } }
+    // Counts are contribution reads too: exclude annotation links the caller
+    // cannot see rather than leaking another member's personal usage count.
+    include: {
+      _count: {
+        select: {
+          annotationLinks: { where: { annotation: visibleAnnotationWhere(user.id) } },
+          paperLinks: true
+        }
+      }
+    }
   });
 
   return Response.json({

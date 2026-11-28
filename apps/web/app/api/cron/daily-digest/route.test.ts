@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const findMany = vi.fn();
+const workspaceFindMany = vi.fn();
 const runDailyDigest = vi.fn();
 const getEnv = vi.fn();
 
-vi.mock("@paper-viewer/db", () => ({ prisma: { researchPreferences: { findMany } } }));
+vi.mock("@paper-viewer/db", () => ({
+  prisma: { researchPreferences: { findMany }, workspace: { findMany: workspaceFindMany } }
+}));
 vi.mock("@/lib/daily-digest", () => ({ runDailyDigest }));
 vi.mock("@/lib/env", () => ({ getEnv }));
 
@@ -37,6 +40,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-01-06T09:00:00Z"));
   getEnv.mockReturnValue({ CRON_SECRET: SECRET });
   findMany.mockResolvedValue(prefsOf("ws-1"));
+  workspaceFindMany.mockResolvedValue([{ id: "ws-1" }, { id: "ws-2" }, { id: "ws-3" }]);
   runDailyDigest.mockResolvedValue(ok(2));
 });
 
@@ -82,6 +86,19 @@ describe("cron auth", () => {
       ]
     });
     expect(runDailyDigest).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips archived and soft-deleted workspaces even when preference rows remain", async () => {
+    findMany.mockResolvedValue(prefsOf("ws-1", "ws-archived", "ws-deleted"));
+    workspaceFindMany.mockResolvedValue([{ id: "ws-1" }]);
+    const response = await GET(request("http://localhost/api/cron/daily-digest", AUTHORIZED));
+    expect(response.status).toBe(200);
+    expect(runDailyDigest).toHaveBeenCalledTimes(1);
+    expect(runDailyDigest).toHaveBeenCalledWith("ws-1", expect.anything());
+    expect(workspaceFindMany).toHaveBeenCalledWith({
+      where: { status: "ACTIVE", deletedAt: null },
+      select: { id: true }
+    });
   });
 
   it("passes a shared deadline so one slow workspace cannot eat the whole runtime", async () => {

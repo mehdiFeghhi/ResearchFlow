@@ -27,28 +27,35 @@ export function ViewModeToggle({ current }: { current: ViewMode }) {
   const base = "rounded-full px-3 py-1 text-xs font-medium transition-colors";
 
   return (
-    <div
-      className="flex items-center gap-0.5 rounded-full border border-border bg-surface p-0.5"
-      role="group"
-      aria-label={t("label")}
-      data-testid="view-mode-toggle"
-    >
-      <button
-        className={`${base} ${mode === "team" ? "bg-white shadow-card" : "text-muted"}`}
-        aria-pressed={mode === "team"}
-        onClick={() => switchTo("team")}
-        type="button"
+    <div className="flex min-w-0 flex-col items-end gap-1">
+      <div
+        className="flex items-center gap-0.5 rounded-full border border-border bg-surface p-0.5"
+        role="group"
+        aria-label={t("label")}
+        data-testid="view-mode-toggle"
       >
-        {t("team")}
-      </button>
-      <button
-        className={`${base} ${mode === "mine" ? "bg-white shadow-card" : "text-muted"}`}
-        aria-pressed={mode === "mine"}
-        onClick={() => switchTo("mine")}
-        type="button"
-      >
-        {t("mine")}
-      </button>
+        <button
+          className={`${base} ${mode === "team" ? "bg-white shadow-card" : "text-muted"}`}
+          aria-pressed={mode === "team"}
+          onClick={() => switchTo("team")}
+          type="button"
+        >
+          {t("team")}
+        </button>
+        <button
+          className={`${base} ${mode === "mine" ? "bg-white shadow-card" : "text-muted"}`}
+          aria-pressed={mode === "mine"}
+          onClick={() => switchTo("mine")}
+          type="button"
+        >
+          {t("mine")}
+        </button>
+      </div>
+      {/* P3-T07: explanatory copy only. The lens still narrows already-authorized
+          rows; it never changes visibility or authorization semantics. */}
+      <p role="note" className="max-w-xs text-right text-[11px] leading-snug text-muted">
+        {t("lensNote")}
+      </p>
     </div>
   );
 }

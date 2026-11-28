@@ -4,8 +4,14 @@ import { getEnv } from "./env";
 
 const cookieName = "paper_viewer_session";
 
-type SessionPayload = {
+/**
+ * The signed session carries the authenticated user plus a *hint* for the
+ * default workspace. It is never an authorization source: every request still
+ * resolves membership server-side through getWorkspaceContext().
+ */
+export type SessionPayload = {
   userId: string;
+  defaultWorkspaceId?: string;
 };
 
 function sign(value: string): string {
@@ -35,17 +41,44 @@ export function readSessionToken(token: string | undefined): SessionPayload | nu
     return null;
   }
 
-  return JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as SessionPayload;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as unknown;
+    if (!parsed || typeof parsed !== "object") {
+      return null;
+    }
+    const payload = parsed as Record<string, unknown>;
+    if (typeof payload.userId !== "string" || payload.userId.length === 0) {
+      return null;
+    }
+    // A non-string default is ignored rather than trusted.
+    const defaultWorkspaceId =
+      typeof payload.defaultWorkspaceId === "string" && payload.defaultWorkspaceId.length > 0
+        ? payload.defaultWorkspaceId
+        : undefined;
+    return { userId: payload.userId, ...(defaultWorkspaceId ? { defaultWorkspaceId } : {}) };
+  } catch {
+    return null;
+  }
 }
 
-export async function setSession(userId: string) {
+export async function setSession(userId: string, defaultWorkspaceId?: string) {
   const cookieStore = await cookies();
-  cookieStore.set(cookieName, createSessionToken({ userId }), {
+  cookieStore.set(cookieName, createSessionToken({ userId, ...(defaultWorkspaceId ? { defaultWorkspaceId } : {}) }), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/"
   });
+}
+
+/** Update only the default-workspace hint; the user id and signature are re-signed. */
+export async function setSessionDefaultWorkspace(workspaceId: string | null): Promise<boolean> {
+  const payload = await getSessionPayload();
+  if (!payload) {
+    return false;
+  }
+  await setSession(payload.userId, workspaceId ?? undefined);
+  return true;
 }
 
 export async function clearSession() {

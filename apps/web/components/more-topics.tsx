@@ -11,7 +11,8 @@ export function MoreTopics({
   currentTime,
   currentQuery,
   currentLabel,
-  currentState
+  currentState,
+  currentTopic
 }: {
   topics: string[];
   topicCounts: Record<string, number>;
@@ -20,6 +21,7 @@ export function MoreTopics({
   currentQuery: string | undefined;
   currentLabel: string | undefined;
   currentState: string | undefined;
+  currentTopic: string | undefined;
 }) {
   const t = useTranslations("library");
   const [open, setOpen] = useState(false);
@@ -28,6 +30,7 @@ export function MoreTopics({
     const p = new URLSearchParams();
     if (currentTime && currentTime !== "all") p.set("time", currentTime);
     if (tag) p.set("tag", tag);
+    if (currentTopic) p.set("topic", currentTopic);
     if (currentLabel) p.set("label", currentLabel);
     if (currentState) p.set("state", currentState);
     if (currentQuery) p.set("q", currentQuery);

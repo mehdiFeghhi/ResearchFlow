@@ -1,22 +1,36 @@
 import { prisma } from "@paper-viewer/db";
+import {
+  parseTopicClassification,
+  type CanonicalTopicAssignment,
+  type CanonicalTopicCandidate
+} from "@paper-viewer/core/topic-classification";
+import { listTopics } from "./topic-service";
 import type { LlmRuntimeConfig } from "./llm-config";
+import { safeFetchUrl } from "./safe-fetch-url";
 
-export async function getExistingTopics(workspaceId: string): Promise<string[]> {
-  // Gather topics from preferences + all existing paper tags
-  const [prefs, allPapers] = await Promise.all([
-    prisma.researchPreferences.findUnique({
-      where: { workspaceId },
-      select: { topics: true, keywords: true }
-    }),
-    prisma.workspacePaper.findMany({
-      where: { workspaceId, state: "visible" },
-      select: { tags: true }
-    })
-  ]);
+function fallbackAssignment(keywords: readonly string[]): CanonicalTopicAssignment {
+  return { topicIds: [], newTopicNames: keywords.slice(0, 3) };
+}
 
-  const prefTopics = [...(prefs?.topics ?? []), ...(prefs?.keywords ?? [])];
-  const paperTags = allPapers.flatMap((p) => p.tags);
-  return [...new Set([...prefTopics, ...paperTags])].sort();
+/**
+ * P2-T05 — canonical candidates for classification. Each entry carries the
+ * stable Topic id and the root-to-topic path the prompt shows the model. Only
+ * active topics are candidates; archived topics are not attached to new papers.
+ */
+export async function getExistingTopics(workspaceId: string): Promise<CanonicalTopicCandidate[]> {
+  const topics = await listTopics(prisma, { workspaceId });
+  const byId = new Map(topics.map((topic) => [topic.id, topic] as const));
+  return topics.map((topic) => {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    let current: (typeof topics)[number] | undefined = topic;
+    while (current && !seen.has(current.id)) {
+      seen.add(current.id);
+      names.unshift(current.name);
+      current = current.parentId === null ? undefined : byId.get(current.parentId);
+    }
+    return { id: topic.id, name: topic.name, path: names.join(" / ") };
+  });
 }
 
 export async function assignTopics(params: {
@@ -24,17 +38,24 @@ export async function assignTopics(params: {
   title: string;
   abstract: string;
   keywords: string[];
-  existingTopics: string[];
-}): Promise<string[]> {
+  existingTopics: CanonicalTopicCandidate[];
+}): Promise<CanonicalTopicAssignment> {
   const { config, title, abstract, keywords, existingTopics } = params;
+  const fallback = fallbackAssignment(keywords);
 
-  const response = await fetch(`${config.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${config.apiKey}`
-    },
-    body: JSON.stringify({
+  // P1-T03: same policy as lib/llm.ts — DNS-validated, connection-pinned
+  // destination, no redirects (this request carries the API key). The timeout
+  // matches llm.ts's per-request ceiling: a non-streaming chat call only
+  // receives headers once generation finishes, so it must not be cut off early.
+  const response = await safeFetchUrl(
+    `${config.baseUrl}/chat/completions`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${config.apiKey}`
+      },
+      body: JSON.stringify({
       model: config.model,
       messages: [
         {
@@ -43,36 +64,44 @@ export async function assignTopics(params: {
         },
         {
           role: "user",
-          content: `Assign 1-3 topics to this paper.
+          content: `Assign 1-3 topics to this paper using the canonical workspace topic list.
 
 Paper title: ${title}
 Abstract: ${abstract.slice(0, 500)}
 Paper keywords: ${keywords.join(", ")}
 
-Existing topics in the system: [${existingTopics.join(", ")}]
+Canonical topics (id | path):
+${existingTopics.map((topic) => `- ${topic.id} | ${topic.path}`).join("\n") || "- (none yet)"}
 
 Rules:
-1. Prefer reusing existing topics when they match semantically
-2. If the paper covers a genuinely new area not covered by existing topics, you may add ONE new topic
-3. All topics must be in English, lowercase, concise (1-4 words)
-4. Do NOT create synonyms of existing topics (e.g., don't create "LLM inference" if "LLM serving" exists)
-5. Return 1-3 topics total
-
-Return JSON: {"topics": ["topic1", "topic2"]}`
+1. Prefer reusing a topic by its exact id from the list above.
+2. Only suggest a newTopicNames entry when no canonical topic matches. A new topic must be a ROOT topic name (English, lowercase, concise, 1-4 words); never invent a parent.
+3. Do NOT suggest synonyms of an existing topic (e.g. don't suggest "LLM inference" if "LLM serving" exists).
+4. Return 1-3 topics total across both arrays.
+5. Use this exact shape: {"topicIds": ["existing-id"], "newTopicNames": ["new root topic"]}`,
         }
       ],
       max_tokens: 16000,
       response_format: { type: "json_object" }
     })
-  });
+    },
+    { redirect: "error", timeoutMs: 120_000 }
+  );
 
-  if (!response.ok) return keywords.slice(0, 3);
+  if (!response.ok) return fallback;
 
   const data = await response.json() as { choices: { message: { content: string } }[] };
   try {
-    const parsed = JSON.parse(data.choices[0]!.message.content) as { topics: string[] };
-    return parsed.topics;
+    const parsed = JSON.parse(data.choices[0]!.message.content) as unknown;
+    const validated = parseTopicClassification(parsed, existingTopics);
+    if (validated.topicIds.length === 0 && validated.newTopicNames.length === 0) {
+      return fallback;
+    }
+    return {
+      topicIds: validated.topicIds,
+      newTopicNames: validated.newTopicNames
+    };
   } catch {
-    return keywords.slice(0, 3);
+    return fallback;
   }
 }

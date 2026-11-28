@@ -1,10 +1,15 @@
 import { prisma } from "@paper-viewer/db";
-import { createS3Client, getPdfObject } from "@paper-viewer/storage/pdf-storage";
 import { getCurrentUser } from "@/lib/auth";
-import { getS3Config } from "@/lib/env";
 import { canAccessPaper } from "@/lib/paper-access";
 import { livePdfPath } from "@/lib/paper-pdf";
+import { readWorkspacePdf } from "@/lib/private-storage";
 
+/**
+ * P1/D-06: the only PDF read path. Every byte comes from private,
+ * workspace-owned storage after session + workspace membership checks. The
+ * legacy global Paper.blobUrl is never read here; a legacy public URL cannot be
+ * used to retrieve a document. No storage URL is returned to the client.
+ */
 export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await getCurrentUser();
   if (!user) {
@@ -13,73 +18,33 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
 
   const { paperId } = await params;
 
-  // Digest papers are previewable before they are saved, so access goes
-  // through the shared check rather than requiring a WorkspacePaper row.
+  // Digest/shared papers are previewable before being saved; that check is
+  // scoped to the resolved workspace id, never a client-supplied one.
   if (!(await canAccessPaper(user.workspaceId, paperId))) {
     return new Response("PDF not found", { status: 404 });
   }
 
-  const paper = await prisma.paper.findUnique({
-    where: { id: paperId },
-    include: {
-      files: {
-        orderBy: { createdAt: "desc" },
-        take: 1
-      }
-    }
-  });
-
-  if (!paper) {
-    return new Response("PDF not found", { status: 404 });
-  }
-
-  const file = paper.files[0];
-
-  // With no object-storage copy but a Blob snapshot available, proxy it from the
-  // server (keeps the URL stable and does not expose the blob address)
-  if (!file && paper.blobUrl) {
-    const upstream = await fetch(paper.blobUrl, { redirect: "follow", cache: "no-store" }).catch(
-      () => null
-    );
-    if (!upstream?.ok || !upstream.body) {
-      // The snapshot is the pinned copy, not the only one. A Hobby Blob store
-      // over its quota is shut for 30 days, and the live copy beats an empty
-      // viewer; no-store, so the snapshot is served again once it is back.
-      const live = livePdfPath(paper);
-      return live
-        ? new Response(null, { status: 307, headers: { Location: live, "Cache-Control": "no-store" } })
-        : new Response("Failed to fetch PDF snapshot", { status: 502 });
-    }
-    return new Response(upstream.body, {
+  const stored = await readWorkspacePdf({ workspaceId: user.workspaceId, paperId });
+  if (stored) {
+    const safeName = stored.fileName.replaceAll('"', "").replaceAll("\r", "").replaceAll("\n", "");
+    return new Response(Buffer.from(stored.bytes), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": "inline",
-        "Cache-Control": "private, max-age=86400"
+        "Content-Disposition": `inline; filename="${safeName}"`,
+        "Cache-Control": "private, no-store"
       }
     });
   }
 
-  if (!file) {
-    return new Response("PDF not found", { status: 404 });
-  }
-
-  const s3 = getS3Config();
-  if (!s3) {
-    return new Response("S3 storage not configured", { status: 501 });
-  }
-
-  const client = createS3Client(s3);
-  const object = await getPdfObject({ client, bucket: s3.bucket, key: file.objectKey });
-  const bytes = await object.Body?.transformToByteArray();
-
-  if (!bytes) {
-    return new Response("PDF content unavailable", { status: 500 });
-  }
-
-  return new Response(Buffer.from(bytes), {
-    headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${file.fileName.replaceAll("\"", "")}"`
-    }
+  // No pinned private copy: fall back to the application's own live proxy
+  // routes (same origin, re-authenticated, SSRF-validated). Never expose a
+  // storage URL or a legacy public object URL.
+  const paper = await prisma.paper.findUnique({
+    where: { id: paperId },
+    select: { id: true, arxivId: true, pdfUrl: true }
   });
+  const live = paper ? livePdfPath(paper) : null;
+  return live
+    ? new Response(null, { status: 307, headers: { Location: live, "Cache-Control": "no-store" } })
+    : new Response("PDF not found", { status: 404 });
 }

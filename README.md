@@ -1,7 +1,7 @@
 <h1 align="center">Paper Viewer</h1>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+  <strong>English</strong> · <a href="docs/README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="#what-it-is-for">What it is for</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;<a href="#built-for-a-group-not-a-person">Built for a group</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;<a href="#key-features">Features</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;<a href="DEPLOYMENT.md">Deploy</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;<a href="#local-development">Local Development</a>
+  <a href="#what-it-is-for">What it is for</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;<a href="#built-for-a-group-not-a-person">Built for a group</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;<a href="#key-features">Features</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;<a href="docs/DEPLOYMENT.md">Deploy</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;<a href="#local-development">Local Development</a>
 </p>
 
 ---
@@ -159,9 +159,13 @@ Three things that are not one feature but apply everywhere:
 
 ## Deployment
 
-Paper Viewer runs on free tiers: Vercel Hobby for the app and cron, Neon for Postgres, Vercel Blob for stored PDFs. Setup takes about 15 minutes.
+Paper Viewer runs on free tiers: Vercel Hobby for the app and cron, Neon for Postgres, Vercel Blob for stored PDFs. Setup takes about 15 minutes. It also runs fully self-hosted on any Linux host: the included `Dockerfile` + `docker-compose.prod.yml` provide PostgreSQL 16 and MinIO without any managed service, with an authenticated health endpoint at `/api/health`.
 
-**→ [Deployment guide](DEPLOYMENT.md)** — Neon and Vercel setup, environment variables, the `/bootstrap` owner account, in-app configuration, punctual digest scheduling, self-hosting without Vercel, and troubleshooting.
+**→ [Deployment guide](docs/DEPLOYMENT.md)** — Neon and Vercel setup, environment variables, the `/bootstrap` owner account, in-app configuration, punctual digest scheduling, self-hosting without Vercel (Compose and bare metal), migrations, backups/restores, reverse proxy, and troubleshooting.
+
+**→ [Background tasks & activity](docs/BACKGROUND_TASKS.md)** — PostgreSQL-backed task lifecycle, worker configuration, APIs, monitoring and failure recovery.
+
+**→ [External embedding integration](docs/EMBEDDING_ARCHITECTURE.md)** — OpenAI-compatible embedding provider, encrypted per-workspace credentials, validation, task integration, and why vector persistence is deferred.
 
 ---
 

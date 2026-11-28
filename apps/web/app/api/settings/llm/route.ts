@@ -16,6 +16,7 @@ import {
   normalizeLlmDestination,
   readStoredApiKey
 } from "@/lib/llm-key-store";
+import { safeFetchUrl } from "@/lib/safe-fetch-url";
 
 type ConfigSource = "db" | "env" | "none";
 
@@ -31,6 +32,8 @@ type ConfigView = {
   baseUrl: string;
   model: string;
   apiKeyMasked: string;
+  /** Present only on PUT responses: whether the credential was replaced. */
+  keyChanged?: boolean;
 };
 
 /**
@@ -93,13 +96,33 @@ async function loadEffectiveConfig(workspaceId: string): Promise<EffectiveConfig
   return { source: "none", baseUrl: env.LLM_BASE_URL, model: env.LLM_MODEL, apiKey: "" };
 }
 
-function toConfigView(config: EffectiveConfig): ConfigView {
+function toConfigView(config: EffectiveConfig, keyChanged?: boolean): ConfigView {
   return {
     source: config.source,
     baseUrl: config.baseUrl,
     model: config.model,
-    apiKeyMasked: maskApiKey(config.apiKey)
+    apiKeyMasked: maskApiKey(config.apiKey),
+    ...(keyChanged === undefined ? {} : { keyChanged })
   };
+}
+
+/**
+ * The mask a client could have received from GET, computed only when needed.
+ *
+ * GET fails closed when a stored envelope is unreadable, so an unreadable
+ * credential has no mask that can legitimately be round-tripped. We therefore
+ * swallow decryption failures here: this helper is used only to classify a
+ * mask-shaped submission, never to block a genuine key replacement. This is
+ * what preserves the KEK-loss recovery runbook (PUT overwrites the old
+ * envelope without decrypting it).
+ */
+function maskForComparison(row: { apiKey: string; apiKeyEnvelope: string | null } | null): string {
+  if (!row) return "";
+  try {
+    return maskApiKey(readStoredApiKey({ apiKey: row.apiKey, apiKeyEnvelope: row.apiKeyEnvelope }));
+  } catch {
+    return "";
+  }
 }
 
 function trimmedOrEmpty(value: string | undefined): string {
@@ -186,7 +209,22 @@ export async function PUT(request: Request) {
   const input = updateSchema.parse(await request.json());
   const baseUrl = input.baseUrl.trim();
   const model = input.model.trim();
-  const apiKey = trimmedOrEmpty(input.apiKey);
+  const submittedKey = trimmedOrEmpty(input.apiKey);
+
+  // Explicit credential semantics:
+  //   - empty/whitespace        -> keep the stored key (unchanged behaviour);
+  //   - exact GET mask echo     -> keep the stored key, never encrypt the mask;
+  //   - different mask-shaped   -> reject, never persist it as a credential;
+  //   - any other non-empty value -> intentional replacement.
+  // Only mask-shaped submissions need a lookup of the current mask, so an
+  // unreadable legacy envelope never blocks an explicit replacement.
+  const currentMask = submittedKey.includes("***")
+    ? maskForComparison(await prisma.llmConfig.findUnique({ where: { workspaceId: user.workspaceId } }))
+    : "";
+  if (submittedKey.includes("***") && submittedKey !== currentMask) {
+    return Response.json({ error: "A masked API key value cannot be used as a credential" }, { status: 400 });
+  }
+  const apiKey = submittedKey === currentMask ? "" : submittedKey;
 
   if (apiKey) {
     // The destination is approved together with the key: normalize it before
@@ -206,7 +244,7 @@ export async function PUT(request: Request) {
       update: { baseUrl, model, apiKeyEnvelope, apiKeyDestination, apiKey: "" },
       create: { workspaceId: user.workspaceId, baseUrl, model, apiKeyEnvelope, apiKeyDestination, apiKey: "" }
     });
-    return Response.json(toConfigView({ source: "db", baseUrl: row.baseUrl, model: row.model, apiKey }));
+    return Response.json(toConfigView({ source: "db", baseUrl: row.baseUrl, model: row.model, apiKey }, true));
   }
 
   const existing = await prisma.llmConfig.findUnique({ where: { workspaceId: user.workspaceId } });
@@ -227,7 +265,7 @@ export async function PUT(request: Request) {
       baseUrl: row.baseUrl,
       model: row.model,
       apiKey: readStoredApiKey({ apiKey: existing.apiKey, apiKeyEnvelope: existing.apiKeyEnvelope })
-    })
+    }, false)
   );
 }
 
@@ -294,10 +332,18 @@ export async function POST(request: Request) {
 
   let response: Response;
   try {
-    response = await fetch(`${normalizeBaseUrl(baseUrl)}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(TEST_TIMEOUT_MS)
-    });
+    // P1-T03: even though assertLlmDestination() already bound the key to this
+    // base URL, the socket itself must be validated (DNS answers + pinned IP)
+    // and redirects are rejected outright so the Bearer key can never follow a
+    // 3xx to another origin.
+    response = await safeFetchUrl(
+      `${normalizeBaseUrl(baseUrl)}/models`,
+      {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(TEST_TIMEOUT_MS)
+      },
+      { redirect: "error", timeoutMs: TEST_TIMEOUT_MS }
+    );
   } catch {
     return Response.json({ ok: false, status: 0, message: "连接失败或超时" });
   }
