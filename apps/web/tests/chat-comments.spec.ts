@@ -52,8 +52,8 @@ test.beforeAll(async () => {
 
   await prisma.paperChatMessage.createMany({
     data: [
-      { paperId, userId, role: "user", content: "What is the contribution?" },
-      { paperId, userId, role: "assistant", content: assistantReply }
+      { paperId, workspaceId, userId, role: "user", content: "What is the contribution?" },
+      { paperId, workspaceId, userId, role: "assistant", content: assistantReply }
     ]
   });
 });

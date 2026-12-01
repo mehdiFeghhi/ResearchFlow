@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { del, list, put } from "@vercel/blob";
+import { del, list } from "@vercel/blob";
 import { prisma } from "@paper-viewer/db";
-import { createPdfObjectKey, createS3Client, putPdfObject } from "@paper-viewer/storage/pdf-storage";
 import { getEnv, getS3Config } from "@/lib/env";
-import { hasStoredPdf } from "@/lib/paper-pdf";
+import { storePrivatePdf } from "@/lib/private-storage";
+import { safeFetchUrl } from "@/lib/safe-fetch-url";
 
 const MIN_PDF_BYTES = 1024;
 const PDF_MAGIC = "%PDF";
@@ -37,15 +37,21 @@ async function readAllBytes(body: ReadableStream<Uint8Array> | null): Promise<Ui
 }
 
 async function downloadPdf(sourceUrl: string): Promise<Uint8Array | null> {
-  const res = await fetch(sourceUrl, {
-    headers: { "User-Agent": "PaperViewer/1.0" },
-    redirect: "follow",
-    // A hung download must fail (snapshotting is best-effort) rather than eat
-    // the serverless function's whole time budget.
-    signal: AbortSignal.timeout(60_000),
-    // A PDF of several MB has no business in Next's fetch data cache
-    cache: "no-store"
-  });
+  // P1-T03: paper.pdfUrl may originate from a user-supplied import URL or the
+  // conference feed, so the download is validated, pinned and redirected only
+  // through re-validated hops. safeFetchUrl never touches Next's fetch cache,
+  // so the old `cache: "no-store"` is implicit.
+  const res = await safeFetchUrl(
+    sourceUrl,
+    {
+      headers: { "User-Agent": "PaperViewer/1.0" },
+      redirect: "follow",
+      // A hung download must fail (snapshotting is best-effort) rather than eat
+      // the serverless function's whole time budget.
+      signal: AbortSignal.timeout(60_000)
+    },
+    { timeoutMs: 60_000 }
+  );
   if (!res.ok) {
     return null;
   }
@@ -76,13 +82,29 @@ async function downloadPdf(sourceUrl: string): Promise<Uint8Array | null> {
 export async function ensurePdfSnapshot(paperId: string, workspaceId: string): Promise<boolean> {
   const paper = await prisma.paper.findUnique({
     where: { id: paperId },
-    include: { files: { take: 1 } }
+    select: { arxivId: true, pdfUrl: true }
   });
   if (!paper) {
     return false;
   }
-  if (hasStoredPdf(paper)) {
+  // P1/D-06: only this workspace's private bytes count as an existing snapshot.
+  const [existingFile, existingLink] = await Promise.all([
+    prisma.paperFile.findFirst({
+      where: { ownerWorkspaceId: workspaceId, paperId },
+      select: { id: true }
+    }),
+    prisma.workspacePaper.findUnique({
+      where: { workspaceId_paperId: { workspaceId, paperId } },
+      select: { blobUrl: true }
+    })
+  ]);
+  if (existingFile || existingLink?.blobUrl) {
     return true;
+  }
+  // Private objects need a workspace owner and a library association. Unsaved
+  // digest papers fall back to the authenticated live proxy instead.
+  if (!existingLink) {
+    return false;
   }
 
   const sourceUrl = paper.arxivId ? `https://arxiv.org/pdf/${paper.arxivId}` : paper.pdfUrl;
@@ -102,32 +124,14 @@ export async function ensurePdfSnapshot(paperId: string, workspaceId: string): P
     return false;
   }
   const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const stored = await storePrivatePdf({ workspaceId, paperId, sha256, bytes });
 
-  if (env.BLOB_READ_WRITE_TOKEN) {
-    const blob = await put(`papers/${paperId}/${sha256}.pdf`, Buffer.from(bytes), {
-      access: "public",
-      contentType: "application/pdf",
-      allowOverwrite: true,
-      token: env.BLOB_READ_WRITE_TOKEN
-    });
-    await prisma.paper.update({ where: { id: paperId }, data: { blobUrl: blob.url } });
-    return true;
-  }
-
-  if (s3) {
-    const key = createPdfObjectKey({ workspaceId, paperId, sha256 });
-    const client = createS3Client(s3);
-    await putPdfObject({
-      client,
-      bucket: s3.bucket,
-      key,
-      body: bytes,
-      contentType: "application/pdf"
-    });
+  if (stored.backend === "s3") {
     await prisma.paperFile.create({
       data: {
         paperId,
-        objectKey: key,
+        ownerWorkspaceId: workspaceId,
+        objectKey: stored.objectKey,
         fileName: `${paper.arxivId ?? paperId}.pdf`,
         contentType: "application/pdf",
         byteLength: bytes.byteLength,
@@ -135,10 +139,14 @@ export async function ensurePdfSnapshot(paperId: string, workspaceId: string): P
         status: "ready"
       }
     });
-    return true;
+  } else {
+    // Private pathname, never a public URL and never the global Paper.blobUrl.
+    await prisma.workspacePaper.update({
+      where: { workspaceId_paperId: { workspaceId, paperId } },
+      data: { blobUrl: stored.reference }
+    });
   }
-
-  return false;
+  return true;
 }
 
 /**
@@ -197,7 +205,14 @@ export type PruneResult = { listed: number; deleted: number; freedBytes: number 
  * Null when this deployment has no Blob store.
  */
 export async function pruneSnapshots(now = new Date()): Promise<PruneResult | null> {
-  const token = getEnv().BLOB_READ_WRITE_TOKEN;
+  const env = getEnv();
+  // P1-T10-C: never prune during a legacy migration cutover. Both the pruner and
+  // the migration enumerate the `papers/` prefix; deleting an object here can
+  // destroy the only verified copy before it has been migrated.
+  if (env.P1_LEGACY_MIGRATION_CUTOVER === "true") {
+    return null;
+  }
+  const token = env.BLOB_READ_WRITE_TOKEN;
   if (!token) {
     return null;
   }

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateOverview, type PaperAnalysisResult } from "./llm";
 import type { LlmRuntimeConfig } from "./llm-config";
+import { stubSafeFetch, unstubSafeFetch } from "./safe-fetch-testkit";
 
 /**
  * The daily briefing reasons over every paper of the day at once. On kimi-k2.5
@@ -31,6 +32,7 @@ describe("generateOverview", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    unstubSafeFetch();
   });
 
   /**
@@ -68,7 +70,7 @@ describe("generateOverview", () => {
         { status: 200 }
       );
     });
-    vi.stubGlobal("fetch", fetchMock);
+    stubSafeFetch(fetchMock);
     return fetchMock;
   }
 

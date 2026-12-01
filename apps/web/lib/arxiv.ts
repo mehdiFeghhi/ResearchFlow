@@ -8,6 +8,11 @@ export type ArxivPaper = {
   url: string;
 };
 
+// P1-T03: every arXiv request goes through the centralized outbound layer.
+// The hosts are fixed and public, but the path/query segments derive from
+// workspace settings, so they get the same validation as any other URL.
+import { safeFetchUrl } from "./safe-fetch-url";
+
 function parseAtomXml(xml: string): ArxivPaper[] {
   const papers: ArxivPaper[] = [];
   const entries = xml.split("<entry>").slice(1);
@@ -90,9 +95,11 @@ async function fetchViaRss(categories: string[], maxResults: number): Promise<Ar
 
   for (const cat of categories) {
     const url = `https://rss.arxiv.org/rss/${cat}`;
-    const res = await fetch(url, {
-      headers: { "User-Agent": "PaperViewer/1.0 (research-workspace)" }
-    });
+    const res = await safeFetchUrl(
+      url,
+      { headers: { "User-Agent": "PaperViewer/1.0 (research-workspace)" } },
+      { timeoutMs: 30_000 }
+    );
     if (!res.ok) continue;
 
     const xml = await res.text();
@@ -114,9 +121,11 @@ async function fetchViaApi(searchQuery: string, maxResults: number): Promise<Arx
   // requests, which makes them hang
   const url = `https://export.arxiv.org/api/query?search_query=${searchQuery}&sortBy=submittedDate&sortOrder=descending&max_results=${maxResults}`;
 
-  const response = await fetch(url, {
-    headers: { "User-Agent": "PaperViewer/1.0 (research-workspace)" }
-  });
+  const response = await safeFetchUrl(
+    url,
+    { headers: { "User-Agent": "PaperViewer/1.0 (research-workspace)" } },
+    { timeoutMs: 30_000 }
+  );
 
   if (!response.ok) {
     throw new Error(`arXiv API error: ${response.status}`);
@@ -128,10 +137,14 @@ async function fetchViaApi(searchQuery: string, maxResults: number): Promise<Arx
 // arXiv's official metadata (title/authors/abstract) is free and authoritative, so
 // it takes precedence over LLM extraction when importing a single paper.
 export async function fetchArxivMetadata(arxivId: string): Promise<ArxivPaper | null> {
-  const response = await fetch(`https://export.arxiv.org/api/query?id_list=${arxivId}`, {
-    headers: { "User-Agent": "PaperViewer/1.0 (research-workspace)" },
-    signal: AbortSignal.timeout(15_000)
-  });
+  const response = await safeFetchUrl(
+    `https://export.arxiv.org/api/query?id_list=${arxivId}`,
+    {
+      headers: { "User-Agent": "PaperViewer/1.0 (research-workspace)" },
+      signal: AbortSignal.timeout(15_000)
+    },
+    { timeoutMs: 15_000 }
+  );
   if (!response.ok) {
     return null;
   }

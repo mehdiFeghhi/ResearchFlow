@@ -13,6 +13,9 @@ import { requireCurrentUser } from "@/lib/auth";
 import { readViewMode, VIEW_MODE_COOKIE } from "@/lib/view-mode";
 import { ViewModeToggle } from "@/components/view-mode-toggle";
 import { hasStoredPdf } from "@/lib/paper-pdf";
+import { getTopicSubtreeIds, listTopics } from "@/lib/topic-service";
+import { topicPath, topicPathLabel } from "@/lib/topic-ui";
+import type { TopicDto } from "@paper-viewer/db/topic-graph";
 import {
   compareConferenceRefs,
   paperSource,
@@ -40,6 +43,7 @@ export default async function LibraryPage({
   searchParams: Promise<{
     time?: string;
     tag?: string;
+    topic?: string;
     q?: string;
     label?: string;
     state?: string;
@@ -53,7 +57,7 @@ export default async function LibraryPage({
   const locale = await getLocale();
   // The row date answers "does this match my time filter?" at a glance.
   const dateFormat = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
-  const { time = "all", tag, q, label, state, source, savedBy } = await searchParams;
+  const { time = "all", tag, topic, q, label, state, source, savedBy } = await searchParams;
   const sourceFilter = source || undefined;
   const viewMode = readViewMode((await cookies()).get(VIEW_MODE_COOKIE)?.value);
   // The personal view IS a saved-by filter, pinned to yourself: it overrides
@@ -68,12 +72,38 @@ export default async function LibraryPage({
     ? { gte: new Date(Date.now() - timeFilter.days * 24 * 60 * 60 * 1000) }
     : undefined;
 
+  // P2-T05: canonical topic filtering includes the selected Topic and its
+  // active descendants. An unknown/cross-workspace/archived id yields no rows;
+  // the page never reveals whether a foreign id exists.
+  const activeTopics: TopicDto[] = await listTopics(prisma, {
+    workspaceId: user.workspaceId
+  });
+  let topicFilterIds: string[] | undefined;
+  let topicFilterInvalid = false;
+  if (topic) {
+    try {
+      topicFilterIds = await getTopicSubtreeIds(prisma, {
+        workspaceId: user.workspaceId,
+        topicId: topic
+      });
+      if (topicFilterIds.length === 0) topicFilterInvalid = true;
+    } catch {
+      topicFilterIds = [];
+      topicFilterInvalid = true;
+    }
+  }
+  const selectedTopic = topic ? activeTopics.find((row) => row.id === topic) : undefined;
+  const selectedTopicPath = selectedTopic ? topicPath(activeTopics, selectedTopic.id) : [];
+
   const matchedPapers = await prisma.workspacePaper.findMany({
     where: {
       workspaceId: user.workspaceId,
       state: "visible",
       ...(dateFilter ? { createdAt: dateFilter } : {}),
       ...(tag ? { tags: { has: tag } } : {}),
+      ...(topic
+        ? { topicLinks: { some: { topicId: { in: topicFilterIds ?? [] } } } }
+        : {}),
       ...(savedByFilter ? { importedById: savedByFilter } : {}),
       ...(label ? { labelLinks: { some: { labelId: label } } } : {})
     },
@@ -87,7 +117,15 @@ export default async function LibraryPage({
       // Anyone may save a paper into the shared library, so the row says who did.
       importedBy: { select: { id: true, name: true, email: true } },
       // Reading state is per user, so the filter below only ever sees the viewer's own record.
-      readingStates: { where: { userId: user.id }, select: { state: true } }
+      readingStates: { where: { userId: user.id }, select: { state: true } },
+      topicLinks: {
+        where: { topic: { archivedAt: null } },
+        select: {
+          topic: {
+            select: { id: true, name: true, parentId: true, slug: true }
+          }
+        }
+      }
     },
     orderBy: { createdAt: "desc" }
   });
@@ -134,6 +172,12 @@ export default async function LibraryPage({
         tags: true,
         labelLinks: { select: { labelId: true } },
         importedBy: { select: { id: true, name: true, email: true } },
+        topicLinks: {
+          where: { topic: { archivedAt: null } },
+          select: {
+            topic: { select: { id: true, name: true, parentId: true, slug: true } }
+          }
+        },
         paper: {
           select: { source: true, conferenceEntries: { select: { venue: true, year: true } } }
         }
@@ -162,6 +206,31 @@ export default async function LibraryPage({
     topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1);
   }
 
+  // Canonical Topic vocabulary used by the visible library. Counting happens
+  // before filters so the topic row does not shrink when another filter is on.
+  const canonicalTopicCounts = new Map<
+    string,
+    { id: string; name: string; path: string; count: number }
+  >();
+  for (const paper of allPaperTags) {
+    for (const link of paper.topicLinks) {
+      const existing = canonicalTopicCounts.get(link.topic.id);
+      const path = topicPathLabel(activeTopics, link.topic.id) || link.topic.name;
+      if (existing) existing.count += 1;
+      else {
+        canonicalTopicCounts.set(link.topic.id, {
+          id: link.topic.id,
+          name: link.topic.name,
+          path,
+          count: 1
+        });
+      }
+    }
+  }
+  const rankedCanonicalTopics = [...canonicalTopicCounts.values()].sort(
+    (a, b) => b.count - a.count || a.path.localeCompare(b.path)
+  );
+
   // One rule for every topic, wherever it came from: the most-used ones sit
   // inline, the rest fold into "More". (Preference topics used to be pinned,
   // which read as one arbitrary chip being always visible.)
@@ -176,6 +245,7 @@ export default async function LibraryPage({
   function buildUrl(params: {
     time?: string | null;
     tag?: string | null;
+    topic?: string | null;
     label?: string | null;
     state?: string | null;
     source?: string | null;
@@ -184,12 +254,14 @@ export default async function LibraryPage({
     const p = new URLSearchParams();
     const newTime = params.time !== undefined ? params.time : time;
     const newTag = params.tag !== undefined ? params.tag : tag;
+    const newTopic = params.topic !== undefined ? params.topic : topic;
     const newLabel = params.label !== undefined ? params.label : label;
     const newState = params.state !== undefined ? params.state : stateFilter;
     const newSource = params.source !== undefined ? params.source : sourceFilter;
     const newSavedBy = params.savedBy !== undefined ? params.savedBy : savedByFilter;
     if (newTime && newTime !== "all") p.set("time", newTime);
     if (newTag) p.set("tag", newTag);
+    if (newTopic) p.set("topic", newTopic);
     if (newLabel) p.set("label", newLabel);
     if (newState) p.set("state", newState);
     if (newSource) p.set("source", newSource);
@@ -354,9 +426,68 @@ export default async function LibraryPage({
           <LibrarySearch />
         </div>
 
+        {topic ? (
+          <div className="flex flex-wrap items-center gap-2 rounded bg-surface px-2 py-1.5 text-xs">
+            <span className="font-medium text-muted">{t("topicFilterLabel")}</span>
+            {topicFilterInvalid || !selectedTopic ? (
+              <span className="text-muted">{t("topicUnavailable")}</span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-1">
+                {selectedTopicPath.map((pathTopic, index) => (
+                  <span key={pathTopic.id} className="flex items-center gap-1">
+                    {index > 0 ? <span aria-hidden="true">/</span> : null}
+                    {pathTopic.id === selectedTopic.id ? (
+                      <span className="text-ink">{pathTopic.name}</span>
+                    ) : (
+                      <Link className="text-accent hover:underline" href={buildUrl({ topic: pathTopic.id })}>
+                        {pathTopic.name}
+                      </Link>
+                    )}
+                  </span>
+                ))}
+              </span>
+            )}
+            {selectedTopic ? (
+              <Link className="text-accent hover:underline" href={`/topics?topic=${selectedTopic.id}`}>
+                {t("openTopicHierarchy")}
+              </Link>
+            ) : null}
+            <Link className="text-accent hover:underline" href={buildUrl({ topic: null })}>
+              {t("clearTopic")}
+            </Link>
+          </div>
+        ) : null}
+
+        {rankedCanonicalTopics.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-xs font-medium text-muted mr-1">{t("canonicalTopicsLabel")}</span>
+            {rankedCanonicalTopics.slice(0, 8).map((canonicalTopic) => {
+              const isActive = topic === canonicalTopic.id;
+              return (
+                <Link
+                  key={canonicalTopic.id}
+                  href={buildUrl({ topic: isActive ? null : canonicalTopic.id })}
+                  title={canonicalTopic.path}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`rounded px-2 py-0.5 text-xs ${isActive ? "bg-accent text-white" : "bg-surface text-muted hover:bg-border hover:text-ink"}`}
+                >
+                  {canonicalTopic.name} ({canonicalTopic.count}){isActive ? " ×" : ""}
+                </Link>
+              );
+            })}
+            {rankedCanonicalTopics.length > 8 ? (
+              <Link href="/topics" className="rounded px-2 py-0.5 text-xs text-accent hover:underline">
+                {t("browseAllTopics")}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+
         {(mainTopics.length > 0 || discoveredTopics.length > 0) ? (
           <div className="flex items-center gap-1 flex-wrap">
-            <span className="text-xs font-medium text-muted mr-1">{t("topicsLabel")}</span>
+            <span className="text-xs font-medium text-muted mr-1">
+              {canonicalTopicCounts.size > 0 ? t("legacyTagsLabel") : t("topicsLabel")}
+            </span>
             {mainTopics.map((topic) => {
               const isActive = tag === topic;
               const count = topicCounts.get(topic) ?? 0;
@@ -387,6 +518,7 @@ export default async function LibraryPage({
                 currentQuery={q}
                 currentLabel={label}
                 currentState={stateFilter}
+                currentTopic={topic}
               />
             ) : null}
           </div>
@@ -398,13 +530,15 @@ export default async function LibraryPage({
           {t("paperCount", { count: workspacePapers.length })}
           {time !== "all" ? ` · ${t(timeFilter.labelKey)}` : ""}
           {tag ? ` · ${tag}` : ""}
+          {selectedTopic ? ` · ${topicPathLabel(activeTopics, selectedTopic.id)}` : ""}
+          {topicFilterInvalid ? ` · ${t("topicUnavailable")}` : ""}
           {activeSourceLabel ? ` · ${activeSourceLabel}` : ""}
           {activeSaverLabel ? ` · ${t("savedBy", { name: activeSaverLabel })}` : ""}
           {activeLabel ? ` · ${activeLabel.name}` : ""}
           {stateFilter ? ` · ${tReadingState(stateFilter)}` : ""}
           {query ? ` · "${q?.trim()}"` : ""}
         </span>
-        {time !== "all" || tag || label || stateFilter || sourceFilter || savedByFilter || query ? (
+        {time !== "all" || tag || topic || label || stateFilter || sourceFilter || savedByFilter || query ? (
           <Link className="text-accent hover:underline" href="/library">
             {t("clearFilters")}
           </Link>
@@ -412,7 +546,7 @@ export default async function LibraryPage({
       </div>
 
       <div className="divide-y divide-border">
-        {workspacePapers.map(({ paper, tags, labelLinks, createdAt, importedBy }) => (
+        {workspacePapers.map(({ paper, tags, labelLinks, createdAt, importedBy, topicLinks }) => (
           // Stacked on a phone: the label chips otherwise squeeze the meta
           // line into a one-word-per-line column.
           <div className="flex flex-col gap-2 px-4 py-4 transition-colors duration-150 hover:bg-surface sm:flex-row sm:items-center sm:justify-between" key={paper.id}>
@@ -427,7 +561,20 @@ export default async function LibraryPage({
                   {hasStoredPdf(paper) ? ` · ${t("pdfBadge")}` : ""}
                   {importedBy ? ` · ${t("savedBy", { name: importedBy.name ?? importedBy.email })}` : ""}
                 </span>
-                {tags.length > 0 ? (
+                {topicLinks.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {topicLinks.slice(0, 3).map(({ topic: paperTopic }) => (
+                      <Link
+                        key={paperTopic.id}
+                        href={buildUrl({ topic: paperTopic.id })}
+                        title={topicPathLabel(activeTopics, paperTopic.id)}
+                        className="inline-flex items-center whitespace-nowrap rounded-md bg-surface px-1.5 py-0.5 text-[11px] text-muted hover:bg-border hover:text-ink"
+                      >
+                        {paperTopic.name}
+                      </Link>
+                    ))}
+                  </div>
+                ) : tags.length > 0 ? (
                   // Wraps on its own: three long topic chips outgrow a phone
                   // row, and without this they overflow instead of stacking.
                   <div className="flex flex-wrap gap-1">
@@ -452,9 +599,17 @@ export default async function LibraryPage({
         {workspacePapers.length === 0 ? (
           <div className="px-4 py-8 text-sm text-muted">
             <p>
-              {query ? t("emptySearch") : time !== "all" || tag || label || stateFilter ? t("emptyFiltered") : t("empty")}
+              {query
+                ? t("emptySearch")
+                : topic
+                  ? topicFilterInvalid
+                    ? t("emptyTopicInvalid")
+                    : t("emptyTopic")
+                  : time !== "all" || tag || label || stateFilter
+                    ? t("emptyFiltered")
+                    : t("empty")}
             </p>
-            {query || time !== "all" || tag || label || stateFilter ? (
+            {query || time !== "all" || tag || topic || label || stateFilter ? (
               <Link className="mt-2 inline-block text-accent hover:underline" href="/library">
                 {t("clearFilters")}
               </Link>

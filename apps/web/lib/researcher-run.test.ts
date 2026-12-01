@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const workspaceFindFirst = vi.fn();
 const syncResearchers = vi.fn();
 const classifyPendingPapers = vi.fn();
 const ensureMonthlyIssue = vi.fn();
 
+vi.mock("@paper-viewer/db", () => ({ prisma: { workspace: { findFirst: workspaceFindFirst } } }));
 vi.mock("@/lib/researcher-sync", () => ({ syncResearchers, classifyPendingPapers }));
 vi.mock("@/lib/researcher-digest", () => ({ ensureMonthlyIssue }));
 
@@ -12,6 +14,7 @@ const { runResearchers } = await import("./researcher-run");
 const workspaceIdsOf = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.map((call) => call[0]);
 
 beforeEach(() => {
+  workspaceFindFirst.mockImplementation(async ({ where }: { where: { id: string } }) => ({ id: where.id }));
   syncResearchers.mockResolvedValue({ linked: 0 });
   classifyPendingPapers.mockResolvedValue({ classified: 0, remaining: 0 });
   ensureMonthlyIssue.mockResolvedValue({ status: "exists" });
@@ -22,6 +25,16 @@ afterEach(() => {
 });
 
 describe("runResearchers", () => {
+  it("skips a workspace that became unavailable after cron enumeration", async () => {
+    workspaceFindFirst.mockResolvedValue(null);
+    const run = await runResearchers(["ws-deleted"]);
+    expect(classifyPendingPapers).not.toHaveBeenCalled();
+    expect(ensureMonthlyIssue).not.toHaveBeenCalled();
+    expect(run.workspaces).toEqual([{
+      workspaceId: "ws-deleted", issue: { status: "error", message: "workspace unavailable" }
+    }]);
+  });
+
   it("syncs once, then classifies and checks the issue of each workspace under its own id", async () => {
     const run = await runResearchers(["ws-a", "ws-b"]);
     expect(syncResearchers).toHaveBeenCalledTimes(1);

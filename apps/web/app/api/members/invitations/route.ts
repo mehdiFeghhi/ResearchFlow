@@ -1,20 +1,16 @@
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { prisma } from "@paper-viewer/db";
-import { createHash, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireCurrentUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
 import { getEnv } from "@/lib/env";
+import { createInvitation } from "@/lib/invitations";
 
 const invitationSchema = z.object({
   email: z.string().email(),
   role: z.enum(["admin", "member"])
 });
-
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
 
 export async function POST(request: Request) {
   const user = await requireCurrentUser();
@@ -30,15 +26,17 @@ export async function POST(request: Request) {
     role: formData.get("role")
   });
 
-  const token = randomBytes(32).toString("base64url");
-  await prisma.invitation.create({
-    data: {
-      workspaceId: user.workspaceId,
-      email: input.email.toLowerCase(),
-      role: input.role,
-      tokenHash: hashToken(token),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    }
+  // P1/D-08: invitations are created through the shared, audited helper. An
+  // existing pending invitation for this address is revoked atomically.
+  const workspace = await prisma.workspace.findUnique({ where: { id: user.workspaceId } });
+  if (!workspace) {
+    return new Response("Workspace not found", { status: 404 });
+  }
+  const { token } = await createInvitation({
+    workspace,
+    actor: user,
+    email: input.email,
+    role: input.role
   });
 
   const inviteUrl = `${env.APP_URL}/invite/${token}`;

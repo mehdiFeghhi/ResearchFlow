@@ -2,12 +2,15 @@
 
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import type { VisibilityValue } from "@paper-viewer/core/visibility";
+import { commentDomId } from "@/lib/contribution-ui";
 import { Avatar } from "./avatar";
 import { ConfirmDialog } from "./confirm-dialog";
 import { MarkdownBody } from "./markdown-body";
 import { RowMenu } from "./row-menu";
 import { TimeStamp } from "./time-stamp";
 import { toast } from "./toast";
+import { VisibilityBadge } from "./visibility-badge";
 
 export type CommentAuthor = { name: string | null; email: string };
 
@@ -18,8 +21,8 @@ export type CommentAuthor = { name: string | null; email: string };
  * The header lives here rather than in each panel because the overflow menu
  * belongs beside the author's name, and the menu can only be driven by the
  * edit/delete state this component owns. The caller decides who may modify
- * (author, or admins/owners moderating) — everyone else gets the text alone,
- * and the API enforces the same rule server-side.
+ * (author, or admins/owners moderating a WORKSPACE thread) — everyone else gets
+ * the text alone, and the API enforces the same rule server-side.
  */
 export function CommentRow({
   author,
@@ -27,6 +30,8 @@ export function CommentRow({
   body,
   canModify,
   replyCount,
+  commentId,
+  visibility,
   headerExtra,
   bodyPrefix,
   textClassName = "text-sm",
@@ -41,6 +46,10 @@ export function CommentRow({
   canModify: boolean;
   /** Replies below this comment, used to warn that deleting takes the thread with it. */
   replyCount: number;
+  /** P3-T07: stable DOM anchor for deep-link focus; never an existence oracle. */
+  commentId?: string;
+  /** P3-T07: effective (possibly thread-inherited) visibility badge. */
+  visibility?: VisibilityValue;
   /** Extra header content, e.g. the page a discussion comment was anchored to. */
   headerExtra?: ReactNode;
   /** Rendered above the text, e.g. the "@name" a reply is addressed to. */
@@ -107,11 +116,17 @@ export function CommentRow({
   const bodyIndent = "pl-[1.875rem]";
 
   return (
-    <div>
+    <div
+      id={commentId === undefined ? undefined : commentDomId(commentId)}
+      data-comment-id={commentId}
+      tabIndex={commentId === undefined ? undefined : -1}
+      className="rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+    >
       <div className="flex items-center gap-1.5">
         <Avatar name={author.name} email={author.email} />
         <span className="truncate text-xs font-medium">{author.name ?? author.email}</span>
         <TimeStamp value={createdAt} className="shrink-0 text-[11px] text-muted" />
+        {visibility === undefined ? null : <VisibilityBadge visibility={visibility} />}
         {headerExtra}
         <span className="ml-auto">
           {/* Copy, edit and delete fold into one menu beside the name — three

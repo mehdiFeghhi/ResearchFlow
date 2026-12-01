@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { analyzeSinglePaper, selectPapers } from "./llm";
 import type { ArxivPaper } from "./arxiv";
 import type { LlmRuntimeConfig } from "./llm-config";
+import { stubSafeFetch, unstubSafeFetch } from "./safe-fetch-testkit";
 
 /**
  * Selection and per-paper analysis are extraction calls, and on reasoning
@@ -45,7 +46,7 @@ function stubFetch(content: unknown) {
       return respond(content);
     }
   );
-  vi.stubGlobal("fetch", fetchMock);
+  stubSafeFetch(fetchMock);
   return fetchMock;
 }
 
@@ -67,6 +68,7 @@ function bodyOf(fetchMock: ReturnType<typeof stubFetch>): Record<string, unknown
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  unstubSafeFetch();
 });
 
 describe("selectPapers", () => {

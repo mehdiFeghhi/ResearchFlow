@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { CopyLinkButton } from "@/components/copy-link-button";
+import { MembersManager } from "@/components/members-manager";
 
 /** Roles are stored as enum values; only their display name is translated. */
 const ROLE_LABEL_KEYS: Record<string, string> = {
@@ -122,6 +123,15 @@ export default async function MembersPage({
           </div>
         </div>
       </section>
+      </div>
+
+      {/* P1: workspace-scoped role changes, removal and invitation revocation. */}
+      <div className="mt-6">
+        <MembersManager
+          workspaceId={user.workspaceId}
+          canManage={canManageWorkspaceSettings(user.role)}
+          currentUserId={user.id}
+        />
       </div>
     </div>
   );

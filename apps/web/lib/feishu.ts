@@ -8,6 +8,7 @@
  */
 
 import type { OutputLanguage } from "@paper-viewer/core/llm-config";
+import { safeFetchUrl } from "./safe-fetch-url";
 
 export type DigestPaper = {
   id: string;
@@ -146,12 +147,19 @@ export async function sendFeishuCard(
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     try {
-      const response = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ msg_type: "interactive", card }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
-      });
+      // P1-T03: the webhook URL comes from settings/DB, so it goes through the
+      // centralized outbound layer (HTTPS required, DNS-validated, pinned).
+      // Redirects are followed only after every hop passes the same policy.
+      const response = await safeFetchUrl(
+        webhookUrl,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ msg_type: "interactive", card }),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        },
+        { timeoutMs: REQUEST_TIMEOUT_MS }
+      );
 
       if (!response.ok) {
         throw new Error(`feishu webhook responded ${response.status}`);

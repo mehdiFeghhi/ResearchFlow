@@ -4,22 +4,36 @@
   "type": "module",
   "main": "./src/client.ts",
   "exports": {
-    ".": "./src/client.ts"
+    ".": "./src/client.ts",
+    "./paper-topics": "./src/paper-topics.ts",
+    "./topic-backfill": "./src/topic-backfill.ts",
+    "./topic-graph": "./src/topic-graph.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:topic-db": "vitest run tests/topic-hierarchy.db.test.ts",
+    "test:topic-backfill-db": "vitest run tests/topic-backfill.db.test.ts",
+    "test:topic-graph-db": "vitest run tests/topic-graph.db.test.ts",
+    "test:paper-topics-db": "vitest run tests/paper-topics.db.test.ts",
+    "test:visibility-db": "vitest run tests/annotation-visibility.db.test.ts",
+    "test:visibility-upgrade": "vitest run tests/annotation-visibility-upgrade.test.ts",
+    "test:visibility-enforcement-db": "vitest run tests/visibility-enforcement.db.test.ts",
+    "test:activity-types-db": "vitest run tests/p3t04-activity-types.test.ts",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma",
     "prisma:migrate": "prisma migrate dev --schema prisma/schema.prisma",
     "prisma:seed": "tsx prisma/seed.ts",
-    "backfill:labels": "tsx scripts/backfill-labels.ts"
+    "backfill:labels": "tsx scripts/backfill-labels.ts",
+    "backfill:topics": "tsx scripts/backfill-topics.ts",
+    "llm:keys:migrate": "tsx ../../apps/web/scripts/migrate-llm-keys.ts migrate",
+    "llm:keys:rotate": "tsx ../../apps/web/scripts/migrate-llm-keys.ts rotate"
   },
   "dependencies": {
+    "@paper-viewer/core": "workspace:*",
     "@prisma/client": "^6.1.0"
   },
   "devDependencies": {
-    "@paper-viewer/core": "workspace:*",
     "prisma": "^6.1.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.0",

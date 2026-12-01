@@ -24,6 +24,9 @@ export function toAnnotationView(annotation: AnnotationWithRelations): Annotatio
     areaImageUrl: annotation.areaImage
       ? `/api/papers/${annotation.paperId}/annotations/${annotation.id}/area-image`
       : null,
+    // P3-T03: scalar visibility for the client-side moderation gate. The row
+    // itself was already scoped by visibleAnnotationWhere before serialization.
+    visibility: annotation.visibility,
     createdAt: annotation.createdAt.toISOString(),
     author: annotation.author,
     labels: annotation.labels.map(({ label }) => ({

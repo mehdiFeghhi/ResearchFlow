@@ -4,9 +4,20 @@ import { getTranslations } from "next-intl/server";
 import { Avatar } from "@/components/avatar";
 import { MobileNav } from "@/components/mobile-nav";
 import { TopNav } from "@/components/top-nav";
+import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import type { CurrentUser } from "@/lib/auth";
 
-export async function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
+type WorkspaceBadge = { id: string; name: string; status: string };
+
+export async function AppShell({
+  user,
+  workspace,
+  children
+}: {
+  user: CurrentUser;
+  workspace?: WorkspaceBadge;
+  children: ReactNode;
+}) {
   const t = await getTranslations("nav");
   const displayName = user.name ?? user.email;
   const items = [
@@ -14,6 +25,8 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
     { href: "/conferences", label: t("conferences") },
     { href: "/researchers", label: t("researchers") },
     { href: "/library", label: t("library") },
+    { href: "/topics", label: t("topics") },
+    { href: "/contributions", label: t("contributions") },
     { href: "/settings", label: t("settings") }
   ];
 
@@ -26,6 +39,11 @@ export async function AppShell({ user, children }: { user: CurrentUser; children
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <div className="flex min-w-0 items-center text-sm">
             <Link className="mr-3 shrink-0 whitespace-nowrap font-semibold tracking-tight" href="/today">{t("brand")}</Link>
+            {workspace ? (
+              <div className="mr-3 hidden shrink-0 sm:block">
+                <WorkspaceSwitcher current={workspace} />
+              </div>
+            ) : null}
             <nav className="hidden items-center gap-1 sm:flex">
               <TopNav items={items} />
             </nav>

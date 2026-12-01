@@ -1,0 +1,48 @@
+/**
+ * P1-T10-A — explicit task authorization contract.
+ *
+ * Task `type` is a string persisted on BackgroundTask. This registry is the
+ * single server-side source of truth for two independent questions:
+ *
+ *  1. `workspaceContext` — does executing this task require live Workspace
+ *     authorization (existence, ACTIVE status, resource membership)? Every
+ *     task in the system does. Unknown types are treated as REQUIRED (fail
+ *     closed): an unregistered type can never execute without validation.
+ *
+ *  2. `ownership` — is the creator a human member whose current membership
+ *     must be re-verified at execution time (`USER`), or a service-owned task
+ *     (`SYSTEM`) that is allowed to run without a human creator present?
+ *     The approved P1/D-09b contract permits SYSTEM tasks, but they must be
+ *     declared here explicitly on the server. A client-controlled payload
+ *     field is never consulted for this decision.
+ *
+ * Only the standalone worker (scripts/task-worker.ts) executes tasks. There is
+ * no in-process worker entry point that omits the validator.
+ */
+
+export type TaskWorkspacePolicy = {
+  readonly workspaceContext: "REQUIRED";
+  readonly ownership: "USER" | "SYSTEM";
+};
+
+const REQUIRED_USER: TaskWorkspacePolicy = { workspaceContext: "REQUIRED", ownership: "USER" };
+
+/**
+ * Registered task types and their execution-time authorization policy.
+ * Add a new type here (and only here) when registering its handler.
+ */
+export const TASK_WORKSPACE_POLICY: Readonly<Record<string, TaskWorkspacePolicy>> = {
+  /** Harmless smoke handler: still workspace-scoped, still requires a live creator. */
+  "infrastructure.noop": REQUIRED_USER,
+  /** Spends workspace quota and reads workspace-owned bytes: strictest policy. */
+  "embedding.generate": REQUIRED_USER
+};
+
+/** Fail closed: unknown/unregistered types get the strictest policy. */
+export function taskWorkspacePolicy(type: string): TaskWorkspacePolicy {
+  return TASK_WORKSPACE_POLICY[type] ?? REQUIRED_USER;
+}
+
+export function requiresWorkspaceAuthorization(type: string): boolean {
+  return taskWorkspacePolicy(type).workspaceContext === "REQUIRED";
+}

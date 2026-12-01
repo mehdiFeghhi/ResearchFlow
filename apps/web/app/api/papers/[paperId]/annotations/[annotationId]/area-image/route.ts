@@ -1,4 +1,5 @@
 import { prisma } from "@paper-viewer/db";
+import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser } from "@/lib/auth";
 
 /**
@@ -19,8 +20,16 @@ export async function GET(
   }
 
   const { paperId, annotationId } = await params;
+  // The image is annotation content: apply the same SQL-level visibility rule
+  // as the list/detail reads so a guessed id cannot expose another member's
+  // personal screenshot.
   const annotation = await prisma.annotation.findFirst({
-    where: { id: annotationId, paperId, workspaceId: user.workspaceId },
+    where: {
+      id: annotationId,
+      paperId,
+      workspaceId: user.workspaceId,
+      ...visibleAnnotationWhere(user.id)
+    },
     select: { areaImage: true }
   });
 

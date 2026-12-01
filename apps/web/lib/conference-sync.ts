@@ -3,6 +3,7 @@ import { prisma } from "@paper-viewer/db";
 import { isUniqueViolation } from "@/lib/daily-digest";
 import { normalizeTitle } from "@/lib/paper-identity";
 import { canRenderPdf } from "@/lib/paper-pdf";
+import { SafeFetchError, safeFetchUrl } from "@/lib/safe-fetch-url";
 
 /**
  * The conference catalog source: a GitHub repo (default: RealZST/csconf-papers)
@@ -545,11 +546,19 @@ async function fetchText(url: string, headers: Record<string, string> = {}): Pro
     let response: Response | null = null;
     let networkError: unknown = null;
     try {
-      response = await fetch(url, {
-        cache: "no-store",
-        headers: { "User-Agent": "paper-viewer-conference-sync", ...headers }
-      });
+      // P1-T03: even though hosts are constructed from a parsed GitHub repo,
+      // the URLs still go through the centralized outbound layer so no code
+      // path can skip validation. Policy rejections (blocked destination,
+      // disallowed scheme) are deterministic and never retried below.
+      response = await safeFetchUrl(
+        url,
+        {
+          headers: { "User-Agent": "paper-viewer-conference-sync", ...headers }
+        },
+        { timeoutMs: 30_000 }
+      );
     } catch (error) {
+      if (error instanceof SafeFetchError) throw error;
       networkError = error;
     }
 

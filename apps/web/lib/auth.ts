@@ -1,7 +1,7 @@
-import { prisma } from "@paper-viewer/db";
 import type { WorkspaceRole } from "@paper-viewer/core/permissions";
-import { getSessionPayload } from "./session";
+import { getWorkspaceContext } from "./workspace-context";
 
+/** Historical shape retained so the existing ~44 call sites keep compiling. */
 export type CurrentUser = {
   id: string;
   email: string;
@@ -10,27 +10,22 @@ export type CurrentUser = {
   role: WorkspaceRole;
 };
 
+/**
+ * P1/D-09 compatibility wrapper. The real tenancy resolver is
+ * getWorkspaceContext(); this function only flattens it into the legacy shape.
+ * It intentionally has no direct workspaceMembership.findFirst by userId.
+ */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
-  const payload = await getSessionPayload();
-  if (!payload) {
+  const context = await getWorkspaceContext({ allowSessionDefault: true });
+  if (!context.ok) {
     return null;
   }
-
-  const membership = await prisma.workspaceMembership.findFirst({
-    where: { userId: payload.userId },
-    include: { user: true }
-  });
-
-  if (!membership) {
-    return null;
-  }
-
   return {
-    id: membership.user.id,
-    email: membership.user.email,
-    name: membership.user.name,
-    workspaceId: membership.workspaceId,
-    role: membership.role as WorkspaceRole
+    id: context.user.id,
+    email: context.user.email,
+    name: context.user.name,
+    workspaceId: context.workspaceId,
+    role: context.role
   };
 }
 

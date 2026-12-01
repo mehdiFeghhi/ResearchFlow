@@ -1,0 +1,59 @@
+import { z } from "zod";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { changeMemberRole, removeMember, WorkspaceRuleError } from "@/lib/workspace-management";
+
+type Params = { params: Promise<{ workspaceId: string; userId: string }> };
+
+const roleSchema = z.object({ role: z.enum(["admin", "member"]) });
+
+export async function PATCH(request: Request, { params }: Params) {
+  const { workspaceId, userId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) {
+    return resolved.error;
+  }
+  const { context } = resolved;
+  if (context.role !== "owner") {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  const body = await request.json().catch(() => null);
+  const parsed = roleSchema.safeParse(body);
+  if (!parsed.success) {
+    return Response.json({ error: "Validation failed" }, { status: 400 });
+  }
+  try {
+    const membership = await changeMemberRole({
+      workspace: context.workspace,
+      actor: context.user,
+      targetUserId: userId,
+      role: parsed.data.role
+    });
+    return Response.json({ membership });
+  } catch (error) {
+    if (error instanceof WorkspaceRuleError) {
+      return Response.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    throw error;
+  }
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const { workspaceId, userId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) {
+    return resolved.error;
+  }
+  const { context } = resolved;
+  if (context.role !== "owner") {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  try {
+    await removeMember({ workspace: context.workspace, actor: context.user, targetUserId: userId });
+    return Response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof WorkspaceRuleError) {
+      return Response.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    throw error;
+  }
+}

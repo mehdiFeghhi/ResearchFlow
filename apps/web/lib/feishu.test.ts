@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildDigestCard, sendFeishuCard, type DigestCardInput } from "./feishu";
+import { stubSafeFetch, unstubSafeFetch } from "./safe-fetch-testkit";
 
 type CardElement = { tag: string; text: { tag: string; content: string } };
 type Card = {
@@ -101,11 +102,12 @@ describe("sendFeishuCard", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    unstubSafeFetch();
   });
 
   it("posts the card as an interactive message and reports success on code 0", async () => {
     const fetchMock = vi.fn(async () => jsonResponse(200, { code: 0, msg: "success" }));
-    vi.stubGlobal("fetch", fetchMock);
+    stubSafeFetch(fetchMock);
 
     const card = buildCard();
     await expect(sendFeishuCard(WEBHOOK, card, noDelay)).resolves.toBe(true);
@@ -124,7 +126,7 @@ describe("sendFeishuCard", () => {
       .mockResolvedValueOnce(new Response("boom", { status: 500 }))
       .mockResolvedValueOnce(new Response("boom", { status: 500 }))
       .mockResolvedValueOnce(jsonResponse(200, { code: 0 }));
-    vi.stubGlobal("fetch", fetchMock);
+    stubSafeFetch(fetchMock);
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(sendFeishuCard(WEBHOOK, buildCard(), noDelay)).resolves.toBe(true);
@@ -135,7 +137,7 @@ describe("sendFeishuCard", () => {
     const fetchMock = vi.fn(async () => {
       throw new Error("ECONNRESET");
     });
-    vi.stubGlobal("fetch", fetchMock);
+    stubSafeFetch(fetchMock);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(sendFeishuCard(WEBHOOK, buildCard(), noDelay)).resolves.toBe(false);
@@ -147,7 +149,7 @@ describe("sendFeishuCard", () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse(200, { code: 19001, msg: "param invalid" })
     );
-    vi.stubGlobal("fetch", fetchMock);
+    stubSafeFetch(fetchMock);
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(sendFeishuCard(WEBHOOK, buildCard(), noDelay)).resolves.toBe(false);
@@ -155,7 +157,7 @@ describe("sendFeishuCard", () => {
 
   it("accepts the legacy StatusCode 0 response shape", async () => {
     const fetchMock = vi.fn(async () => jsonResponse(200, { StatusCode: 0 }));
-    vi.stubGlobal("fetch", fetchMock);
+    stubSafeFetch(fetchMock);
 
     await expect(sendFeishuCard(WEBHOOK, buildCard(), noDelay)).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);

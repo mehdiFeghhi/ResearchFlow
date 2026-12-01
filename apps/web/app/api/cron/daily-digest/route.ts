@@ -78,11 +78,21 @@ export async function GET(request: Request) {
   const now = new Date();
   const deadline = Date.now() + RUN_BUDGET_MS;
   const onlyWorkspaceId = devWorkspaceFilter(request);
-  const allWorkspaces = await prisma.researchPreferences.findMany({
-    ...(onlyWorkspaceId ? { where: { workspaceId: onlyWorkspaceId } } : {}),
-    select: { workspaceId: true, pushHour: true },
-    orderBy: { workspaceId: "asc" }
+  // P1-T10-B: ResearchPreferences has no FK to Workspace, so stale rows remain
+  // after archival/deletion. Resolve the live set first and never spend quota on
+  // a workspace that is not ACTIVE.
+  const liveWorkspaces = await prisma.workspace.findMany({
+    where: { status: "ACTIVE", deletedAt: null },
+    select: { id: true }
   });
+  const liveIds = new Set(liveWorkspaces.map((row) => row.id));
+  const allWorkspaces = (
+    await prisma.researchPreferences.findMany({
+      ...(onlyWorkspaceId ? { where: { workspaceId: onlyWorkspaceId } } : {}),
+      select: { workspaceId: true, pushHour: true },
+      orderBy: { workspaceId: "asc" }
+    })
+  ).filter((row) => liveIds.has(row.workspaceId));
   // Ascending workspaceId is only a stable baseline; the actual execution order
   // is rotated daily, otherwise whenever the budget falls short it would always
   // be the same few workspaces at the tail that get deferred.

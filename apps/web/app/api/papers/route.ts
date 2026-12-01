@@ -1,15 +1,17 @@
 import { validatePdfUpload } from "@paper-viewer/core/upload-validation";
+import type { CanonicalTopicAssignment } from "@paper-viewer/core/topic-classification";
 import { prisma } from "@paper-viewer/db";
-import { createPdfObjectKey, createS3Client, putPdfObject } from "@paper-viewer/storage/pdf-storage";
-import { put } from "@vercel/blob";
 import { createHash } from "node:crypto";
 import { fetchArxivMetadata } from "@/lib/arxiv";
 import { requireCurrentUser } from "@/lib/auth";
-import { getEnv, getS3Config } from "@/lib/env";
+import { getEnv } from "@/lib/env";
+import { storePrivatePdf } from "@/lib/private-storage";
 import { findLibraryDuplicate } from "@/lib/library-dedup";
 import { resolveLlmConfig, type LlmRuntimeConfig } from "@/lib/llm-config";
 import { getExistingTopics, assignTopics } from "@/lib/topics";
+import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
 import { extractPdfText } from "@/lib/pdf-extract";
+import { SafeFetchError, safeFetchUrl } from "@/lib/safe-fetch-url";
 
 type PaperMetadata = {
   title: string;
@@ -49,8 +51,24 @@ async function fetchPdfFromUrl(url: string): Promise<{ bytes: Uint8Array; fileNa
     pdfUrl = `https://arxiv.org/pdf/${arxivId}.pdf`;
   }
 
-  const res = await fetch(pdfUrl, { redirect: "follow" });
+  // P1-T03: `url` is caller-supplied, so the download runs through the
+  // centralized SSRF layer (HTTPS required, every redirect hop re-validated,
+  // connection pinned to a validated IP). The body is capped at the same
+  // upload limit the handler enforces afterwards, so a hostile server cannot
+  // make us buffer an unbounded response.
+  const maxBytes = getEnv().MAX_PDF_UPLOAD_MB * 1024 * 1024;
+  let res: Response;
+  try {
+    res = await safeFetchUrl(pdfUrl, { redirect: "follow" }, { timeoutMs: 60_000, maxResponseBytes: maxBytes });
+  } catch (error) {
+    if (error instanceof SafeFetchError && error.code === "response-too-large") {
+      throw new Error(`PDF exceeds ${getEnv().MAX_PDF_UPLOAD_MB}MB limit`);
+    }
+    throw error;
+  }
   if (!res.ok) {
+    // Drain rather than leave a half-read body pinning the socket.
+    await res.body?.cancel().catch(() => {});
     throw new Error(`Failed to fetch PDF: ${res.status}`);
   }
 
@@ -71,13 +89,16 @@ async function extractMetadataViaLlm(
     throw new Error("Failed to extract text from PDF");
   }
 
-  const response = await fetch(`${config.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${config.apiKey}`
-    },
-    body: JSON.stringify({
+  // P1-T03: credentialed LLM call — pinned destination, redirects rejected.
+  const response = await safeFetchUrl(
+    `${config.baseUrl}/chat/completions`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${config.apiKey}`
+      },
+      body: JSON.stringify({
       model: config.model,
       messages: [
         {
@@ -112,7 +133,9 @@ async function extractMetadataViaLlm(
       max_tokens: 16000,
       response_format: { type: "json_object" }
     })
-  });
+    },
+    { redirect: "error", timeoutMs: 120_000 }
+  );
 
   if (!response.ok) {
     throw new Error(`LLM API error: ${response.status}`);
@@ -127,10 +150,10 @@ async function extractMetadataViaLlm(
 }
 
 /**
- * Persist the uploaded bytes wherever this deployment stores PDFs: S3/MinIO
- * when configured (local dev), Vercel Blob otherwise (production). Previously
- * only the S3 path existed, so direct uploads on production silently dropped
- * the file.
+ * P1/D-06: all uploaded bytes are PRIVATE and workspace-owned. S3/MinIO objects
+ * get an ownerWorkspaceId + composite tenant FK; Blob objects get a workspace-
+ * prefixed private pathname stored as an opaque reference on WorkspacePaper.
+ * The legacy global Paper.blobUrl is never written again.
  */
 async function storePdfBytes(params: {
   workspaceId: string;
@@ -140,16 +163,14 @@ async function storePdfBytes(params: {
   fileName: string;
 }): Promise<void> {
   const { workspaceId, paperId, bytes, sha256, fileName } = params;
+  const stored = await storePrivatePdf({ workspaceId, paperId, sha256, bytes });
 
-  const s3 = getS3Config();
-  if (s3) {
-    const objectKey = createPdfObjectKey({ workspaceId, paperId, sha256 });
-    const client = createS3Client(s3);
-    await putPdfObject({ client, bucket: s3.bucket, key: objectKey, body: bytes, contentType: "application/pdf" });
+  if (stored.backend === "s3") {
     await prisma.paperFile.create({
       data: {
         paperId,
-        objectKey,
+        ownerWorkspaceId: workspaceId,
+        objectKey: stored.objectKey,
         fileName,
         contentType: "application/pdf",
         byteLength: bytes.byteLength,
@@ -160,18 +181,10 @@ async function storePdfBytes(params: {
     return;
   }
 
-  const env = getEnv();
-  if (env.BLOB_READ_WRITE_TOKEN) {
-    // Same path and access mode as lib/pdf-snapshot.ts: URLs carry an
-    // unguessable hash and are never handed out directly.
-    const blob = await put(`papers/${paperId}/${sha256}.pdf`, Buffer.from(bytes), {
-      access: "public",
-      contentType: "application/pdf",
-      allowOverwrite: true,
-      token: env.BLOB_READ_WRITE_TOKEN
-    });
-    await prisma.paper.update({ where: { id: paperId }, data: { blobUrl: blob.url } });
-  }
+  await prisma.workspacePaper.update({
+    where: { workspaceId_paperId: { workspaceId, paperId } },
+    data: { blobUrl: stored.reference }
+  });
 }
 
 export async function POST(request: Request) {
@@ -295,17 +308,27 @@ export async function POST(request: Request) {
       where: { id: duplicateId },
       select: {
         pdfUrl: true,
-        blobUrl: true,
         arxivId: true,
-        files: { select: { id: true }, take: 1 }
+        // P1/D-06: only workspace-owned bytes count. The legacy global
+        // Paper.blobUrl is a public URL and is deliberately ignored.
+        files: {
+          where: { ownerWorkspaceId: user.workspaceId },
+          select: { id: true },
+          take: 1
+        },
+        workspacePapers: {
+          where: { workspaceId: user.workspaceId },
+          select: { blobUrl: true },
+          take: 1
+        }
       }
     });
     const hasPdf =
       duplicate !== null &&
       (duplicate.pdfUrl !== null ||
-        duplicate.blobUrl !== null ||
         duplicate.arxivId !== null ||
-        duplicate.files.length > 0);
+        duplicate.files.length > 0 ||
+        Boolean(duplicate.workspacePapers[0]?.blobUrl));
     if (!hasPdf) {
       try {
         await storePdfBytes({ workspaceId: user.workspaceId, paperId: duplicateId, bytes, sha256, fileName });
@@ -321,10 +344,10 @@ export async function POST(request: Request) {
   }
 
   const existingTopics = await getExistingTopics(user.workspaceId);
-  let topics: string[];
+  let topicAssignment: CanonicalTopicAssignment;
   try {
     if (!llm) throw new Error("LLM not configured");
-    topics = await assignTopics({
+    topicAssignment = await assignTopics({
       config: llm,
       title: metadata.title,
       abstract: metadata.abstract,
@@ -332,26 +355,42 @@ export async function POST(request: Request) {
       existingTopics
     });
   } catch {
-    topics = metadata.keywords.slice(0, 3);
+    topicAssignment = {
+      topicIds: [],
+      newTopicNames: metadata.keywords.slice(0, 3)
+    };
   }
 
-  const paper = await prisma.paper.create({
-    data: {
-      title: metadata.title,
-      abstract: metadata.abstract || null,
-      authors: metadata.authors,
-      source: arxivId ? "arxiv" : "manual",
-      ...(publishedAt ? { publishedAt } : {}),
-      ...(arxivId ? { arxivId } : {}),
-      ...(pdfUrl ? { pdfUrl } : {}),
-      workspacePapers: {
-        create: {
-          workspaceId: user.workspaceId,
-          importedById: user.id,
-          tags: topics
+  const paper = await prisma.$transaction(async (tx) => {
+    const created = await tx.paper.create({
+      data: {
+        title: metadata.title,
+        abstract: metadata.abstract || null,
+        authors: metadata.authors,
+        source: arxivId ? "arxiv" : "manual",
+        ...(publishedAt ? { publishedAt } : {}),
+        ...(arxivId ? { arxivId } : {}),
+        ...(pdfUrl ? { pdfUrl } : {}),
+        workspacePapers: {
+          create: {
+            workspaceId: user.workspaceId,
+            importedById: user.id,
+            tags: []
+          }
         }
       }
-    }
+    });
+
+    await syncPaperTopicsInTransaction(tx, {
+      workspaceId: user.workspaceId,
+      paperId: created.id,
+      actorId: user.id,
+      topicIds: topicAssignment.topicIds,
+      newTopicNames: topicAssignment.newTopicNames,
+      mode: "replace"
+    });
+
+    return created;
   });
 
   if (metadata.summary) {

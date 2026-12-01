@@ -1,12 +1,15 @@
 /**
  * The team/personal view toggle.
  *
- * Everything in a workspace is shared; the personal view narrows what is shown
- * to what involves you — papers you saved, annotations you wrote or joined the
- * discussion on, comment threads you took part in. It is a lens, not a
- * permission: nothing is hidden from the team, and switching back shows it all
- * again. The choice is a cookie so it follows you across pages and sessions
- * until you flip it back.
+ * Since P3-T02 this is a UI-only lens. Access is scoped in SQL by the central
+ * visibility predicates (`@paper-viewer/core/visibility`); the cookie can only
+ * narrow what SQL already returned, never reveal content or act as a security
+ * boundary. Switching back cannot restore anything SQL filtered out.
+ *
+ * The personal view narrows what is shown to what involves you — papers you
+ * saved, annotations you wrote or joined the discussion on, comment threads you
+ * took part in. The choice is a cookie so it follows you across pages and
+ * sessions until you flip it back.
  *
  * "Involves you" rather than "authored by you", on purpose: your reply alone
  * would have no context, and your question shown without its answers would

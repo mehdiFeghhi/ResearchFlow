@@ -1,0 +1,22 @@
+# Never bake secrets or local state into the image.
+.env
+.env.*
+!.env.example
+.git/
+.gitignore
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+.vercel/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+*.log
+docker-compose*.yml
+README.md
+DEPLOYMENT*.md
+docs/
+.worktrees/
+.superpowers/

@@ -4,8 +4,9 @@ import { createHash } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isUniqueViolation } from "@/lib/daily-digest";
+import { acceptInvitationForUser } from "@/lib/invitations";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
-import { setSession } from "@/lib/session";
+import { getSessionPayload, setSession, setSessionDefaultWorkspace } from "@/lib/session";
 
 const acceptInvitationSchema = z.object({
   name: z.string().min(1),
@@ -18,20 +19,48 @@ function hashToken(token: string): string {
 }
 
 /**
- * Accepts an invitation: creates the account it was addressed to and signs it
- * in.
- *
- * Every refusal goes back to the form with a reason rather than ending at a
- * bare status code, because this is the one page a person meets before they
- * have an account — a plain-text 400 gives them nothing to do next. The one
- * exception is a link that is spent or expired, which redirects with no reason
- * at all: the page resolves the invitation itself and says so in its own words.
+ * Accepts an invitation for either a brand-new user (create account + membership)
+ * or an already-authenticated user (membership only — never a second account).
+ * Spent, revoked, expired and mismatched invitations all use the same generic
+ * redirect so the endpoint cannot be used to enumerate accounts.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const back = `/invite/${encodeURIComponent(token)}`;
-  const formData = await request.formData();
 
+  const invitation = await prisma.invitation.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { workspace: { select: { status: true, deletedAt: true } } }
+  });
+  if (
+    !invitation ||
+    invitation.acceptedAt ||
+    invitation.revokedAt ||
+    invitation.expiresAt.getTime() <= Date.now() ||
+    invitation.workspace.deletedAt !== null ||
+    invitation.workspace.status !== "ACTIVE"
+  ) {
+    redirect(back);
+  }
+
+  // Existing-user path: an authenticated, matching address joins the workspace.
+  const session = await getSessionPayload();
+  if (session?.userId) {
+    const existing = await prisma.user.findUnique({ where: { id: session.userId } });
+    if (existing && existing.email.toLowerCase() === invitation.email.toLowerCase()) {
+      const result = await acceptInvitationForUser({ token, user: existing });
+      if (!result.ok) {
+        redirect(`${back}?error=${result.reason}`);
+      }
+      await setSessionDefaultWorkspace(result.workspaceId);
+      redirect("/");
+    }
+    redirect(`${back}?error=taken`);
+  }
+
+  // New-user path: validate the form and create the account first, then use the
+  // shared acceptance routine so both paths emit identical audit/activity rows.
+  const formData = await request.formData();
   const parsed = acceptInvitationSchema.safeParse({
     name: formData.get("name"),
     password: formData.get("password"),
@@ -40,7 +69,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (!parsed.success) {
     redirect(`${back}?error=invalid`);
   }
-
   const { name, password, confirmPassword } = parsed.data;
   if (password.length < MIN_PASSWORD_LENGTH) {
     redirect(`${back}?error=weak`);
@@ -49,46 +77,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     redirect(`${back}?error=mismatch`);
   }
 
-  const invitation = await prisma.invitation.findUnique({
-    where: { tokenHash: hashToken(token) }
-  });
-
-  if (!invitation || invitation.acceptedAt || invitation.expiresAt < new Date()) {
-    redirect(back);
-  }
-
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
-
   let user;
   try {
     user = await prisma.user.create({
-      data: {
-        email: invitation.email,
-        name,
-        passwordHash,
-        memberships: {
-          create: {
-            workspaceId: invitation.workspaceId,
-            role: invitation.role
-          }
-        }
-      }
+      data: { email: invitation.email.toLowerCase(), name, passwordHash }
     });
   } catch (error) {
-    // The address already has an account — an invitation sent to someone who
-    // signed up in the meantime. Nothing to create, and telling them to sign
-    // in beats a 500.
     if (isUniqueViolation(error)) {
       redirect(`${back}?error=taken`);
     }
     throw error;
   }
 
-  await prisma.invitation.update({
-    where: { id: invitation.id },
-    data: { acceptedAt: new Date() }
-  });
-
-  await setSession(user.id);
+  const result = await acceptInvitationForUser({ token, user });
+  if (!result.ok) {
+    redirect(`${back}?error=${result.reason}`);
+  }
+  await setSession(user.id, result.workspaceId);
   redirect("/");
 }

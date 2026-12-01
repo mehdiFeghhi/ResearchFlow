@@ -1,7 +1,9 @@
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canModifyComment } from "@paper-viewer/core/permissions";
+import { effectiveCommentVisibility, visibleCommentWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
+import { recordContributionActivity } from "@/lib/background/activities";
 
 const updateCommentSchema = z.object({
   body: z.string().min(1).max(5000)
@@ -20,19 +22,40 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
 }
 
 /**
- * Scopes the lookup to the caller's workspace and the paper in the URL, so a
- * comment from another workspace reads as missing rather than forbidden.
- * `_count.replies` is the direct-reply count, which is what the delete response
- * reports; deeper descendants go with them through the self-referential cascade.
+ * P3-T02-R1: a comment attached to another member's PERSONAL annotation is not
+ * a readable resource for this viewer, so the direct-id lookup is scoped by the
+ * central predicate in SQL. Hidden, missing and cross-workspace rows all read
+ * as `null` and therefore produce the same 404 — no existence oracle and no
+ * OWNER/ADMIN visibility override. Moderation permissions are still checked
+ * afterwards, but only for rows the viewer is allowed to read in the first place.
+ *
+ * `_count.replies` is the direct-reply count used by the delete response; it is
+ * filtered by the same predicate so a reply in an inaccessible thread can never
+ * contribute to a derived count. Deeper descendants go with the parent through
+ * the self-referential cascade.
  */
-async function findComment(commentId: string, workspaceId: string, paperId: string) {
-  const comment = await prisma.comment.findUnique({
-    where: { id: commentId },
-    include: { _count: { select: { replies: true } } }
+async function findComment(
+  commentId: string,
+  workspaceId: string,
+  paperId: string,
+  viewerId: string
+) {
+  return prisma.comment.findFirst({
+    where: {
+      id: commentId,
+      workspaceId,
+      paperId,
+      ...visibleCommentWhere(viewerId)
+    },
+    include: {
+      // P3-T03: load the thread's visibility for the moderation decision. This
+      // is the same relation the read predicate uses, so it cannot widen access.
+      annotation: { select: { visibility: true } },
+      _count: {
+        select: { replies: { where: visibleCommentWhere(viewerId) } }
+      }
+    }
   });
-  return comment && comment.workspaceId === workspaceId && comment.paperId === paperId
-    ? comment
-    : null;
 }
 
 export async function PATCH(
@@ -45,13 +68,21 @@ export async function PATCH(
   }
 
   const { paperId, commentId } = await params;
-  const comment = await findComment(commentId, user.workspaceId, paperId);
+  const comment = await findComment(commentId, user.workspaceId, paperId, user.id);
   if (!comment) {
     return Response.json({ error: "Comment not found" }, { status: 404 });
   }
 
-  // Authors manage their own comments; admins and owners may moderate anyone's.
-  if (!canModifyComment(user.role, comment.authorId === user.id)) {
+  // Authors manage their own comments; admins and owners may moderate only
+  // WORKSPACE comments (P0 §5 row 2). Visibility is enforced by the lookup
+  // above; the effective thread visibility here narrows moderation as well.
+  if (
+    !canModifyComment(
+      user.role,
+      comment.authorId === user.id,
+      effectiveCommentVisibility(comment)
+    )
+  ) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -60,10 +91,30 @@ export async function PATCH(
     return Response.json({ error: "Invalid comment body" }, { status: 400 });
   }
 
-  const updated = await prisma.comment.update({
-    where: { id: commentId },
-    data: { body: parsed.data.body },
-    include: commentInclude
+  const visibility = effectiveCommentVisibility(comment);
+  // P3-T04: update and WORKSPACE-only activity are atomic; no body text is
+  // written to the event metadata.
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.comment.update({
+      where: { id: commentId },
+      data: { body: parsed.data.body },
+      include: commentInclude
+    });
+    if (visibility === "WORKSPACE") {
+      await recordContributionActivity(tx, {
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+        type: "COMMENT_UPDATED",
+        resourceType: "comment",
+        resourceId: commentId,
+        metadata: {
+          paperId: comment.paperId,
+          ...(comment.annotationId ? { annotationId: comment.annotationId } : {}),
+          ...(comment.parentId ? { parentId: comment.parentId } : {})
+        }
+      });
+    }
+    return row;
   });
 
   return Response.json({ comment: updated });
@@ -79,17 +130,41 @@ export async function DELETE(
   }
 
   const { paperId, commentId } = await params;
-  const comment = await findComment(commentId, user.workspaceId, paperId);
+  const comment = await findComment(commentId, user.workspaceId, paperId, user.id);
   if (!comment) {
     return Response.json({ error: "Comment not found" }, { status: 404 });
   }
 
-  if (!canModifyComment(user.role, comment.authorId === user.id)) {
+  if (
+    !canModifyComment(
+      user.role,
+      comment.authorId === user.id,
+      effectiveCommentVisibility(comment)
+    )
+  ) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Replies go with the parent through the `CommentThread` self-relation cascade.
-  await prisma.comment.delete({ where: { id: commentId } });
+  // P3-T04: deletion and WORKSPACE-only activity are atomic. Cascaded replies
+  // are not separately emitted; the user's mutation is this one comment.
+  const visibility = effectiveCommentVisibility(comment);
+  await prisma.$transaction(async (tx) => {
+    await tx.comment.delete({ where: { id: commentId } });
+    if (visibility === "WORKSPACE") {
+      await recordContributionActivity(tx, {
+        workspaceId: user.workspaceId,
+        actorId: user.id,
+        type: "COMMENT_DELETED",
+        resourceType: "comment",
+        resourceId: commentId,
+        metadata: {
+          paperId: comment.paperId,
+          ...(comment.annotationId ? { annotationId: comment.annotationId } : {}),
+          ...(comment.parentId ? { parentId: comment.parentId } : {})
+        }
+      });
+    }
+  });
 
   return Response.json({ ok: true, deletedReplies: comment._count.replies });
 }

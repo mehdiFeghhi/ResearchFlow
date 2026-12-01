@@ -21,8 +21,16 @@ const envSchema = z.object({
   S3_BUCKET: blankAsUndefined(z.string().min(1).default("paper-pdfs")),
   S3_FORCE_PATH_STYLE: blankAsUndefined(z.enum(["true", "false"]).default("true")),
   BLOB_READ_WRITE_TOKEN: blankAsUndefined(z.string().min(1).optional()),
+  // P1-T10-C: set to "true" for the duration of a legacy storage migration.
+  // The snapshot pruner walks the same legacy `papers/` prefix and must not be
+  // allowed to delete an object before it has been copied to private storage.
+  P1_LEGACY_MIGRATION_CUTOVER: blankAsUndefined(z.enum(["true", "false"]).default("false")),
   MAX_PDF_UPLOAD_MB: blankAsUndefined(z.coerce.number().int().positive().default(50)),
   INGEST_API_KEY: z.string().min(16),
+  // P1: binds the deployment-wide ingest credential to one workspace. When
+  // multiple workspaces exist this MUST be set; a client-supplied workspaceId
+  // is never used to choose the tenant.
+  INGEST_WORKSPACE_ID: blankAsUndefined(z.string().min(1).optional()),
   // Vercel Cron authentication. When unconfigured, /api/cron/* simply 404s; it
   // is off by default locally so the endpoint is never left exposed.
   CRON_SECRET: blankAsUndefined(z.string().min(16).optional()),
@@ -34,7 +42,15 @@ const envSchema = z.object({
   EMAIL_FROM: blankAsUndefined(z.string().min(1).default("Paper Viewer <onboarding@resend.dev>")),
   LLM_API_KEY: blankAsUndefined(z.string().min(1).optional()),
   LLM_BASE_URL: blankAsUndefined(z.string().url().default("https://api.deepseek.com")),
-  LLM_MODEL: blankAsUndefined(z.string().default("deepseek-v4-pro"))
+  LLM_MODEL: blankAsUndefined(z.string().default("deepseek-v4-pro")),
+  // Key-encryption key for envelope encryption of stored secrets (ADR-013).
+  // Optional here so unrelated deployments keep working; `getActiveEncryptionKey()`
+  // in lib/encryption.ts enforces presence and strength before any use. There is
+  // deliberately no default secret.
+  LLM_KEY_ENCRYPTION_SECRET: blankAsUndefined(z.string().min(32).optional()),
+  // Active key version written to new envelopes; historical keys are supplied
+  // to `decryptSecret` via a lookup when rotating.
+  LLM_KEY_ENCRYPTION_VERSION: blankAsUndefined(z.coerce.number().int().positive().optional())
 });
 
 type Env = z.infer<typeof envSchema>;

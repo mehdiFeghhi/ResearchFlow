@@ -2,8 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { canModifyComment, type WorkspaceRole } from "@paper-viewer/core/permissions";
+import { commentDomId } from "@/lib/contribution-ui";
 import { CommentRow } from "./comment-row";
 import { TimeStamp } from "./time-stamp";
 
@@ -21,16 +22,24 @@ type CommentView = {
   };
 };
 
+// P3-T03: this panel only receives the paper-level discussion (annotationId is
+// null), whose effective visibility is WORKSPACE under D-02e. Annotation-thread
+// comments are rendered by AnnotationSidebar with the annotation's visibility.
+const PAPER_LEVEL_VISIBILITY = "WORKSPACE" as const;
+
 export function CommentPanel({
   paperId,
   comments,
   currentUserId,
-  currentUserRole
+  currentUserRole,
+  focusCommentId
 }: {
   paperId: string;
   comments: CommentView[];
   currentUserId: string;
   currentUserRole: WorkspaceRole;
+  /** P3-T07: focus a paper-level comment addressed by a deep link, once. */
+  focusCommentId?: string | null;
 }) {
   const t = useTranslations("comments");
   const router = useRouter();
@@ -38,6 +47,21 @@ export function CommentPanel({
   const [authorFilter, setAuthorFilter] = useState<string>("all");
   const [sortOrder, setSortOrder] = useState<"oldest" | "newest">("oldest");
   const [replyTo, setReplyTo] = useState<string | null>(null);
+
+  const lastFocused = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusCommentId || lastFocused.current === focusCommentId) return;
+    if (!comments.some((comment) => comment.id === focusCommentId && comment.parentId === null)) return;
+    const timer = setTimeout(() => {
+      const element = document.getElementById(commentDomId(focusCommentId));
+      element?.scrollIntoView({ block: "center" });
+      element?.focus({ preventScroll: true });
+      // Set after the side effect: React StrictMode replays effects in dev, and
+      // marking it first would make the replay skip the only real focus call.
+      lastFocused.current = focusCommentId;
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [focusCommentId, comments]);
 
   const authors = useMemo(() => {
     const map = new Map<string, string>();
@@ -177,10 +201,16 @@ export function CommentPanel({
                 </blockquote>
               ) : null}
               <CommentRow
+                commentId={root.id}
+                visibility={PAPER_LEVEL_VISIBILITY}
                 author={root.author}
                 createdAt={root.createdAt}
                 body={root.body}
-                canModify={canModifyComment(currentUserRole, root.author.id === currentUserId)}
+                canModify={canModifyComment(
+                  currentUserRole,
+                  root.author.id === currentUserId,
+                  PAPER_LEVEL_VISIBILITY
+                )}
                 replyCount={descendants.get(root.id) ?? 0}
                 headerExtra={
                   root.pageNumber ? (
@@ -213,10 +243,16 @@ export function CommentPanel({
                 key={reply.id}
               >
                 <CommentRow
+                  commentId={reply.id}
+                  visibility={PAPER_LEVEL_VISIBILITY}
                   author={reply.author}
                   createdAt={reply.createdAt}
                   body={reply.body}
-                  canModify={canModifyComment(currentUserRole, reply.author.id === currentUserId)}
+                  canModify={canModifyComment(
+                    currentUserRole,
+                    reply.author.id === currentUserId,
+                    PAPER_LEVEL_VISIBILITY
+                  )}
                   replyCount={descendants.get(reply.id) ?? 0}
                   bodyPrefix={
                     repliedToName(reply) ? (

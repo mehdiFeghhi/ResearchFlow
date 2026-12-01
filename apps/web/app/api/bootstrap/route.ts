@@ -14,7 +14,7 @@ const bootstrapSchema = z.object({
 
 export async function POST(request: Request) {
   const existingOwner = await prisma.workspaceMembership.findFirst({
-    where: { role: "owner" }
+    where: { role: "owner", status: "ACTIVE", workspace: { deletedAt: null } }
   });
 
   if (existingOwner) {
@@ -36,48 +36,50 @@ export async function POST(request: Request) {
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
 
   // Most likely failure is a duplicate email; the form gets a generic retry
-  // message instead of a raw 500.
-  const user = await prisma.user
-    .create({
-      data: {
-        name: input.name,
-        email: input.email.toLowerCase(),
-        passwordHash,
-        memberships: {
-          create: {
-            role: "owner",
-            workspace: {
-              create: {
-                name: "Research Team"
-              }
-            }
-          }
+  // message instead of a raw 500. User, workspace and OWNER membership are one
+  // transaction so a failure cannot leave a workspace without an attribution
+  // or a user without a membership.
+  const created = await prisma
+    .$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name: input.name,
+          email: input.email.toLowerCase(),
+          passwordHash
         }
-      }
+      });
+      const workspace = await tx.workspace.create({
+        data: {
+          name: "Research Team",
+          createdById: user.id
+        }
+      });
+      const membership = await tx.workspaceMembership.create({
+        data: {
+          workspaceId: workspace.id,
+          userId: user.id,
+          role: "owner",
+          status: "ACTIVE"
+        }
+      });
+      return { user, membership };
     })
     .catch(() => null);
 
-  if (!user) {
+  if (!created) {
     redirect("/bootstrap?error=1");
   }
 
-  const membership = await prisma.workspaceMembership.findFirst({
-    where: { userId: user.id },
-    select: { workspaceId: true }
+  await prisma.label.createMany({
+    data: DEFAULT_ANNOTATION_LABELS.map((label) => ({
+      workspaceId: created.membership.workspaceId,
+      name: label.name,
+      color: label.color,
+      scope: "annotation" as const
+    })),
+    skipDuplicates: true
   });
 
-  if (membership) {
-    await prisma.label.createMany({
-      data: DEFAULT_ANNOTATION_LABELS.map((label) => ({
-        workspaceId: membership.workspaceId,
-        name: label.name,
-        color: label.color,
-        scope: "annotation" as const
-      })),
-      skipDuplicates: true
-    });
-  }
-
-  await setSession(user.id);
+  await setSession(created.user.id, created.membership.workspaceId);
   redirect("/");
 }
