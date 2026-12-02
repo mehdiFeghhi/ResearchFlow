@@ -1,4 +1,5 @@
 import { prisma } from "@paper-viewer/db";
+import { ensureLibraryResourceForWorkspacePaper } from "@paper-viewer/db/library-resources";
 import type { CanonicalTopicAssignment } from "@paper-viewer/core/topic-classification";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -161,6 +162,12 @@ export async function POST(request: Request) {
           paperId: paper.id,
           tags: []
         }
+      });
+
+      await ensureLibraryResourceForWorkspacePaper(tx, {
+        workspaceId: workspace.id,
+        paperId: paper.id,
+        syncState: true
       });
 
       await syncPaperTopicsInTransaction(tx, {

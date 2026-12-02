@@ -1,13 +1,13 @@
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
-import { canAccessPaper } from "@/lib/paper-access";
+import { canAccessPaperForUser } from "@/lib/paper-access";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
 
-  if (!(await canAccessPaper(user.workspaceId, paperId))) {
+  if (!(await canAccessPaperForUser(user.id, user.workspaceId, paperId))) {
     return new Response("No PDF URL for this paper", { status: 404 });
   }
 

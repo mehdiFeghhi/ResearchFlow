@@ -25,11 +25,24 @@ export type ActivityType =
   // is declared for T05 (this task does not emit it or add a share endpoint).
   | "ANNOTATION_CREATED" | "ANNOTATION_UPDATED" | "ANNOTATION_DELETED"
   | "COMMENT_CREATED" | "COMMENT_UPDATED" | "COMMENT_DELETED"
-  | "CONTENT_SHARED";
+  | "CONTENT_SHARED"
+  // P4-T05 — human ResearchTask workflow events. Never reused for machine jobs.
+  | "RESEARCH_TASK_CREATED" | "RESEARCH_TASK_UPDATED" | "RESEARCH_TASK_STATUS_CHANGED"
+  | "RESEARCH_TASK_ASSIGNED" | "RESEARCH_TASK_UNASSIGNED" | "RESEARCH_TASK_ARCHIVED"
+  | "RESEARCH_TASK_DEPENDENCY_ADDED" | "RESEARCH_TASK_DEPENDENCY_REMOVED"
+  | "RESEARCH_TASK_DELIVERABLE_SUBMITTED" | "RESEARCH_TASK_DELIVERABLE_WITHDRAWN"
+  // P5-T03 — discussion on a report/finding/task and explicit publication.
+  | "DISCUSSION_CREATED" | "DISCUSSION_UPDATED" | "DISCUSSION_DELETED"
+  | "CONTENT_PUBLISHED"
+  // P5-T04 — WORKSPACE-visible reading-report/finding contribution events.
+  | "READING_REPORT_CREATED" | "READING_REPORT_UPDATED" | "READING_REPORT_ARCHIVED"
+  | "RESEARCH_FINDING_CREATED" | "RESEARCH_FINDING_UPDATED" | "RESEARCH_FINDING_ARCHIVED";
 
 export type RecordActivityInput = {
   workspaceId: string;
   actorId: string;
+  /** Immutable display name; D-11 keeps the event after actor deletion. */
+  actorName?: string | null;
   type: ActivityType;
   resourceType: string;
   resourceId?: string;
@@ -42,6 +55,7 @@ export async function recordActivity(db: ActivityDb, input: RecordActivityInput)
     data: {
       workspaceId: input.workspaceId,
       actorId: input.actorId,
+      actorNameSnapshot: (input.actorName?.trim() || input.actorId).slice(0, 200),
       type: input.type,
       resourceType: input.resourceType.slice(0, 100),
       resourceId: input.resourceId?.slice(0, 200) ?? null,
@@ -101,19 +115,99 @@ export function recordContributionActivity(
   });
 }
 
-export function listActivities(
+export type ActivityCursor = {
+  v: 1;
+  createdAt: string;
+  id: string;
+};
+
+export class ActivityValidationError extends Error {
+  readonly status = 400;
+
+  constructor(message = "Invalid cursor") {
+    super(message);
+    this.name = "ActivityValidationError";
+  }
+}
+
+export function encodeActivityCursor(cursor: ActivityCursor): string {
+  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+export function decodeActivityCursor(raw: string): ActivityCursor {
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+  } catch {
+    throw new ActivityValidationError();
+  }
+  if (
+    !decoded ||
+    typeof decoded !== "object" ||
+    (decoded as { v?: unknown }).v !== 1 ||
+    typeof (decoded as { createdAt?: unknown }).createdAt !== "string" ||
+    Number.isNaN(new Date((decoded as { createdAt: string }).createdAt).getTime()) ||
+    typeof (decoded as { id?: unknown }).id !== "string" ||
+    (decoded as { id: string }).id === ""
+  ) {
+    throw new ActivityValidationError();
+  }
+  const cursor = decoded as ActivityCursor;
+  if (encodeActivityCursor(cursor) !== raw) {
+    throw new ActivityValidationError();
+  }
+  return cursor;
+}
+
+function cursorWhere(cursor: string | undefined): Prisma.ActivityWhereInput {
+  if (!cursor) return {};
+  const payload = decodeActivityCursor(cursor);
+  const createdAt = new Date(payload.createdAt);
+  return {
+    OR: [
+      { createdAt: { lt: createdAt } },
+      { createdAt, id: { lt: payload.id } }
+    ]
+  };
+}
+
+export async function listActivities(
   db: ActivityDb,
   workspaceId: string,
-  filters: { type?: ActivityType; resourceType?: string; resourceId?: string; limit?: number } = {}
-): Promise<unknown[]> {
-  return db.activity.findMany({
+  filters: {
+    type?: ActivityType;
+    resourceType?: string;
+    resourceId?: string;
+    limit?: number;
+    cursor?: string;
+  } = {}
+): Promise<{ activities: unknown[]; nextCursor: string | null }> {
+  const limit = Math.min(Math.max(filters.limit ?? 50, 1), 200);
+  const rows = await db.activity.findMany({
     where: {
       workspaceId,
       ...(filters.type ? { type: filters.type } : {}),
       ...(filters.resourceType ? { resourceType: filters.resourceType } : {}),
-      ...(filters.resourceId ? { resourceId: filters.resourceId } : {})
+      ...(filters.resourceId ? { resourceId: filters.resourceId } : {}),
+      ...cursorWhere(filters.cursor)
     },
-    orderBy: [{ createdAt: "desc" }],
-    take: Math.min(Math.max(filters.limit ?? 50, 1), 200)
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1
   });
+  const page = rows.length > limit ? rows.slice(0, limit) : rows;
+  const last = page.at(-1) as { createdAt?: Date; id?: string } | undefined;
+  return {
+    activities: page,
+    nextCursor:
+      rows.length > limit && last?.createdAt && last.id
+        ? encodeActivityCursor({
+            v: 1,
+            createdAt:
+              last.createdAt instanceof Date
+                ? last.createdAt.toISOString()
+                : String(last.createdAt),
+            id: last.id
+          })
+        : null
+  };
 }

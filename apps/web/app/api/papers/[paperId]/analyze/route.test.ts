@@ -6,6 +6,7 @@ const findUniqueWorkspacePaper = vi.fn();
 const findFirstAnalysis = vi.fn();
 
 vi.mock("@/lib/auth", () => ({ requireCurrentUser }));
+vi.mock("@/lib/paper-access", () => ({ canAccessPaperForUser: async () => true, canMutatePaperForUser: async () => true }));
 vi.mock("@/lib/daily-digest", () => ({ analyzePaperOnDemand }));
 vi.mock("@paper-viewer/db", () => ({
   prisma: {
@@ -27,7 +28,7 @@ function request(body: unknown = {}) {
 const params = Promise.resolve({ paperId: "p-1" });
 
 beforeEach(() => {
-  requireCurrentUser.mockResolvedValue({ workspaceId: "ws-1" });
+  requireCurrentUser.mockResolvedValue({ id: "u-1", workspaceId: "ws-1", role: "member" });
   findUniqueWorkspacePaper.mockResolvedValue({ workspaceId: "ws-1", paperId: "p-1" });
   findFirstAnalysis.mockResolvedValue(null);
 });

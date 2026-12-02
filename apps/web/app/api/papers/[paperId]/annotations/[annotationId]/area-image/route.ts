@@ -1,6 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser } from "@/lib/auth";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 
 /**
  * Serves an area annotation's screenshot as a real image. Keeping the base64
@@ -28,6 +29,7 @@ export async function GET(
       id: annotationId,
       paperId,
       workspaceId: user.workspaceId,
+      workspacePaper: { libraryResource: { is: libraryResourceReadScopeWhere(user.id) } },
       ...visibleAnnotationWhere(user.id)
     },
     select: { areaImage: true }

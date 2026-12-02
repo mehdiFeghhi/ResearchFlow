@@ -7,6 +7,7 @@ import { SaveToLibraryButton } from "@/components/save-to-library-button";
 import { ArxivIcon } from "@/components/arxiv-icon";
 import { ScholarIcon } from "@/components/scholar-icon";
 import { canRenderPdf, isPreprintPdf } from "@/lib/paper-pdf";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 
 /**
  * Rows rendered per page. A program runs to 483 papers, and rendering all of
@@ -30,12 +31,14 @@ export type CatalogSelection = { venue: string; year: number } | null;
  */
 export async function CatalogList({
   workspaceId,
+  userId,
   selected,
   query,
   rawQuery,
   page: requestedPage
 }: {
   workspaceId: string;
+  userId: string;
   /** The chosen program, or null while a search spans the whole catalog. */
   selected: CatalogSelection;
   /** Lowercased search term used for matching. */
@@ -66,7 +69,13 @@ export async function CatalogList({
           // file or an arXiv preprint standing in for it.
           source: true,
           // Present only once someone saved the paper to the library.
-          workspacePapers: { where: { workspaceId }, select: { id: true } }
+          workspacePapers: {
+            where: {
+              workspaceId,
+              libraryResource: { is: libraryResourceReadScopeWhere(userId) }
+            },
+            select: { id: true }
+          }
         }
       }
     }

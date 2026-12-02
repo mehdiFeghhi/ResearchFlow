@@ -4,6 +4,8 @@ import { canDeleteAnnotation } from "@paper-viewer/core/permissions";
 import { visibleAnnotationWhere, visibleCommentWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { annotationInclude, toAnnotationView } from "@/lib/annotation-view";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 import { recordContributionActivity } from "@/lib/background/activities";
 
 const updateAnnotationSchema = z.object({
@@ -39,6 +41,7 @@ async function findAnnotation(
       id: annotationId,
       workspaceId,
       paperId,
+      workspacePaper: { libraryResource: { is: libraryResourceReadScopeWhere(viewerId) } },
       ...visibleAnnotationWhere(viewerId)
     },
     include: {
@@ -59,6 +62,9 @@ export async function PATCH(
   }
 
   const { paperId, annotationId } = await params;
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    return Response.json({ error: "Annotation not found" }, { status: 404 });
+  }
   const annotation = await findAnnotation(annotationId, user.workspaceId, paperId, user.id);
   if (!annotation) {
     return Response.json({ error: "Annotation not found" }, { status: 404 });
@@ -126,6 +132,9 @@ export async function DELETE(
   }
 
   const { paperId, annotationId } = await params;
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    return Response.json({ error: "Annotation not found" }, { status: 404 });
+  }
   const annotation = await findAnnotation(annotationId, user.workspaceId, paperId, user.id);
   if (!annotation) {
     return Response.json({ error: "Annotation not found" }, { status: 404 });

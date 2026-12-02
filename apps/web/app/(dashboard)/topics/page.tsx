@@ -9,6 +9,7 @@ import type {
 } from "@paper-viewer/db/topic-graph";
 import { getTopicHierarchy, getWorkspaceHierarchy, listPapersForTopic, listTopicRelations } from "@/lib/topic-service";
 import { getWorkspaceContext } from "@/lib/workspace-context";
+import { listReadableLibraryPaperIds } from "@/lib/library-access";
 import { TopicHierarchyView } from "@/components/topics/topic-hierarchy-view";
 import { TopicSubnav } from "@/components/topics/topic-subnav";
 
@@ -66,10 +67,16 @@ export default async function TopicsPage({
           listPapersForTopic(prisma, {
             workspaceId: context.workspaceId,
             topicId: row.id
-          })
+          }),
         ]);
       } catch {
         invalidSelection = true;
+      }
+      if (!invalidSelection && papers.length > 0) {
+        const readable = new Set(
+          await listReadableLibraryPaperIds(context.user.id, context.workspaceId)
+        );
+        papers = papers.filter((paper) => readable.has(paper.paperId));
       }
     }
   }

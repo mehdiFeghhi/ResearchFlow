@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireCurrentUser } from "@/lib/auth";
 import { storePrivatePdf } from "@/lib/private-storage";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 
 const downloadSchema = z.object({ arxivId: z.string().min(1) });
 
@@ -11,6 +12,10 @@ const downloadSchema = z.object({ arxivId: z.string().min(1) });
 export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
+
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    return Response.json({ error: "Paper not found" }, { status: 404 });
+  }
 
   const body = await request.json().catch(() => null);
   const parsed = downloadSchema.safeParse(body);

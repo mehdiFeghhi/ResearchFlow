@@ -5,7 +5,9 @@ import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { annotationInclude, toAnnotationView } from "@/lib/annotation-view";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { annotationInvolvesUser, readViewMode, VIEW_MODE_COOKIE } from "@/lib/view-mode";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 import { recordContributionActivity } from "@/lib/background/activities";
 
 const scaledRect = z.object({
@@ -63,9 +65,16 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
   }
 }
 
-async function workspacePaperExists(workspaceId: string, paperId: string): Promise<boolean> {
+async function workspacePaperExists(
+  userId: string,
+  workspaceId: string,
+  paperId: string
+): Promise<boolean> {
   const workspacePaper = await prisma.workspacePaper.findUnique({
-    where: { workspaceId_paperId: { workspaceId, paperId } }
+    where: {
+      workspaceId_paperId: { workspaceId, paperId },
+      libraryResource: { is: libraryResourceReadScopeWhere(userId) }
+    }
   });
   return workspacePaper !== null;
 }
@@ -77,7 +86,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
   }
 
   const { paperId } = await params;
-  if (!(await workspacePaperExists(user.workspaceId, paperId))) {
+  if (!(await workspacePaperExists(user.id, user.workspaceId, paperId))) {
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
@@ -117,7 +126,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   }
 
   const { paperId } = await params;
-  if (!(await workspacePaperExists(user.workspaceId, paperId))) {
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 

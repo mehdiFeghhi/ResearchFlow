@@ -28,6 +28,20 @@ export function visibleAnnotationWhere(userId: string): AnnotationVisibilityWher
   };
 }
 
+export type ResearchOutputVisibilityWhere = {
+  OR: Array<{ visibility: VisibilityValue } | { authorId: string }>;
+};
+
+/**
+ * P5-T01 — the same D-02 read predicate for reading reports and findings.
+ * `PERSONAL` rows are author-only; OWNER/ADMIN get no automatic override.
+ */
+export function visibleResearchOutputWhere(userId: string): ResearchOutputVisibilityWhere {
+  return {
+    OR: [{ visibility: "WORKSPACE" }, { authorId: userId }]
+  };
+}
+
 export type CommentVisibilityWhere = {
   OR: Array<{ annotationId: null } | { annotation: AnnotationVisibilityWhere }>;
 };

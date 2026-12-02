@@ -2,7 +2,11 @@
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { getCurrentUser } from "@/lib/auth";
-import { listActivities } from "@/lib/background/activities";
+import { listReadableLibraryPaperIds } from "@/lib/library-access";
+import {
+  ActivityValidationError,
+  listActivities
+} from "@/lib/background/activities";
 
 const ACTIVITY_TYPES = [
   "PAPER_CREATED", "PAPER_UPDATED", "PAPER_DELETED", "PDF_UPLOADED",
@@ -12,13 +16,24 @@ const ACTIVITY_TYPES = [
   // P3-T04 contribution events. Copy/UI for these is T07; the feed itself is
   // unchanged and simply exposes the stored rows.
   "ANNOTATION_CREATED", "ANNOTATION_UPDATED", "ANNOTATION_DELETED",
-  "COMMENT_CREATED", "COMMENT_UPDATED", "COMMENT_DELETED", "CONTENT_SHARED"
+  "COMMENT_CREATED", "COMMENT_UPDATED", "COMMENT_DELETED", "CONTENT_SHARED",
+  // P4-T05 — human ResearchTask activity. Distinct from the machine TASK_* set.
+  "RESEARCH_TASK_CREATED", "RESEARCH_TASK_UPDATED", "RESEARCH_TASK_STATUS_CHANGED",
+  "RESEARCH_TASK_ASSIGNED", "RESEARCH_TASK_UNASSIGNED", "RESEARCH_TASK_ARCHIVED",
+  "RESEARCH_TASK_DEPENDENCY_ADDED", "RESEARCH_TASK_DEPENDENCY_REMOVED",
+  "RESEARCH_TASK_DELIVERABLE_SUBMITTED", "RESEARCH_TASK_DELIVERABLE_WITHDRAWN",
+  // P5-T03 — discussion and explicit publication.
+  "DISCUSSION_CREATED", "DISCUSSION_UPDATED", "DISCUSSION_DELETED", "CONTENT_PUBLISHED",
+  // P5-T04 — WORKSPACE-visible reading-report/finding contribution events.
+  "READING_REPORT_CREATED", "READING_REPORT_UPDATED", "READING_REPORT_ARCHIVED",
+  "RESEARCH_FINDING_CREATED", "RESEARCH_FINDING_UPDATED", "RESEARCH_FINDING_ARCHIVED"
 ] as const;
 
 const querySchema = z.object({
   type: z.enum(ACTIVITY_TYPES).optional(),
   resourceType: z.string().max(100).optional(),
   resourceId: z.string().max(200).optional(),
+  cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional()
 });
 
@@ -31,6 +46,7 @@ export async function GET(request: Request) {
     type: url.searchParams.get("type") ?? undefined,
     resourceType: url.searchParams.get("resourceType") ?? undefined,
     resourceId: url.searchParams.get("resourceId") ?? undefined,
+    cursor: url.searchParams.get("cursor") ?? undefined,
     limit: url.searchParams.get("limit") ?? undefined
   });
   if (!parsed.success) {
@@ -38,11 +54,43 @@ export async function GET(request: Request) {
   }
 
   const filters = parsed.data;
-  const activities = await listActivities(prisma, user.workspaceId, {
-    ...(filters.type ? { type: filters.type } : {}),
-    ...(filters.resourceType ? { resourceType: filters.resourceType } : {}),
-    ...(filters.resourceId ? { resourceId: filters.resourceId } : {}),
-    ...(filters.limit ? { limit: filters.limit } : {})
-  });
-  return Response.json({ activities });
+  try {
+    const page = await listActivities(prisma, user.workspaceId, {
+      ...(filters.type ? { type: filters.type } : {}),
+      ...(filters.resourceType ? { resourceType: filters.resourceType } : {}),
+      ...(filters.resourceId ? { resourceId: filters.resourceId } : {}),
+      ...(filters.cursor ? { cursor: filters.cursor } : {}),
+      ...(filters.limit ? { limit: filters.limit } : {})
+    });
+    const readablePaperIds = new Set(
+      await listReadableLibraryPaperIds(user.id, user.workspaceId)
+    );
+    const activities = page.activities.filter((activity) => {
+      if (!activity || typeof activity !== "object") return true;
+      const row = activity as {
+        resourceType?: unknown;
+        resourceId?: unknown;
+        metadata?: unknown;
+      };
+      let paperId: unknown;
+      if (row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)) {
+        paperId = (row.metadata as Record<string, unknown>).paperId;
+      }
+      if (
+        paperId === undefined &&
+        typeof row.resourceType === "string" &&
+        /paper/i.test(row.resourceType) &&
+        typeof row.resourceId === "string"
+      ) {
+        paperId = row.resourceId;
+      }
+      return typeof paperId !== "string" || readablePaperIds.has(paperId);
+    });
+    return Response.json({ ...page, activities });
+  } catch (error) {
+    if (error instanceof ActivityValidationError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
+    throw error;
+  }
 }

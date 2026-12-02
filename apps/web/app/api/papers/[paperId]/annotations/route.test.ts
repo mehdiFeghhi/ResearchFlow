@@ -25,6 +25,8 @@ vi.mock("@/lib/auth", () => ({
   })
 }));
 
+vi.mock("@/lib/paper-access", () => ({ canMutatePaperForUser: async () => true }));
+
 vi.mock("@paper-viewer/db", () => {
   const prisma: Record<string, unknown> = {
     workspacePaper: { findUnique: async () => ({ id: "wp-1" }) },

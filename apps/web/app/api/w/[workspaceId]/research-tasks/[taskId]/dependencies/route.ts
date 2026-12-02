@@ -1,0 +1,87 @@
+import { z } from "zod";
+import {
+  canManageTaskDependencies,
+  canReadResearchTasks
+} from "@paper-viewer/core/research-tasks";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import {
+  addTaskDependency,
+  findResearchTaskForWrite,
+  listResearchTaskDependencies,
+  researchTaskErrorResponse
+} from "@/lib/research-tasks";
+
+type Params = { params: Promise<{ workspaceId: string; taskId: string }> };
+
+const addSchema = z
+  .object({
+    dependsOnTaskId: z.string().min(1).max(200)
+  })
+  .strict();
+
+/** P4-T03 — read the bounded blocked-by/blocking summary. */
+export async function GET(_request: Request, { params }: Params) {
+  const { workspaceId, taskId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) {
+    return resolved.error;
+  }
+  if (!canReadResearchTasks(resolved.context.role)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  try {
+    const dependencies = await listResearchTaskDependencies({ workspaceId, taskId });
+    return Response.json(dependencies);
+  } catch (error) {
+    return researchTaskErrorResponse(error);
+  }
+}
+
+/**
+ * P4-T03 — add "this task depends on another task".
+ *
+ * Dependency management is creator or OWNER/ADMIN, matching task-detail
+ * authority. Being the assignee or being able to transition the task does not
+ * grant this right.
+ */
+export async function POST(request: Request, { params }: Params) {
+  const { workspaceId, taskId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) {
+    return resolved.error;
+  }
+
+  const existing = await findResearchTaskForWrite({ workspaceId, taskId });
+  if (!existing) {
+    return Response.json({ error: "Task not found", code: "TASK_NOT_FOUND" }, { status: 404 });
+  }
+  if (
+    !canManageTaskDependencies(
+      resolved.context.role,
+      existing.createdById === resolved.context.user.id
+    )
+  ) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (existing.archivedAt !== null) {
+    return Response.json({ error: "Task is archived", code: "TASK_ARCHIVED" }, { status: 409 });
+  }
+
+  const parsed = addSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
+  }
+
+  try {
+    const task = await addTaskDependency({
+      workspaceId,
+      taskId,
+      dependsOnTaskId: parsed.data.dependsOnTaskId,
+      actor: resolved.context.user
+    });
+    return Response.json({ task }, { status: 201 });
+  } catch (error) {
+    return researchTaskErrorResponse(error);
+  }
+}

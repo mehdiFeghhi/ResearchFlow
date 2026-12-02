@@ -13,7 +13,8 @@ const { prismaMock } = vi.hoisted(() => ({
       delete: vi.fn()
     },
     auditEvent: { create: vi.fn() },
-    activity: { create: vi.fn() }
+    activity: { create: vi.fn() },
+    taskAssignment: { findMany: vi.fn() }
   }
 }));
 
@@ -68,6 +69,7 @@ beforeEach(() => {
   }));
   prismaMock.workspaceMembership.count.mockResolvedValue(1);
   prismaMock.auditEvent.create.mockResolvedValue({ id: "a1" });
+  prismaMock.taskAssignment.findMany.mockResolvedValue([]);
   prismaMock.activity.create.mockResolvedValue({ id: "act1" });
 });
 
@@ -149,10 +151,23 @@ describe("member removal", () => {
   it("deletes only the membership and emits an audit event (contributions survive)", async () => {
     prismaMock.workspaceMembership.findUnique.mockResolvedValue(member({ userId: "u2", role: "member" }));
     prismaMock.workspaceMembership.count.mockResolvedValue(1);
+    prismaMock.taskAssignment.findMany.mockResolvedValue([
+      { taskId: "task-1", assigneeId: "u2" }
+    ]);
     await removeMember({ workspace: WS, actor: ACTOR, targetUserId: "u2" });
     expect(prismaMock.workspaceMembership.delete).toHaveBeenCalled();
     expect(prismaMock.auditEvent.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ action: "MEMBER_REMOVED", targetId: "u2" })
+    });
+    expect(prismaMock.activity.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        type: "RESEARCH_TASK_UNASSIGNED",
+        actorId: "u1",
+        actorNameSnapshot: "Owner",
+        resourceType: "research_task",
+        resourceId: "task-1",
+        metadata: { assigneeId: "u2", reason: "member_removed" }
+      })
     });
   });
 });

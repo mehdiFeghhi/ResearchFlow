@@ -2,6 +2,7 @@ import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import type { LabelView } from "@/lib/annotation-types";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 
 const updatePaperLabelsSchema = z.object({
   labelIds: z.array(z.string()).max(20)
@@ -31,11 +32,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ pape
   }
 
   const { paperId } = await params;
-  const workspacePaper = await prisma.workspacePaper.findUnique({
-    where: { workspaceId_paperId: { workspaceId: user.workspaceId, paperId } },
-    select: { id: true }
-  });
-  if (!workspacePaper) {
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
@@ -60,7 +57,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ pape
     }),
     // WorkspacePaperLabel rows carry no timestamp, so touch the paper itself to
     // keep "last changed" meaningful for the workspace.
-    prisma.workspacePaper.update({ where: { id: workspacePaper.id }, data: { updatedAt: new Date() } })
+    prisma.workspacePaper.updateMany({
+      where: { workspaceId: user.workspaceId, paperId },
+      data: { updatedAt: new Date() }
+    })
   ]);
 
   // The link table has no explicit order column; label creation order is the

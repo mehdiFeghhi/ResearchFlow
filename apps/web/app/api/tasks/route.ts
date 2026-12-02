@@ -4,12 +4,13 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccessPaper, canUsePaperForEmbedding } from "@/lib/paper-access";
+import { canAccessPaperForUser, canUsePaperForEmbedding } from "@/lib/paper-access";
 import { recordActivity } from "@/lib/background/activities";
 import { findHandler } from "@/lib/background/handlers";
 import { sanitizeMetadata } from "@/lib/background/sanitize";
 import { createTask, listTasks } from "@/lib/background/store";
-import { serializeTask } from "@/lib/background/serialize";
+import { serializeTask, serializeTaskForViewer } from "@/lib/background/serialize";
+import { listReadableLibraryPaperIds } from "@/lib/library-access";
 import { TASK_STATUSES } from "@/lib/background/task-state";
 import { EMBEDDING_HANDLERS, EMBEDDING_TASK_TYPE } from "@/lib/embedding/task-handler";
 
@@ -55,8 +56,8 @@ export async function POST(request: Request) {
     // worker re-checks; other task types keep the broader access rule.
     const paperAllowed =
       input.type === EMBEDDING_TASK_TYPE
-        ? await canUsePaperForEmbedding(user.workspaceId, input.paperId)
-        : await canAccessPaper(user.workspaceId, input.paperId);
+        ? await canUsePaperForEmbedding(user.id, user.workspaceId, input.paperId)
+        : await canAccessPaperForUser(user.id, user.workspaceId, input.paperId);
     if (!paperAllowed) return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
@@ -108,5 +109,10 @@ export async function GET(request: Request) {
     ...(filters.limit ? { limit: filters.limit } : {}),
     ...(admin ? {} : { createdById: user.id })
   });
-  return Response.json({ tasks: tasks.map(serializeTask) });
+  const readablePaperIds = new Set(
+    await listReadableLibraryPaperIds(user.id, user.workspaceId)
+  );
+  return Response.json({
+    tasks: tasks.map((task) => serializeTaskForViewer(task, readablePaperIds))
+  });
 }

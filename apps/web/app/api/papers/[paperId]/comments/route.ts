@@ -7,6 +7,7 @@ import {
 } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { recordContributionActivity } from "@/lib/background/activities";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 
 const commentSchema = z.object({
   body: z.string().min(1).max(5000),
@@ -28,13 +29,6 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
   }
 }
 
-async function workspacePaperExists(workspaceId: string, paperId: string): Promise<boolean> {
-  const workspacePaper = await prisma.workspacePaper.findUnique({
-    where: { workspaceId_paperId: { workspaceId, paperId } }
-  });
-  return workspacePaper !== null;
-}
-
 async function readRawInput(request: Request): Promise<Record<string, unknown>> {
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
@@ -50,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   }
 
   const { paperId } = await params;
-  if (!(await workspacePaperExists(user.workspaceId, paperId))) {
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 

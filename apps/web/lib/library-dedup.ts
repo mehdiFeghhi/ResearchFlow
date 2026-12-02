@@ -1,5 +1,6 @@
 import { prisma } from "@paper-viewer/db";
 import { normalizeTitle } from "./paper-identity";
+import { libraryResourceReadScopeWhere } from "./library-access";
 
 export type PaperIdentity = {
   title: string;
@@ -34,11 +35,16 @@ export function matchDuplicate(rows: LibraryRow[], identity: PaperIdentity): str
  * count: a paper the team removed must not block bringing it back later.
  */
 export async function findLibraryDuplicate(
+  userId: string,
   workspaceId: string,
   identity: PaperIdentity
 ): Promise<string | null> {
   const rows = await prisma.workspacePaper.findMany({
-    where: { workspaceId, state: "visible" },
+    where: {
+      workspaceId,
+      state: "visible",
+      libraryResource: { is: libraryResourceReadScopeWhere(userId) }
+    },
     select: {
       paperId: true,
       paper: { select: { title: true, doi: true, arxivId: true } }

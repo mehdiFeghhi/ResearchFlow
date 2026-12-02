@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
     comment: { findMany: vi.fn(), groupBy: vi.fn() },
     workspacePaperTopic: { findMany: vi.fn() },
     paper: { findMany: vi.fn() },
-    readingStateRecord: { findMany: vi.fn() }
+    readingStateRecord: { findMany: vi.fn() },
+    libraryResource: { findMany: vi.fn() }
   },
   getTopicSubtreeIds: vi.fn()
 }));
@@ -36,6 +37,16 @@ function resetMocks() {
   mocks.prisma.comment.groupBy.mockResolvedValue([]);
   mocks.prisma.workspacePaperTopic.findMany.mockResolvedValue([]);
   mocks.prisma.paper.findMany.mockResolvedValue([]);
+  mocks.prisma.libraryResource.findMany.mockResolvedValue(
+    [
+      "paper-1",
+      "paper-2",
+      "paper-7",
+      "paper-from-topic",
+      "paper-a",
+      "paper-b"
+    ].map((paperId) => ({ paperId }))
+  );
   mocks.getTopicSubtreeIds.mockResolvedValue([]);
 }
 

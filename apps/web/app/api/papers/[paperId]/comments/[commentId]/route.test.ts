@@ -22,6 +22,8 @@ vi.mock("@/lib/auth", () => ({
   requireCurrentUser: async () => mocks.user
 }));
 
+vi.mock("@/lib/paper-access", () => ({ canMutatePaperForUser: async () => true }));
+
 vi.mock("@paper-viewer/db", () => {
   const prisma: Record<string, unknown> = {
     comment: {

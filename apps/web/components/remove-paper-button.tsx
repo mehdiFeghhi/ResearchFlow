@@ -24,15 +24,16 @@ export function RemovePaperButton({ paperId, paperTitle }: { paperId: string; pa
     try {
       const response = await fetch(`/api/papers/${paperId}/remove`, { method: "POST" });
       if (!response.ok) {
-        toast.error(t("removeFailed"));
+        toast.error(t("archiveFailed"));
         return;
       }
-      // This page no longer has a library row behind it, so staying put would
-      // fall through to the read-only preview (or a 404).
-      router.push("/library");
+      toast.success(t("archiveDone"));
+      // The resource still exists, so show the archived shelf rather than
+      // pretending it was destroyed.
+      router.push("/library?resourceState=ARCHIVED");
       router.refresh();
     } catch {
-      toast.error(t("removeFailed"));
+      toast.error(t("archiveFailed"));
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -46,13 +47,13 @@ export function RemovePaperButton({ paperId, paperTitle }: { paperId: string; pa
         onClick={() => setConfirming(true)}
         type="button"
       >
-        {t("remove")}
+        {t("archive")}
       </button>
       <ConfirmDialog
         open={confirming}
-        message={t("removeDialogMessage", { title: paperTitle })}
-        confirmLabel={t("remove")}
-        destructive
+        message={t("archiveDialogMessage", { title: paperTitle })}
+        confirmLabel={t("archive")}
+        destructive={false}
         busy={busy}
         onConfirm={() => void handleRemove()}
         onCancel={() => {

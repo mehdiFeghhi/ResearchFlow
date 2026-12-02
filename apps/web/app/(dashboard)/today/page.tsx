@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@paper-viewer/db";
 import { pickLeadDigest, summaryLineOf } from "@/lib/daily-digest";
 import { requireCurrentUser } from "@/lib/auth";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { beijingHour, DEFAULT_PUSH_HOUR, isDueForPush, isPushDay, nextPushDay } from "@/lib/push-schedule";
 import { DigestProgressBanner } from "@/components/digest-progress-banner";
 import { InLibraryLink } from "@/components/in-library-link";
@@ -42,7 +43,11 @@ export default async function TodayPage() {
           // library itself no longer listed it — and the save action that
           // would bring it back was hidden behind that wrong state.
           workspacePapers: {
-            where: { workspaceId: user.workspaceId, state: "visible" },
+            where: {
+              workspaceId: user.workspaceId,
+              state: "visible",
+              libraryResource: { is: libraryResourceReadScopeWhere(user.id) }
+            },
             select: { id: true }
           }
         }

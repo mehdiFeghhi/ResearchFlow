@@ -14,12 +14,16 @@ import { ReadingStateChips } from "./reading-state-chips";
 import { DownloadPdfButton } from "./download-pdf-button";
 import { AnnotationSidebar } from "./annotation-sidebar";
 import { PaperLabelPicker } from "./paper-label-picker";
+import { ProjectPicker, type ProjectOption } from "./project-picker";
 import { RemovePaperButton } from "./remove-paper-button";
 import { ScholarIcon } from "./scholar-icon";
 import { TopicChip } from "./topic-chip";
 import type { CreateAnnotationInput } from "./pdf-annotator";
 import type { ReadingState } from "@paper-viewer/core/paper-status";
-import { canRemovePaper, type WorkspaceRole } from "@paper-viewer/core/permissions";
+import {
+  canFilePaperToProject,
+  type WorkspaceRole
+} from "@paper-viewer/core/permissions";
 import type { AnnotationView, LabelView } from "@/lib/annotation-types";
 import type { DeepLinkSelection } from "@/lib/contribution-ui";
 import { livePdfPath } from "@/lib/paper-pdf";
@@ -64,6 +68,10 @@ type PaperData = {
     author: { id: string; email: string; name: string | null };
   }[];
   readingState: string;
+  /** P2/T2-2 — nullable filing; null means the library root. */
+  projectId: string | null;
+  project: ProjectOption | null;
+  projectOptions: ProjectOption[];
   annotationLabels: LabelView[];
   /** Paper-scope labels currently assigned to this paper. */
   paperLabels: LabelView[];
@@ -71,6 +79,8 @@ type PaperData = {
   paperLabelOptions: LabelView[];
   currentUserId: string;
   currentUserRole: WorkspaceRole;
+  /** L1a-07 — resolved archive permission; lifecycle mutations re-check server-side. */
+  canArchive: boolean;
   /** Neighbours in the library ordering; null at either end of the list. */
   prevPaperId: string | null;
   nextPaperId: string | null;
@@ -476,6 +486,14 @@ export function PaperWorkspace({
             </div>
           ) : null}
           <div className="mt-2 flex flex-wrap items-center gap-3">
+            <ProjectPicker
+              workspaceId={paper.workspaceId}
+              paperId={paper.id}
+              currentProjectId={paper.projectId}
+              currentProject={paper.project}
+              options={paper.projectOptions}
+              enabled={paper.workspaceActive && canFilePaperToProject(paper.currentUserRole)}
+            />
             <PaperLabelPicker
               paperId={paper.id}
               assigned={paper.paperLabels}
@@ -486,7 +504,7 @@ export function PaperWorkspace({
             ) : null}
             {/* Destructive and workspace-wide, so it sits apart from the
                 per-paper controls, at the far end of the row. */}
-            {canRemovePaper(paper.currentUserRole) ? (
+            {paper.canArchive ? (
               <span className="ml-auto">
                 <RemovePaperButton paperId={paper.id} paperTitle={paper.title} />
               </span>

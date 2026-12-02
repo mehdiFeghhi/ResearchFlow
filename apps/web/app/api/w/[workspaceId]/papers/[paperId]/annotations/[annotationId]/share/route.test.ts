@@ -2,6 +2,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/paper-access", () => ({ canMutatePaperForUser: async () => true }));
+
 const { prismaMock, txMock, resolveApiWorkspace } = vi.hoisted(() => ({
   prismaMock: {
     annotation: { findFirst: vi.fn() },

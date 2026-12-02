@@ -1,6 +1,7 @@
 import { prisma } from "@paper-viewer/db";
-import type { AuditAction, Prisma, Workspace, WorkspaceMembership, WorkspaceRole } from "@prisma/client";
+import type { AuditAction, Prisma, PrismaClient, Workspace, WorkspaceMembership, WorkspaceRole } from "@prisma/client";
 import { sanitizeAuditMetadata } from "./audit";
+import { recordResearchTaskActivity } from "./research-task-activity";
 
 /**
  * P1/D-01, D-07 — workspace lifecycle and membership rules.
@@ -60,6 +61,7 @@ async function writeActivity(
   params: {
     workspaceId: string;
     actorId: string;
+    actorName: string | null;
     type: "WORKSPACE_CREATED" | "MEMBER_INVITED" | "MEMBER_JOINED" | "MEMBER_REMOVED" | "OWNERSHIP_TRANSFERRED";
     resourceType: string;
     resourceId: string;
@@ -69,6 +71,7 @@ async function writeActivity(
     data: {
       workspaceId: params.workspaceId,
       actorId: params.actorId,
+      actorNameSnapshot: (params.actorName?.trim() || params.actorId).slice(0, 200),
       type: params.type,
       resourceType: params.resourceType.slice(0, 100),
       resourceId: params.resourceId.slice(0, 200)
@@ -129,6 +132,7 @@ export async function createWorkspaceForUser(params: {
     await writeActivity(tx, {
       workspaceId: workspace.id,
       actorId: params.actor.id,
+      actorName: params.actor.name,
       type: "WORKSPACE_CREATED",
       resourceType: "Workspace",
       resourceId: workspace.id
@@ -228,6 +232,7 @@ export async function transferOwnership(params: {
     await writeActivity(tx, {
       workspaceId: params.workspace.id,
       actorId: params.actor.id,
+      actorName: params.actor.name,
       type: "OWNERSHIP_TRANSFERRED",
       resourceType: "WorkspaceMembership",
       resourceId: params.targetUserId
@@ -236,12 +241,15 @@ export async function transferOwnership(params: {
 }
 
 /** Removing a membership never deletes the user's authored content. */
-export async function removeMember(params: {
-  workspace: WorkspaceRef;
-  actor: Actor;
-  targetUserId: string;
-}): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+export async function removeMember(
+  params: {
+    workspace: WorkspaceRef;
+    actor: Actor;
+    targetUserId: string;
+  },
+  db: PrismaClient = prisma
+): Promise<void> {
+  await db.$transaction(async (tx) => {
     const target = await tx.workspaceMembership.findUnique({
       where: {
         workspaceId_userId: { workspaceId: params.workspace.id, userId: params.targetUserId }
@@ -253,7 +261,31 @@ export async function removeMember(params: {
     if (target.role === "owner" && target.status === "ACTIVE" && (await countActiveOwners(tx, params.workspace.id)) <= 1) {
       throw new WorkspaceRuleError("LAST_OWNER", "The last active owner cannot be removed");
     }
+
+    // P4-T05: record assignment closure explicitly. The DB trigger closes the
+    // rows, but only the application knows the removing actor.
+    const activeAssignments = await tx.taskAssignment.findMany({
+      where: {
+        workspaceId: params.workspace.id,
+        assigneeMembershipId: target.id,
+        removedAt: null
+      },
+      select: { taskId: true, assigneeId: true }
+    });
+
     await tx.workspaceMembership.delete({ where: { id: target.id } });
+    for (const assignment of activeAssignments) {
+      await recordResearchTaskActivity(tx, {
+        workspaceId: params.workspace.id,
+        actor: params.actor,
+        type: "RESEARCH_TASK_UNASSIGNED",
+        taskId: assignment.taskId,
+        metadata: {
+          ...(assignment.assigneeId ? { assigneeId: assignment.assigneeId } : {}),
+          reason: "member_removed"
+        }
+      });
+    }
     await writeAudit(tx, {
       workspaceId: params.workspace.id,
       workspaceName: params.workspace.name,
@@ -265,6 +297,7 @@ export async function removeMember(params: {
     await writeActivity(tx, {
       workspaceId: params.workspace.id,
       actorId: params.actor.id,
+      actorName: params.actor.name,
       type: "MEMBER_REMOVED",
       resourceType: "User",
       resourceId: params.targetUserId
@@ -272,11 +305,17 @@ export async function removeMember(params: {
   });
 }
 
-export async function leaveWorkspace(params: {
-  workspace: WorkspaceRef;
-  actor: Actor;
-}): Promise<void> {
-  await removeMember({ workspace: params.workspace, actor: params.actor, targetUserId: params.actor.id });
+export async function leaveWorkspace(
+  params: {
+    workspace: WorkspaceRef;
+    actor: Actor;
+  },
+  db: PrismaClient = prisma
+): Promise<void> {
+  await removeMember(
+    { workspace: params.workspace, actor: params.actor, targetUserId: params.actor.id },
+    db
+  );
 }
 
 export async function setWorkspaceStatus(params: {

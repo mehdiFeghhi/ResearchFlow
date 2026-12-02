@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  canAssignTasks,
   canAssociatePaperTopic,
   canArchiveTopic,
   canCreateTopic,
   canCreateTopicRelation,
   canDeleteAnnotation,
+  canFilePaperToProject,
+  canManageProjects,
   canModifyComment,
   canManageTopicStructure,
   canManageWorkspaceSettings,
   canModifyTopicRelation,
   canReadTopicGraph,
   canReadTopics,
-  canRemovePaper
+  canRemovePaper,
+  canViewProjects
 } from "../src/permissions";
 
 describe("permissions", () => {
@@ -20,6 +24,27 @@ describe("permissions", () => {
     expect(canManageWorkspaceSettings("admin")).toBe(true);
     expect(canManageWorkspaceSettings("member")).toBe(false);
     expect(canManageWorkspaceSettings(null)).toBe(false);
+  });
+
+  it("reuses the DATA_MODEL canAssignTasks policy: only OWNER/ADMIN assign", () => {
+    expect(canAssignTasks("owner")).toBe(true);
+    expect(canAssignTasks("admin")).toBe(true);
+    expect(canAssignTasks("member")).toBe(false);
+    expect(canAssignTasks(null)).toBe(false);
+  });
+
+  it("applies the P2/T2-2 Project matrix: members read and file, owner/admin manage", () => {
+    for (const role of ["owner", "admin", "member"] as const) {
+      expect(canViewProjects(role)).toBe(true);
+      expect(canFilePaperToProject(role)).toBe(true);
+    }
+    expect(canViewProjects(null)).toBe(false);
+    expect(canFilePaperToProject(null)).toBe(false);
+
+    expect(canManageProjects("owner")).toBe(true);
+    expect(canManageProjects("admin")).toBe(true);
+    expect(canManageProjects("member")).toBe(false);
+    expect(canManageProjects(null)).toBe(false);
   });
 
   it("lets any member remove a paper from the shared library, but no outsider", () => {

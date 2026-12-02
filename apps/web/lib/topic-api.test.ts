@@ -35,6 +35,11 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@paper-viewer/db", () => ({ prisma: {} }));
+vi.mock("@/lib/library-access", () => ({
+  listReadableLibraryPaperIds: async () => ["paper-1"],
+  libraryResourceReadScopeWhere: () => ({})
+}));
+vi.mock("@/lib/paper-access", () => ({ canAccessPaperForUser: async () => true, canMutatePaperForUser: async () => true }));
 vi.mock("@/lib/api-workspace", () => ({ resolveApiWorkspace: mocks.resolveApiWorkspace }));
 vi.mock("@/lib/topic-service", () => ({
   TopicGraphError: mocks.TopicGraphError,

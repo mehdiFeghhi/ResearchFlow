@@ -1,7 +1,10 @@
 import { prisma } from "@paper-viewer/db";
+import {
+  ensureLibraryResourceForWorkspacePaper
+} from "@paper-viewer/db/library-resources";
 import { after } from "next/server";
 import { analysisTags, analyzePaperOnDemand, isUniqueViolation } from "@/lib/daily-digest";
-import { canAccessPaper } from "@/lib/paper-access";
+import { canAccessPaperForUser } from "@/lib/paper-access";
 import { findLibraryDuplicate } from "@/lib/library-dedup";
 import { ensurePdfSnapshot } from "@/lib/pdf-snapshot";
 import { requireCurrentUser } from "@/lib/auth";
@@ -34,18 +37,32 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
 
   const { paperId } = await params;
 
-  // An archived row is not membership, so it does not short-circuit here; it
-  // takes the same path as a first save and is revived at the end.
+  // Library authorization comes before the "already saved" shortcut: a visible
+  // PRIVATE resource owned by another member must remain indistinguishable from
+  // a missing paper, and a saved row without a catalog resource fails closed.
+  if (!(await canAccessPaperForUser(user.id, user.workspaceId, paperId))) {
+    return Response.json({ error: "Paper not found" }, { status: 404 });
+  }
+
+  // Saving an archived resource is not a lifecycle operation. Restore is an
+  // explicit, owner/admin-authorized and audited management action; reviving
+  // here would let any member restore another owner's archived resource and
+  // would rewrite the saver/date instead of preserving history.
   const existing = await prisma.workspacePaper.findUnique({
     where: { workspaceId_paperId: { workspaceId: user.workspaceId, paperId } },
-    select: { id: true, state: true, tags: true }
+    select: { state: true }
   });
   if (existing?.state === "visible") {
     return Response.json({ saved: true });
   }
-
-  if (!(await canAccessPaper(user.workspaceId, paperId))) {
-    return Response.json({ error: "Paper not found" }, { status: 404 });
+  if (existing?.state === "archived") {
+    return Response.json(
+      {
+        error: "This Library resource is archived. Restore it from the management page.",
+        code: "ARCHIVED_RESOURCE"
+      },
+      { status: 409 }
+    );
   }
 
   const paper = await prisma.paper.findUnique({
@@ -59,43 +76,16 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
   // Duplicate-article check: the same paper can exist as two Paper rows when
   // sources disagree on identifiers (digest row with an arXiv id, conference
   // row without one). Never let both end up in the library.
-  const duplicateId = await findLibraryDuplicate(user.workspaceId, paper);
+  const duplicateId = await findLibraryDuplicate(user.id, user.workspaceId, paper);
   if (duplicateId) {
     return Response.json({ saved: false, duplicate: true, existingPaperId: duplicateId });
   }
 
-  if (existing) {
-    // Reviving keeps the row id, so the annotations, comments, labels and
-    // reading states from before the removal all come back attached. The saver
-    // and the date are rewritten because the library shows them side by side as
-    // "when this entered the library, and who put it there", and this is that
-    // moment; the tags are left alone, since the team may have curated them.
-    // P2-T05 still projects those curated tags into canonical links.
-    if (existing.tags.length > 0) {
+  const initialTags = await analysisTags(user.workspaceId, paperId);
+  try {
+    if (initialTags.length === 0) {
       await prisma.$transaction(async (tx) => {
-        await tx.workspacePaper.update({
-          where: { id: existing.id },
-          data: { state: "visible", importedById: user.id, createdAt: new Date() }
-        });
-        await syncPaperTopicsInTransaction(tx, {
-          workspaceId: user.workspaceId,
-          paperId,
-          actorId: user.id,
-          newTopicNames: existing.tags,
-          mode: "fill"
-        });
-      });
-    } else {
-      await prisma.workspacePaper.update({
-        where: { id: existing.id },
-        data: { state: "visible", importedById: user.id, createdAt: new Date() }
-      });
-    }
-  } else {
-    const initialTags = await analysisTags(user.workspaceId, paperId);
-    try {
-      if (initialTags.length === 0) {
-        await prisma.workspacePaper.create({
+        await tx.workspacePaper.create({
           data: {
             workspaceId: user.workspaceId,
             paperId,
@@ -103,29 +93,39 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
             tags: []
           }
         });
-      } else {
-        await prisma.$transaction(async (tx) => {
-          await tx.workspacePaper.create({
-            data: {
-              workspaceId: user.workspaceId,
-              paperId,
-              importedById: user.id,
-              tags: []
-            }
-          });
-          await syncPaperTopicsInTransaction(tx, {
+        await ensureLibraryResourceForWorkspacePaper(tx, {
+          workspaceId: user.workspaceId,
+          paperId,
+          syncState: true
+        });
+      });
+    } else {
+      await prisma.$transaction(async (tx) => {
+        await tx.workspacePaper.create({
+          data: {
             workspaceId: user.workspaceId,
             paperId,
-            actorId: user.id,
-            newTopicNames: initialTags,
-            mode: "replace"
-          });
+            importedById: user.id,
+            tags: []
+          }
         });
-      }
-    } catch (error) {
-      if (!isUniqueViolation(error)) {
-        throw error;
-      }
+        await ensureLibraryResourceForWorkspacePaper(tx, {
+          workspaceId: user.workspaceId,
+          paperId,
+          syncState: true
+        });
+        await syncPaperTopicsInTransaction(tx, {
+          workspaceId: user.workspaceId,
+          paperId,
+          actorId: user.id,
+          newTopicNames: initialTags,
+          mode: "replace"
+        });
+      });
+    }
+  } catch (error) {
+    if (!isUniqueViolation(error)) {
+      throw error;
     }
   }
 
@@ -136,7 +136,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
     try {
       // P1-T10-B: re-verify at execution time; the workspace may have been
       // archived/deleted or the paper removed after the response was sent.
-      if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId))) return;
+      if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId, user.id))) return;
       await ensurePdfSnapshot(paperId, user.workspaceId);
     } catch (error) {
       console.error("[save] pdf snapshot failed", paperId, error);
@@ -154,7 +154,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
   if (!analyzed) {
     after(async () => {
       try {
-        if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId))) return;
+        if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId, user.id))) return;
         await analyzePaperOnDemand(user.workspaceId, paperId);
       } catch (error) {
         console.error("[save] post-save analysis failed", paperId, error);

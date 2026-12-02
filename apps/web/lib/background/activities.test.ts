@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildContributionMetadata, recordContributionActivity } from "./activities";
+import {
+  buildContributionMetadata,
+  decodeActivityCursor,
+  listActivities,
+  recordContributionActivity
+} from "./activities";
 
 describe("P3-T04 contribution metadata allowlist", () => {
   it("keeps only resource ids and small scalar labels", () => {
@@ -57,5 +62,29 @@ describe("P3-T04 contribution metadata allowlist", () => {
     const data = create.mock.calls[0]?.[0].data;
     expect(data.metadata).toEqual({ paperId: "p-1" });
     expect(JSON.stringify(data)).not.toContain("SECRET BODY");
+  });
+});
+
+describe("P4-T05 activity pagination", () => {
+  it("returns a bounded page and a canonical cursor without duplicates", async () => {
+    const rows = [
+      { id: "a3", createdAt: new Date("2026-01-03T00:00:00Z") },
+      { id: "a2", createdAt: new Date("2026-01-02T00:00:00Z") },
+      { id: "a1", createdAt: new Date("2026-01-01T00:00:00Z") }
+    ];
+    const findMany = vi.fn().mockResolvedValue(rows);
+    const page = await listActivities(
+      { activity: { create: vi.fn(), findMany } },
+      "ws-1",
+      { resourceType: "research_task", limit: 2 }
+    );
+    expect(page.activities).toHaveLength(2);
+    expect(page.nextCursor).not.toBeNull();
+    expect(findMany.mock.calls[0]?.[0]).toMatchObject({
+      where: { workspaceId: "ws-1", resourceType: "research_task" },
+      take: 3,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }]
+    });
+    expect(decodeActivityCursor(page.nextCursor!).id).toBe("a2");
   });
 });

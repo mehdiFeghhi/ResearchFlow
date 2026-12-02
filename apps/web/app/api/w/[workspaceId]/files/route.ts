@@ -5,6 +5,7 @@ import { prisma } from "@paper-viewer/db";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getEnv } from "@/lib/env";
 import { deletePrivatePdf, storePrivatePdf } from "@/lib/private-storage";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -45,7 +46,7 @@ export async function POST(request: Request, { params }: Params) {
   const link = await prisma.workspacePaper.findUnique({
     where: { workspaceId_paperId: { workspaceId, paperId: paperIdValue } }
   });
-  if (!link) {
+  if (!link || !(await canMutatePaperForUser(context.user.id, workspaceId, paperIdValue))) {
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
