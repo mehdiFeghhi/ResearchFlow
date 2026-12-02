@@ -1,0 +1,60 @@
+import { z } from "zod";
+import { prisma } from "@paper-viewer/db";
+import { canFilePaperToProject, canViewProjects } from "@paper-viewer/core/permissions";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { forbiddenError, projectErrorResponse, validationError } from "@/lib/project-api";
+import { filePaperInProject, getPaperProject } from "@/lib/projects";
+import { canMutatePaperForUser } from "@/lib/paper-access";
+
+type Params = { params: Promise<{ workspaceId: string; paperId: string }> };
+
+const fileProjectSchema = z
+  .object({
+    projectId: z.string().trim().min(1).max(200).nullable()
+  })
+  .strict();
+
+export async function GET(_request: Request, { params }: Params) {
+  const { workspaceId, paperId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) return resolved.error;
+  if (!canViewProjects(resolved.context.role)) return forbiddenError();
+
+  try {
+    return Response.json(
+      await getPaperProject(prisma, {
+        workspaceId,
+        paperId,
+        viewerId: resolved.context.user.id
+      })
+    );
+  } catch (error) {
+    return projectErrorResponse(error);
+  }
+}
+
+export async function PATCH(request: Request, { params }: Params) {
+  const { workspaceId, paperId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) return resolved.error;
+  if (!canFilePaperToProject(resolved.context.role)) return forbiddenError();
+
+  if (!(await canMutatePaperForUser(resolved.context.user.id, workspaceId, paperId))) {
+    return Response.json({ error: "Paper not found" }, { status: 404 });
+  }
+
+  const parsed = fileProjectSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return validationError();
+
+  try {
+    const filed = await filePaperInProject(prisma, {
+      workspaceId,
+      paperId,
+      projectId: parsed.data.projectId,
+      viewerId: resolved.context.user.id
+    });
+    return Response.json(filed);
+  } catch (error) {
+    return projectErrorResponse(error);
+  }
+}

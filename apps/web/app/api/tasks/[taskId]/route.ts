@@ -3,7 +3,8 @@ import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { getCurrentUser } from "@/lib/auth";
 import { getTask } from "@/lib/background/store";
-import { serializeTask } from "@/lib/background/serialize";
+import { serializeTaskForViewer } from "@/lib/background/serialize";
+import { listReadableLibraryPaperIds } from "@/lib/library-access";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ taskId: string }> }) {
   const user = await getCurrentUser();
@@ -14,5 +15,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tas
   const task = await getTask(prisma, taskId, user.workspaceId, admin ? undefined : user.id);
   if (!task) return Response.json({ error: "Task not found" }, { status: 404 });
 
-  return Response.json({ task: serializeTask(task) });
+  const readablePaperIds = new Set(
+    await listReadableLibraryPaperIds(user.id, user.workspaceId)
+  );
+  return Response.json({ task: serializeTaskForViewer(task, readablePaperIds) });
 }

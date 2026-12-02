@@ -1,6 +1,6 @@
 import { prisma } from "@paper-viewer/db";
 import { getCurrentUser } from "@/lib/auth";
-import { canAccessPaper } from "@/lib/paper-access";
+import { canAccessPaperForUser } from "@/lib/paper-access";
 import { livePdfPath } from "@/lib/paper-pdf";
 import { readWorkspacePdf } from "@/lib/private-storage";
 
@@ -20,7 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
 
   // Digest/shared papers are previewable before being saved; that check is
   // scoped to the resolved workspace id, never a client-supplied one.
-  if (!(await canAccessPaper(user.workspaceId, paperId))) {
+  if (!(await canAccessPaperForUser(user.id, user.workspaceId, paperId))) {
     return new Response("PDF not found", { status: 404 });
   }
 

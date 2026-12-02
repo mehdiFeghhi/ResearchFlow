@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { BackButton } from "./back-button";
 import { PdfReader } from "./pdf-reader";
@@ -17,10 +18,16 @@ import { livePdfPath } from "@/lib/paper-pdf";
  */
 export async function PaperPreview({
   paper,
-  fromDigest
+  fromDigest,
+  archived = false,
+  manageHref
 }: {
   /** Whether the paper reached this workspace through a daily digest. */
   fromDigest: boolean;
+  /** L1a-07 — a readable archived Library resource, not an unsaved preview. */
+  archived?: boolean;
+  /** Management page for the archived resource, when the viewer can open it. */
+  manageHref?: string | undefined;
   paper: {
     id: string;
     title: string;
@@ -108,8 +115,23 @@ export async function PaperPreview({
             </a>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <SaveToLibraryButton paperId={paper.id} />
-            <span className="text-xs text-muted">{t("readOnlyNotice")}</span>
+            {archived ? (
+              <>
+                <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] text-muted">
+                  {t("archivedNotice")}
+                </span>
+                {manageHref ? (
+                  <Link className="text-xs text-accent hover:underline" href={manageHref}>
+                    {t("manageArchived")}
+                  </Link>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <SaveToLibraryButton paperId={paper.id} />
+                <span className="text-xs text-muted">{t("readOnlyNotice")}</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -169,11 +191,13 @@ export async function PaperPreview({
             // first" would be wrong. A catalog paper genuinely has none until
             // someone saves it.
             <p className="mt-3 text-sm leading-relaxed text-muted">
-              {!paper.canGenerateIntro
-                ? t("introNoSource")
-                : fromDigest
-                  ? t("introDigestMissing")
-                  : t("introAfterSave")}
+              {archived
+                ? t("archivedAnalysisMissing")
+                : !paper.canGenerateIntro
+                  ? t("introNoSource")
+                  : fromDigest
+                    ? t("introDigestMissing")
+                    : t("introAfterSave")}
             </p>
           )}
         </section>

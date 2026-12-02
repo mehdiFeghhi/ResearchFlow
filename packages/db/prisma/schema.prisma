@@ -44,6 +44,19 @@ enum AuditAction {
   MEMBER_LEFT
   CREDENTIAL_CHANGED
   CONTENT_SHARED
+  /// P5-T03 — an explicit DRAFT → PUBLISHED transition. Publication remains
+  /// independent of D-02 visibility; the audit row carries ids only.
+  CONTENT_PUBLISHED
+  /// L1a-06 — LibraryResource catalog metadata (description) changed.
+  LIBRARY_METADATA_UPDATED
+  /// L1a-06 — LibraryResource access-scope transition. The row records from/to.
+  LIBRARY_SCOPE_CHANGED
+  /// L1a-07 — reversible LibraryResource archive/restore lifecycle.
+  LIBRARY_RESOURCE_ARCHIVED
+  LIBRARY_RESOURCE_RESTORED
+  /// L1a-08 — Task/Project reference append-only history.
+  LIBRARY_REFERENCE_CREATED
+  LIBRARY_REFERENCE_REMOVED
 }
 
 enum ReadingState {
@@ -63,6 +76,43 @@ enum PaperFileStatus {
   processing
   ready
   failed
+}
+
+/// T3-1/D-22 — lifecycle of one immutable Workspace-owned document revision.
+/// This is the document-version state, distinct from `PaperFile.status` (byte
+/// storage) and from extraction-run status (T3-2).
+enum DocumentVersionStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+/// L1a-01 — fixed resource-type taxonomy. L1 permits only PAPER at the database
+/// level; the remaining values reserve the approved L2 direction without
+/// enabling non-paper content.
+enum LibraryResourceCategory {
+  PAPER
+  BOOK
+  TECHNICAL_REPORT
+  DATASET
+  DOCUMENTATION
+  OTHER
+}
+
+/// L1a-01 — approved Library access scopes. L1a implements only WORKSPACE;
+/// PRIVATE is gated on complete access composition; TASK_PARTICIPANTS is L1b
+/// and remains unavailable. This enum does not itself grant access.
+enum LibraryAccessScope {
+  WORKSPACE
+  PRIVATE
+  TASK_PARTICIPANTS
+}
+
+/// L1a-01 — archive is the only user-facing retirement in L1.
+enum LibraryResourceState {
+  ACTIVE
+  ARCHIVED
 }
 
 enum LabelScope {
@@ -104,6 +154,74 @@ enum TaskStatus {
   CANCELLED
 }
 
+/// P4-T01 — human research task lifecycle. Deliberately distinct from
+/// `TaskStatus` (the background worker's machine execution states). D-05a keeps
+/// the two domains separate; adding `IN_REVIEW` or reviewer states is deferred
+/// by D-05b and is not part of this enum.
+enum ResearchTaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  DONE
+  CANCELLED
+}
+
+/// P4-T01 — human prioritisation, independent of the worker's scheduling fields.
+enum ResearchTaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+/// P4-T04 — explicit typed deliverable anchors. There is deliberately no
+/// generic entityType/entityId pair.
+enum TaskDeliverableKind {
+  PAPER
+  ANNOTATION
+  TOPIC
+  TEXT
+}
+
+enum TaskDeliverableStatus {
+  ACTIVE
+  WITHDRAWN
+}
+
+/// P5-T01 — structured reading output lifecycle. `DRAFT` and `PUBLISHED` keep
+/// explicit publication separate from visibility; review states are deferred.
+enum ReadingReportStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// P5-T01 — a finding follows the same draft/published lifecycle as its report.
+enum ResearchFindingStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// P5-T01 — provenance is visible data, never inferred from author role.
+enum ResearchFindingProvenance {
+  HUMAN
+  AI_ASSISTED
+}
+
+/// P5-T01 — typed first-class edge vocabulary for the future knowledge graph.
+enum FindingRelationKind {
+  SUPPORTS
+  CONTRADICTS
+  EXTENDS
+  RELATED_TO
+  DERIVED_FROM
+}
+
+/// P5-T01 — AI-suggested edges are recorded but never auto-verified.
+enum FindingRelationProvenance {
+  HUMAN
+  AI_SUGGESTED
+}
+
 enum ActivityType {
   PAPER_CREATED
   PAPER_UPDATED
@@ -135,6 +253,36 @@ enum ActivityType {
   COMMENT_UPDATED
   COMMENT_DELETED
   CONTENT_SHARED
+  // P4-T05 — human ResearchTask workflow. These are deliberately distinct from
+  // the machine TASK_* events above and never describe worker execution.
+  RESEARCH_TASK_CREATED
+  RESEARCH_TASK_UPDATED
+  RESEARCH_TASK_STATUS_CHANGED
+  RESEARCH_TASK_ASSIGNED
+  RESEARCH_TASK_UNASSIGNED
+  RESEARCH_TASK_ARCHIVED
+  RESEARCH_TASK_DEPENDENCY_ADDED
+  RESEARCH_TASK_DEPENDENCY_REMOVED
+  RESEARCH_TASK_DELIVERABLE_SUBMITTED
+  RESEARCH_TASK_DELIVERABLE_WITHDRAWN
+  // P5-T03 — threaded discussion on a report, finding or human research task.
+  // PERSONAL-anchored discussions emit nothing, matching the P3 contribution
+  // rule; WORKSPACE-anchored discussions emit id-only events.
+  DISCUSSION_CREATED
+  DISCUSSION_UPDATED
+  DISCUSSION_DELETED
+  // P5-T03 — explicit publication. Emitted only for WORKSPACE-visible content;
+  // personal publication is recorded in AuditEvent only.
+  CONTENT_PUBLISHED
+  // P5-T04 — contribution activity for ReadingReport/ResearchFinding CRUD.
+  // These are product activity, not security audit events. PERSONAL content
+  // never emits; only WORKSPACE-visible mutations appear in the member feed.
+  READING_REPORT_CREATED
+  READING_REPORT_UPDATED
+  READING_REPORT_ARCHIVED
+  RESEARCH_FINDING_CREATED
+  RESEARCH_FINDING_UPDATED
+  RESEARCH_FINDING_ARCHIVED
 }
 
 model User {
@@ -145,12 +293,22 @@ model User {
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
   memberships   WorkspaceMembership[]
+  taskAssignments       TaskAssignment[] @relation("TaskAssignmentAssignee")
+  assignedTaskAssignments TaskAssignment[] @relation("TaskAssignmentAssignedBy")
+  createdTaskDependencies TaskDependency[] @relation("TaskDependencyCreatedBy")
+  submittedTaskDeliverables TaskDeliverable[] @relation("TaskDeliverableSubmittedBy")
+  withdrawnTaskDeliverables TaskDeliverable[] @relation("TaskDeliverableWithdrawnBy")
   comments      Comment[]
   readingStates ReadingStateRecord[]
   importedPapers WorkspacePaper[]
   annotations   Annotation[]
   passwordResets PasswordReset[]
   createdTasks  BackgroundTask[]
+  researchTasks ResearchTask[] @relation("ResearchTaskCreatedBy")
+  readingReports ReadingReport[] @relation("ReadingReportAuthor")
+  researchFindings ResearchFinding[] @relation("ResearchFindingAuthor")
+  findingRelations FindingRelation[] @relation("FindingRelationCreatedBy")
+  discussions   Discussion[] @relation("DiscussionAuthor")
   activities    Activity[]
   // P1: AuditEvent keeps actor/workspace as immutable string snapshots (no FK),
   // so there is intentionally no relation field here.
@@ -159,6 +317,12 @@ model User {
   createdTopics Topic[] @relation("TopicCreatedBy")
   createdPaperTopicLinks WorkspacePaperTopic[] @relation("WorkspacePaperTopicCreatedBy")
   createdTopicRelations TopicRelation[] @relation("TopicRelationCreatedBy")
+  createdProjects Project[] @relation("ProjectCreatedBy")
+  ownedLibraryResources LibraryResource[] @relation("LibraryResourceOwner")
+  createdLibraryResourceTasks LibraryResourceTask[] @relation("LibraryResourceTaskCreatedBy")
+  removedLibraryResourceTasks LibraryResourceTask[] @relation("LibraryResourceTaskRemovedBy")
+  createdLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectCreatedBy")
+  removedLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectRemovedBy")
 }
 
 /**
@@ -191,10 +355,20 @@ model Workspace {
   memberships     WorkspaceMembership[]
   invitations     Invitation[]
   workspacePapers WorkspacePaper[]
+  documents       Document[]
+  documentVersions DocumentVersion[]
   labels          Label[]
   paperDirections PaperDirection[]
   researcherDigests ResearcherDigest[]
   backgroundTasks BackgroundTask[]
+  researchTasks   ResearchTask[]
+  taskAssignments TaskAssignment[]
+  taskDependencies TaskDependency[]
+  taskDeliverables TaskDeliverable[]
+  readingReports   ReadingReport[]
+  researchFindings ResearchFinding[]
+  findingRelations FindingRelation[]
+  discussions      Discussion[]
   activities       Activity[]
   embeddingConfig  EmbeddingConfig?
   analyses        PaperAnalysis[]
@@ -202,6 +376,10 @@ model Workspace {
   extractions     PaperFileExtract[]
   topics          Topic[]
   topicRelations  TopicRelation[]
+  projects        Project[]
+  libraryResources LibraryResource[]
+  libraryResourceTasks LibraryResourceTask[]
+  libraryResourceProjects LibraryResourceProject[]
   createdBy       User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([status, deletedAt])
@@ -218,6 +396,7 @@ model WorkspaceMembership {
   createdAt   DateTime         @default(now())
   workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskAssignments TaskAssignment[] @relation("TaskAssignmentAssigneeMembership")
 
   @@unique([workspaceId, userId])
   @@index([userId])
@@ -452,17 +631,54 @@ model LlmConfig {
   updatedAt          DateTime @updatedAt
 }
 
+/**
+ * P2/T2-2 — flat, workspace-scoped collaboration container.
+ *
+ * ADR-004 keeps Project flat (no parent hierarchy); Topic is the hierarchy.
+ * ADR-005 defers ProjectMember: v1 project access is workspace membership.
+ * `@@unique([workspaceId, id])` lets `WorkspacePaper` use the composite FK
+ * `(workspaceId, projectId) → Project(workspaceId, id)`, which is the
+ * structural guarantee that a paper can only be filed into a project in its
+ * own workspace. The delete action is RESTRICT: a project containing papers
+ * cannot be hard-deleted silently; archive keeps the data and filings.
+ */
+model Project {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  /// Archived projects are hidden from default pickers but keep all filings.
+  archived    Boolean  @default(false)
+  /// Manual ordering; the documented `order` field is implemented as sortOrder
+  /// to match the existing Topic convention.
+  sortOrder   Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy       User?           @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  workspacePapers WorkspacePaper[]
+  libraryResourceRefs LibraryResourceProject[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, archived, sortOrder])
+}
+
 model WorkspacePaper {
   id            String              @id @default(cuid())
   workspaceId   String
   paperId       String
   state         WorkspacePaperState @default(visible)
+  /// P2/T2-2 — null = library root. Composite FK to Project enforces tenancy.
+  projectId     String?
   tags          String[]            @default([])
   importedById  String?
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
   workspace     Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   paper         Paper               @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  project       Project?            @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
   importedBy    User?               @relation(fields: [importedById], references: [id], onDelete: SetNull)
   /// P1/D-06: opaque per-workspace storage reference. Never a public URL.
   blobUrl       String?
@@ -473,9 +689,201 @@ model WorkspacePaper {
   files         PaperFile[]         @relation("PaperFileWorkspacePaper")
   chatMessages  PaperChatMessage[]  @relation("PaperChatWorkspacePaper")
   topicLinks    WorkspacePaperTopic[]
+  taskDeliverables TaskDeliverable[]
+  readingReports ReadingReport[]
+  researchFindings ResearchFinding[]
+  document      Document?
+  /// L1a-01 — the catalog/access wrapper for this Workspace paper. Optional at
+  /// the Prisma level during the transition; one row maximum per WorkspacePaper.
+  libraryResource LibraryResource?
 
   @@unique([workspaceId, paperId])
   @@index([paperId])
+  @@index([workspaceId, projectId])
+}
+
+/**
+ * L1a-01 — Workspace-owned Library catalog/access record for one paper.
+ *
+ * `Paper` remains the global bibliographic identity. This row is the Workspace's
+ * catalog entry, not a second Paper and not a second document. The composite FK
+ * to `WorkspacePaper(workspaceId, paperId)` proves the Workspace owns the paper
+ * association; a global Paper that is not in this Workspace cannot be wrapped.
+ *
+ * L1 is paper-backed only: `paperId` is required and the migration's CHECK
+ * permits `category = 'PAPER'` only. The enum retains the approved future
+ * categories without enabling non-paper documents.
+ *
+ * Access scope is stored but is not an authorization implementation in this
+ * task. L1a-01 adds no resolver, API, UI, backfill, or TASK_PARTICIPANTS
+ * behavior. `ownerId` is nullable with `SET NULL`; `ownerNameSnapshot` retains
+ * D-11 attribution when the owner departs.
+ */
+model LibraryResource {
+  id                String                  @id @default(cuid())
+  workspaceId       String
+  category          LibraryResourceCategory
+  title             String
+  description       String?
+  ownerId           String?
+  ownerNameSnapshot String
+  accessScope       LibraryAccessScope      @default(WORKSPACE)
+  state             LibraryResourceState    @default(ACTIVE)
+  archivedAt        DateTime?
+  /// L1a-01: required; L2 may relax this for non-paper resources.
+  paperId           String
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner          User?           @relation("LibraryResourceOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// Composite tenant + Paper association proof. Cascades only if the
+  /// WorkspacePaper itself is hard-deleted; no L1 application route does that.
+  workspacePaper WorkspacePaper  @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
+  taskRefs       LibraryResourceTask[]
+  projectRefs    LibraryResourceProject[]
+
+  /// One catalog resource per Workspace/Paper. NULL paperId is impossible in
+  /// L1, so this is stronger than the L2 nullable design.
+  @@unique([workspaceId, paperId])
+  /// Composite target for tenant-safe reference children.
+  @@unique([workspaceId, id])
+  @@index([workspaceId, category, state])
+  @@index([workspaceId, accessScope, state])
+  @@index([workspaceId, ownerId])
+  @@index([workspaceId, state, updatedAt])
+}
+
+/**
+ * L1a-01 — append-only Task reference history.
+ *
+ * An active reference is a row with `removedAt IS NULL`. Removal sets
+ * `removedAt` plus actor attribution; the row is never updated back to active.
+ * Re-adding creates a new row. The migration's partial unique index permits one
+ * active row per (Workspace, Resource, Task), and its trigger rejects mutation
+ * of identity fields, reopening, or rewriting removal attribution.
+ *
+ * This table does not grant access and does not implement TASK_PARTICIPANTS.
+ * Both sides use composite Workspace FKs: a cross-Workspace reference is
+ * impossible at the database boundary.
+ */
+model LibraryResourceTask {
+  id                    String    @id @default(cuid())
+  workspaceId           String
+  resourceId            String
+  taskId                String
+  createdById           String?
+  createdByNameSnapshot String
+  createdAt             DateTime  @default(now())
+  removedById           String?
+  removedByNameSnapshot String?
+  removedAt             DateTime?
+
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  resource   LibraryResource @relation(fields: [workspaceId, resourceId], references: [workspaceId, id], onDelete: Cascade)
+  task       ResearchTask    @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Cascade)
+  createdBy  User?           @relation("LibraryResourceTaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  removedBy  User?           @relation("LibraryResourceTaskRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, resourceId, removedAt])
+  @@index([workspaceId, taskId, removedAt])
+  @@index([workspaceId, createdAt])
+  @@index([createdById])
+  @@index([removedById])
+}
+
+/**
+ * L1a-01 — append-only Project reference history.
+ *
+ * A Project reference is organizational; it never grants access. The same
+ * active-row, soft-removal, composite-tenant and immutable-history rules apply
+ * as for `LibraryResourceTask`.
+ */
+model LibraryResourceProject {
+  id                    String    @id @default(cuid())
+  workspaceId           String
+  resourceId            String
+  projectId             String
+  createdById           String?
+  createdByNameSnapshot String
+  createdAt             DateTime  @default(now())
+  removedById           String?
+  removedByNameSnapshot String?
+  removedAt             DateTime?
+
+  workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  resource   LibraryResource @relation(fields: [workspaceId, resourceId], references: [workspaceId, id], onDelete: Cascade)
+  project    Project         @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  createdBy  User?           @relation("LibraryResourceProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  removedBy  User?           @relation("LibraryResourceProjectRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, resourceId, removedAt])
+  @@index([workspaceId, projectId, removedAt])
+  @@index([workspaceId, createdAt])
+  @@index([createdById])
+  @@index([removedById])
+}
+
+/**
+ * T3-1/D-22 — a Workspace's document representation of one global `Paper`.
+ *
+ * `Paper` remains the global bibliographic identity. This row, its versions,
+ * extracted representations and citations are Workspace-owned. The composite
+ * FK to `WorkspacePaper(workspaceId, paperId)` makes a cross-Workspace document
+ * impossible at the database level. `currentVersionId` and extraction/chunk
+ * pointers are deliberately not modelled in T3-1; they belong to T3-2.
+ */
+model Document {
+  id          String   @id @default(cuid())
+  workspaceId String
+  paperId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspacePaper WorkspacePaper @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
+  versions    DocumentVersion[]
+
+  @@unique([workspaceId, paperId])
+  @@unique([workspaceId, id])
+  /// T3-1 follow-up — composite target that carries the Document's Paper
+  /// identity into `DocumentVersion`'s relationship foreign key.
+  @@unique([workspaceId, id, paperId])
+  @@index([workspaceId, paperId])
+}
+
+/**
+ * T3-1/D-22 — one immutable byte revision of a Workspace-owned `Document`.
+ *
+ * The composite FK to `Document(workspaceId, id, paperId)` and the composite FK
+ * to `PaperFile(ownerWorkspaceId, paperId, id)` are the tenancy and Paper-
+ * identity proofs: the referenced bytes must be owned by the same Workspace
+ * **and** belong to the same global `Paper` as the parent Document. The copied
+ * `paperId` is intentionally redundant with `Document.paperId`; both foreign
+ * keys require it to match, so application code cannot make it inconsistent.
+ * `paperFileId` is required. Legacy `PaperFile` rows with a NULL
+ * `ownerWorkspaceId` cannot be referenced and are not backfilled.
+ */
+model DocumentVersion {
+  id          String   @id @default(cuid())
+  workspaceId String
+  documentId  String
+  paperId     String
+  version     Int
+  paperFileId String
+  sha256      String
+  pageCount   Int?
+  status      DocumentVersionStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document    Document  @relation(fields: [workspaceId, documentId, paperId], references: [workspaceId, id, paperId], onDelete: Cascade)
+  paperFile   PaperFile @relation(fields: [workspaceId, paperId, paperFileId], references: [ownerWorkspaceId, paperId, id], onDelete: Restrict)
+
+  @@unique([documentId, version])
+  @@unique([workspaceId, id])
+  @@index([documentId, status])
+  @@index([workspaceId, documentId])
+  @@index([workspaceId, paperFileId])
 }
 
 /**
@@ -525,6 +933,7 @@ model Topic {
   children   Topic[]               @relation("TopicTree")
   createdBy  User?                 @relation("TopicCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   paperLinks WorkspacePaperTopic[]
+  taskDeliverables TaskDeliverable[]
   relationsFrom TopicRelation[]    @relation("TopicRelationSource")
   relationsTo   TopicRelation[]    @relation("TopicRelationTarget")
 
@@ -620,7 +1029,14 @@ model PaperFile {
   /// Composite tenant FK: the owning workspace must actually have this paper
   /// in its library. Enforced at database level, not only in application code.
   ownerWorkspacePaper WorkspacePaper? @relation("PaperFileWorkspacePaper", fields: [ownerWorkspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
+  documentVersions DocumentVersion[]
 
+  /// T3-1/D-22 — composite target for tenant-safe DocumentVersion references.
+  /// NULL ownerWorkspaceId rows remain valid but cannot be cited by a version.
+  @@unique([ownerWorkspaceId, id])
+  /// T3-1 follow-up — composite target that proves the file and its Document
+  /// refer to the same global `Paper` as well as the same Workspace.
+  @@unique([ownerWorkspaceId, paperId, id])
   @@index([ownerWorkspaceId, paperId])
   @@index([ownerWorkspaceId, sha256])
 }
@@ -662,7 +1078,9 @@ model Annotation {
   author         User              @relation(fields: [authorId], references: [id], onDelete: Cascade)
   labels         AnnotationLabel[]
   comments       Comment[]
+  taskDeliverables TaskDeliverable[]
 
+  @@unique([workspaceId, paperId, id])
   @@index([workspaceId, paperId])
   @@index([workspaceId, visibility, authorId])
   @@index([workspaceId, paperId, visibility])
@@ -778,6 +1196,343 @@ model BackgroundTask {
 }
 
 /**
+ * P4-T01 — human research task (D-05a).
+ *
+ * This is intentionally not `BackgroundTask`: no worker handler, claim, lease,
+ * retry, runAfter or `TaskStatus` value is involved. The task is Workspace-
+ * scoped and readable by active members; the pure lifecycle lives in
+ * `packages/core/src/research-tasks.ts`.
+ *
+ * Attribution survives creator departure (D-11): `createdById` is nullable with
+ * `SetNull`, while `createdByNameSnapshot` is written once at creation and is
+ * never re-derived from the current user row. Do not replace it with a cascade.
+ *
+ * `@@unique([workspaceId, id])` is the composite anchor that future P4 children
+ * (`TaskAssignment`, `TaskDependency`, `TaskDeliverable`, `TaskReview`) will
+ * reference, so they cannot join a task from another Workspace.
+ */
+model ResearchTask {
+  id                    String               @id @default(cuid())
+  workspaceId           String
+  title                 String
+  description           String?
+  status                ResearchTaskStatus   @default(TODO)
+  priority              ResearchTaskPriority @default(MEDIUM)
+  dueAt                 DateTime?
+  createdById           String?
+  createdByNameSnapshot String
+  completedAt           DateTime?
+  archivedAt            DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  workspace             Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy             User?                @relation("ResearchTaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  assignments           TaskAssignment[]
+  dependencies          TaskDependency[]     @relation("TaskDependencyTask")
+  dependents            TaskDependency[]     @relation("TaskDependencyDependsOn")
+  deliverables          TaskDeliverable[]
+  discussions           Discussion[]         @relation("DiscussionAnchorTask")
+  libraryResourceRefs   LibraryResourceTask[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, status, dueAt])
+  @@index([workspaceId, priority])
+  @@index([workspaceId, archivedAt])
+  @@index([workspaceId, createdAt])
+}
+
+/**
+ * P4-T02 — one active human assignee per ResearchTask, plus immutable history.
+ *
+ * Multi-assignee is deferred by D-05b. The partial unique index in the migration
+ * (`WHERE removedAt IS NULL AND assigneeMembershipId IS NOT NULL`) is the
+ * database-level single-active-assignment guarantee; reassignment closes the
+ * previous row instead of deleting it.
+ *
+ * Membership integrity:
+ *   - `assigneeMembershipId` references a WorkspaceMembership; a BEFORE
+ *     INSERT/UPDATE trigger rejects a membership from another Workspace or a
+ *     non-ACTIVE membership (Prisma cannot express this composite rule).
+ *   - Deleting or disabling a membership closes the active assignment but keeps
+ *     this row and its name snapshots for attribution (D-11).
+ *   - `assigneeId` remains for the historical user reference when a membership
+ *     is deleted; deleting the User sets it null. Neither cascade deletes the
+ *     task or assignment history.
+ */
+model TaskAssignment {
+  id                    String              @id @default(cuid())
+  workspaceId           String
+  taskId                String
+  assigneeId            String?
+  assigneeMembershipId  String?
+  assigneeNameSnapshot  String
+  assignedById          String?
+  assignedByNameSnapshot String
+  createdAt             DateTime            @default(now())
+  removedAt             DateTime?
+  workspace             Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task                  ResearchTask        @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Cascade)
+  assignee              User?               @relation("TaskAssignmentAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeMembership    WorkspaceMembership? @relation("TaskAssignmentAssigneeMembership", fields: [assigneeMembershipId], references: [id], onDelete: SetNull)
+  assignedBy            User?               @relation("TaskAssignmentAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, taskId, removedAt])
+  @@index([workspaceId, assigneeId, removedAt])
+  @@index([assigneeId])
+  @@index([assigneeMembershipId])
+  @@index([assignedById])
+}
+
+/**
+ * P4-T03 — explicit, Workspace-scoped "task A depends on task B" edge.
+ *
+ * Both endpoints use composite FKs to `ResearchTask(workspaceId, id)`, so a
+ * cross-Workspace dependency is impossible at the database boundary. The
+ * CHECK rejects self-dependencies; the unique key makes duplicates idempotency
+ * errors rather than duplicate history. Cycle detection is transactional in
+ * `apps/web/lib/research-tasks.ts` under the same per-Workspace advisory lock
+ * used by the Topic graph; this table stores only acyclic edges.
+ *
+ * Archiving a task keeps its dependency rows (history is not deleted). Adding
+ * or removing dependencies on an archived task is rejected by the API.
+ */
+model TaskDependency {
+  id                    String       @id @default(cuid())
+  workspaceId           String
+  taskId                String
+  dependsOnTaskId       String
+  createdById           String?
+  createdByNameSnapshot String
+  createdAt             DateTime     @default(now())
+  workspace             Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task                  ResearchTask @relation("TaskDependencyTask", fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Cascade)
+  dependsOnTask         ResearchTask @relation("TaskDependencyDependsOn", fields: [workspaceId, dependsOnTaskId], references: [workspaceId, id], onDelete: Cascade)
+  createdBy             User?        @relation("TaskDependencyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, taskId, dependsOnTaskId])
+  @@index([workspaceId, dependsOnTaskId])
+  @@index([workspaceId, taskId])
+  @@index([workspaceId, createdAt])
+}
+
+/**
+ * P4-T04 — one concrete deliverable submitted against a human ResearchTask.
+ *
+ * Explicit typed anchors (no polymorphism):
+ *   - PAPER:      paperId
+ *   - ANNOTATION: paperId + annotationId (annotation is proven to belong to the
+ *                 same (workspaceId, paperId) by a composite FK)
+ *   - TOPIC:      topicId
+ *   - TEXT:       non-blank text, no anchor
+ *
+ * The CHECK in the migration makes exactly one anchor shape valid. Anchor FKs
+ * use NO ACTION so a referenced paper/topic/annotation cannot be hard-deleted
+ * while a deliverable still depends on it. Workspace/task deletion cascades.
+ *
+ * Withdrawal is soft: status WITHDRAWN, withdrawnAt/withdrawnBy snapshots. The
+ * row is never hard-deleted by the application, so submission history and
+ * attribution survive submitter departure.
+ */
+model TaskDeliverable {
+  id                    String                @id @default(cuid())
+  workspaceId           String
+  taskId                String
+  kind                  TaskDeliverableKind
+  status                TaskDeliverableStatus @default(ACTIVE)
+  paperId               String?
+  annotationId          String?
+  topicId               String?
+  text                  String?
+  submittedById         String?
+  submittedByNameSnapshot String
+  withdrawnById         String?
+  withdrawnByNameSnapshot String?
+  withdrawnAt           DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  workspace             Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  task                  ResearchTask          @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Cascade)
+  paper                 WorkspacePaper?       @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: NoAction)
+  annotation            Annotation?           @relation(fields: [workspaceId, paperId, annotationId], references: [workspaceId, paperId, id], onDelete: NoAction)
+  topic                 Topic?                @relation(fields: [workspaceId, topicId], references: [workspaceId, id], onDelete: NoAction)
+  submittedBy           User?                 @relation("TaskDeliverableSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  withdrawnBy           User?                 @relation("TaskDeliverableWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, taskId, createdAt])
+  @@index([workspaceId, status])
+  @@index([workspaceId, paperId])
+  @@index([workspaceId, annotationId])
+  @@index([workspaceId, topicId])
+  @@index([submittedById])
+  @@index([withdrawnById])
+}
+
+/**
+ * P5-T01 — structured reading report.
+ *
+ * A Workspace-scoped research output. `paperId` is deliberately a composite FK
+ * to `WorkspacePaper`, so a report can never anchor a paper that is not saved
+ * in the same Workspace. Reports may be standalone because Project/ResearchArea
+ * never landed; there is no invented project anchor.
+ *
+ * Author attribution follows D-11: nullable `authorId` + immutable name
+ * snapshot. Archive is soft; the application does not hard-delete reports.
+ * Visibility follows D-02: WORKSPACE is readable by members, PERSONAL only by
+ * the author, and OWNER/ADMIN receive no automatic personal access.
+ */
+model ReadingReport {
+  id                    String              @id @default(cuid())
+  workspaceId           String
+  paperId               String?
+  authorId              String?
+  authorNameSnapshot    String
+  title                 String
+  body                  String              @default("")
+  status                ReadingReportStatus @default(DRAFT)
+  visibility            Visibility          @default(WORKSPACE)
+  sharedAt              DateTime?
+  publishedAt           DateTime?
+  archivedAt            DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+  workspace             Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  paper                 WorkspacePaper?     @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: NoAction)
+  author                User?               @relation("ReadingReportAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  findings              ResearchFinding[]
+  discussions           Discussion[]        @relation("DiscussionAnchorReport")
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, status, updatedAt])
+  @@index([workspaceId, archivedAt])
+  @@index([workspaceId, paperId])
+  @@index([workspaceId, visibility, authorId])
+  @@index([authorId])
+}
+
+/**
+ * P5-T01 — an atomic research claim / observation (the future graph node).
+ *
+ * Findings may belong to a report, a WorkspacePaper, both, or neither. The
+ * composite report/paper FKs keep every anchor inside the same Workspace.
+ * `provenance` is displayed explicitly; `AI_ASSISTED` never becomes `HUMAN`
+ * automatically. Visibility and D-11 attribution mirror `ReadingReport`.
+ */
+model ResearchFinding {
+  id                    String                     @id @default(cuid())
+  workspaceId           String
+  reportId              String?
+  paperId               String?
+  authorId              String?
+  authorNameSnapshot    String
+  statement             String
+  detail                String?
+  status                ResearchFindingStatus      @default(DRAFT)
+  provenance            ResearchFindingProvenance  @default(HUMAN)
+  confidence            Float?
+  visibility            Visibility                 @default(WORKSPACE)
+  sharedAt              DateTime?
+  publishedAt           DateTime?
+  archivedAt            DateTime?
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+  workspace             Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  report                ReadingReport?             @relation(fields: [workspaceId, reportId], references: [workspaceId, id], onDelete: Cascade)
+  paper                 WorkspacePaper?            @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: NoAction)
+  author                User?                      @relation("ResearchFindingAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  relationsFrom         FindingRelation[]          @relation("FindingRelationFrom")
+  relationsTo           FindingRelation[]          @relation("FindingRelationTo")
+  discussions           Discussion[]               @relation("DiscussionAnchorFinding")
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, status, updatedAt])
+  @@index([workspaceId, archivedAt])
+  @@index([workspaceId, reportId])
+  @@index([workspaceId, paperId])
+  @@index([workspaceId, visibility, authorId])
+  @@index([authorId])
+}
+
+/**
+ * P5-T01 — typed, first-class finding relationship.
+ *
+ * This prepares the future knowledge graph without implementing graph APIs or
+ * a generic node table. Both endpoints use composite Workspace FKs; the
+ * self-loop CHECK and unique edge key are added in the migration. The
+ * application does not delete human edges during any automated rebuild.
+ */
+model FindingRelation {
+  id                    String                     @id @default(cuid())
+  workspaceId           String
+  fromFindingId         String
+  toFindingId           String
+  kind                  FindingRelationKind
+  provenance            FindingRelationProvenance @default(HUMAN)
+  confidence            Float?
+  createdById           String?
+  createdByNameSnapshot String
+  createdAt             DateTime                   @default(now())
+  workspace             Workspace                  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  fromFinding           ResearchFinding            @relation("FindingRelationFrom", fields: [workspaceId, fromFindingId], references: [workspaceId, id], onDelete: Cascade)
+  toFinding             ResearchFinding            @relation("FindingRelationTo", fields: [workspaceId, toFindingId], references: [workspaceId, id], onDelete: Cascade)
+  createdBy             User?                      @relation("FindingRelationCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, fromFindingId, toFindingId, kind, provenance])
+  @@index([workspaceId, kind])
+  @@index([workspaceId, fromFindingId])
+  @@index([workspaceId, toFindingId])
+  @@index([createdById])
+}
+
+/**
+ * P5-T03 — threaded research deliberation on a report, finding or human task.
+ *
+ * ADR-009 keeps the existing `Comment` table untouched for paper/annotation
+ * threads and adds this second, explicitly anchored thread table. A discussion
+ * has exactly one anchor (CHECK in the migration) and a reply must carry the
+ * same anchor as its parent (database trigger + service check), so every message
+ * in a thread inherits the anchor's D-02 visibility.
+ *
+ * There is deliberately no `visibility` column: effective visibility is derived
+ * from the anchor. A PERSONAL report/finding remains author-only, and OWNER or
+ * ADMIN gain no automatic access through this table.
+ *
+ * Deletion is a tombstone: `deletedAt` is set and the body is cleared. Replies
+ * are never cascade-deleted by the application, so the thread shape and D-11
+ * attribution survive. Author deletion is `SetNull` plus an immutable name
+ * snapshot. A task anchor is Workspace-visible by design.
+ */
+model Discussion {
+  id                    String          @id @default(cuid())
+  workspaceId           String
+  anchorReportId        String?
+  anchorFindingId       String?
+  anchorTaskId          String?
+  authorId              String?
+  authorNameSnapshot    String
+  parentId              String?
+  body                  String
+  pageNumber            Int?
+  quotedText            String?
+  deletedAt             DateTime?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  workspace             Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  anchorReport          ReadingReport?  @relation("DiscussionAnchorReport", fields: [workspaceId, anchorReportId], references: [workspaceId, id], onDelete: Cascade)
+  anchorFinding         ResearchFinding? @relation("DiscussionAnchorFinding", fields: [workspaceId, anchorFindingId], references: [workspaceId, id], onDelete: Cascade)
+  anchorTask            ResearchTask?   @relation("DiscussionAnchorTask", fields: [workspaceId, anchorTaskId], references: [workspaceId, id], onDelete: Cascade)
+  author                User?           @relation("DiscussionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  parent                Discussion?     @relation("DiscussionThread", fields: [workspaceId, parentId], references: [workspaceId, id], onDelete: NoAction, onUpdate: Cascade)
+  replies               Discussion[]    @relation("DiscussionThread")
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, anchorReportId, createdAt, id])
+  @@index([workspaceId, anchorFindingId, createdAt, id])
+  @@index([workspaceId, anchorTaskId, createdAt, id])
+  @@index([workspaceId, parentId])
+  @@index([authorId])
+}
+
+/**
  * P1-T05 — general application activity feed (NOT a security audit log).
  * metadata is a sanitized, size-capped subset of caller data: no credentials,
  * full documents or unnecessary personal information. Retention/cleanup is an
@@ -786,14 +1541,17 @@ model BackgroundTask {
 model Activity {
   id           String       @id @default(cuid())
   workspaceId  String
-  actorId      String
+  /// D-11 — nullable so actor deletion retains the feed row. The immutable
+  /// actorNameSnapshot is written at event time and backfilled for old rows.
+  actorId      String?
+  actorNameSnapshot String?
   type         ActivityType
   resourceType String
   resourceId   String?
   metadata     Json?
   createdAt    DateTime     @default(now())
   workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  actor        User         @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  actor        User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
   @@index([workspaceId, type])

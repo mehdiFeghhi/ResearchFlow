@@ -1,18 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTask } from "@/lib/background/test-db";
 
-const { prismaMock, getCurrentUser, canAccessPaper, canUsePaperForEmbedding } = vi.hoisted(() => ({
+const { prismaMock, getCurrentUser, canAccessPaperForUser, canUsePaperForEmbedding } = vi.hoisted(() => ({
   prismaMock: {
     backgroundTask: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
-    activity: { create: vi.fn(), findMany: vi.fn() }
+    activity: { create: vi.fn(), findMany: vi.fn() },
+    libraryResource: { findMany: vi.fn() }
   },
   getCurrentUser: vi.fn(),
-  canAccessPaper: vi.fn(),
+  canAccessPaperForUser: vi.fn(),
   canUsePaperForEmbedding: vi.fn()
 }));
 vi.mock("@paper-viewer/db", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser }));
-vi.mock("@/lib/paper-access", () => ({ canAccessPaper, canUsePaperForEmbedding }));
+vi.mock("@/lib/paper-access", () => ({ canAccessPaperForUser, canUsePaperForEmbedding }));
 
 const { POST, GET } = await import("./route");
 
@@ -28,13 +29,14 @@ describe("POST/GET /api/tasks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue({ id: "u1", workspaceId: "ws-1", role: "member", email: "u@x.test" });
-    canAccessPaper.mockResolvedValue(true);
+    canAccessPaperForUser.mockResolvedValue(true);
     canUsePaperForEmbedding.mockResolvedValue(true);
     prismaMock.backgroundTask.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) =>
       makeTask({ ...data, id: "task-1" } as never)
     );
     prismaMock.backgroundTask.findMany.mockResolvedValue([]);
     prismaMock.activity.create.mockResolvedValue({ id: "activity-1" });
+    prismaMock.libraryResource.findMany.mockResolvedValue([{ paperId: "paper-1" }]);
   });
 
   it("requires authentication", async () => {
@@ -68,7 +70,7 @@ describe("POST/GET /api/tasks", () => {
 
   it("rejects unknown task types and inaccessible papers", async () => {
     expect((await POST(request({ type: "malicious.exec" }))).status).toBe(400);
-    canAccessPaper.mockResolvedValue(false);
+    canAccessPaperForUser.mockResolvedValue(false);
     expect((await POST(request({ type: "infrastructure.noop", paperId: "secret-paper" }))).status).toBe(404);
   });
 
@@ -82,8 +84,8 @@ describe("POST/GET /api/tasks", () => {
     }));
 
     expect(response.status).toBe(201);
-    expect(canUsePaperForEmbedding).toHaveBeenCalledWith("ws-1", "paper-1");
-    expect(canAccessPaper).not.toHaveBeenCalled();
+    expect(canUsePaperForEmbedding).toHaveBeenCalledWith("admin", "ws-1", "paper-1");
+    expect(canAccessPaperForUser).not.toHaveBeenCalled();
     const stored = prismaMock.backgroundTask.create.mock.calls[0]?.[0].data.payload;
     expect(stored).toEqual({ note: "ignored-ish", paperId: "paper-1" });
     expect(JSON.stringify(stored)).not.toContain("sk-must-not-persist");
@@ -94,18 +96,18 @@ describe("POST/GET /api/tasks", () => {
     // The broad access rule would still allow this paper; the embedding-specific
     // rule must not, because the worker requires a WorkspacePaper row.
     canUsePaperForEmbedding.mockResolvedValue(false);
-    canAccessPaper.mockResolvedValue(true);
+    canAccessPaperForUser.mockResolvedValue(true);
 
     const response = await POST(request({ type: "embedding.generate", paperId: "shared-paper" }));
 
     expect(response.status).toBe(404);
-    expect(canUsePaperForEmbedding).toHaveBeenCalledWith("ws-1", "shared-paper");
+    expect(canUsePaperForEmbedding).toHaveBeenCalledWith("admin", "ws-1", "shared-paper");
     expect(prismaMock.backgroundTask.create).not.toHaveBeenCalled();
   });
 
   it("rejects a paper belonging to another workspace without revealing it", async () => {
     getCurrentUser.mockResolvedValue({ id: "admin", workspaceId: "ws-1", role: "admin", email: "a@x.test" });
-    canUsePaperForEmbedding.mockImplementation(async (workspaceId: string) => workspaceId === "ws-2");
+    canUsePaperForEmbedding.mockImplementation(async (_userId: string, workspaceId: string) => workspaceId === "ws-2");
 
     const response = await POST(request({ type: "embedding.generate", paperId: "foreign-paper" }));
 

@@ -4,6 +4,8 @@ import { canModifyComment } from "@paper-viewer/core/permissions";
 import { effectiveCommentVisibility, visibleCommentWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { recordContributionActivity } from "@/lib/background/activities";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 
 const updateCommentSchema = z.object({
   body: z.string().min(1).max(5000)
@@ -45,6 +47,7 @@ async function findComment(
       id: commentId,
       workspaceId,
       paperId,
+      workspacePaper: { libraryResource: { is: libraryResourceReadScopeWhere(viewerId) } },
       ...visibleCommentWhere(viewerId)
     },
     include: {
@@ -68,6 +71,9 @@ export async function PATCH(
   }
 
   const { paperId, commentId } = await params;
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    return Response.json({ error: "Comment not found" }, { status: 404 });
+  }
   const comment = await findComment(commentId, user.workspaceId, paperId, user.id);
   if (!comment) {
     return Response.json({ error: "Comment not found" }, { status: 404 });
@@ -130,6 +136,9 @@ export async function DELETE(
   }
 
   const { paperId, commentId } = await params;
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    return Response.json({ error: "Comment not found" }, { status: 404 });
+  }
   const comment = await findComment(commentId, user.workspaceId, paperId, user.id);
   if (!comment) {
     return Response.json({ error: "Comment not found" }, { status: 404 });

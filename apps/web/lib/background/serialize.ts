@@ -21,3 +21,25 @@ export function serializeTask(task: BackgroundTask) {
     updatedAt: task.updatedAt
   };
 }
+
+/**
+ * L1a-04 — redact a background task's paper reference when the viewer cannot
+ * read that Library resource. Task payloads never contain document content;
+ * this prevents an ADMIN's task list from revealing a PRIVATE paper id.
+ */
+export function serializeTaskForViewer(
+  task: BackgroundTask,
+  readablePaperIds?: ReadonlySet<string> | undefined
+) {
+  const serialized = serializeTask(task);
+  const paperId = serialized.payload.paperId;
+  if (
+    readablePaperIds &&
+    typeof paperId === "string" &&
+    !readablePaperIds.has(paperId)
+  ) {
+    const { paperId: _redacted, ...payload } = serialized.payload;
+    return { ...serialized, payload };
+  }
+  return serialized;
+}

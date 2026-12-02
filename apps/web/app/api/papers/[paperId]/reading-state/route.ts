@@ -2,6 +2,7 @@ import { isReadingState } from "@paper-viewer/core/paper-status";
 import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 
 export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
@@ -23,16 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     return new Response("Invalid reading state", { status: 400 });
   }
 
-  const workspacePaper = await prisma.workspacePaper.findUnique({
-    where: {
-      workspaceId_paperId: {
-        workspaceId: user.workspaceId,
-        paperId
-      }
-    }
-  });
-
-  if (!workspacePaper) {
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
     return new Response("Paper not found", { status: 404 });
   }
 

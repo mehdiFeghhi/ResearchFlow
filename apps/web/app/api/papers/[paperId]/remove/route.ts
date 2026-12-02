@@ -1,36 +1,36 @@
-import { prisma } from "@paper-viewer/db";
-import { canRemovePaper } from "@paper-viewer/core/permissions";
 import { requireCurrentUser } from "@/lib/auth";
+import {
+  archiveLibraryResourceForPaper,
+  libraryManagementErrorResponse
+} from "@/lib/library-resource-management";
 
 /**
- * Archives a paper out of the workspace library. The row is kept (state:
- * "archived") so annotations, comments and reading states survive, and saving
- * the same paper again revives it instead of creating a duplicate.
+ * L1a-07 — archive a paper out of the workspace library.
+ *
+ * The existing route is kept for compatibility with the paper workspace, but
+ * the lifecycle policy now lives in the L1a-06 management service: only the
+ * resource owner or a Workspace OWNER/ADMIN may archive, the LibraryResource
+ * and WorkspacePaper state transition share one transaction, and an audit row
+ * is written. Nothing is deleted; restore is an explicit management action.
  */
 export async function POST(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
-  const user = await requireCurrentUser();
+  let user;
+  try {
+    user = await requireCurrentUser();
+  } catch {
+    return Response.json({ error: "Authentication required" }, { status: 401 });
+  }
+
   const { paperId } = await params;
-
-  // Removing takes the paper out of *everyone's* library, so it is admin-only.
-  if (!canRemovePaper(user.role)) {
-    return Response.json({ error: "Forbidden" }, { status: 403 });
+  try {
+    await archiveLibraryResourceForPaper({
+      userId: user.id,
+      workspaceId: user.workspaceId,
+      paperId,
+      confirm: true
+    });
+    return Response.json({ ok: true });
+  } catch (error) {
+    return libraryManagementErrorResponse(error);
   }
-
-  // Scoping the lookup by workspace is both the ownership check and the
-  // "already archived?" check — an archived row is not visible to remove twice.
-  const workspacePaper = await prisma.workspacePaper.findUnique({
-    where: { workspaceId_paperId: { workspaceId: user.workspaceId, paperId } },
-    select: { id: true, state: true }
-  });
-
-  if (!workspacePaper || workspacePaper.state !== "visible") {
-    return Response.json({ error: "Not found" }, { status: 404 });
-  }
-
-  await prisma.workspacePaper.update({
-    where: { id: workspacePaper.id },
-    data: { state: "archived" }
-  });
-
-  return Response.json({ ok: true });
 }

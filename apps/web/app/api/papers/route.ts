@@ -1,12 +1,14 @@
 import { validatePdfUpload } from "@paper-viewer/core/upload-validation";
 import type { CanonicalTopicAssignment } from "@paper-viewer/core/topic-classification";
 import { prisma } from "@paper-viewer/db";
+import { ensureLibraryResourceForWorkspacePaper } from "@paper-viewer/db/library-resources";
 import { createHash } from "node:crypto";
 import { fetchArxivMetadata } from "@/lib/arxiv";
 import { requireCurrentUser } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
 import { storePrivatePdf } from "@/lib/private-storage";
 import { findLibraryDuplicate } from "@/lib/library-dedup";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { resolveLlmConfig, type LlmRuntimeConfig } from "@/lib/llm-config";
 import { getExistingTopics, assignTopics } from "@/lib/topics";
 import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
@@ -251,7 +253,8 @@ export async function POST(request: Request) {
       where: {
         workspaceId: user.workspaceId,
         paper: { arxivId },
-        state: "visible"
+        state: "visible",
+        libraryResource: { is: libraryResourceReadScopeWhere(user.id) }
       }
     });
     if (existing) {
@@ -299,7 +302,7 @@ export async function POST(request: Request) {
   // sits in the library WITHOUT a PDF (a saved conference row, typically),
   // uploading its PDF really means "give that paper the file": attach the
   // bytes to the existing row instead of creating a twin.
-  const duplicateId = await findLibraryDuplicate(user.workspaceId, {
+  const duplicateId = await findLibraryDuplicate(user.id, user.workspaceId, {
     title: metadata.title,
     arxivId
   });
@@ -379,6 +382,12 @@ export async function POST(request: Request) {
           }
         }
       }
+    });
+
+    await ensureLibraryResourceForWorkspacePaper(tx, {
+      workspaceId: user.workspaceId,
+      paperId: created.id,
+      syncState: true
     });
 
     await syncPaperTopicsInTransaction(tx, {

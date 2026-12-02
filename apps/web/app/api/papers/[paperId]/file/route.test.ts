@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getCurrentUser, canAccessPaper, readWorkspacePdf, paperFindUnique } = vi.hoisted(() => ({
+const { getCurrentUser, canAccessPaperForUser, readWorkspacePdf, paperFindUnique } = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
-  canAccessPaper: vi.fn(),
+  canAccessPaperForUser: vi.fn(),
   readWorkspacePdf: vi.fn(),
   paperFindUnique: vi.fn()
 }));
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser }));
-vi.mock("@/lib/paper-access", () => ({ canAccessPaper }));
+vi.mock("@/lib/paper-access", () => ({ canAccessPaperForUser }));
 vi.mock("@/lib/private-storage", () => ({ readWorkspacePdf }));
 vi.mock("@paper-viewer/db", () => ({ prisma: { paper: { findUnique: paperFindUnique } } }));
 
@@ -18,7 +18,7 @@ const params = { params: Promise.resolve({ paperId: "p1" }) };
 beforeEach(() => {
   vi.clearAllMocks();
   getCurrentUser.mockResolvedValue({ id: "u1", workspaceId: "w1", role: "member", email: "u@x.test" });
-  canAccessPaper.mockResolvedValue(true);
+  canAccessPaperForUser.mockResolvedValue(true);
   readWorkspacePdf.mockResolvedValue({ bytes: new Uint8Array([1, 2, 3]), fileName: "paper.pdf" });
   paperFindUnique.mockResolvedValue({ id: "p1", arxivId: null, pdfUrl: null });
 });
@@ -32,7 +32,7 @@ describe("GET /api/papers/[paperId]/file", () => {
   });
 
   it("returns 404 for a paper outside the resolved workspace", async () => {
-    canAccessPaper.mockResolvedValue(false);
+    canAccessPaperForUser.mockResolvedValue(false);
     const response = await GET(new Request("http://localhost/api/papers/p1/file"), params);
     expect(response.status).toBe(404);
     expect(readWorkspacePdf).not.toHaveBeenCalled();

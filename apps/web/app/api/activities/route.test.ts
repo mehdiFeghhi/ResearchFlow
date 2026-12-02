@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { prismaMock, getCurrentUser } = vi.hoisted(() => ({
-  prismaMock: { activity: { findMany: vi.fn() } },
+  prismaMock: { activity: { findMany: vi.fn() }, libraryResource: { findMany: vi.fn() } },
   getCurrentUser: vi.fn()
 }));
 vi.mock("@paper-viewer/db", () => ({ prisma: prismaMock }));
@@ -13,6 +13,7 @@ describe("GET /api/activities", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue({ id: "u1", workspaceId: "ws-1", role: "member", email: "u@x.test" });
+    prismaMock.libraryResource.findMany.mockResolvedValue([{ paperId: "p-visible" }]);
     prismaMock.activity.findMany.mockResolvedValue([{
       id: "a1", type: "TASK_CREATED", resourceType: "task", resourceId: "t1",
       metadata: { type: "infrastructure.noop" }, createdAt: new Date(0)
@@ -32,8 +33,61 @@ describe("GET /api/activities", () => {
     expect((await response.json()).activities).toHaveLength(1);
     expect(prismaMock.activity.findMany.mock.calls[0]?.[0]).toMatchObject({
       where: { workspaceId: "ws-1", type: "TASK_CREATED", resourceType: "task", resourceId: "t1" },
-      take: 5
+      take: 6,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }]
     });
+  });
+
+  it("returns a cursor when more rows exist and rejects a tampered cursor", async () => {
+    prismaMock.activity.findMany.mockResolvedValue([
+      { id: "a2", type: "RESEARCH_TASK_CREATED", createdAt: new Date("2026-01-01T00:00:00Z") },
+      { id: "a1", type: "RESEARCH_TASK_CREATED", createdAt: new Date("2025-01-01T00:00:00Z") }
+    ]);
+    const first = await GET(new Request("http://localhost/api/activities?limit=1"));
+    const page = (await first.json()) as { activities: unknown[]; nextCursor: string | null };
+    expect(page.activities).toHaveLength(1);
+    expect(page.nextCursor).not.toBeNull();
+
+    const invalid = await GET(new Request("http://localhost/api/activities?cursor=not-a-cursor"));
+    expect(invalid.status).toBe(400);
+  });
+
+  it("accepts the P5-T04 research-output activity types", async () => {
+    const response = await GET(
+      new Request("http://localhost/api/activities?type=READING_REPORT_CREATED&limit=5")
+    );
+    expect(response.status).toBe(200);
+    expect(prismaMock.activity.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ workspaceId: "ws-1", type: "READING_REPORT_CREATED" })
+      })
+    );
+  });
+
+  it("filters activity rows whose paper reference is not Library-readable", async () => {
+    prismaMock.activity.findMany.mockResolvedValue([
+      {
+        id: "visible",
+        type: "ANNOTATION_CREATED",
+        resourceType: "annotation",
+        resourceId: "a-visible",
+        metadata: { paperId: "p-visible" },
+        createdAt: new Date("2026-01-01T00:00:00Z")
+      },
+      {
+        id: "private",
+        type: "ANNOTATION_CREATED",
+        resourceType: "annotation",
+        resourceId: "a-private",
+        metadata: { paperId: "p-private" },
+        createdAt: new Date("2026-01-01T00:00:00Z")
+      }
+    ]);
+
+    const response = await GET(new Request("http://localhost/api/activities"));
+    expect(response.status).toBe(200);
+    const page = (await response.json()) as { activities: Array<{ id: string }> };
+    expect(page.activities.map((row) => row.id)).toEqual(["visible"]);
   });
 
   it("rejects invalid filters", async () => {

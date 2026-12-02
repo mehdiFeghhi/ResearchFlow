@@ -1,0 +1,33 @@
+import { z } from "zod";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import {
+  createLibraryTaskReference,
+  libraryReferenceErrorResponse
+} from "@/lib/library-references";
+
+type Params = { params: Promise<{ workspaceId: string; resourceId: string }> };
+
+const createSchema = z.object({ taskId: z.string().trim().min(1).max(200) }).strict();
+
+export async function POST(request: Request, { params }: Params) {
+  const { workspaceId, resourceId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) return resolved.error;
+
+  const parsed = createSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
+  }
+
+  try {
+    const result = await createLibraryTaskReference({
+      userId: resolved.context.user.id,
+      workspaceId,
+      resourceId,
+      targetId: parsed.data.taskId
+    });
+    return Response.json(result, { status: result.created ? 201 : 200 });
+  } catch (error) {
+    return libraryReferenceErrorResponse(error);
+  }
+}

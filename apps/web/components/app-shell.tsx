@@ -25,8 +25,11 @@ export async function AppShell({
     { href: "/conferences", label: t("conferences") },
     { href: "/researchers", label: t("researchers") },
     { href: "/library", label: t("library") },
+    { href: "/projects", label: t("projects") },
     { href: "/topics", label: t("topics") },
     { href: "/contributions", label: t("contributions") },
+    { href: "/reports", label: t("reports") },
+    { href: "/tasks", label: t("tasks") },
     { href: "/settings", label: t("settings") }
   ];
 

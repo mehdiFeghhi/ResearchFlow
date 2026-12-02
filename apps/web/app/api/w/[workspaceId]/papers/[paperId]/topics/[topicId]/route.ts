@@ -1,6 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { canAssociatePaperTopic } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 import { forbiddenError } from "@/lib/topic-api";
 import { removePaperTopic, topicErrorResponse } from "@/lib/topic-service";
 
@@ -16,6 +17,10 @@ export async function DELETE(_request: Request, { params }: Params) {
   }
   if (!canAssociatePaperTopic(resolved.context.role)) {
     return forbiddenError();
+  }
+
+  if (!(await canMutatePaperForUser(resolved.context.user.id, workspaceId, paperId))) {
+    return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
   try {

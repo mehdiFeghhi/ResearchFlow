@@ -12,7 +12,12 @@ export function MoreTopics({
   currentQuery,
   currentLabel,
   currentState,
-  currentTopic
+  currentTopic,
+  currentCategory,
+  currentResourceState,
+  currentProject,
+  currentSource,
+  currentSavedBy
 }: {
   topics: string[];
   topicCounts: Record<string, number>;
@@ -22,6 +27,11 @@ export function MoreTopics({
   currentLabel: string | undefined;
   currentState: string | undefined;
   currentTopic: string | undefined;
+  currentCategory?: string | undefined;
+  currentResourceState?: string | undefined;
+  currentProject?: string | undefined;
+  currentSource?: string | undefined;
+  currentSavedBy?: string | undefined;
 }) {
   const t = useTranslations("library");
   const [open, setOpen] = useState(false);
@@ -34,6 +44,11 @@ export function MoreTopics({
     if (currentLabel) p.set("label", currentLabel);
     if (currentState) p.set("state", currentState);
     if (currentQuery) p.set("q", currentQuery);
+    if (currentCategory) p.set("category", currentCategory);
+    if (currentResourceState) p.set("resourceState", currentResourceState);
+    if (currentProject) p.set("project", currentProject);
+    if (currentSource) p.set("source", currentSource);
+    if (currentSavedBy) p.set("savedBy", currentSavedBy);
     const qs = p.toString();
     return `/library${qs ? `?${qs}` : ""}`;
   }

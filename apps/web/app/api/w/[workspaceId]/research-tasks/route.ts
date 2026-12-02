@@ -1,0 +1,79 @@
+import { z } from "zod";
+import {
+  RESEARCH_TASK_PRIORITIES,
+  canCreateResearchTask,
+  canReadResearchTasks
+} from "@paper-viewer/core/research-tasks";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import {
+  createResearchTask,
+  listResearchTasks,
+  parseResearchTaskQuery,
+  researchTaskErrorResponse
+} from "@/lib/research-tasks";
+
+type Params = { params: Promise<{ workspaceId: string }> };
+
+const createSchema = z
+  .object({
+    title: z.string().trim().min(1).max(300),
+    description: z.string().max(20_000).nullable().optional(),
+    priority: z.enum(RESEARCH_TASK_PRIORITIES).optional(),
+    dueAt: z.string().datetime().nullable().optional()
+  })
+  .strict();
+
+export async function GET(request: Request, { params }: Params) {
+  const { workspaceId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) {
+    return resolved.error;
+  }
+  if (!canReadResearchTasks(resolved.context.role)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  try {
+    const filters = parseResearchTaskQuery(new URL(request.url));
+    const page = await listResearchTasks({
+      ...filters,
+      workspaceId,
+      viewerId: resolved.context.user.id
+    });
+    return Response.json(page);
+  } catch (error) {
+    return researchTaskErrorResponse(error);
+  }
+}
+
+export async function POST(request: Request, { params }: Params) {
+  const { workspaceId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) {
+    return resolved.error;
+  }
+  if (!canCreateResearchTask(resolved.context.role)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const parsed = createSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
+  }
+
+  try {
+    const task = await createResearchTask({
+      workspaceId,
+      actor: resolved.context.user,
+      title: parsed.data.title,
+      ...(parsed.data.description === undefined ? {} : { description: parsed.data.description }),
+      ...(parsed.data.priority === undefined ? {} : { priority: parsed.data.priority }),
+      ...(parsed.data.dueAt === undefined
+        ? {}
+        : { dueAt: parsed.data.dueAt === null ? null : new Date(parsed.data.dueAt) })
+    });
+    return Response.json({ task }, { status: 201 });
+  } catch (error) {
+    return researchTaskErrorResponse(error);
+  }
+}

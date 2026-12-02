@@ -1,5 +1,6 @@
 import { prisma } from "@paper-viewer/db";
 import { getTopicSubtreeIds } from "@paper-viewer/db/topic-graph";
+import { listReadableLibraryPaperIds } from "./library-access";
 import {
   effectiveCommentVisibility,
   visibleAnnotationWhere,
@@ -231,6 +232,12 @@ export async function listContributions(
   const { workspaceId, viewerId, paperId, topicId, memberId, type, limit } = params;
   const cursor = params.cursor === undefined ? undefined : decodeCursor(params.cursor);
   const take = Math.min(Math.max(Math.trunc(limit), 1), MAX_CONTRIBUTION_LIMIT);
+  const readablePaperIds = new Set(
+    await listReadableLibraryPaperIds(viewerId, workspaceId, db)
+  );
+  if (readablePaperIds.size === 0) {
+    return { items: [], nextCursor: null, limit: take };
+  }
 
   // Topic filter resolves the P2 active subtree, then narrows to papers linked
   // to those topics. Archived topics resolve to an empty subtree.
@@ -244,7 +251,13 @@ export async function listContributions(
         where: { workspaceId, topicId: { in: topicIds } },
         select: { paperId: true }
       });
-      topicPaperIds = [...new Set(links.map((link) => link.paperId))];
+      topicPaperIds = [
+        ...new Set(
+          links
+            .map((link) => link.paperId)
+            .filter((candidate) => readablePaperIds.has(candidate))
+        )
+      ];
     }
     if (topicPaperIds.length === 0) {
       // An archived/unknown topic resolves to no active papers: no artifact
@@ -258,7 +271,9 @@ export async function listContributions(
   // whenever a paper was supplied — P3-T06 combined-filter defect.)
   let effectivePaperIds: string[] | undefined;
   if (paperId === undefined) {
-    effectivePaperIds = topicPaperIds;
+    effectivePaperIds = topicPaperIds ?? [...readablePaperIds];
+  } else if (!readablePaperIds.has(paperId)) {
+    return { items: [], nextCursor: null, limit: take };
   } else if (topicPaperIds === undefined) {
     effectivePaperIds = [paperId];
   } else {

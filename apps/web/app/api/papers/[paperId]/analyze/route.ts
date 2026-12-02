@@ -1,6 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { analyzePaperOnDemand } from "@/lib/daily-digest";
 import { requireCurrentUser } from "@/lib/auth";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 
 // An LLM analysis of one paper takes tens of seconds — sometimes minutes —
 // which the default function time limit cannot accommodate. Production runs
@@ -24,6 +25,10 @@ function describeFailure(error: unknown): string {
 export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
+
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    return Response.json({ error: "not found" }, { status: 404 });
+  }
 
   // `regenerate: true` (the ⋮ menu on the Intro card) runs the analysis again
   // and replaces the existing one; the plain call keeps its first-writer-wins

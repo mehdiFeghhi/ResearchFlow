@@ -1,0 +1,84 @@
+import { z } from "zod";
+import { prisma } from "@paper-viewer/db";
+import { canManageProjects, canViewProjects } from "@paper-viewer/core/permissions";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { forbiddenError, projectErrorResponse, validationError } from "@/lib/project-api";
+import {
+  PROJECT_DESCRIPTION_MAX,
+  PROJECT_NAME_MAX,
+  PROJECT_SORT_ORDER_MAX,
+  deleteProject,
+  getProject,
+  updateProject
+} from "@/lib/projects";
+
+type Params = { params: Promise<{ workspaceId: string; projectId: string }> };
+
+const updateProjectSchema = z
+  .object({
+    name: z.string().trim().min(1).max(PROJECT_NAME_MAX).optional(),
+    description: z.string().trim().max(PROJECT_DESCRIPTION_MAX).nullable().optional(),
+    archived: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(PROJECT_SORT_ORDER_MAX).optional()
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one project field is required."
+  });
+
+export async function GET(_request: Request, { params }: Params) {
+  const { workspaceId, projectId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) return resolved.error;
+  if (!canViewProjects(resolved.context.role)) return forbiddenError();
+
+  try {
+    const project = await getProject(prisma, {
+      workspaceId,
+      projectId,
+      viewerId: resolved.context.user.id
+    });
+    return Response.json({ project });
+  } catch (error) {
+    return projectErrorResponse(error);
+  }
+}
+
+export async function PATCH(request: Request, { params }: Params) {
+  const { workspaceId, projectId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) return resolved.error;
+  if (!canManageProjects(resolved.context.role)) return forbiddenError();
+
+  const parsed = updateProjectSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return validationError();
+
+  try {
+    const project = await updateProject(prisma, {
+      workspaceId,
+      projectId,
+      viewerId: resolved.context.user.id,
+      ...(parsed.data.name === undefined ? {} : { name: parsed.data.name }),
+      ...(parsed.data.description === undefined ? {} : { description: parsed.data.description }),
+      ...(parsed.data.archived === undefined ? {} : { archived: parsed.data.archived }),
+      ...(parsed.data.sortOrder === undefined ? {} : { sortOrder: parsed.data.sortOrder })
+    });
+    return Response.json({ project });
+  } catch (error) {
+    return projectErrorResponse(error);
+  }
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const { workspaceId, projectId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) return resolved.error;
+  if (!canManageProjects(resolved.context.role)) return forbiddenError();
+
+  try {
+    await deleteProject(prisma, { workspaceId, projectId });
+    return Response.json({ deleted: true });
+  } catch (error) {
+    return projectErrorResponse(error);
+  }
+}

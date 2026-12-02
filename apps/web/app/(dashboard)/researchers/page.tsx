@@ -4,6 +4,7 @@ import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { requireCurrentUser } from "@/lib/auth";
 import { ResearcherSyncButton } from "@/components/researcher-sync-button";
 import { loadWindowPapers, type DigestContent } from "@/lib/researcher-digest";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { isoDay, monthKey, newSince, utcDay, windowStart } from "@/lib/researchers";
 import { HotTopicsCard } from "./hot-topics-card";
 import { ResearchersView } from "./researchers-view";
@@ -27,7 +28,12 @@ export default async function ResearchersPage() {
     prisma.researcherDigest.findFirst({ where: { workspaceId: user.workspaceId }, orderBy: { month: "desc" } })
   ]);
   const saved = await prisma.workspacePaper.findMany({
-    where: { workspaceId: user.workspaceId, state: "visible", paperId: { in: papers.map((p) => p.id) } },
+    where: {
+      workspaceId: user.workspaceId,
+      state: "visible",
+      paperId: { in: papers.map((p) => p.id) },
+      libraryResource: { is: libraryResourceReadScopeWhere(user.id) }
+    },
     select: { paperId: true }
   });
   const inLibrary = new Set(saved.map((row) => row.paperId));

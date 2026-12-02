@@ -2,6 +2,7 @@ import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canAssociatePaperTopic, canReadTopics } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { canAccessPaperForUser, canMutatePaperForUser } from "@/lib/paper-access";
 import { booleanParam, forbiddenError, validationError } from "@/lib/topic-api";
 import {
   associatePaperTopic,
@@ -21,6 +22,10 @@ export async function GET(request: Request, { params }: Params) {
   }
   if (!canReadTopics(resolved.context.role)) {
     return forbiddenError();
+  }
+
+  if (!(await canAccessPaperForUser(resolved.context.user.id, workspaceId, paperId))) {
+    return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
   const includeArchived = booleanParam(new URL(request.url), "includeArchived", false);
@@ -45,6 +50,10 @@ export async function POST(request: Request, { params }: Params) {
   }
   if (!canAssociatePaperTopic(resolved.context.role)) {
     return forbiddenError();
+  }
+
+  if (!(await canMutatePaperForUser(resolved.context.user.id, workspaceId, paperId))) {
+    return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
   const parsed = associateSchema.safeParse(await request.json().catch(() => null));

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTask } from "@/lib/background/test-db";
 
 const { prismaMock, getCurrentUser } = vi.hoisted(() => ({
-  prismaMock: { backgroundTask: { findFirst: vi.fn() } },
+  prismaMock: { backgroundTask: { findFirst: vi.fn() }, libraryResource: { findMany: vi.fn() } },
   getCurrentUser: vi.fn()
 }));
 vi.mock("@paper-viewer/db", () => ({ prisma: prismaMock }));
@@ -19,6 +19,7 @@ describe("GET /api/tasks/:taskId", () => {
     vi.clearAllMocks();
     getCurrentUser.mockResolvedValue({ id: "u1", workspaceId: "ws-1", role: "member", email: "u@x.test" });
     prismaMock.backgroundTask.findFirst.mockResolvedValue(makeTask({ id: "task-1" }));
+    prismaMock.libraryResource.findMany.mockResolvedValue([]);
   });
 
   it("returns the task with a sanitized public shape", async () => {

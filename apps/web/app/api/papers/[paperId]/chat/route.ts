@@ -1,5 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
+import { libraryResourceReadScopeWhere } from "@/lib/library-access";
+import { canMutatePaperForUser } from "@/lib/paper-access";
 import { resolveLlmConfig, type LlmRuntimeConfig } from "@/lib/llm-config";
 import { requestChatCompletions } from "@/lib/llm";
 import { getPaperText } from "@/lib/paper-text";
@@ -17,6 +19,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   const user = await requireCurrentUser();
   const { paperId } = await params;
 
+  if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    return Response.json({ error: "Paper not found" }, { status: 404 });
+  }
+
   let llm: LlmRuntimeConfig;
   try {
     llm = await resolveLlmConfig(user.workspaceId);
@@ -24,13 +30,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     return Response.json({ error: "LLM 未配置，请在设置页配置" }, { status: 502 });
   }
 
-  // Verify access
+  // Verify access and load the paper text source.
   const wp = await prisma.workspacePaper.findUnique({
     where: {
       workspaceId_paperId: {
         workspaceId: user.workspaceId,
         paperId
-      }
+      },
+      libraryResource: { is: libraryResourceReadScopeWhere(user.id) }
     },
     include: { paper: true }
   });

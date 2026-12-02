@@ -96,6 +96,7 @@ export default async function ConferencesPage({
         </div>
       ) : (
         <CatalogList
+          userId={user.id}
           workspaceId={user.workspaceId}
           selected={selected}
           query={query}

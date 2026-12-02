@@ -7,6 +7,38 @@ export function canManageWorkspaceSettings(role: WorkspaceRole | null): boolean 
 }
 
 /**
+ * P2/T2-2 — Project authorization (DATA_MODEL §1.1/§3.2, ADR-005).
+ *
+ * Any ACTIVE workspace member may view projects (and therefore their filed
+ * papers). Creating, renaming, archiving, restoring and reordering projects
+ * change shared navigation, so they are OWNER/ADMIN actions via
+ * `canManageProjects`. Filing a paper into or out of a project is ordinary
+ * library curation, matching `canAssociatePaperTopic`; it still requires an
+ * active membership because the caller must first resolve the workspace.
+ */
+export function canViewProjects(role: WorkspaceRole | null): boolean {
+  return role !== null;
+}
+
+export function canManageProjects(role: WorkspaceRole | null): boolean {
+  return role === "owner" || role === "admin";
+}
+
+export function canFilePaperToProject(role: WorkspaceRole | null): boolean {
+  return role !== null;
+}
+
+/**
+ * P4-T02 — assignment authority reused from the existing target policy in
+ * `DATA_MODEL.md` §1.1/§6.1: assigning a task to a member (including oneself)
+ * is an OWNER/ADMIN action. Ordinary members may create and work on their own
+ * tasks but may not assign tasks to others; no new policy is invented here.
+ */
+export function canAssignTasks(role: WorkspaceRole | null): boolean {
+  return role === "owner" || role === "admin";
+}
+
+/**
  * P2-T03 topic authorization.
  *
  * Reading, creating topics, assigning papers and creating semantic edges are
