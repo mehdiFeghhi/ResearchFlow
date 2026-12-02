@@ -1,6 +1,6 @@
 # System Architecture — Collaborative AI Research Workspace
 
-**Status:** Proposed blueprint (no code changes)
+**Status:** Target architecture blueprint with dated implementation amendments (P1, Research Library L1a, P4/P5). Historical design text is preserved and annotated where the delivered implementation differs.
 **Basis:** Source-level audit of `paper-viewer` @ `f68223d` + direct re-validation of every claim used below.
 **Companion docs:** `DATA_MODEL.md`, `DOCUMENT_INTELLIGENCE.md`, `AI_RAG_ARCHITECTURE.md`, `SECURITY_DESIGN.md`, `DEVELOPMENT_ROADMAP.md`, `IMPLEMENTATION_PLAN.md`, `ARCHITECTURAL_DECISIONS.md`.
 
@@ -16,6 +16,51 @@
 
 **Frontend.** Zero-workspace users are redirected to `/onboarding`; a workspace switcher in `AppShell` lists memberships and switches via `/api/workspaces/switch`; the members settings page gains workspace-scoped role change, removal and invitation revocation controls.
 
+## Research Library L1a — implementation amendment (2026-12-02)
+
+> **Status:** **L1a `PASS` for the WORKSPACE-only release** (`RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md`, L1a-11R.1). This is delivered implementation, not a proposed component. `PRIVATE` is **not activated**, `TASK_PARTICIPANTS` is **not implemented**, and L1b has **not started**.
+
+**Catalog model.** `LibraryResource` is the Workspace-owned catalog/access wrapper for one saved paper, unique per `(workspaceId, paperId)` and structurally tied to `WorkspacePaper(workspaceId, paperId)`. `Paper` remains the global bibliographic identity; a resource never makes the global Paper private and never grants access to another Workspace's bytes or derived content. L1 is paper-backed only (`category = PAPER`). `LibraryResourceTask` and `LibraryResourceProject` are append-only, soft-removal reference history; they do not copy content, create a `DocumentVersion`, or grant access. `WorkspacePaper.projectId` remains a separate home filing.
+
+**Authorization composition.** A single server-side resolver (`apps/web/lib/library-access.ts`) is the policy source. It is applied to `/library`, paper/reader and private file routes, annotations/comments/labels/reading state/chat/analysis, retrieval scopes, Topic/Project pages, Task/deliverable surfaces, Activity and save/remove/upload paths. Every request resolves the route Workspace and requires ACTIVE membership; denial is `404`/empty, not an existence oracle. Background/deferred callbacks and the worker re-check the Workspace, paper link, ACTIVE `WORKSPACE` resource and current scope at execution time.
+
+**Access scopes.**
+
+| Scope | Status | Behavior |
+|---|---|---|
+| `WORKSPACE` | **APPROVED + IMPLEMENTED** | Any ACTIVE member reads; owner or `OWNER`/`ADMIN` manages core metadata/archive/ownership; any ACTIVE member curates Topics; no access outside the Workspace |
+| `PRIVATE` | **APPROVED DESIGN — NOT ACTIVATED** | If activated, owner-only with no admin override; no new shared references; no creation/transition path exists in L1a |
+| `TASK_PARTICIPANTS` | **APPROVED DESIGN — NOT IMPLEMENTED** | Fails closed; L1b requires `TaskManager` and the exhaustive `Creator ∪ Active Assignees ∪ Task Manager` resolver; no role-only admin access |
+
+**No new runtime plane.** Research Library uses the existing Next.js app, `packages/core` rules, Prisma/PostgreSQL and private object storage. It adds no second reader, upload pipeline, service, vector store, Agent or graph component. Archive is the only retirement; there is no hard delete/purge/cross-Workspace sharing.
+
+### Delivery status cross-check (committed evidence, 2026-12-02)
+
+| Workstream | Status |
+|---|---|
+| Phase 2 | **PASS** |
+| Phase 3 / T3-1 | T3-0 **PASS**; T3-1 schema **IMPLEMENTED**; extraction/chunking/embeddings/Qdrant **not implemented** |
+| P4 | **`CLOSED WITH DOCUMENTED GATE`**; T01–T05/T07/T08 **DONE**; T09 closure complete; **P4-T06 `DECISION-GATED / NOT STARTED`** |
+| P5 | **`PARTIAL`**; Citation/Conversation substrate absent; citation attachment/resolution and AI-answer publishing **BLOCKED**; T5-5 gated/partial |
+| Research Library L1a | **`PASS` for WORKSPACE-only**; `PRIVATE` **not activated**; `TASK_PARTICIPANTS` **not implemented**; L1b **NOT STARTED** |
+| Qdrant | `D-37` approved direction; `D-38` **`DECISION REQUIRED`**; **not implemented** |
+| Agent Runtime / Hermes | Approved direction/requirements; `D-40`/`D-44`–`D-47` details **`DECISION REQUIRED`**; **no runtime implemented** |
+| Knowledge Graph | `D-12`–`D-19` **`PROPOSED`**; no graph database or generic `KnowledgeNode` |
+| Research lineage | `D-21`/ADR-021 **`REGISTERED — NOT APPROVED`**; no `DERIVED_FROM` schema/UI |
+| Time Tracking / Solidtime | Assessment only; `UD1`–`UD13` unresolved; **no implementation** |
+
+## 2026-11-30 amendment — Document Intelligence, Qdrant and Agent Runtime
+
+> **Status:** APPROVED ARCHITECTURAL DIRECTIONS (`D-33`–`D-47`) with technical details still open. This amendment extends the target topology; it does not implement anything. Historical sections below are preserved and annotated where their wording conflicts.
+
+**New architectural planes.**
+
+1. **Document Intelligence hierarchy plane.** PostgreSQL stores a canonical, Workspace-owned, arbitrary-depth document element hierarchy and typed intra-document relationships, plus extraction/semantic-enrichment provenance and user corrections. LLM semantic enrichment is additive and optional; source evidence is never replaced. This is **document-level** intelligence, not the cross-paper Knowledge Graph (`D-33`–`D-36`, ADR-029/030/037).
+2. **Derived vector plane.** **Qdrant** is the intended vector store, replacing the pgvector direction. It is a derived, rebuildable index; PostgreSQL remains canonical. Hybrid retrieval keeps `D-10b` (independent dense + lexical, RRF, compatibility filters, lexical fallback) and adds hierarchy/relationship candidates (`D-37`, ADR-031, `QDRANT_ALIGNMENT.md`).
+3. **Agent Runtime plane.** A server-side ResearchFlow Agent Runtime adapts Hermes **Agent Core** behind a ResearchFlow-owned adapter. Each user has an independent Agent identity with private Skills and hybrid memory (global personal + Workspace-scoped research memory). Workspace access is only through server-authorized tools (`D-39`–`D-47`, `AGENT_RUNTIME_ARCHITECTURE.md`).
+
+**Boundary rule.** Three structures must remain distinct: (a) intra-document element hierarchy/relationships; (b) the research Topic tree; (c) the cross-paper Knowledge Graph. They are not one graph model (`SYSTEM_ARCHITECTURE.md` §6.3).
+
 ---
 
 ## 1. Design principles
@@ -23,8 +68,8 @@
 These are the rules every decision in this blueprint obeys:
 
 1. **Extend, don't rewrite.** The existing modular monolith is coherent, tested (286 unit + 26 E2E specs), and correctly factored. New capabilities attach to it.
-2. **One deployable app, one worker plane, no microservices.** Compute-heavy work moves out of request handlers into a worker process *sharing the same codebase and schema* — not into separate services.
-3. **PostgreSQL is the single source of truth**, including vectors (pgvector). One database to back up, one transactional boundary.
+2. **One deployable app, one worker plane, no domain microservices.** Compute-heavy work moves out of request handlers into a worker process *sharing the same codebase and schema*. A derived vector index (Qdrant) and the Agent Runtime are infrastructure planes, not domain services (2026-11-30 amendment; see above).
+3. **PostgreSQL is the single source of truth for domain data.** Vectors live in a **derived, rebuildable Qdrant index** (`D-37`); the historical "including vectors (pgvector)" wording is superseded in direction. One canonical database/transactional boundary remains.
 4. **Server-side authorization everywhere.** Client hints are never trusted; every mutation resolves membership and checks a `packages/core` permission predicate.
 5. **Explicit relationships and constraints in the DB.** Polymorphic anchoring is expressed as nullable FKs + `CHECK exactly-one`, never as free-text ids or JSON blobs.
 6. **Idempotency by unique constraint** (the pattern the codebase already uses) for every background job.
@@ -104,7 +149,7 @@ Everything else material in the audit was re-verified and holds.
 │             │                          │                                     │                             │
 │             ▼                          ▼                                     │                             │
 │  ┌──────────────────────────────────────────────────────────┐               │                             │
-│  │ PostgreSQL 16 + pgvector  (single source of truth)       │◄──────────────┘                             │
+│  │ PostgreSQL 16 (canonical source of truth; no pgvector)    │◄──────────────┘                             │
 │  │  - existing 25 tables                                    │                                            │
 │  │  - + Project, ResearchArea, Document/Version/Chunk,       │                                            │
 │  │    Embedding, ReadingReport/Finding/Relation, Discussion,  │                                            │
@@ -129,6 +174,26 @@ Vercel path (legacy, kept working): Next.js functions + Vercel Cron. The worker-
 see §5.3.
 ```
 
+**2026-11-30 topology amendment (APPROVED DIRECTIONS; details open):**
+
+```
+┌──────────────────────────── Self-hosted primary target ────────────────────────────┐
+│  app (Next.js) ── worker (same codebase/schema) ── docling sidecar (internal)       │
+│        │                    │                                                       │
+│        │                    ├── PostgreSQL (canonical: domain, hierarchy, memory,   │
+│        │                    │    Skills, audit, embedding metadata)                   │
+│        │                    ├── Qdrant (derived, rebuildable dense-vector index)      │
+│        │                    ├── MinIO/S3 (private Workspace-owned bytes/blobs)        │
+│        │                    └── Agent Runtime (server-side, shared, isolated user     │
+│        │                         contexts) ── Hermes Core Adapter ── provider(s)      │
+│        └── Agent API / authorized tools / SSE                                        │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Qdrant is **not** a source of truth; it can be rebuilt from PostgreSQL + embeddings (`QDRANT_ALIGNMENT.md`).
+- The Agent Runtime is a **new infrastructure plane**, not a new domain service; tool calls enforce ResearchFlow authorization (`AGENT_RUNTIME_ARCHITECTURE.md`).
+- Both additions require infrastructure/ops decisions (`D-38`, `D-40`, `D-45`, `D-46`) and are not implemented by this document.
+
 ### 3.1 Why this shape
 
 - **One app image + one Python sidecar image.** No service mesh, no distributed transactions, no schema sprawl.
@@ -143,12 +208,16 @@ see §5.3.
 | Component | Responsibility | Does NOT do |
 |---|---|---|
 | **`apps/web` (Next.js)** | HTTP API, auth/session, server-side RBAC, page rendering, PDF viewer + annotations, SSE streaming, citation navigation UI. Enqueues background jobs; never runs long compute. | No Docling calls, no embedding loops, no graph builds. |
+| **Research Library (implemented L1a)** | Workspace-scoped catalog/access layer over saved papers: single access resolver, `/library` catalog/detail, management, Task/Project reference history, archive/restore. | No second reader or upload pipeline; no `PRIVATE`/`TASK_PARTICIPANTS` activation; no hard delete, cross-Workspace sharing, agent or vector integration. |
 | **`apps/worker`** | Long-running loop: claim jobs → run extraction/embedding/graph/report/digest handlers → persist → retry with backoff. Shares schema + `packages/*`. | No HTTP surface for users; no auth of its own (jobs carry `workspaceId` + `actorId`). |
 | **`packages/core`** | Prisma-free domain rules: permissions, tree/graph invariants (depth caps, relation-kind validation), chunking strategy, citation validation, prompt assembly (pure functions). | No I/O, no Prisma. |
 | **`packages/db`** | Prisma schema, client, migrations (additive only). | — |
 | **`packages/storage`** | S3/MinIO get/put/del + object-key builders (content-addressed). | No business logic. |
 | **Docling sidecar** | Stateless `POST /convert` → structured JSON (page-aware blocks, bboxes, tables, headings). | No DB, no auth of users, no persistence. |
-| **PostgreSQL + pgvector** | System of record + vector similarity + FTS + job queue + audit log. | — |
+| **PostgreSQL** | Canonical system of record: domain data, document hierarchy/elements/relationships, provenance, versions, embedding metadata, Agent identity/memory/Skills/sessions, FTS, job queue, audit. | Not a dense-vector index under the 2026-11-30 direction. |
+| **Qdrant (intended, not implemented)** | Derived, rebuildable dense-vector index for approved representations, with mandatory Workspace/version/compatibility filters before results. | No canonical hierarchy/relationships/citations; no authorization source; no Qdrant-only truth. |
+| **Agent Runtime (intended, not implemented)** | Server-side user Agent orchestration, context assembly, tool dispatch, memory/Skill integration behind a ResearchFlow-owned boundary. | No cross-user memory/Skill access; no prompt-based authorization; no canonical domain storage. |
+| **Hermes Core Adapter (proposed)** | Replaceable adapter around adapted upstream Agent Core components. | No domain logic; no unstable-internal coupling; no whole-Hermes product surfaces. |
 | **Redis (optional)** | Rate-limit counters only, when configured. In-memory fallback otherwise. | **Not** the job queue. |
 
 ### 4.1 Communication boundaries
@@ -161,7 +230,11 @@ see §5.3.
 | worker → docling sidecar | HTTP POST (private network) | PDF bytes in, structured JSON out; timeout + bounded retries |
 | worker → LLM | `fetch` OpenAI-compatible (`llm.ts`) | Chat + `/embeddings`; per-workspace config via `resolveLlmConfig` |
 | web → LLM | same, streaming SSE | Token deltas + citation events |
-| app/worker → MinIO/S3 | `@aws-sdk/client-s3` | Content-addressed object keys |
+| app/worker → MinIO/S3 | `@aws-sdk/client-s3` | Workspace-owned content-addressed object keys |
+| worker → Qdrant (intended) | HTTPS/Qdrant client | Derived index; Workspace/version/compatibility filters; rebuildable |
+| web → Agent Runtime | Internal authenticated service call | `userId` + server-resolved Workspace context; bounded request/response; no client-supplied authorization |
+| Agent Runtime → tools | ResearchFlow service/tool interface | Server-side membership/visibility/tool authorization on every call |
+| Agent Runtime → model provider | Provider abstraction | No domain/provider coupling; local/self-hosted transport policy `D-46` |
 | cron scheduler → web | HTTPS `Authorization: Bearer CRON_SECRET` | Existing `cron-auth.ts` constant-time compare |
 
 **Rule:** the sidecar is reachable *only* from the worker's private network and is never exposed through the app's public routes. The app never talks to Docling directly.
@@ -175,31 +248,38 @@ see §5.3.
 ```
 1. POST /api/papers (multipart or URL)
    - validatePdfUpload + %PDF magic-byte check (promote from pdf-snapshot) + size cap
-   - sha256 → content-addressed objectKey → putPdfObject (MinIO/S3)
-   - create Paper (dedup via @@unique[doi/arxivId/source+sourceId]) + WorkspacePaper
-   - create Document (global, unique sha256) + DocumentVersion(v1)         [same tx]
-   - insert ExtractionJob(type=extract, status=queued), claim via SKIP LOCKED [same tx]
+   - sha256 → Workspace-scoped content-addressed objectKey → putPdfObject (MinIO/S3, private)
+   - create Paper (global identity; metadata dedupe) + WorkspacePaper
+   - create Document (Workspace-owned, 1:1 WorkspacePaper) + DocumentVersion(v1) [same tx]
+   - enqueue BackgroundTask(extract) + domain ExtractionRun                  [same tx]
    - respond 201 immediately (no blocking on Docling)
-2. worker claims extract job → downloads bytes from MinIO → POST /convert to sidecar
-   - sidecar returns { blocks: [{kind, text, pageNumber, bbox, sectionPath, tableData}] }
-   - persist ExtractionJob(status=running→succeeded), DocumentBlock rows (page + bbox)  [tx]
-   - enqueue { kind:"chunk", documentVersionId }
-3. worker chunks blocks (page-preserving, ~512 tokens, overlap) → DocumentChunk rows
-   - enqueue { kind:"embed", documentVersionId, workspaceId }
-4. worker embeds chunks via resolveLlmConfig(...).embeddings → Embedding rows (pgvector)
-5. chat / retrieval now has verifiable, page+region-aware chunks
+2. worker claims task → downloads bytes from MinIO → POST /convert to sidecar
+   - sidecar returns layout blocks/elements (type, text, page, bbox, section path, table/figure/equation data)
+   - persist ExtractionRun + pages/blocks + DocumentElement hierarchy (Workspace-owned) [tx]
+   - optionally enqueue semantic enrichment (LLM-optional; additive, provenance-bearing)
+3. worker builds structure-aware representations/chunks (page-preserving)
+   - persist canonical representations; active pointer flips only after success
+   - enqueue embedding/index task
+4. worker embeds approved representation types via EmbeddingConfig
+   - persist canonical embedding metadata in PostgreSQL
+   - index derived vectors in Qdrant with Workspace/version/compatibility payload filters
+5. chat / retrieval now has hierarchy-aware, page+region-aware, citable evidence
+   - dense (Qdrant) + lexical + hierarchy/relationship candidates → RRF
 ```
+
+**Failure rule:** Qdrant/embedding/LLM-enrichment failure must not lose canonical extraction or block lexical/hierarchy retrieval (`D-10b`/`D-37`). Historical versions/runs remain while dependencies exist (`D-26`).
 
 ### 5.2 Chat with verifiable citations
 
 ```
 POST /api/papers/[paperId]/chat  (or project/workspace scope)
   → buildRetrievalScope(workspaceId, scope, scopeId) → allowed paperIds (RBAC)
-  → hybrid retrieval (dense pgvector + sparse FTS, RRF) over chunks of allowed papers
-  → assemble numbered context blocks [1..k] with provenance labels
+  → hierarchy-aware retrieval: orient (paper/section summary) → select → bounded expand
+  → hybrid candidates (Qdrant dense + Postgres lexical, RRF) + typed relationship traversal
+  → assemble numbered context blocks [1..k] with hierarchy/evidence provenance labels
   → stream LLM via existing requestChatCompletions(..., stream:true)
-  → validate model-emitted citation markers against retrieved chunks (drop hallucinations)
-  → persist AiConversation/AiMessage + Citation rows (chunkId, page, bbox, quotedText)
+  → validate model-emitted citation markers against retrieved representations/chunks
+  → persist Conversation/Message + Citation rows (pinned version/run + element/chunk/page/bbox/quote)
   → SSE: token deltas + a final `citations` event
 Client: citation chip → registerScrollToPage(page) + highlight bbox → existing jump path
 ```
@@ -240,28 +320,28 @@ NEW predicates (packages/core/permissions.ts, Prisma-free + unit-tested):
 
 1. Every new tenant-scoped table carries `workspaceId` and is indexed on it.
 2. Rows that belong to a paper keep the composite FK `(workspaceId, anchorPaperId) → WorkspacePaper` where applicable, so library deletion cascades correctly.
-3. Document/Chunk/Embedding access is **derived**: `canAccessPaper(workspaceId, paperId)` (existing) gates them; embeddings additionally carry `workspaceId` so vector search is tenant-filtered in SQL.
+3. Document/Chunk/Embedding/Element access is **derived**: `canAccessPaper(workspaceId, paperId)` (existing) gates them; all document-derived rows carry `workspaceId`. Qdrant search additionally filters by Workspace, active document version/run/set and embedding compatibility **before** results are exposed.
 4. Cross-tenant access attempts return **404** (not 403) to avoid existence oracles, matching current behavior.
 
-### 6.3 Tree vs. Graph — two projections, one domain
+### 6.3 Three structures — document hierarchy, research tree, cross-paper graph
+
+> **2026-11-30:** the historical §6.3 described two projections (research tree + finding-only graph). The approved hierarchical document intelligence adds a **third, separate** structure. Do not conflate them.
 
 ```
-        RESEARCH TREE (projection)                KNOWLEDGE GRAPH (projection)
-        ─────────────────────────                ──────────────────────────────
-        ResearchArea.parentId  (adjacency list)   Finding ──FindingRelation──▶ Finding
-        + WorkspacePaper.researchAreaId           (typed edges, first-class rows)
-        + Task.researchAreaId
-
-SHARED DOMAIN (both projections read these):
-        Workspace · Project · Paper · WorkspacePaper · Document/Chunk ·
-        ReadingReport · Finding · Annotation · Task
+ DOCUMENT HIERARCHY (Workspace-owned)        RESEARCH TREE (projection)              CROSS-PAPER KNOWLEDGE GRAPH
+ ────────────────────────────────────        ─────────────────────────              ──────────────────────────
+ DocumentElement.parentId (arbitrary depth)  Topic/ResearchArea.parentId            canonical typed entities
+ + typed element relationships               + WorkspacePaper topic/project         + provenance-bearing
+   (discusses/supports/defines/...)          + Task classification                  KnowledgeRelation edges
+ + extraction/enrichment provenance          (classification/browsing)              (papers/topics/claims/findings)
+ + page/bbox/version/run
 ```
 
-- The **Tree** answers "where does this live?" (classification, browsing, filtering). It is a hierarchy over `ResearchArea`.
-- The **Graph** answers "how do these claims relate?" (supports / contradicts / extends / related_to / derived_from). It is a set of typed edges over `Finding` nodes.
-- They never overlap: an `ResearchArea` is never a graph node; a `FindingRelation` never points at an area. Both are *projections* of the same coherent set of papers/findings/reports. `Finding.paperId` and `Finding.researchAreaId` are the join points that let the graph be sliced by tree position.
+- **Document hierarchy** answers "how is this paper structured, and what evidence relates to what?" It is scoped to one Workspace-owned document/version. It belongs to document intelligence (`D-33`–`D-36`) and is **not** a cross-paper graph.
+- **Research tree** answers "where does this live?" (classification, browsing, filtering).
+- **Cross-paper graph** answers "how do these papers/topics/claims/findings relate across the Workspace?" It remains governed by `D-12`–`D-19`/ADR-016–ADR-020.
 
-There is **no separate `GraphNode`/`GraphEdge` table** — `Finding` is the node, `FindingRelation` is the edge (simpler, FK-enforced; see ADR-006).
+They must not share one undifferentiated node/edge model. Intra-document element relationships are not `KnowledgeRelation` edges and do not become graph nodes by default. The historical finding-only graph (`Finding` + `FindingRelation`, ADR-006) remains the recorded baseline; the v2 typed graph projection is still `PROPOSED`.
 
 > **v2 P5 update (PROPOSED, not APPROVED):** §6.3 describes the historical finding-only graph. The v2 product vision expands the graph to multiple node types (`Paper`, `Topic`, `Researcher`, `Note`, `Finding`, `Project`, `Research Task`) and adds an Interactive Workspace Graph Visualization, a Research Activity & Contribution Layer, navigation into the existing Paper Workspace, Workspace AI and task integration. The recommended model retains typed canonical entities (including the existing `Paper`) as the source of truth and adds a provenance-bearing typed `KnowledgeRelation` table plus a read-time graph projection — **not** a universal generic `KnowledgeNode` store (ADR-016 supersedes ADR-006's findings-only scope; P0 v4 §0V). Activities, personal reading state and task progress are explicitly *not* graph nodes. See `P0-product-decisions.md` §0V and `P1-T08-product-architecture-assessment.md` §11.7/§18.
 
@@ -273,18 +353,21 @@ There is **no separate `GraphNode`/`GraphEdge` table** — `Finding` is the node
 apps/
   web/            (existing — extended)
   worker/         NEW  long-running job consumer (shares packages/*)
+  agent-runtime/  PROPOSED  server-side Agent Runtime (Phase 10; not implemented)
 services/
   docling/        NEW  Python sidecar (Dockerfile, FastAPI, /convert, /health)
+  qdrant/         PROPOSED  derived vector store (deployment/topology D-38; not implemented)
 packages/
-  core/           extended: permissions, tree rules, chunking, citation validation
+  core/           extended: permissions, tree rules, chunking/representation, hierarchy/relationship rules, citation validation
+  agent-core/     PROPOSED  ResearchFlow-owned Agent interfaces/adapters (D-40; not implemented)
   db/             extended: schema + additive migrations
   storage/        extended: area-image + derived-blob keys
-docker-compose.yml          extended: app, worker, docling, pgvector/pg16, minio, (redis optional), cron
+docker-compose.yml          extended: app, worker, docling, postgres, qdrant (intended), minio, (redis optional), cron
 docker-compose.prod.yml     NEW  secrets via env/file, no hard-coded minioadmin
 Dockerfile                  NEW  multi-stage (builder → runner, Node 22, `prisma migrate deploy` on boot)
 ```
 
-No existing package boundary is violated. `packages/core` stays Prisma-free.
+No existing package boundary is violated. `packages/core` stays Prisma-free. The `agent-runtime`/`agent-core`/`qdrant` entries are **PROPOSED**; no package or service is created by this document.
 
 ---
 
@@ -292,21 +375,24 @@ No existing package boundary is violated. `packages/core` stays Prisma-free.
 
 | Concern | Decision |
 |---|---|
-| Primary target | Docker Compose: `app` + `worker` + `docling` + `postgres(pgvector)` + `minio` + `cron` |
-| DB extension | `CREATE EXTENSION IF NOT EXISTS vector;` — pre-flight check (Neon/managed need it pre-enabled) |
+| Primary target | Docker Compose: `app` + `worker` + `docling` + `postgres` + `qdrant` (intended) + `minio` + `cron`; Agent Runtime deployment `PROPOSED` |
+| DB extension | **pgvector is no longer the intended store.** Do not add `CREATE EXTENSION vector` as a target requirement; Qdrant deployment/topology is `D-38` |
 | Migrations | `prisma migrate deploy` on container boot (additive only; never edit applied migrations) |
 | Cron | supercronic/ofelia → existing Bearer-guarded `/api/cron/*` (endpoints already correct) |
-| Secrets | env / Docker secrets; never committed; `minioadmin` defaults replaced |
-| Health | new `/api/health` (db ping, sidecar ping, queue depth) |
+| Secrets | env / Docker secrets; never committed; `minioadmin` defaults replaced; Qdrant/Agent/provider credentials server-side |
+| Health | new `/api/health` (db ping, sidecar ping, queue depth, Qdrant/Agent health `PROPOSED`) |
 | CI | typecheck + unit + **image build** + (stretch) compose-based E2E |
 
 ---
 
 ## 9. Explicit non-goals (v1)
 
-- No microservices, no separate vector DB, no graph DB (Neo4j), no Kubernetes requirement.
+- No domain microservices, no graph DB (Neo4j), no Kubernetes requirement. **2026-11-30 exception recorded:** Qdrant is an intended **derived** vector index (not a source-of-truth domain service), and the Agent Runtime is an intended server-side infrastructure plane. Both require separate infrastructure decisions; this is not authorization to implement them.
 - No realtime presence/cursors in v1 (SSE live annotations are a later polish phase).
 - No per-project membership/permissions in v1 (`ProjectMembership` deferred).
 - No rewriting of `pdf-annotator.tsx` (1,143 lines) or the annotation/comment E2E suite.
+- No whole-Hermes product integration; no automatic Skill sharing; no automatic/cross-Workspace memory promotion; no cross-paper graph expansion from document elements (2026-11-30).
+- No `PRIVATE` or `TASK_PARTICIPANTS` Library activation, no L1b Task Manager, and no cross-Workspace/public Library sharing (L1a remains WORKSPACE-only).
+- **Time Tracking / Solidtime is an assessment only, not an adopted component or implementation.** `SOLIDTIME_REUSE_AND_INTEGRATION_ASSESSMENT.md` records unresolved decisions `UD1`–`UD13`; no time-entry schema, API, UI or Solidtime deployment exists.
 
 See `ARCHITECTURAL_DECISIONS.md` for full rationale and trade-offs of each decision.
