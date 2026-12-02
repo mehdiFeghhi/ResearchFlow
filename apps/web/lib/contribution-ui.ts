@@ -110,6 +110,40 @@ export function derivePaperOptions(
 }
 
 /**
+ * P3-T07-2 — merge a newly loaded page into the known filter choices instead of
+ * rebuilding them from the current page. During a reset fetch (and after a
+ * zero-result filter) the previous choices therefore remain selectable. This
+ * does not widen enumeration beyond what the member has already been
+ * authorized to see; it only stops the dropdown from collapsing mid-request.
+ */
+export function mergePaperOptions(
+  existing: readonly { id: string; title: string }[],
+  incoming: readonly ContributionItem[]
+): Array<{ id: string; title: string }> {
+  const byId = new Map(existing.map((option) => [option.id, option.title]));
+  for (const item of incoming) {
+    if (!byId.has(item.paperId)) byId.set(item.paperId, item.paperTitle ?? item.paperId);
+  }
+  return [...byId.entries()]
+    .map(([id, title]) => ({ id, title }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+/** P3-T07-2 counterpart for contributor choices. */
+export function mergeContributorOptions(
+  existing: readonly { id: string; name: string }[],
+  incoming: readonly ContributionItem[]
+): Array<{ id: string; name: string }> {
+  const byId = new Map(existing.map((option) => [option.id, option.name]));
+  for (const item of incoming) {
+    if (!byId.has(item.author.id)) byId.set(item.author.id, item.author.name ?? item.author.id);
+  }
+  return [...byId.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
  * Parses the T06 deep-link convention. A mismatched or absent workspace id, an
  * unrecognized artifact type and an empty id are all ignored: the paper opens
  * normally and no existence information is revealed. A valid selection whose
