@@ -7,7 +7,7 @@
 > **Repository:** `/home/mehd/Researcher_Lab/paper-viewer`
 > **Branch / HEAD:** `feat/llm-api-key-encryption` / `81edda5c4f48be3d5400c121b81567d7051b6093`
 > **Date:** 2026-11-22
-> **Version:** v4 — P0-T03 security contract (v3) + PROPOSED v2 product-vision update for P5 (Interactive Knowledge Graph & Workspace Intelligence). No decision promoted to `APPROVED`.
+> **Version:** v10 — v9 (2026-11-30 Phase 3 vector-infrastructure reconciliation) plus the **2026-12-03 C3b delivery-status reconciliation** in §0F. No decision status is created, promoted or reopened by that §0F amendment. `D-22`, `D-10b`, `D-25`, `D-26` and `D-32` remain `APPROVED`; `D-23` remains a **technical** standard; `D-21` and `D-30` remain `DEFERRED`; `D-24`, `D-28`, `D-29` and `D-31` remain technical proposals. **`D-27` is now `SUPERSEDED IN DIRECTION` by approved `D-37` (Qdrant); its formal retirement and all Qdrant infrastructure details remain `DECISION REQUIRED` (`D-38`).** Qdrant is the intended vector store; PostgreSQL remains the canonical relational source of truth; Qdrant is a derived, rebuildable retrieval index. The reconciliation is propagated to ADR-010/ADR-011/ADR-024/ADR-031, the Phase 3 report, `DATA_MODEL.md`, the T3 plan and the retrieval/embedding architecture documents. See §0C (preserved pre-approval record), §0D, §0E, §0F and §2.
 > **P1-T10-F amendment (history-preserving):** the sentence above is the original v4 header and is preserved as history. The subsequent **§0A Product Owner approval record (2026-11-22)** is authoritative: the P1 decision set and the listed technical directions are `APPROVED` as recorded in §0A and §2. D-12–D-19 and all `DEFERRED` decisions were **not** promoted. No new approval is granted by this amendment.
 > **Supersedes:** the PROPOSED defaults in v1 of this document wherever this version differs (notably D-01: v1 recommended invitation-only creation; the product-owner direction in this phase is self-serve creation by any registered user).
 
@@ -34,7 +34,7 @@
 | D-09 Route-authoritative Workspace context + session default | `APPROVED` | P1. |
 | D-09a `getWorkspaceContext()` contract | `APPROVED` | P1. |
 | D-09b Worker context propagation and execution-time re-verification | `APPROVED` | P1. |
-| D-03a / D-04a / D-05a / D-10a Technical recommendations | `APPROVED` as technical direction | Scope remains their named future phases (P2/P5/P4/P6+); no extra P1 implementation beyond §§6–14. |
+| D-03a / D-04a / D-05a / D-10a Technical recommendations | `APPROVED` as technical direction | Scope remains their named future phases (P2/P5/P4/P6+); no extra P1 implementation beyond §§6–14. **Later R-05 (2026-11-26) ratified a deviation for D-03a: `Topic` is authoritative and no generic `KnowledgeNode` was implemented.** |
 
 **Open-item recommended defaults explicitly accepted by the Product Owner:**
 
@@ -44,7 +44,376 @@
 - **D-08** (audit read role): OWNER-only.
 - **D-11** (attribution/content fate on member departure): retain author snapshot; do not cascade-delete contributions; reassign or archive personal content (P3 implementation).
 
-**Not covered by this approval:** D-01e, D-01f, D-02d, D-03b, D-04b, D-05b, D-10b and the P5/P6 vision decisions D-12–D-19 remain `DEFERRED` / `PROPOSED` / `NEEDS PRODUCT OWNER INPUT` exactly as previously recorded. No P5/P6 decision is promoted by this amendment.
+**Not covered by this approval:** D-01e, D-01f, D-02d, D-03b, D-04b, D-05b, D-10b and the P5/P6 vision decisions D-12–D-19 remain `DEFERRED` / `PROPOSED` / `NEEDS PRODUCT OWNER INPUT` exactly as previously recorded. No P5/P6 decision is promoted by this amendment. **Later amendment (2026-11-30):** `D-10b` was approved by the Product Owner after this 2026-11-22 record; see §0D. This paragraph is preserved as history.
+
+---
+
+## 0B — Product Owner approval record — OPEN-6 (2026-11-30)
+
+> **Status: APPROVED — explicit Product Owner sign-off.** On 2026-11-30 the Product Owner explicitly approved **Option A** for OPEN-6, the archived-Project retrieval policy recorded in `PHASE-2-CLOSURE-AUDIT.md` §5. This subsection is authoritative for `D-20`; it does not promote any other decision, including `D-21`.
+
+| Decision | Approved status | Scope / notes |
+|---|---|---|
+| **D-20 — Archived Project lifecycle and retrieval semantics** | `APPROVED` (2026-11-30) | Archived Projects remain readable; remain eligible for authorized retrieval; are hidden from active Project pickers; reject new `WorkspacePaper` filings; preserve existing records and historical links; and remain subject to normal Workspace membership and Paper visibility authorization. Archive means completion of active project work, not removal from the Workspace's searchable research knowledge. Current implementation matches; no runtime change required. See `PHASE-2-CLOSURE-AUDIT.md` §5.5. |
+| **D-21 — Derived Research Projects / Research Lineage** | `DEFERRED` — registered for future design, **not approved for implementation** | Future capability: derive a new Project from a completed/archived Project with explicit provenance (`DerivedProject --DERIVED_FROM--> SourceProject`). No cloning, schema, relation, versioning, UI, cross-Workspace reference or Knowledge Graph change is authorized. Requires a separate design and approval phase. See `FUTURE-RESEARCH-LINEAGE.md` and ADR-021. |
+
+**Not covered by this approval:** D-21 is registered only and remains `DEFERRED`; D-12–D-19 remain `PROPOSED`; all earlier `DEFERRED` decisions remain deferred.
+
+---
+
+## 0C — Phase 3 architecture decision gate (2026-11-30) — preserved pre-approval record
+
+> **Historical status: DECISION GATE RECORDED — no Product Owner approval was granted by this subsection.** The Phase 3 investigation (`PHASE-3-ARCHITECTURE-DECISION-REPORT.md`) found that the authoritative blueprint classified `Document`/`DocumentVersion`/`DocumentChunk` as global, contradicting approved **D-06c**. It recommended Workspace-owned document representations and persisted per-Workspace embeddings. The statuses in the table below are the **pre-approval** record. They were superseded by the explicit Product Owner record in **§0D (2026-11-30)**; the table is preserved as history and now carries a `Final status` column so no older status is mistaken for the current decision.
+
+| Decision | Pre-approval status | Final status (2026-11-30) | Why it matters | Owner |
+|---|---|---|---|---|
+| **D-22 — Document representations are Workspace-owned** | **DECISION_REQUIRED** (confirmation) | **APPROVED** — Product Owner (§0D) | D-06c already requires it; ADR-012/DATA_MODEL still say chunks are global. Confirmation retires the global-chunk blueprint and unblocks schema. | Product + architecture |
+| **D-10b — Activate persisted embedding retrieval** | **DEFERRED** — activation requested; **DECISION_REQUIRED** | **APPROVED** — Product Owner, Option C (§0D) | Persisted per-Workspace vectors + independent dense retrieval + RRF require approval. The store direction is Qdrant (`D-37`); infrastructure remains `D-38`. | Product Owner |
+| **D-23 — Citation coordinate/resolution standard** | **PROPOSED** (technical) | **APPROVED** — technical standard, engineering architecture (§0D, ADR-023) | 1-based physical page; Unicode code-point offsets; PDF-point bboxes with rotation; pinned snapshot; no silent re-resolution. Follows ADR-015; product UX is D-32. | Architecture |
+| **D-24 — Document versioning/extraction generations** | **PROPOSED** (technical; roadmap-authorized) | **PROPOSED** (technical; not a T3-0 gate) | Immutable versions/runs/pages/chunks; active pointers; reprocess without downtime. | Engineering |
+| **D-25 — Retrieval uses current active versions only** | **DECISION_REQUIRED** | **APPROVED** — Product Owner (§0D) | Historical citations must still resolve, but retrieval defaults to current versions. Needs product confirmation. | Product |
+| **D-26 — Chunk/citation retention and deletion** | **DECISION_REQUIRED** | **APPROVED** — Product Owner, dependency-based retention (§0D) | Immutability without retention leaks storage; deletion without policy destroys provenance. Permanent deletion/legal erasure/Workspace deletion remain future lifecycle decisions. | Product + legal/ops |
+| **D-27 — Vector store = PostgreSQL/pgvector** | **PROPOSED** (technical) | **SUPERSEDED IN DIRECTION** by approved `D-37` (Qdrant); never approved or implemented. Formal retirement remains `D-38` (`DECISION REQUIRED`). | Historical pgvector proposal. Qdrant is the intended vector store; PostgreSQL remains canonical; Qdrant is derived/rebuildable. Do not implement pgvector. | Engineering + ops |
+| **D-28 — Reuse `BackgroundTask`; no second queue** | **PROPOSED** (technical) | **PROPOSED** (technical) | `ExtractionRun` is domain provenance; `BackgroundTask` remains the queue. Avoids duplicate job state. | Engineering |
+| **D-29 — Docling sidecar + unpdf fallback** | **PROPOSED** (technical) | **PROPOSED** (technical) | Both write the same page/block contract; text-layer bboxes preferred per ADR-015. | Engineering |
+| **D-30 — Cross-Workspace binary dedupe** | **DEFERRED** | **DEFERRED** — unchanged | Never implies global content authorization; not required for Phase 3. | Future decision |
+| **D-31 — Legacy `PaperFileExtract` retrieval bridge** | **PROPOSED** (migration) | **PROPOSED** (technical/migration) | Time-boxed, workspace-scoped fallback while documents are backfilled; no citations. | Engineering + product |
+| **D-32 — Superseded-citation UX/re-anchor** | **DECISION_REQUIRED** | **APPROVED** — Product Owner (§0D) | Citations stay pinned; re-anchoring must be explicit and user-confirmed, never automatic. | Product |
+
+**Original gate rule (historical):** Phase 3 implementation may not begin until **D-22** and **D-10b** are resolved and **D-25/D-26/D-32** policy is recorded. **Resolved by §0D:** every mandatory gate dependency is now resolved; **T3-0 is PASS** and **T3-1 is authorized**. The technical proposals `D-24`, `D-28`, `D-29` and `D-31` did not gate T3-0. **The vector-store direction is Qdrant (`D-37`); the historical pgvector proposal `D-27` is superseded in direction and must not be implemented. Qdrant infrastructure (`D-38`) must be finalized before T3-5/T3-5a.**
+
+**Not covered by this historical record:** no decision was promoted at that time; `D-21` remains `DEFERRED`; `D-12`–`D-19` remain `PROPOSED`; all earlier deferred decisions remain deferred. `D-21` and `D-30` remain deferred after §0D.
+
+---
+
+## 0D — Phase 3 Product Owner approval record (2026-11-30)
+
+> **Status: APPROVED — explicit Product Owner sign-off.** On 2026-11-30 the Product Owner approved `D-22`, `D-10b`, `D-25`, `D-26` and `D-32`, and the engineering architecture process finalized `D-23` as a technical standard. This subsection is authoritative for the decisions it lists. It does not approve `D-21`, `D-24`, `D-27`, `D-28`, `D-29`, `D-30` or `D-31`, and it does not implement any runtime, schema, migration, API, UI, worker or test change. Historical records in §0C and the Phase 3 report are preserved as the pre-approval state.
+
+**Decision date:** 2026-11-30
+
+**Decision authority:** Product Owner (PO) for `D-22`, `D-10b`, `D-25`, `D-26`, `D-32`; engineering architecture for the technical standard `D-23`
+
+**Status:** `APPROVED`
+
+### 0D.1 Final status table
+
+| ID | Decision | Final status | Authority | Scope / notes |
+|---|---|---|---|---|
+| **D-22** | Workspace-owned document representations; `Paper` remains global bibliographic identity | **APPROVED** | Product Owner | Confirms D-06c governs `Document`, `DocumentVersion`, extraction runs/pages/blocks, `ChunkSet`, `DocumentChunk`, `Embedding` and `Citation`; supersedes ADR-012's chunk-global clause and `DATA_MODEL.md` §1/§4 historical classification. Not permission for global document sharing. |
+| **D-10b** | Embedding persistence — **Option C: Hybrid Persistence** | **APPROVED** | Product Owner | Persist per-Workspace chunk/document-element embeddings; query embeddings on demand; independent lexical and dense retrieval; RRF fusion; model/dimension/configuration-fingerprint compatibility filters; lexical-only fallback. Vector storage is Qdrant per approved direction **D-37**; infrastructure details remain **D-38**. |
+| **D-23** | Citation coordinate and resolution standard | **APPROVED (technical)** | Engineering architecture | 1-based physical page; Unicode code-point offsets over the pinned page snapshot; PDF-point bboxes (top-left origin, unrotated page, stored rotation); pinned extraction snapshot; no silent re-resolution. Product UX is D-32; it is not a Product Owner decision. |
+| **D-25** | Active retrieval version | **APPROVED** | Product Owner | Normal retrieval uses only the active `DocumentVersion`, and within it the active `ExtractionRun` and active `ChunkSet`. Historical citations remain pinned to their original immutable source and resolve separately. |
+| **D-26** | Historical version retention | **APPROVED** | Product Owner | Dependency-based retention. A historical version is not eligible for cleanup while any recorded dependency exists. No retention duration is invented. Permanent deletion, legal erasure, Workspace deletion and dependency-removal semantics remain future lifecycle decisions. |
+| **D-32** | Stale citation and re-anchoring | **APPROVED** | Product Owner | Assisted re-anchoring with **mandatory user confirmation**. The system may propose a new anchor and retain confidence/evidence, but must never automatically update a citation. Original citation and historical source remain preserved; re-anchoring history is retained. |
+
+**Boundary of this record:**
+
+- **Product Owner decisions:** `D-22`, `D-10b`, `D-25`, `D-26`, `D-32` — `APPROVED`.
+- **Technical architecture standard:** `D-23` — `APPROVED` by engineering architecture, not by the Product Owner.
+- **Technical architecture proposals:** `D-24`, `D-28`, `D-29`, `D-31` — remain `PROPOSED`; they are not Product Owner decisions and are not promoted by this record. `D-27` is `SUPERSEDED IN DIRECTION` by approved `D-37` (Qdrant) and must not be implemented; Qdrant infrastructure is `D-38` (`DECISION REQUIRED`).
+- **Deferred decisions:** `D-21` (Research Lineage) and `D-30` (cross-Workspace content deduplication) remain `DEFERRED` and unapproved.
+
+### 0D.2 D-22 — Workspace-owned document representations (APPROVED)
+
+- **Decision:** `Paper` remains a global bibliographic identity. The `Document` representation, private document bytes, document versions, extraction runs/pages/blocks, chunk sets/chunks, embeddings, and citations with their source references are **Workspace-owned**. A shared global `Paper` identity does not imply shared private files, extracted text, chunks, embeddings or citations. No cross-Workspace access or reuse of private document representations is permitted.
+- **Rationale:** This confirms the existing tenancy principle in approved `D-06c` and `D-07`; implementing the historical global-document blueprint would let one Workspace retrieve derived content from another Workspace's private upload of the same `Paper`.
+- **Consequences:** Every document-derived table carries `workspaceId` and uses composite tenant FKs; a `Document` is the Workspace's representation of a `Paper`; duplicate extraction/vectors per Workspace are accepted as the isolation cost. This is a confirmation of existing tenancy, **not** permission to introduce global document sharing.
+- **Preserved history:** ADR-012's vector-scoping principle is retained; only its "chunks remain global" clause is superseded in scope by ADR-022. The historical blueprint text remains marked in `DATA_MODEL.md`.
+
+### 0D.3 D-10b — Embedding persistence, Option C (APPROVED)
+
+- **Decision:** Approve **Option C — Hybrid Persistence**: persist chunk embeddings per Workspace; generate query embeddings on demand; perform independent lexical and dense candidate retrieval; combine candidates with Reciprocal Rank Fusion (RRF); store model identity, dimensions and a configuration fingerprint; enforce Workspace and embedding-compatibility filters **before** similarity comparison; never compare or mix incompatible embedding spaces; support lexical-only fallback when embeddings are unavailable.
+- **Rationale:** Persisted vectors provide reusable, reproducible dense candidates and make independent hybrid recall possible; lexical retrieval guarantees degradation when embeddings are missing, stale or failing.
+- **Consequences:** T3-5 (embedding persistence) is no longer blocked by product approval. It remains subject to the separate Qdrant infrastructure decision `D-38` (collection/payload/sync/rebuild/backup/ops) and infrastructure readiness. T4-1's current lexical-first reranking is not retroactively described as complete hybrid dense retrieval.
+- **Explicit non-decision:** This does **not** approve every infrastructure detail. Qdrant is the intended store by approved direction `D-37`, but collection topology, payload schema, deployment topology, synchronization, re-indexing, backup/recovery and migration procedures remain `D-38` (`DECISION REQUIRED`). The earlier pgvector proposal `D-27` is **superseded in direction**, not approved. No schema, Qdrant collection/index, or runtime code is authorized by this record alone.
+
+### 0D.4 D-25 — Active retrieval version (APPROVED)
+
+- **Decision:** Normal retrieval uses only the active `DocumentVersion`; within that version it uses only the active `ExtractionRun` and active `ChunkSet`. Historical citations remain pinned to their original immutable source. Historical citation resolution must not silently switch to a newer version or extraction. Historical source resolution and normal retrieval are separate behaviors.
+- **Rationale:** Current-version-only retrieval is predictable, bounded, avoids duplicate near-identical chunks from multiple OCR generations, and does not mix extraction outputs.
+- **Consequences:** Retrieval never infers "latest by createdAt"; it follows explicit active pointers. A historical citation resolves directly by pinned IDs and remains visibly tied to its original source; re-anchoring is a separate, user-confirmed action under D-32.
+
+### 0D.5 D-26 — Historical version retention (APPROVED)
+
+- **Decision:** Approve **dependency-based retention**. A historical version must not become eligible for cleanup while any recorded dependency exists. Dependencies include, but are not limited to, citations, research reports, findings, tasks, notes and other persisted research artifacts that reference the version or its extracted content.
+- **Rules:**
+  1. Every recorded dependency must be explicitly removed before the corresponding historical data can become eligible for retention-policy cleanup.
+  2. Archiving an artifact must not automatically be interpreted as removing its dependency.
+  3. Replacing the active version must not delete historical versions.
+  4. Re-extraction must not destroy previous extraction runs, chunks or citation targets.
+  5. No retention duration is invented.
+  6. This is not unconditional permanent retention.
+  7. Permanent deletion, legal erasure, Workspace deletion and dependency-removal semantics require an explicit lifecycle policy.
+- **Rationale:** Immutability without retention leaks storage; deletion without a policy destroys provenance. Dependency-based eligibility protects live citations and research artifacts without pretending a purge policy exists.
+- **Future decisions (not approved here):** the lifecycle policy for permanent deletion, legal erasure, Workspace deletion, and the exact semantics of dependency removal. These are recorded as future lifecycle-policy decisions; no purge job or destructive behavior is authorized. The schema may support retention, but no automatic destructive prune may be enabled.
+
+### 0D.6 D-32 — Stale citation and re-anchoring (APPROVED)
+
+- **Decision:** Approve **assisted re-anchoring with mandatory user confirmation**.
+  1. When a new extraction is available, the system may attempt to locate the corresponding passage in the new extraction.
+  2. It may calculate and retain a confidence score and matching evidence.
+  3. It must not automatically update the citation, even when confidence is high.
+  4. The user must explicitly confirm the proposed new anchor.
+  5. If confidence is insufficient or the match is ambiguous, the system must request user intervention.
+  6. The original citation and its historical source must remain preserved.
+  7. The system must retain the re-anchoring history.
+- **Rationale:** Automatic re-resolution can silently point at different text and misquote the source; hiding old citations loses provenance. Assisted proposals preserve both integrity and usability.
+- **Consequences:** Citations stay pinned by default; the UI may show a stale/superseded badge and a proposed re-anchor. The decision approves user-visible behavior only; it does not require inventing a complete matching algorithm or confidence threshold at this stage. No silent redirection to newer extraction results is permitted.
+
+### 0D.7 D-23 — Citation coordinate/resolution standard (technical approval)
+
+- **Decision:** Finalize the technical standard in ADR-023: a citation is pinned to `workspaceId + documentVersionId + extractionRunId + chunkId` (or the applicable source tuple) and stores `quotedText`, 1-based physical `pageNumber`, Unicode code-point offsets over the pinned page snapshot, PDF-point bboxes (top-left origin, unrotated page, stored rotation, multi-region array) and `sourceTextSha256`. Resolution order is pinned chunk/quote → pinned page search → stored bbox → page-only; it never silently searches another extraction or version.
+- **Authority:** Engineering architecture. This is an implementation standard, not a Product Owner policy decision. The product-facing stale-citation/re-anchor behavior is `D-32`, which the Product Owner approved.
+- **Evidence:** ADR-015 (Accepted) already establishes text-layer-derived rects with Docling bbox as fallback; the Phase 3 report §8 specifies page numbering, offsets, bbox and resolution order; `D-32` resolves the remaining product UX question.
+- **Consequences:** Historical citations remain resolvable after re-extraction; stale sources are visible rather than silently moved; offsets require code-point (not UTF-16) handling. This approval does not authorize citation generation, AI publishing or UI implementation.
+
+### 0D.8 T3-0 gate assessment
+
+**Verdict: PASS.** Every mandatory gate dependency is resolved:
+
+| Gate dependency | Final status | Type | Scope sufficient for next tasks? | Blocks T3-0? | Remaining effect |
+|---|---|---|---|---|---|
+| D-22 | APPROVED (2026-11-30) | Product Owner | Yes — tenancy, ownership and composite-FK rules are defined | No | Unblocks T3-1 schema; no global document sharing |
+| D-10b | APPROVED (2026-11-30, Option C) | Product Owner | Yes for product/retrieval architecture — persistence, independent dense + lexical, RRF, compatibility filters, lexical fallback | No | T3-5/T3-5a still need finalized Qdrant infrastructure D-38 and readiness; T4-1 remains incomplete until T3-7 |
+| D-23 | APPROVED (technical standard) | Engineering architecture | Yes — page numbering, code-point offsets, bbox/rotation, pinned snapshot, resolution order | No | Used by T3-3/T3-8; citation generation/UI not implemented |
+| D-25 | APPROVED (2026-11-30) | Product Owner | Yes — active version/run/chunk set; separate historical resolution | No | T3-7 implements it; no historical retrieval by default |
+| D-26 | APPROVED (2026-11-30, dependency-based) | Product Owner | Yes for retention eligibility; lifecycle/erasure policy intentionally not invented | No | No purge job authorized; permanent deletion/erasure/Workspace deletion remain future decisions |
+| D-32 | APPROVED (2026-11-30) | Product Owner | Yes for user-visible behavior; matching algorithm/threshold deliberately not specified | No | UI/API follows T3-8/T4-2/T4-5; never automatic |
+
+`D-24`, `D-28`, `D-29` and `D-31` remain technical proposals; they were not mandatory T3-0 gate dependencies. They do not block T3-0 but must be finalized by engineering before the tasks that rely on them: D-24 before the version/extraction design is frozen in T3-2, D-28 before T3-2 depends on `BackgroundTask`/`ExtractionRun`, D-29 before T3-4b, and D-31 before T3-6/T3-7 bridge behavior.
+
+**Vector-infrastructure reconciliation (2026-11-30):** `D-27` (pgvector) is **superseded in direction** by approved `D-37` (Qdrant). `D-27` is not approved and must not be implemented; formal retirement is part of `D-38`. `D-38` (Qdrant deployment/collection/payload/sync/re-index/backup/ops) remains **DECISION REQUIRED** and is not a T3-0 gate. **T3-1 is authorized to begin independently of Qdrant deployment** because it covers only the Workspace-owned document tenancy schema. Vector-store pre-flight is separated from T3-1; embedding persistence and Qdrant integration (T3-5/T3-5a) depend on the finalized `D-38` design and infrastructure readiness. No implementation task is marked complete merely because its architecture decision is approved.
+
+**Not covered by this record:** `D-21` and `D-30` remain `DEFERRED`; `D-12`–`D-19` remain `PROPOSED`; all earlier deferred decisions remain deferred; no runtime, schema, migration, API, UI, worker or test change is made.
+
+---
+
+## 0E — Document Intelligence, Agent Runtime and User Memory requirement update (2026-11-30)
+
+> **Status: APPROVED PRODUCT REQUIREMENTS and APPROVED ARCHITECTURAL DIRECTIONS, with explicit technical decisions still open.** On 2026-11-30 the Product Owner approved a second requirement update covering (1) hierarchical paper intelligence, (2) Qdrant as the intended vector store, (3) a Hermes-based Agent Runtime, (4) independent per-user Agent identity, (5) private Skills and (6) hybrid personal/Workspace memory. This record is authoritative for the requirements it lists. It **authorizes documentation and architecture alignment only**. It does not authorize runtime code, schema, migrations, APIs, UI, workers, Qdrant collections/indexes, embedding generation, Hermes code extraction/vendoring, agent execution, memory persistence or Skill execution.
+
+**Labels used for this update** (in addition to the §0 status vocabulary):
+
+| Label | Meaning |
+|---|---|
+| **APPROVED PRODUCT REQUIREMENT** | The product behaviour is approved. Implementation is a separate, unauthorized task. |
+| **APPROVED ARCHITECTURAL DIRECTION** | The architectural boundary/direction is approved. Concrete design, schema and implementation remain separate. |
+| **PROPOSED TECHNICAL DESIGN** | A technical proposal requiring engineering review; **not** an approved decision and **not** an implementation authorization. |
+| **DECISION REQUIRED** | Cannot be finalized without an explicit Product Owner and/or engineering/ops decision. |
+| **DEFERRED** | Deliberately postponed; no implementation trigger yet. |
+
+### 0E.1 D-33/D-34/D-35/D-36 — Hierarchical Paper Intelligence
+
+**APPROVED PRODUCT REQUIREMENT (D-33).** For every paper available in a Workspace, ResearchFlow must be able to construct a structured, hierarchical, semantically enriched representation that lets an Agent understand both the paper's overall structure and the detailed evidence relevant to a question, without loading the whole paper into context by default. This goes beyond conventional OCR, flat text extraction and arbitrary character-based RAG chunking.
+
+**APPROVED ARCHITECTURAL DIRECTION (D-34).** The representation is **not** a fixed-depth tree and **not** a fixed ontology. It must support arbitrary nesting where appropriate: sections/subsections; paragraphs and semantic passages; concepts and definitions; claims and arguments; methods and algorithms; experiments and datasets; results and findings; tables and table regions; figures/charts/diagrams; equations; captions and references; limitations and future-work directions. The illustrative tree in the approved requirement is **illustrative only**.
+
+**APPROVED ARCHITECTURAL DIRECTION (D-34).** A tree alone is insufficient. Typed relationships may connect elements in different branches (a paragraph discusses a figure; a figure visualizes an experiment; a table supports a claim; an equation defines a method; a result supports/contradicts a hypothesis; a section refers to another section). The model must distinguish three origins/epistemic states:
+
+1. **Directly extracted structural relationships.**
+2. **LLM-inferred semantic relationships** (provenance and, where appropriate, confidence retained).
+3. **Relationships explicitly confirmed or corrected by users.**
+
+An LLM inference must never be presented as established fact without its epistemic status.
+
+**APPROVED ARCHITECTURAL DIRECTION (D-35).** Extraction and semantic enrichment are distinct stages. The system must still produce a structural representation when no LLM is available, using extraction/layout information. Later semantic enrichment must be possible without destroying the original structural extraction. LLM-generated summaries or interpretations must **never replace** original extracted text. Every generated semantic representation must retain provenance linking it to its source evidence. The following layers remain distinguishable: original PDF bytes; extracted page text; layout/structure; tables, figures, equations, captions and other visual elements; LLM semantic interpretations; hierarchy; inferred relationships; embeddings/retrieval representations.
+
+**APPROVED ARCHITECTURAL DIRECTION (D-36); PROPOSED TECHNICAL DESIGN (representation selection).** Embedding generation is not restricted to arbitrary character chunks. The architecture must support representations such as paper-level summaries, section/subsection summaries, paragraphs/passages, tables and textual table representations, figure descriptions/captions, equations/explanations, concepts and claims. **Not every representation must receive an independent embedding**; which representations deserve vectors versus hierarchy/relationship traversal is a technical assessment (PROPOSED, not approved). Every representation must carry structural context, section path, document and extraction version, element type, source provenance, embedding model/configuration and vector compatibility. Incompatible embedding spaces must never be mixed.
+
+**APPROVED ARCHITECTURAL DIRECTION (D-34).** The relational database remains the **canonical source of truth** for document hierarchy, elements, element relationships, structural/semantic-enrichment metadata, provenance, version information and user-confirmed corrections. Qdrant is a **derived, rebuildable retrieval index**, not the canonical store of the hierarchy. Vector indexes must be rebuildable from canonical persisted data; the system must not depend on information that exists only in Qdrant.
+
+**Mandatory boundary — document intelligence is not the cross-paper Knowledge Graph.** Per-paper hierarchical intelligence is a **document-level** capability (document intelligence/processing). The cross-paper Knowledge Graph represents relationships between different papers, topics, claims and research findings and remains governed by the existing Knowledge Graph roadmap and decisions (`D-12`–`D-19`, ADR-016–ADR-020). The two capabilities must not be merged into one undifferentiated graph model. Intra-document element relationships are not cross-paper `KnowledgeRelation` edges.
+
+**Preserved ownership rule.** `Paper` remains the global bibliographic identity. Private files, document versions, extraction outputs, document elements, hierarchy, chunks, embeddings and citations are Workspace-owned (`D-06c`, `D-22`). No cross-Workspace access or reuse of private document representations is permitted.
+
+### 0E.2 D-37/D-38 — Qdrant and hybrid retrieval alignment
+
+**APPROVED ARCHITECTURAL DIRECTION (D-37).** **Qdrant is the intended vector store for ResearchFlow.** The earlier PostgreSQL/pgvector proposal is **not** an approved implementation decision and must no longer be presented as the intended store.
+
+**Preserved approved retrieval decision (`D-10b`, unchanged):** persist per-Workspace chunk/document-element embeddings; generate query embeddings on demand; retrieve dense and lexical candidates independently; merge candidates with Reciprocal Rank Fusion (RRF); persist embedding model, dimensions and configuration fingerprint; enforce Workspace and embedding-compatibility filters **before** similarity search; never mix incompatible vector spaces; provide lexical fallback when dense retrieval is unavailable.
+
+**DECISION REQUIRED (D-38):** Qdrant collection topology (one/multiple named collections or representations per element type), synchronization responsibilities, re-indexing/rebuild workflow, failure/degradation behaviour, infrastructure/signing-off and the formal retirement of `D-27` and ADR-010's pgvector store choice. This is a **technical/infrastructure decision**, not a Product Owner product-policy decision; it requires engineering + ops assessment. No collection, index or integration is created by this record.
+
+**Conflict recorded (not silently rewritten).** ADR-010 (`pgvector`, `Accepted`) and `D-27` (`Vector store = PostgreSQL/pgvector`, `PROPOSED` at the time; now **`SUPERSEDED IN DIRECTION`**) conflict with the approved Qdrant direction. Resolution: retain ADR-010/D-27 as historical records; mark their **store-choice clause** superseded in direction by D-37; do **not** mark `D-27` implemented or approved; finalize `D-38` to ratify the replacement. The Qdrant direction does not by itself authorize infrastructure changes.
+
+**D-27 register status after reconciliation:** `SUPERSEDED IN DIRECTION` by `D-37`; never approved and never implemented. Its formal retirement is part of `D-38`. ADR-010 and ADR-024 remain historical records; only their pgvector **store-choice clause** is superseded in direction. Their tenant-scoping, persistence, independent dense/lexical, RRF, fingerprint and fallback principles are retained. ADR-031 records the Qdrant direction.
+
+**Open items under D-38 (not decided here; no evidence yet):**
+
+- Qdrant deployment topology (managed/self-hosted, single node/cluster, network/security boundary).
+- Collection topology (per Workspace, per model/fingerprint, per representation/element type, or shared collections with payload filters).
+- Named-vector versus separate-collection strategy.
+- Payload schema and mandatory filter fields (`workspaceId`, document/version IDs, chunk/element IDs, model, dimensions, `configFingerprint`).
+- Indexing and re-indexing lifecycle, including rebuild-from-PostgreSQL and model migration.
+- Backup and recovery, and disaster-recovery expectations for a derived index.
+- PostgreSQL/Qdrant synchronization, failure/degradation behaviour and reconciliation.
+- Migration and operational procedures, including the formal retirement of the pgvector proposal and ADR-010's store choice.
+
+These are engineering/ops decisions, not Product Owner policy decisions. No Qdrant collection, index, deployment or integration is authorized by this record.
+
+### 0E.3 D-39/D-40 — Hermes-based Agent Runtime
+
+**APPROVED ARCHITECTURAL DIRECTION (D-39).** ResearchFlow should use the agentic capabilities of the open-source **Hermes Agent** project as the basis for its Agent Runtime. The approved direction is to **extract and adapt the required Agent Core components into a dedicated ResearchFlow Agent Runtime** — not to integrate the entire Hermes product. ResearchFlow's product architecture, domain model, security boundaries and user experience remain independent of Hermes.
+
+**Explicitly excluded from the current integration scope:** Hermes CLI as the ResearchFlow UI; Telegram integration; Discord integration; the Hermes gateway; the Hermes desktop experience; the Hermes scheduler; other Hermes product-specific integrations unnecessary for ResearchFlow. These may be reconsidered independently in future, but are **not current requirements**.
+
+**DECISION REQUIRED (D-40).** A source-level feasibility assessment of the Hermes repository must precede final implementation boundaries. Components to evaluate: agent execution loop; tool registry/invocation; model/provider abstraction; context management; Skill loading/execution; memory mechanisms; session management; subagents; extensibility/plugin interfaces. For each component, document: (1) reusable, (2) adapt, (3) ResearchFlow-owned independent equivalent, (4) dependencies/coupling, (5) security/multi-tenant implications, (6) upstream licensing/attribution, (7) maintenance/upgrade strategy. **Do not assume all components should be copied or adopted.**
+
+**APPROVED ARCHITECTURAL DIRECTION (D-39).** Introduce a **ResearchFlow-owned adapter/boundary** so the upstream implementation can be replaced or upgraded without redesigning the product domain. Avoid direct coupling of ResearchFlow domain logic to unstable Hermes internals. Preserve applicable upstream license notices and attribution.
+
+### 0E.4 D-41/D-42/D-43/D-44 — Agent identity, private Skills and hybrid memory
+
+**APPROVED PRODUCT REQUIREMENT (D-41).** Each ResearchFlow user has an **independent Agent identity owned by the User, not by a Workspace**. Each user Agent has its own personality/behavioural configuration, personal preferences, memory, private Skills, sessions/conversation history and Agent-specific configuration. Users must not share Agent identities merely because they belong to the same Workspace; a shared Workspace does not imply a shared personal Agent.
+
+The Agent may access Workspace resources only through **authorized ResearchFlow tools** (papers and document intelligence, hierarchical structures, tables/figures/equations/evidence, Workspace topics/knowledge, research tasks/deliverables, reports/findings, other authorized resources). Every tool invocation must enforce ResearchFlow's **server-side** authorization and tenant-isolation rules. Prompts, profile names or directory separation are not security boundaries. The Agent must never access a Workspace in which the user lacks the required active membership and permissions.
+
+**APPROVED PRODUCT REQUIREMENT (D-42).** Skills created or customized by a user are **private to that user**. They are not automatically shared with other users, Workspace members or other Agents. The data model and authorization design must make Skill ownership explicit; at minimum, evaluate a user-owned Skill model with server-side ownership enforcement. A Skill must not become Workspace-shared merely because it was created while the user was working inside a Workspace. Skill sharing, publishing and collaborative Skill management are **outside the currently approved scope**. No automatic publishing/sharing behaviour may be invented. Data-model shape remains **PROPOSED** (`DATA_MODEL.md` §12).
+
+**APPROVED PRODUCT REQUIREMENT (D-43) — Option C, Hybrid Memory (mandatory).** Each user Agent has two distinct memory scopes:
+
+| Memory type | Owner | Scope |
+|---|---|---|
+| General personal memory | User | Shared across that user's Workspaces |
+| Research memory | User + Workspace | **Isolated per Workspace** |
+| Workspace knowledge | Workspace | Shared according to Workspace authorization |
+| Private Skills | User | Private to that user |
+| Agent sessions | User Agent | Must follow the applicable session and Workspace access boundaries |
+
+**Global personal memory** may contain general response preferences, preferred language/explanation style, general academic/technical interests, general working preferences and user-level interaction preferences. It belongs to the User and may be used in any Workspace.
+
+**Workspace-scoped research memory** may contain research hypotheses, project-specific decisions, findings, Workspace-specific experiences, project context/unresolved questions, Workspace-specific interpretations and research history. A user working in Workspace A must not automatically expose Workspace A research memory to the Agent operating in Workspace B, even when both Workspaces belong to the same user.
+
+**Strict boundary.** Workspace-derived information must **not** silently become global personal memory. Promotion of Workspace-derived information into general personal memory requires an explicit, controlled operation. Automatic promotion and cross-Workspace synchronization are prohibited. The boundaries must be enforced at the **data-access and service layers**, not only through prompt instructions.
+
+**DECISION REQUIRED (D-44).** The exact promotion/consent UX, retention periods, deletion semantics, audit events, memory-review controls, encryption/at-rest requirements and session-vs-memory boundary details. No automatic promotion or cross-Workspace synchronization is authorized; until `D-44` is decided, the safe default is **no promotion and no synchronization**.
+
+### 0E.5 D-45/D-46 — Runtime deployment and model execution
+
+**APPROVED ARCHITECTURAL DIRECTION (D-45).** The Agent runs on the ResearchFlow **server**, not on the end user's device. The architecture may use a **shared runtime service hosting multiple isolated user Agent instances/contexts**. It must **not** be assumed that every user needs a dedicated operating-system process or container. However, **logical and data isolation between users is mandatory**. The concrete isolation mechanism (process/worker pool, per-user context, queue partitioning, resource quotas, secrets isolation) is **DECISION REQUIRED**.
+
+**APPROVED ARCHITECTURAL DIRECTION (D-46).** Support local/self-hosted model execution through an appropriate provider abstraction. Do not hard-code the Agent Runtime to a single model provider. Preserve the ability to evaluate/support additional providers without coupling the ResearchFlow domain layer to provider-specific APIs. **Model-selection policy is not approved** — do not invent a final per-user or per-Workspace model-selection policy; record it as **DECISION REQUIRED**.
+
+### 0E.6 D-47 — Mandatory Agent security and data-isolation invariants
+
+The following are **APPROVED ARCHITECTURAL REQUIREMENTS**. They are mandatory invariants, not implementation suggestions:
+
+1. A User Agent cannot access another user's personal memory.
+2. A User Agent cannot access another user's private Skills.
+3. Global personal memory is shared only across Workspaces of the same User.
+4. Workspace research memory is isolated by Workspace.
+5. Workspace document representations cannot leak across Workspaces.
+6. Qdrant retrieval must apply Workspace and document-version filters **before** similarity results are exposed.
+7. Tool calls must enforce active membership and authorization **server-side**.
+8. Agent prompts are **not** security boundaries.
+9. Hermes profile isolation alone is **not** sufficient proof of multi-tenant security.
+10. Workspace context must not be persisted into global personal memory without explicit user authorization.
+11. Session retrieval must respect the same ownership and Workspace boundaries as the data used in that session.
+12. Agent-generated changes to persistent research data must follow ResearchFlow's domain authorization and audit policies.
+
+Where a required security policy is not yet defined, it is recorded as **DECISION REQUIRED** rather than invented. Detailed enforcement points are in `SECURITY_DESIGN.md` §11; the Agent architecture is in `AGENT_RUNTIME_ARCHITECTURE.md`; the proposed data model is `DATA_MODEL.md` §12.
+
+### 0E.7 Relationship between Agent, memory, Skills and Workspace knowledge
+
+The approved conceptual architecture is:
+
+```text
+ResearchFlow UI
+      |
+      v
+ResearchFlow Backend / Agent API
+      |
+      v
+ResearchFlow Agent Runtime
+      |
+      +---- User Agent Identity
+      |       +---- Personality
+      |       +---- Global Personal Memory
+      |       +---- Private Skills
+      |       +---- User Sessions
+      |       +---- Workspace-Scoped Research Memory
+      |                 +---- Workspace A Memory
+      |                 +---- Workspace B Memory
+      |                 +---- Workspace C Memory
+      |
+      +---- Hermes Core Adapter
+      |       +---- Agent Loop
+      |       +---- Tool Registry
+      |       +---- Context Management
+      |       +---- Provider Abstraction
+      |       +---- Skill Integration
+      |       +---- Memory Integration
+      |
+      +---- Authorized ResearchFlow Tools
+              +---- Paper Intelligence
+              +---- Hierarchical Document Retrieval
+              +---- Tables / Figures / Equations
+              +---- Evidence and Citations
+              +---- Qdrant Retrieval
+              +---- Workspace Knowledge
+              +---- Research Tasks
+              +---- Reports and Findings
+```
+
+This is a **conceptual model**, not an instruction to create every component immediately. Ownership and security boundaries are normative; component decomposition and implementation order are `PROPOSED`.
+
+### 0E.8 Conflicts discovered and proposed resolution
+
+| # | Conflict | Consequence | Proposed resolution | Status |
+|---|---|---|---|---|
+| 1 | ADR-010 / `D-27` choose PostgreSQL/pgvector; approved direction chooses Qdrant | Two incompatible "intended store" statements; infrastructure work could target the wrong system | Keep ADR-010/`D-27` as historical; `D-27` is **`SUPERSEDED IN DIRECTION`**; Qdrant is intended; formal ratification/retirement and topology in `D-38` | **D-27 superseded in direction; `D-38` DECISION REQUIRED**; no silent rewrite |
+| 2 | ADR-001/ADR-007 favour a single database and no separate services; Qdrant is a separate service | Self-hosting/ops model and "one source of truth" wording conflict | Qdrant is a **derived, rebuildable index**, not a source of truth; PostgreSQL remains canonical; Qdrant is infrastructure like the Docling sidecar. The no-microservices principle concerns domain services. Infrastructure/ops sign-off remains `D-38` | **APPROVED DIRECTION + DECISION REQUIRED** (ops) |
+| 3 | ADR-024 says "Persist ... in PostgreSQL/pgvector"; D-10b approved persistence/RRF | Store clause contradicts Qdrant direction | Retain ADR-024's persistence, independent dense/lexical, RRF, fingerprint and fallback decisions; mark only its pgvector store clause superseded in direction by D-37 | **RECONCILED, formal in `D-38`** |
+| 4 | ADR-020 says "no new vector infrastructure unless a concrete retrieval need is approved" | Could be read as blocking persisted vectors/Qdrant | `D-10b` approved persisted retrieval and `D-37` approves the intended store; ADR-020's condition is satisfied in direction. No contradiction remains | **RESOLVED IN DIRECTION** |
+| 5 | Phase 9 Workspace AI vs the new Agent Runtime | Duplicate assistant/agent implementations | Phase 9 remains the **Workspace AI product surface**; Agent Runtime is the **platform** that may serve it. No phase renumbering; integration is a roadmap dependency, not a merger of scopes | **RECONCILED**; sequencing in roadmap |
+| 6 | `D-02` personal visibility is Workspace-scoped; global personal memory is User-scoped | "Personal" could be conflated across two different boundaries | `D-02` continues to govern Workspace content visibility. Global personal memory is User-owned and outside any Workspace; Workspace research memory is User+Workspace. No Workspace row becomes global memory | **RESOLVED — boundaries explicit** |
+| 7 | ADR-014 conversations are private and Workspace-scoped; Agent sessions may span Workspaces | Cross-Workspace leakage through session history | Sessions are User-owned; any Workspace-derived turn/context is Workspace-tagged and may only be retrieved under current membership. Session retrieval must respect D-47. Exact session schema/policy | **RECONCILED; details `D-44`/`D-47` DECISION REQUIRED** |
+| 8 | Document hierarchy vs `KnowledgeNode`/Topic tree and cross-paper `KnowledgeRelation` | Reusing one graph model for three different structures | Three separate structures: document-element hierarchy/relationships; research Topic tree; cross-paper Knowledge Graph. No shared node table is authorized | **RESOLVED — boundary explicit** |
+| 9 | Private Skills have no existing model; Workspace sharing could be inferred | Accidental Workspace-shared Skills | User-owned Skill model with server-side ownership enforcement; sharing/publishing out of scope; schema PROPOSED | **APPROVED REQUIREMENT; schema PROPOSED** |
+| 10 | Local/self-hosted Agent models vs the embedding adapter's public-HTTPS SSRF rule | Agent local model execution could be blocked or could weaken SSRF controls | Agent model transport is a separate provider path with its own explicit policy; do not weaken the embedding adapter. Local endpoint allow-listing/security | **DECISION REQUIRED** |
+
+### 0E.9 Explicitly not authorized by §0E
+
+No database migration; no Prisma model; no API endpoint; no UI change; no worker implementation; no Docling integration; no LLM semantic extraction; no Qdrant collection/index; no embedding generation; no Hermes code extraction/vendoring; no Agent execution loop; no memory persistence; no Skill execution; no automatic memory promotion; no automatic Skill sharing; no cross-Workspace research-memory synchronization; no cross-paper Knowledge Graph expansion; no Research Lineage implementation. These remain future implementation tasks.
+
+**Preserved decisions:** global `Paper` identity; Workspace-owned private document representations (`D-06c`/`D-22`); Workspace isolation and composite tenant FKs (`D-07`); hybrid embedding persistence (`D-10b`); active-version retrieval (`D-25`); dependency-based retention (`D-26`); user-confirmed citation re-anchoring (`D-32`); `BackgroundTask` as the machine-executable work mechanism; `ResearchTask` as the human research-task domain; existing Knowledge Graph decisions/roadmap; Workspace authorization/membership; separation of personal and Workspace-owned data.
+
+---
+
+## 0F — Delivery-status reconciliation (2026-12-03)
+
+> **Status: implementation/delivery status only — no decision is created, promoted or reopened by this section.** It aligns the decision register with the verified delivery evidence in `RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md`, `P4-CLOSURE-REPORT.md`, `P5-CLOSURE-REPORT.md` and `SOLIDTIME_REUSE_AND_INTEGRATION_ASSESSMENT.md`.
+
+### 0F.1 Research Library L1a (2026-12-02)
+
+`LibraryResource` is the Workspace-owned catalog/access wrapper over one `WorkspacePaper`; `Paper` remains the global bibliographic identity. L1a is **`PASS` for the WORKSPACE-only release** (L1a-01–L1a-11 complete). See `SECURITY_DESIGN.md` §12, `DATA_MODEL.md` §13 and ADR-039–ADR-041.
+
+| Scope | Decision status | Implementation status |
+|---|---|---|
+| `WORKSPACE` | `APPROVED` | **Implemented and verified in L1a.** All authorized ACTIVE members of the owning Workspace can access its resources; no public or cross-Workspace access; management permissions remain distinct from read and curation permissions. |
+| `PRIVATE` | **Approved semantics** | **Activation blocked; not activated.** Owner-only access; no `OWNER`/`ADMIN` override; no new shared Task/Project references. Its activation requires a separate decision and security run; it is **not** the same gate as L1b. |
+| `TASK_PARTICIPANTS` | **Approved with modification** | **Not implemented in L1a; reserved for L1b.** Eligible users are the union of Task Creator, Current Active Assignees and Task Manager across qualifying active Task references, evaluated at request time; access is revoked when qualifying membership, assignment, manager, reference or Task lifecycle conditions cease. Reviewers, approvers, approval electorates, Project members, task viewers, commenters and role-only `OWNER`/`ADMIN` do not independently grant access. This access policy is not task deliverable approval or voting semantics. |
+
+- `TASK_PARTICIPANTS` semantics are settled; they are **not unresolved**. The remaining blockers are the finalized `TaskManager` representation and L1b readiness.
+- A `TaskManager` representation is a hard prerequisite for L1b. The representation itself is unresolved: do not assume one manager versus multiple managers, assignment semantics or a final implementation. The approved requirement for TaskManager is distinct from its unresolved engineering representation.
+- L1b is approved in principle but **`NOT READY` and `NOT AUTHORIZED TO START`**.
+- References remain append-only non-granting history; `WorkspacePaper.projectId` remains a separate home filing. Archive is the only retirement. No hard delete, cross-Workspace sharing or `PRIVATE`/`TASK_PARTICIPANTS` activation exists in L1a.
+
+### 0F.2 P4 and roadmap Phase 5 delivery status
+
+| Workstream | Status | Detail |
+|---|---|---|
+| P4 | **`CLOSED WITH DOCUMENTED GATE`** | T01–T05 and T07–T08 `DONE`; T09 closure complete; **T06 `DECISION-GATED / NOT STARTED`**. No reviewer workflow, approval/electorate behaviour or multi-assignee implementation exists; `D-05b` remains deferred. |
+| Roadmap Phase 5 (Reading Reports, Findings, Discussions) | **`PARTIAL`** | T5-1–T5-4 task evidence is verified, but the **Citation/Conversation substrate is absent**; citation attachment/resolution and AI-answer publishing remain **blocked**; T5-5 is gated/partial. This is not the `P5` Knowledge Graph label used in §0V; `D-12`–`D-19` remain `PROPOSED` and unimplemented. |
+
+### 0F.3 Time Tracking (assessment only)
+
+`SOLIDTIME_REUSE_AND_INTEGRATION_ASSESSMENT.md` is an assessment, not an adopted dependency or implementation. Solidtime is a **candidate/reference implementation** only; ResearchFlow has not integrated Solidtime or Kimai. No time-tracking schema, API, UI or deployment is approved. `UD1`–`UD13` remain unresolved.
+
+### 0F.4 Knowledge Graph and research lineage
+
+- `D-12`–`D-19` remain **`PROPOSED`** and unimplemented. No graph database has been adopted and **no generic `KnowledgeNode` model has been approved or implemented**; R-05 makes `Topic` the authoritative hierarchy substrate. Document-element hierarchy/relationships are a separate document-level structure, not the cross-paper graph.
+- `D-21`/ADR-021 remain **`REGISTERED — NOT APPROVED`** and **`DEFERRED`**. No `DERIVED_FROM` schema, lineage UI, Project cloning or cross-Workspace lineage reference exists.
 
 ---
 
@@ -204,7 +573,7 @@ The Graph may visualize `Topic → Paper → Finding → Research Task → Assig
 ### 0V.11 Relationship to earlier decisions (historical preservation)
 
 - **ADR-006** in `ARCHITECTURAL_DECISIONS.md` (`Finding` nodes + `FindingRelation` edges, no generic node table) and **D-04a** in this document remain recorded as originally proposed. D-12 below **refines** their scope for P5: canonical typed entities remain the source of truth; the graph is a typed relational edge model plus a read-time graph projection. A generic `KnowledgeNode` is **not** adopted as the universal store for every entity type. See the trade-off analysis in §0V.12.
-- **D-03a** (generic `KnowledgeNode`, P2) continues to serve the **hierarchy/tree** projection only; it is not expanded into a universal graph-node store.
+- **D-03a**'s generic `KnowledgeNode` direction was **not implemented**. R-05 (2026-11-26) makes `Topic` the authoritative hierarchy substrate; no generic `KnowledgeNode` model/table exists or is approved as a universal graph-node store.
 - The phase numbering is historically inconsistent across documents: this document and `P1-T08-product-architecture-assessment.md` use **P5 = Knowledge Graph**; `DEVELOPMENT_ROADMAP.md` (Phase 7) and `../ARCHITECTURE_AUDIT.md` (Phase 5) use different numbers for the same capability. Phase/label mapping is recorded in §7 roadmap integration notes; no capability is removed or renamed.
 
 ### 0V.12 Relational data architecture — trade-offs and recommendation
@@ -276,7 +645,7 @@ The five technical recommendations (D-03a, D-04a, D-05a, D-07, D-10a) are retain
 | D-09 | Route-authoritative context + session default | `APPROVED` (2026-11-22) | P1; §0A |
 | D-09a | `getWorkspaceContext()` contract | `APPROVED` (2026-11-22) | See §10 |
 | D-09b | Worker context propagation | `APPROVED` (2026-11-22) | See §10.6; re-verify at execution |
-| D-03a | Generic self-referencing `KnowledgeNode` | `APPROVED` as technical direction (2026-11-22) | P2; §0A |
+| D-03a | Generic self-referencing `KnowledgeNode` | `APPROVED` as technical direction (2026-11-22); **RATIFIED DEVIATION (R-05, 2026-11-26): not implemented; `Topic` is authoritative** | P2; §0A. No generic `KnowledgeNode` model/table exists or is implemented. |
 | D-03b | Project/collection/topic/folder taxonomy | `DEFERRED` | Trigger: P2 |
 | D-04a | Typed relational `KnowledgeRelation` in PostgreSQL | `APPROVED` as technical direction (2026-11-22) | P5; §0A |
 | D-04b | Predicate vocabulary / user-defined predicates | `DEFERRED` | Trigger: P5 |
@@ -284,7 +653,7 @@ The five technical recommendations (D-03a, D-04a, D-05a, D-07, D-10a) are retain
 | D-05b | Reviewers, multi-assignee, cross-workspace tasks | `DEFERRED` | Trigger: P4 |
 | D-07 | Workspace-scoped records + composite tenant FKs | `APPROVED` (2026-11-22) | Technical; governs P1 migration |
 | D-10a | Defer vector persistence | `APPROVED` as technical direction (2026-11-22) | P6+; §0A |
-| D-10b | Concrete retrieval/RAG requirement | `DEFERRED` | Trigger: demonstrated query |
+| D-10b | Embedding persistence — Option C hybrid persistence (per-Workspace chunk/document-element embeddings, independent lexical + dense retrieval, RRF, compatibility filters, lexical fallback) | `APPROVED` (2026-11-30) | Phase 3; §0D.3; ADR-024. Vector store is Qdrant per approved `D-37`; infrastructure remains `D-38` |
 | D-11 | Attribution / content fate on member departure | `APPROVED` — recommended default accepted (2026-11-22) | Retain author snapshot; no cascade-delete of contributions; P3 implementation; §0A |
 | D-12 | Knowledge Graph data model: typed canonical entities + `KnowledgeRelation` edges + read-time graph projection (no universal generic node store) | `PROPOSED` | Technical, P5; refines D-03a (tree-only) and D-04a; §0V.12 |
 | D-13 | Relationship provenance, human vs AI-suggested separation, no silent verification | `PROPOSED` | P5; §0V.3/§0V.12 |
@@ -294,8 +663,38 @@ The five technical recommendations (D-03a, D-04a, D-05a, D-07, D-10a) are retain
 | D-17 | Workspace AI assistant with evidence/inference separation and traceable sources | `PROPOSED` | P6 (depends on P5); §0V.7 |
 | D-18 | Two complementary assistant scopes: Paper AI vs Workspace AI | `PROPOSED` | P5/P6; §0V.8 |
 | D-19 | Knowledge / Activity / Task layer separation with Graph-to-task contextual navigation | `PROPOSED` | P4 + P5; §0V.9 |
+| D-20 | Archived Project lifecycle and retrieval semantics (Option A: readable, authorized-retrievable, hidden from active pickers, no new filings, records/links preserved, membership/visibility-authorized) | `APPROVED` (2026-11-30) | P2; §0B; `PHASE-2-CLOSURE-AUDIT.md` §5.5 |
+| D-21 | Derived Research Projects / Research Lineage (`DerivedProject --DERIVED_FROM--> SourceProject`) | `DEFERRED` — registered for future design, not approved for implementation | Future capability; design/approval phase required; `FUTURE-RESEARCH-LINEAGE.md`, ADR-021 |
+| D-22 | Document representations are Workspace-owned; `Paper` remains global bibliographic identity | `APPROVED` (2026-11-30) | Phase 3; §0D.2; ADR-022; `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §4 |
+| D-23 | Citation coordinate and resolution standard (1-based page, code-point offsets, PDF-point bbox + rotation, pinned snapshot) | `APPROVED` (technical — engineering architecture, 2026-11-30) | Phase 3; §0D.7; ADR-023; report §8. Not a Product Owner decision |
+| D-24 | Document versioning and extraction generations (immutable versions/runs/pages/chunks, active pointers) | `PROPOSED` (technical; roadmap-authorized) | Phase 3; report §5–§6. Not a T3-0 gate dependency |
+| D-25 | Retrieval defaults to current active document versions; historical citations resolve separately | `APPROVED` (2026-11-30) | Phase 3; §0D.4; ADR-026; report §9 |
+| D-26 | Historical version retention — dependency-based retention | `APPROVED` (2026-11-30) | Phase 3; §0D.5; ADR-027; report §6.3. Permanent deletion/erasure/Workspace deletion remain future lifecycle decisions |
+| D-27 | Vector store = PostgreSQL/pgvector, exact filtered scan first | `SUPERSEDED IN DIRECTION` by `D-37` (Qdrant, approved 2026-11-30); never approved/implemented; formal retirement in `D-38` | Historical Phase 3 proposal; ADR-010/ADR-024 store clause; report §7.5 is historical |
+| D-28 | Reuse `BackgroundTask`; no second `ExtractionJob` queue | `PROPOSED` (technical) | Phase 3; ADR-025; report §5.1 |
+| D-29 | Docling sidecar with unpdf page-aware fallback | `PROPOSED` (technical) | Phase 3; report §5.5 |
+| D-30 | Cross-Workspace binary dedupe | `DEFERRED` | Future; never implies global content authorization |
+| D-31 | Legacy `PaperFileExtract` retrieval bridge | `PROPOSED` (migration) | Phase 3; report §9.3 |
+| D-32 | Superseded-citation UX and explicit, user-confirmed re-anchor | `APPROVED` (2026-11-30) | Phase 4/5; §0D.6; ADR-028; report §8.5 |
+| D-33 | Hierarchical Paper Intelligence: arbitrary-depth structured representation, typed relationships, preserved evidence, LLM-optional enrichment, progressive Agent retrieval | `APPROVED PRODUCT REQUIREMENT` (2026-11-30) | Document Intelligence; §0E.1; ADR-029/030/037; schema is `PROPOSED` |
+| D-34 | Document hierarchy and element relationships are canonical relational data; Qdrant is a derived index | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30) | §0E.1; `DATA_MODEL.md` §12 is `PROPOSED`; no migration authorized |
+| D-35 | Extraction is separate from LLM semantic enrichment; provenance and epistemic status retained; LLM never replaces original text | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30) | §0E.1; ADR-030 |
+| D-36 | Structure-aware representations/embeddings; per-element representation selection; compatibility and provenance | `APPROVED ARCHITECTURAL DIRECTION` (policy); `PROPOSED TECHNICAL DESIGN` (which representations get embeddings) | §0E.1/§0E.2; ADR-032 |
+| D-37 | Qdrant is the intended vector store; pgvector is not the approved vector store; PostgreSQL remains canonical | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30) | §0E.2; ADR-031; conflict with ADR-010/`D-27` recorded; `D-38` required |
+| D-38 | Qdrant collection topology, sync/re-index responsibilities, failure behaviour, infra sign-off and formal retirement of ADR-010/`D-27` | `DECISION REQUIRED` (technical/infrastructure) | §0E.2; no Qdrant implementation authorized |
+| D-39 | Hermes-based Agent Runtime: extract/adapt Agent Core behind a ResearchFlow-owned boundary; do not integrate the whole product | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30) | §0E.3; ADR-033; excluded Hermes product features recorded |
+| D-40 | Source-level Hermes component reuse/adaptation/licensing/maintenance assessment and final component boundaries | `DECISION REQUIRED` (technical/legal) | §0E.3; must precede implementation |
+| D-41 | Independent per-user Agent identity, owned by the User rather than a Workspace | `APPROVED PRODUCT REQUIREMENT` (2026-11-30) | §0E.4; ADR-034 |
+| D-42 | Private user-owned Skills with server-side ownership enforcement; no automatic Workspace sharing | `APPROVED PRODUCT REQUIREMENT` (2026-11-30) | §0E.4; schema `PROPOSED` in `DATA_MODEL.md` §12 |
+| D-43 | Hybrid memory — Option C: User-scoped global personal memory + Workspace-scoped research memory | `APPROVED PRODUCT REQUIREMENT` (2026-11-30) | §0E.4; ADR-034; enforcement is mandatory |
+| D-44 | Memory promotion/consent UX, retention, deletion, audit, encryption and session/memory boundary details | `DECISION REQUIRED` | §0E.4; safe default is no promotion and no cross-Workspace sync |
+| D-45 | Agent Runtime runs server-side; shared service with isolated user contexts; not per-user OS process by assumption | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30); isolation mechanism `DECISION REQUIRED` | §0E.5; ADR-035 |
+| D-46 | Provider abstraction and local/self-hosted model execution; no hard-coded provider | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30); model-selection policy `DECISION REQUIRED` | §0E.5; ADR-036 |
+| D-47 | Agent security/tool-authorization invariants; prompts are not security boundaries; server-side tenant enforcement | `APPROVED ARCHITECTURAL REQUIREMENT` (2026-11-30); detailed policies `DECISION REQUIRED` | §0E.6; `SECURITY_DESIGN.md` §11; ADR-038 |
 
-**APPROVED decisions:** D-01, D-01a–d, D-02, D-02a–c/e, D-06, D-06a–c, D-07, D-08, D-08a–c, D-09, D-09a–b and technical D-03a/D-04a/D-05a/D-10a — approved 2026-11-22, see §0A. D-11's recommended default was accepted. **Still not approved:** D-12–D-19 (P5/P6 vision additions) and all `DEFERRED` decisions.
+**APPROVED decisions:** D-01, D-01a–d, D-02, D-02a–c/e, D-06, D-06a–c, D-07, D-08, D-08a–c, D-09, D-09a–b and technical D-03a/D-04a/D-05a/D-10a — approved 2026-11-22, see §0A. D-11's recommended default was accepted. **D-20 approved 2026-11-30, see §0B.** **D-22, D-10b, D-25, D-26 and D-32 approved 2026-11-30, see §0D.** **D-23 approved as a technical standard (engineering architecture, 2026-11-30), see §0D.7.** **D-37 approved as an architectural direction (Qdrant is the intended vector store, 2026-11-30), see §0E.2.** **Still not approved:** D-12–D-19 (P5/P6 vision additions), D-21 (registered future capability, `DEFERRED`), D-24/D-28/D-29/D-31 (technical proposals), D-30 (`DEFERRED`), D-38 (`DECISION REQUIRED`, Qdrant infrastructure) and all other `DEFERRED` decisions. **D-27 is `SUPERSEDED IN DIRECTION` by D-37, not approved.** The Phase 3 decision gate is **PASS** for T3-0 and T3-1 is authorized; the technical/Qdrant proposals do not become Product Owner decisions. **D-03a's generic `KnowledgeNode` direction was not implemented; R-05 makes `Topic` authoritative and no generic `KnowledgeNode` exists.** See §0D, §0E, §0F and `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`.
+
+**2026-11-30 Document Intelligence / Agent Runtime update:** `D-33` and `D-41`–`D-43` are **APPROVED PRODUCT REQUIREMENTS**; `D-34`–`D-37`, `D-39`, `D-45` and `D-46` are **APPROVED ARCHITECTURAL DIRECTIONS**; `D-47` is an **APPROVED ARCHITECTURAL REQUIREMENT**. `D-38`, `D-40`, `D-44` and the unresolved mechanism/policy portions of `D-45`–`D-47` are **DECISION REQUIRED**. The schema in `DATA_MODEL.md` §12 and the representation-selection choices under `D-36` are **PROPOSED TECHNICAL DESIGNS**, not approved. **Qdrant is the intended vector store (`D-37`); `D-27`/ADR-010's pgvector store choice is not approved and awaits formal retirement in `D-38`.** See §0E, `AGENT_RUNTIME_ARCHITECTURE.md`, `QDRANT_ALIGNMENT.md`, `DOCUMENT_INTELLIGENCE.md` and `AI_RAG_ARCHITECTURE.md`.
 
 ---
 
@@ -374,7 +773,7 @@ Creating a Workspace therefore never requires membership in an existing Workspac
 | Reading progress | Intrinsically personal: `ReadingStateRecord` already has `(workspaceId,paperId,userId)` unique key (`schema.prisma:462-475`); **no visibility field needed** | Ownership is structural |
 | Chat conversations | Intrinsically personal but currently **missing `workspaceId`** (`schema.prisma:289-298`); must gain workspace scoping in P1; no visibility field needed | Structural ownership, but tenancy gap must be fixed |
 | Uploaded files | **No per-item visibility** — Workspace-owned by D-06, not author-private | D-06 explicitly makes bytes Workspace-owned; a "private to author" upload is out of scope |
-| Future knowledge nodes | Include `visibility` + `ownerId` as part of D-03a | Tree nodes may be personal drafts or shared |
+| Future hierarchy nodes | Use the R-05 `Topic` substrate; no generic `KnowledgeNode` | Topic is the authoritative tree; any personal/shared classification follows its approved model |
 
 **Consequences of postponing approval:** P2/P3 cannot design the share flow or the visibility-filtered queries; moderation rules cannot be reconciled.
 
@@ -493,17 +892,17 @@ Derived artifacts must be invalidated when the owning Workspace's source PDF is 
 
 ## 4. Technical architecture decisions
 
-The following are retained **PROPOSED** technical recommendations. No repository evidence contradicts them. They are *not* `APPROVED` — this phase is not explicitly authorized to approve technical recommendations. They remain distinct from the product decisions in §3. *(P1-T10-F amendment: this paragraph describes the original P0-T03 phase and is preserved as history. §0A subsequently approved D-03a/D-04a/D-05a/D-10a "as technical direction" with scope confined to their named future phases; the §4 table below retains its historical `PROPOSED` labels. No P5/P6 decision was promoted.)*
+The following are retained **PROPOSED** technical recommendations. No repository evidence contradicts them. They are *not* `APPROVED` — this phase is not explicitly authorized to approve technical recommendations. They remain distinct from the product decisions in §3. *(P1-T10-F amendment: this paragraph describes the original P0-T03 phase and is preserved as history. §0A subsequently approved D-03a/D-04a/D-05a/D-10a "as technical direction" with scope confined to their named future phases; the §4 table below retains its historical `PROPOSED` labels. **R-05 (2026-11-26) later ratified a deviation: D-03a's generic `KnowledgeNode` was not implemented and `Topic` is authoritative.** No P5/P6 decision was promoted.)*
 
 | ID | Status | Problem solved | Why appropriate | Alternatives considered | Trade-offs | Boundaries / dependencies / migration |
 |---|---|---|---|---|---|---|
-| **D-03a** Generic self-referencing `KnowledgeNode` | `PROPOSED` | No hierarchy exists; topics are flat tags (`lib/topics.ts:5-21`) | One substrate lets Tree and Graph project the same entities without duplication | `parentId` per concrete type; materialized path; closure table | Polymorphic payload validation; recursive-query cost | P2 only. New table with `workspaceId`, `parentId` self-FK, `kind`, `ownerId`, `visibility`, `position`; index `(workspaceId,parentId)`; cycle prevention. Depends on D-07, D-02. |
+| **D-03a** Generic self-referencing `KnowledgeNode` | `PROPOSED` (historical; R-05 deviation — not implemented) | No hierarchy exists; topics are flat tags (`lib/topics.ts:5-21`) | One substrate lets Tree and Graph project the same entities without duplication | `parentId` per concrete type; materialized path; closure table | Polymorphic payload validation; recursive-query cost | P2 only. New table with `workspaceId`, `parentId` self-FK, `kind`, `ownerId`, `visibility`, `position`; index `(workspaceId,parentId)`; cycle prevention. Depends on D-07, D-02. |
 | **D-04a** Typed relational `KnowledgeRelation` in PostgreSQL | `PROPOSED` | No typed edges for supports/contradicts/contains | Postgres has composite FKs and recursive CTEs; no measured need for a graph DB | JSON adjacency; Neo4j; FK-only derivation | Manual traversal bounds; predicate governance | P5 only. New table with indexes `(workspaceId,predicate,subjectId)`, `(workspaceId,objectType,objectId)`, unique `(workspaceId,predicate,subjectId,objectId)`. Depends on D-03a, D-07, D-02. |
 | **D-05a** Separate human `ResearchTask` domain | `PROPOSED` | `BackgroundTask` is a machine queue with handlers/claims (`task-state.ts:8-19`, `worker.ts:56-115`) | Human workflow needs assignees/deadlines/reviews; mixing would corrupt claim query and state semantics | Extend `BackgroundTask`; external issue tracker | Two domains to maintain | P4 only. New `ResearchTask`, `TaskAssignment`, `TaskDependency`, `TaskDeliverable`, `TaskReview`; leave `lib/background/*` untouched. Depends on D-01, D-07. |
 | **D-07** Workspace-scoped records + composite tenant FKs | `PROPOSED` | Scoping conventions are inconsistent (`PaperAnalysis.workspaceId` has no relation; `Annotation` uses composite FK at `schema.prisma:407`) | Composite keys make cross-tenant joins structurally hard | Case-by-case scoping | Extra columns/indexes | **Governs P1 migration.** Every tenant row gets `workspaceId`; references to tenant rows use composite `(workspaceId,…)` FKs; API checks equality where Prisma cannot (pattern at `comments/route.ts:64-72`). Known gaps to fix in P1: `PaperChatMessage` has no `workspaceId` (`schema.prisma:289-298`); `PaperAnalysis.workspaceId` has no relation (`177-193`). |
 | **D-10a** Defer vector persistence | `PROPOSED` | Embeddings are validated then discarded (`../EMBEDDING_ARCHITECTURE.md:97-107`) | No demonstrated retrieval query; self-hosting goal argues against new infra | pgvector now; external vector DB | Retrieval deferred | P6+; trigger D-10b. Keep embedding handler idempotent and deterministic so vectors can be persisted later keyed by `(paperId,model,dimensions,chunkIndex)`. |
 
-**P5 refinement (D-12–D-19, §0V).** D-03a remains scoped to the **tree/hierarchy** projection; it is not a universal graph-node store. D-04a is refined by D-12: the typed relational `KnowledgeRelation` edge table is retained, but graph *nodes* are the canonical typed entities projected at read time rather than copies in a generic `KnowledgeNode` table. D-05a (`ResearchTask`) is the canonical task domain; the Graph only visualizes/navigates it (D-19). The full trade-off analysis and index/traversal contract are in §0V.12.
+**P5 refinement (D-12–D-19, §0V).** D-03a's generic `KnowledgeNode` direction was **not implemented**; R-05 makes `Topic` the authoritative tree/hierarchy substrate. D-04a is refined by D-12: the typed relational `KnowledgeRelation` edge table is retained, but graph *nodes* are the canonical typed entities projected at read time rather than copies in a generic `KnowledgeNode` table. D-05a (`ResearchTask`) is the canonical task domain; the Graph only visualizes/navigates it (D-19). The full trade-off analysis and index/traversal contract are in §0V.12.
 
 ---
 
@@ -632,7 +1031,7 @@ Legend: **O** OWNER · **A** ADMIN · **M** MEMBER · **N** authenticated non-me
 | Read Audit Log | ✓ | – (pending confirmation) | – | – | – | D-08 |
 | Read/write uploaded file bytes | ✓ | ✓ | ✓ | – | – | D-06; owner-Workspace only |
 | Replace / delete Workspace file | ✓ | ✓ | – | – | – | §3.3 (PROPOSED) |
-| Create knowledge node / relation (P2/P5) | ✓ | ✓ | ✓ | – | – | D-03a/04a |
+| Create Topic / relation (P2/P5) | ✓ | ✓ | ✓ | – | – | R-05 / D-12 |
 | Create/review human task (P4) | ✓ | ✓ | ✓ (review rules D-05b) | – | – | D-05a |
 | Switch default Workspace | ✓ | ✓ | ✓ | – | – | D-09; membership re-checked |
 
@@ -671,7 +1070,7 @@ The generic O/A/M columns describe rights **inside an existing Workspace**. Work
 | `ReadingStateRecord` | Workspace + user | `userId` | intrinsically personal | `@@unique([workspaceId,paperId,userId])` | Cascade |
 | `PaperChatMessage` | Workspace + user (**add `workspaceId` in P1**) | `userId` | intrinsically personal | composite FK to `WorkspacePaper` | Cascade |
 | `Note`, `ResearchFinding` (new) | Workspace + author | `ownerId` | `PERSONAL`/`WORKSPACE` | composite workspace key | Soft delete |
-| `KnowledgeNode` (new) | Workspace | `ownerId` | `PERSONAL`/`WORKSPACE` | `parentId` self-FK + `(workspaceId,parentId)` | Soft delete; cycles rejected |
+| `Topic` (new, R-05) | Workspace | `ownerId` where applicable | approved Topic model | `parentId` self-FK + `(workspaceId,parentId)` | Soft delete; cycles rejected; no generic `KnowledgeNode` |
 | `KnowledgeRelation` (new) | Workspace | `createdById` | members | both endpoints validated in Workspace | Cascade with Workspace |
 | `ResearchTask` + children (new) | Workspace | `createdById`, assignees | members | all FK to same Workspace | Soft delete / archive |
 | `Activity` | Workspace | `actorId` (snapshot on deletion) | members | `(workspaceId,createdAt)` | Operational retention |
@@ -679,7 +1078,7 @@ The generic O/A/M columns describe rights **inside an existing Workspace**. Work
 | `BackgroundTask` | Workspace + creator | `createdById` | members/admin | existing indexes | Unchanged |
 | `LlmConfig`, `EmbeddingConfig`, `ResearchPreferences` | Workspace | — | OWNER/ADMIN | `workspaceId @unique`, envelope + destination binding | Cascade; secrets never exposed |
 
-Visibility fields are applied **only** to Annotations, Notes, Findings, KnowledgeNodes and (by inheritance) Comments. Reading progress, chat history, settings, tasks, library rows and files use structural ownership instead. This satisfies "do not apply visibility fields indiscriminately".
+Visibility fields are applied **only** to Annotations, Notes, Findings (and future `Topic`-anchored content where its approved model requires it) and (by inheritance) Comments. Reading progress, chat history, settings, tasks, library rows and files use structural ownership instead. This satisfies "do not apply visibility fields indiscriminately". No generic `KnowledgeNode` visibility model exists.
 
 **Storage access rule (C-02, mandatory):** every row in the file/artifact part of this table (`PaperFile`, uploaded bytes/Blob objects, `WorkspacePaper.blobUrl`, `PaperFileExtract`/cached text, and all snapshots/thumbnails/derived representations) has storage access mode **PRIVATE**. Public/unauthenticated object access is prohibited regardless of key prefix or `workspaceId` column. Access is granted only through §11.4 (Option A authenticated route, or Option B short-lived signed URL), after Workspace membership and object-ownership checks. Metadata dedupe across Workspaces remains allowed (D-06a); byte or cache sharing does not.
 
@@ -915,8 +1314,10 @@ Baseline: 525 web tests passed at P1-T07; P1 must keep the full suite, lint and 
 | D-03b | Project/collection/topic/folder taxonomy; flat-tag migration | `DEFERRED` | P2 | Flat `tags`/`topics` unchanged |
 | D-04b | Predicate vocabulary; user-defined relations; weights | `DEFERRED` | P5 | No relation table in P1 |
 | D-05b | Task approvers, multi-assignee, cross-workspace tasks | `DEFERRED` | P4 | No human task model in P1 |
-| D-10a/b | Vector persistence / RAG | `PROPOSED` / `DEFERRED` | Concrete retrieval query | Embeddings validated then discarded |
+| D-10a/b | Vector persistence / RAG | `APPROVED` as technical direction (D-10a, 2026-11-22) / `APPROVED` — Option C (D-10b, 2026-11-30) | Concrete retrieval query (demonstrated by T4-1) | Persisted per-Workspace embeddings with independent dense + lexical RRF; lexical fallback. **2026-11-30:** the intended store is **Qdrant** (`D-37`); the historical pgvector store detail (`D-27`) is superseded **in direction** and must be formally retired/ratified in `D-38` before infrastructure work |
 | D-11 | Attribution/content fate on member departure | `DEFERRED` (answer needed before P3) | P3 | Retain author snapshot; do not cascade-delete contributions; reassign personal content to Workspace or archive it |
+| D-21 | Derived Research Projects / Research Lineage | `DEFERRED` — registered, not approved | Dedicated design and approval phase after Phase 2; no implementation trigger yet | Explicit `DERIVED_FROM` lineage, no silent record copying, no generic graph/Knowledge Graph dependency; see `FUTURE-RESEARCH-LINEAGE.md` |
+| D-22–D-32 | Phase 3 architecture decision gate (document tenancy, citation standard, versioning, retention, vector store, queue reuse, extraction fallback) | **Resolved for T3-0:** D-22/D-10b/D-25/D-26/D-32 `APPROVED` (PO, 2026-11-30); D-23 `APPROVED` (technical); D-24/D-28/D-29/D-31 `PROPOSED`; D-27 `SUPERSEDED IN DIRECTION` by D-37; D-30 `DEFERRED`; D-37 `APPROVED` direction; D-38 `DECISION REQUIRED` (Qdrant infrastructure). See §0D, §0E and §2 | T3-0 gate closed 2026-11-30; T3-1 authorized | Workspace-owned document representations; pinned citations; independent hybrid retrieval (D-10b); no global chunks; Qdrant intended (D-37), infrastructure D-38; see `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` |
 
 **Open items requiring product-owner input (C-04 — recommendations preserved, none promoted):**
 
@@ -946,8 +1347,28 @@ These are **P5/P6 decisions, not P1 blockers**. All remain `PROPOSED` / `NEEDS P
 | D-17 | Workspace AI evidence/inference labelling and citation requirements | `PROPOSED` | Three explicit tiers; never present AI hypothesis as a team finding; traceable references | No — P6 |
 | D-18 | Paper AI vs Workspace AI scope boundary | `PROPOSED` | Two complementary scopes per §0V.8; no competing implementations | No — P5/P6 |
 | D-19 | Task layer separation and Graph→task navigation | `PROPOSED` | Keep `ResearchTask` canonical; Graph navigates, does not replace, task UI | No — P4/P5 |
-| D-03b | Canonical `Topic` entity required for Topic to be a first-class graph endpoint | `DEFERRED` (P2 trigger) | Migrate flat tags/topics into `KnowledgeNode`/Topic before P5 needs typed Topic edges | No — P2 dependency for P5 |
+| D-03b | Canonical `Topic` entity required for Topic to be a first-class graph endpoint | `DEFERRED` (P2 trigger) | Migrate flat tags/topics into `Topic` before P5 needs typed Topic edges; no generic `KnowledgeNode` | No — P2 dependency for P5 |
 | — | Graph visualization library choice (lightweight; select when P5 starts) | `NEEDS PRODUCT OWNER INPUT` | Decide in P5 with a prototype; no dependency added in earlier phases | No — P5 |
+
+### 15.2 Open items from the 2026-11-30 Document Intelligence & Agent Runtime update (§0E)
+
+These items do **not** block the existing Phase 3 decision gate or the P1–P2 work. They gate their own future implementation tasks. None is silently promoted.
+
+| ID | Question | Status | Recommendation | Blocks what? |
+|---|---|---|---|---|
+| D-38 | Qdrant collection topology (one/multiple collections; representation-per-type), sync/re-index ownership, rebuild/failure behaviour, infrastructure/ops sign-off, and formal retirement of ADR-010/`D-27` | `DECISION REQUIRED` | Relational DB canonical; Qdrant fully rebuildable; filters before similarity; start with a minimal representation set and measure. Do not finalize topology or models without technical assessment | Any Qdrant collection/index/integration; Phase 3H-5 |
+| D-36 | Which document representations receive independent embeddings vs hierarchy/relationship retrieval | `PROPOSED TECHNICAL DESIGN` | Start with hierarchy summaries + paragraphs/evidence + tables/figures/equation descriptions; evaluate vectors per type; avoid embedding every node | Phase 3H-4 |
+| D-40 | Hermes component-by-component reuse/adapt/independent decision, dependencies, security, licensing/attribution and upgrade strategy | `DECISION REQUIRED` | Source-level assessment first; adapt only the Agent Core; keep a ResearchFlow-owned adapter; preserve upstream notices | Agent Runtime implementation (Phase 10B) |
+| D-44 | Memory promotion/consent UX, retention, deletion, audit, encryption, session-vs-memory boundary | `DECISION REQUIRED` | No automatic promotion; no cross-Workspace sync; explicit user action; auditable; deletion/retention policy required before persistence ships | Memory persistence (Phase 10F) |
+| D-45 | Concrete isolation mechanism for a shared server-side runtime (process pool/context isolation/quotas/secrets) | `DECISION REQUIRED` | Logical + data isolation mandatory; per-user OS process not required; prove isolation with tests | Agent Runtime deployment (Phase 10B/10C) |
+| D-46 | Model-selection policy (per user, per Workspace, deployment default), local/self-hosted transport and SSRF/allow-list policy | `DECISION REQUIRED` | Provider abstraction now; no final selection policy invented; local endpoints need an explicit secure transport policy | Agent model execution (Phase 10B/10G) |
+| D-47 | Detailed tool-authorization matrix, agent-generated write policy, audit events, rate/cost limits, secret handling | `DECISION REQUIRED` (invariants already approved) | Server-side authorization on every tool; prompts are not a boundary; no agent write without domain authorization/audit | Workspace tool integration (Phase 10D) |
+| D-42 | Skill data model, versioning, portability and deletion semantics | `APPROVED REQUIREMENT`; schema `PROPOSED` | User-owned Skill rows with server-side ownership checks; no sharing/publishing | Skill persistence (Phase 10E) |
+| — | Skill sharing/publishing/collaborative Skill management | **OUT OF SCOPE / DEFERRED** | Do not implement; revisit only with a new approval | — |
+| — | Automatic memory promotion or cross-Workspace memory synchronization | **PROHIBITED** | Never automatic; only an explicit, controlled, consented operation after `D-44` | — |
+| — | Dedicated per-user OS process/container for every Agent | **NOT REQUIRED** | Shared runtime with enforced logical/data isolation; revisit only if isolation testing proves it necessary | — |
+| — | Hermes CLI/Telegram/Discord/gateway/desktop/scheduler as ResearchFlow surfaces | **EXCLUDED** (may be reconsidered independently) | Not current requirements; do not integrate | — |
+| — | Cross-paper Knowledge Graph expansion / Research Lineage | **OUT OF SCOPE** for this update | Preserve existing `D-12`–`D-19`/`D-21` status; document-level intelligence is separate | — |
 
 ---
 
@@ -1050,5 +1471,11 @@ The contract in §§6–14 is complete, internally consistent and precise enough
 | v2 | P0-T02 | Finalized product directions as `PROPOSED` (D-01, D-02, D-06, D-08, D-09), retained technical recommendations, added cross-decision review, lifecycle/membership/authorization/ownership/context/API/migration/regression contracts, deferred decisions and readiness assessment. No decisions approved. |
 | **v3** | **P0-T03** | **C-01:** added principal taxonomy (`U`/`V`/`N`) and creation-authorization exemption across §3.1, §5, §6, §8/§8.1, §10.2, §11, §13, §14. **C-02:** prohibited public object access; defined Option A (private authenticated routes) and Option B (short-lived signed URLs), covered all file operations and derived artifacts, added mandatory legacy public-object/URL migration and two-Workspace validation across §1, §2 (D-06b/c), §3.3/§3.3.1–3.3.4, §5, §9, §11.4, §12, §13, §14, §17. **C-03:** clarified P1/P2/P3 unshare horizons and one-way sharing scope in §2, §3.2, §15. **C-04:** preserved all product-owner decision statuses and added consequences/blocks-P1/implementation-impact columns in §15; no decision promoted to `APPROVED`. Added this change history. |
 | **v4** | **P5 vision update** | Added §0V (PROPOSED v2 product vision: platform definition, four-subsystem P5 scope, graph engine, visualization, activity/contribution layer, Paper Workspace navigation, Workspace AI, two assistant scopes, task layering, product experience, historical reconciliation, and SQL trade-off analysis). Added D-12–D-19 to §2 (`PROPOSED`), P5 refinement notes to §4 and §11.2, an unapproved-vision blocker row to §16, and this row. **No existing decision, status or identifier was changed; no decision promoted to `APPROVED`.** |
+| **v5** | **OPEN-6 closure + future lineage registration** | Added §0B Product Owner approval record (2026-11-30). Added `D-20` (archived Project lifecycle/retrieval, `APPROVED`) and `D-21` (Derived Research Projects / Research Lineage, `DEFERRED` — registered only) to §2 and §15. Updated the approved/not-approved summary. Added ADR-021 (registered direction, not approved) and `FUTURE-RESEARCH-LINEAGE.md`. **No runtime behavior changed; no P5/P6 decision promoted.** |
+| **v6** | **Phase 3 architecture decision gate** | Added §0C (decision-gate record; **no approval granted**). Added `D-22`–`D-32` to §2 and §15: document tenancy (`D-22`, `DECISION_REQUIRED`), citation standard (`D-23`, `PROPOSED`), versioning (`D-24`, `PROPOSED`), retrieval version scope (`D-25`, `DECISION_REQUIRED`), retention (`D-26`, `DECISION_REQUIRED`), pgvector (`D-27`, `PROPOSED`), queue reuse (`D-28`, `PROPOSED`), Docling/fallback (`D-29`, `PROPOSED`), cross-Workspace dedupe (`D-30`, `DEFERRED`), legacy bridge (`D-31`, `PROPOSED`), superseded-citation UX (`D-32`, `DECISION_REQUIRED`). Added `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` and ADR-022–ADR-025. **`D-10b` remains `DEFERRED`; no decision promoted; no runtime behavior changed.** |
+| **v7** | **Phase 3 Product Owner approval record** | Added §0D (2026-11-30): `D-22`, `D-10b` (Option C), `D-25`, `D-26` (dependency-based) and `D-32` (user-confirmed re-anchoring) `APPROVED`; `D-23` finalized as a technical standard by engineering architecture. Updated §0C with a final-status column while preserving the pre-approval record; updated §2, §15 and the change history. Added ADR-026 (D-25), ADR-027 (D-26) and ADR-028 (D-32); updated ADR-012/022/023/024 statuses. **T3-0 PASS; T3-1 authorized.** `D-21`/`D-30` remain `DEFERRED`; `D-24`/`D-27`/`D-28`/`D-29`/`D-31` remain technical proposals. **No runtime, schema, migration, API, UI, worker or test change.** |
+| **v8** | **Document Intelligence, Agent Runtime & User Memory requirement update** | Added §0E (2026-11-30): hierarchical paper intelligence (`D-33`–`D-36`), Qdrant as intended vector store and `D-27` reassessment (`D-37`/`D-38`), Hermes-based Agent Runtime (`D-39`/`D-40`), per-user Agent identity (`D-41`), private Skills (`D-42`), hybrid memory Option C (`D-43`/`D-44`), server-side runtime/provider abstraction (`D-45`/`D-46`) and Agent security invariants (`D-47`). Added conflict register, conceptual architecture and explicit non-authorization scope. Updated §2 register, §15.2 open items and this history. Added/updated `ARCHITECTURAL_DECISIONS.md` ADR-029–ADR-038, `AGENT_RUNTIME_ARCHITECTURE.md`, `QDRANT_ALIGNMENT.md`, `DOCUMENT_INTELLIGENCE.md`, `AI_RAG_ARCHITECTURE.md`, `DATA_MODEL.md`, `SYSTEM_ARCHITECTURE.md`, `SECURITY_DESIGN.md`, `EMBEDDING_ARCHITECTURE.md`, `DEVELOPMENT_ROADMAP.md` and `IMPLEMENTATION_PLAN.md`. **Qdrant is the intended store; pgvector is not approved; `D-38`/`D-40`/`D-44`/`D-45`–`D-47` details remain open. No runtime, schema, migration, API, UI, worker, Qdrant, Hermes or memory implementation.** |
+| **v9** | **Phase 3 vector-infrastructure reconciliation** | Propagated the approved Qdrant direction (`D-37`) through the Phase 3 decision surfaces. **`D-27` is now `SUPERSEDED IN DIRECTION`** and must not be implemented; its formal retirement remains `D-38` (`DECISION REQUIRED`). Updated §0C, §0D.1/§0D.3/§0D.8, §0E.2 open items, §2, §15 and this history. Updated ADR-010/ADR-011/ADR-024/ADR-031, the Phase 3 report (§0.2, D-27, T3-1/T3-1a/T3-5/T3-5a), `DATA_MODEL.md` §4.5, `IMPLEMENTATION_PLAN.md`, `DEVELOPMENT_ROADMAP.md`, `AI_RAG_ARCHITECTURE.md`, `DOCUMENT_INTELLIGENCE.md`, `EMBEDDING_ARCHITECTURE.md` and `QDRANT_ALIGNMENT.md`. **T3-0 remains PASS; T3-1 remains authorized independently of Qdrant deployment; T3-5/T3-5a depend on finalized D-38.** No runtime, schema, migration, API, UI, worker, Qdrant collection/index or pgvector change. |
+| **v10** | **C3b delivery-status reconciliation** | Added §0F (delivery status only): Research Library L1a `PASS` for WORKSPACE-only, `PRIVATE` not activated, `TASK_PARTICIPANTS` approved-with-modification but not implemented, L1b not ready/not authorized pending a finalized `TaskManager` representation; P4 `CLOSED WITH DOCUMENTED GATE` with T06 decision-gated/not started; roadmap Phase 5 `PARTIAL` with citation/AI-answer publishing blocked; Solidtime assessment only with `UD1`–`UD13` unresolved. Corrected the approved-decisions summary to state that T3-0 is PASS and T3-1 is authorized. **No decision changed; no runtime, schema, migration, API, UI, worker, Qdrant, Hermes or memory implementation.** |
 
 **No product direction was changed by P0-T03.** The corrections resolve internal inconsistencies and close a critical security gap in the storage contract; they do not alter the D-01/D-02/D-06/D-08/D-09 directions supplied in P0-T02.
