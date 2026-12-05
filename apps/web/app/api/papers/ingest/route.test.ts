@@ -1,8 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
+  const paper = {
+    findUnique: vi.fn(async () => null),
+    findFirst: vi.fn(async () => null),
+    update: vi.fn(async () => ({})),
+    create: vi.fn(async () => ({
+      id: "p-1",
+      title: "Ingest Paper",
+      source: "hermes",
+      sourceId: null,
+      doi: null,
+      arxivId: null
+    }))
+  };
   const tx = {
-    workspacePaper: { upsert: vi.fn(async () => ({})) },
+    $queryRaw: vi.fn(async () => [{ lock: "1" }]),
+    paper,
+    workspacePaper: {
+      upsert: vi.fn(async () => ({})),
+      findUnique: vi.fn(async () => null),
+      findMany: vi.fn(async () => [])
+    },
     paperAnalysis: { create: vi.fn(async () => ({})) }
   };
   const prisma = {
@@ -11,11 +30,7 @@ const mocks = vi.hoisted(() => {
       findFirst: vi.fn(async () => ({ id: "ws-1", status: "ACTIVE", deletedAt: null })),
       count: vi.fn(async () => 1)
     },
-    paper: {
-      findUnique: vi.fn(async () => null),
-      findFirst: vi.fn(async () => null),
-      create: vi.fn(async () => ({ id: "p-1", title: "Ingest Paper" }))
-    },
+    ...tx,
     $transaction: vi.fn(async (fn: (tx: any) => unknown) => fn(tx))
   };
   return {

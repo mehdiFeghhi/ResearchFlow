@@ -20,16 +20,22 @@ describe("LibraryResource creation/state path coverage", () => {
   it("synchronizes the upload creation path inside its transaction", async () => {
     const sql = await source("app/api/papers/route.ts");
     expect(sql).toContain("@paper-viewer/db/library-resources");
+    expect(sql).toContain("@/lib/paper-publication");
+    expect(sql).toContain("publishPaperOnce");
+    // Global Paper creation belongs to the shared identity service, not the route.
+    expect(sql).not.toContain("tx.paper.create");
     expect(sql).toContain("ensureLibraryResourceForWorkspacePaper(tx");
-    expect(sql.indexOf("tx.paper.create")).toBeGreaterThan(-1);
     expect(sql.indexOf("ensureLibraryResourceForWorkspacePaper(tx")).toBeGreaterThan(
-      sql.indexOf("tx.paper.create")
+      sql.indexOf("tx.workspacePaper.create")
     );
   });
 
   it("synchronizes the ingest upsert path inside its transaction", async () => {
     const sql = await source("app/api/papers/ingest/route.ts");
     expect(sql).toContain("@paper-viewer/db/library-resources");
+    expect(sql).toContain("@/lib/paper-publication");
+    expect(sql).toContain("withPaperForWorkspace");
+    expect(sql).not.toContain("prisma.paper.create");
     expect(sql).toContain("tx.workspacePaper.upsert");
     expect(sql.indexOf("ensureLibraryResourceForWorkspacePaper(tx")).toBeGreaterThan(
       sql.indexOf("tx.workspacePaper.upsert")
