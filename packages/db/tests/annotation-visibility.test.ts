@@ -32,6 +32,23 @@ function annotationBlock(schema: string): string {
   return match[0];
 }
 
+/**
+ * Test fixtures may create or count Annotation/Comment rows directly to arrange
+ * a scenario; they are not production access paths. The visibility guard scans
+ * production sources only, so `*.test.ts`, `*.db.test.ts`, `*.spec.ts` and
+ * files under a tests/test directory are excluded. Production enforcement is
+ * unchanged: the same unguarded Prisma call in a non-test source is still
+ * reported below.
+ */
+function isTestSourceFile(path: string): boolean {
+  const normalized = path.split("\\").join("/");
+  const base = normalized.slice(normalized.lastIndexOf("/") + 1);
+  return (
+    /\.(test|spec)\.[cm]?[tj]sx?$/.test(base) ||
+    /(^|\/)(__tests__|tests?)\//.test(normalized)
+  );
+}
+
 async function listSourceFiles(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
   const files: string[] = [];
@@ -39,7 +56,10 @@ async function listSourceFiles(dir: string): Promise<string[]> {
     const path = resolve(dir, entry.name);
     if (entry.isDirectory()) {
       files.push(...(await listSourceFiles(path)));
-    } else if ([".ts", ".tsx"].includes(extname(entry.name))) {
+    } else if (
+      [".ts", ".tsx"].includes(extname(entry.name)) &&
+      !isTestSourceFile(path)
+    ) {
       files.push(path);
     }
   }
@@ -326,6 +346,27 @@ describe("P3-T02 visibility enforcement guard", () => {
     }
     expect(readFiles).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
+  });
+
+  it("excludes test fixtures from the production-source scan", async () => {
+    const files = await listSourceFiles(resolve(repoRoot, "apps/web/lib"));
+    expect(files.some((file) => file.endsWith(".test.ts"))).toBe(false);
+    expect(files.some((file) => file.endsWith(".test.tsx"))).toBe(false);
+    expect(files.some((file) => file.endsWith(".db.test.ts"))).toBe(false);
+    expect(files.some((file) => file.endsWith("/paper-identity.ts"))).toBe(true);
+
+    expect(isTestSourceFile("/repo/apps/web/lib/library-resource-removal.db.test.ts")).toBe(true);
+    expect(isTestSourceFile("/repo/apps/web/components/library-remove-button.test.tsx")).toBe(true);
+    expect(isTestSourceFile("/repo/apps/web/lib/paper-identity.ts")).toBe(false);
+  });
+
+  it("still detects unguarded production Prisma access", () => {
+    const analysis = analyzeContributionReads(
+      "export async function GET() { return prisma.annotation.findMany({ where: {} }); }"
+    );
+    expect(analysis.reads).toBe(true);
+    expect(analysis.guarded).toBe(false);
+    expect(analysis.unguardedCalls).toBeGreaterThan(0);
   });
 
   it("detects representative bypass fixtures instead of trusting helper names", () => {
