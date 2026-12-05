@@ -1,6 +1,8 @@
 import { prisma } from "@paper-viewer/db";
 import { toOutputLanguage, type OutputLanguage } from "@paper-viewer/core/llm-config";
 import { isUniqueViolation } from "@/lib/daily-digest";
+import { createLogger } from "@/lib/logging/logger";
+import { LOG_EVENTS } from "@/lib/logging/types";
 import { completeJson } from "@/lib/llm";
 import { resolveLlmConfig } from "@/lib/llm-config";
 import { researcherDigestPrompt } from "@/lib/prompts";
@@ -8,6 +10,8 @@ import {
   DIGEST_LIMITS, DIRECTIONS, DIRECTION_IDS, OTHER_DIRECTION_ID, WINDOW_MONTHS,
   directionLabel, isoDay, monthKey, tally, utcDay, windowStart
 } from "@/lib/researchers";
+
+const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
 /**
  * The monthly "hot topics" issue of the Researchers page, per workspace.
@@ -341,7 +345,13 @@ export async function ensureMonthlyIssue(workspaceId: string, now: Date, deadlin
     }
     const verdict = validateDigest(answer, input, language);
     if (verdict.content) {
-      if (verdict.dropped.length) console.warn("[researcher-digest] left out", workspaceId, verdict.dropped);
+      if (verdict.dropped.length) {
+        log.warn(LOG_EVENTS.LLM_OUTPUT_VALIDATION_FAILED, {
+          message: "Researcher digest output contained invalid entries that were dropped",
+          workspaceId,
+          metadata: { droppedCount: verdict.dropped.length }
+        });
+      }
       const content: DigestContent = { ...verdict.content, window: input.window, stats: input.stats };
       try {
         await prisma.researcherDigest.create({ data: { workspaceId, month, content } });
@@ -353,6 +363,10 @@ export async function ensureMonthlyIssue(workspaceId: string, now: Date, deadlin
     }
     errors = verdict.errors;
   }
-  console.error("[researcher-digest] failed validation twice", workspaceId, errors);
+  log.error(LOG_EVENTS.LLM_OUTPUT_VALIDATION_FAILED, {
+    message: "Researcher digest failed validation after a retry",
+    workspaceId,
+    metadata: { validationErrorCount: errors.length }
+  });
   return { status: "failed", errors };
 }

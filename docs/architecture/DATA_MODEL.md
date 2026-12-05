@@ -11,6 +11,7 @@
 - **Composite tenant FKs (D-07):** `PaperFile(ownerWorkspaceId, paperId) → WorkspacePaper(workspaceId, paperId)` and `PaperChatMessage(workspaceId, paperId) → WorkspacePaper(workspaceId, paperId)`, both `ON DELETE CASCADE`. These make cross-workspace references fail at the database level, not only in application code.
 - **Backfill:** deterministic only — S3 key prefix → sole-workspace install → verified membership+library pair. Rows that cannot be proven are written to `MigrationIssue` with `AMBIGUOUS_*` reasons and never given a blanket default workspace. `MigrationIssue` also flags every legacy `Paper.blobUrl` for the storage migration. NOT NULL/contract tightening is intentionally deferred until those rows are resolved.
 - **Audit (D-08):** `AuditEvent` has no foreign keys; `workspaceName`/`actorName` are immutable snapshots, `workspaceId`/`actorId` nullable, metadata sanitized and content-free. No update/delete API. Append-only.
+- **Observability v1 (2026-12-03):** additive `AuditEvent` fields `event` (stable catalog id), `outcome` (`AuditOutcome.SUCCESS/FAILURE/DENIED`, default `SUCCESS`), `subsystem`, `requestId`, `traceId`, `errorCode`; indexes for outcome/event/trace/request. New `AuditAction` values cover paper ingestion/removal, topics, research tasks, deliverables and audit viewing. Existing rows are unchanged; append-only triggers remain in force. Operational logs are **not** stored in PostgreSQL — see `CENTRALIZED-LOGGING-AND-OBSERVABILITY.md`.
 - **File ownership (D-06):** `PaperFile.ownerWorkspaceId` is the byte-ownership boundary; `WorkspacePaper.blobUrl` holds only an opaque **private** pathname such as `workspaces/<id>/papers/<id>/<sha256>.pdf`. Legacy `Paper.blobUrl` remains only as a deprecated column for rollback; application code never reads or writes it for bytes.
 - **P1-T12 diagnostic integrity (2026-11-24):** `20261124120000_migration_issue_integrity` is additive. It extends `MigrationIssue` with immutable `firstReason`/`firstDetail`, current `reason`/`detail`, `observationCount`, `lastObservedAt`, `resolutionReason` and `updatedAt`, and adds the append-only `MigrationIssueEvent` (`OBSERVED`/`REOPENED`/`RESOLVED`, cascade with the parent issue). Pre-existing rows are backfilled with their original diagnosis and one `OBSERVED` event. No ownership column, NULL row or `NOT NULL` decision changes.
 - **P1-T13 final integrity (2026-11-24):** `20261124130000_migration_issue_event_append_only` enforces `MigrationIssueEvent` immutability with row/statement triggers (`UPDATE`/`DELETE`/`TRUNCATE`), like `AuditEvent`. `20261124140000_cutover_marker_repair` corrects a legacy resolved-but-`MIGRATION_IN_PROGRESS` cutover marker from current evidence and appends the matching history event. Both are additive to the schema shape; the second touches only the derived marker row and its history.
@@ -391,12 +392,46 @@ See `P2-TOPIC-HIERARCHY.md` and `P2-T06-REPORT.md`.
 | Conversation, ConversationMessage | ReadingStateRecord, ResearcherDigest |
 
 > **P2-T01 amendment:** `Topic` and `WorkspacePaperTopic` are now implemented as the canonical workspace hierarchy (see the P2-T01 amendment below). The historical `ResearchArea` / `PaperResearchArea` entries in this index and in §3.5–3.6 remain design text for a later roadmap slice; they are not the P2 schema.
+>
+> **P2/T2-2 amendment (2026-11-30):** `Project` and `WorkspacePaper.projectId` are now implemented; see §3.2, §3.4 and §3.7. `ProjectMember` remains deferred (ADR-005), and no Phase 3 document entity was added.
+>
+> **Phase 3 tenancy amendment (2026-11-30):** the `Document`/`DocumentVersion`/`ExtractionJob`/`DocumentChunk` entries above describe the historical global blueprint. The approved Phase 3 target is Workspace-owned document representations (D-22), `ExtractionRun` instead of a second `ExtractionJob` queue (D-28, technical proposal), immutable chunks with `ChunkSet`, and Workspace-scoped embeddings (D-10b approved; vectors in Qdrant per D-37; infrastructure D-38). See the amendment before §1, `QDRANT_ALIGNMENT.md` and `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`.
+>
+> **Research Library L1a amendment (2026-12-02):** `LibraryResource`, `LibraryResourceTask`, `LibraryResourceProject` and their enums are implemented as a Workspace-owned catalog/access layer over `WorkspacePaper`; `Paper` remains global identity. This is additive to the models above and does not change document tenancy. See §13 and `RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md`.
+
+---
+
+## Phase 3 — Document tenancy amendment (decision gate, 2026-11-30)
+
+> **Status: APPROVED target architecture (`D-22`, 2026-11-30, Product Owner); T3-1 tenancy schema implemented (2026-11-30), with the same-Paper `DocumentVersion` correction applied (2026-11-30).** Phase 2 is closed. **`Document`, `DocumentVersion`, the `DocumentVersionStatus` enum, the `PaperFile(ownerWorkspaceId, id)` composite unique and composite tenant FKs now exist** with additive migrations and cross-tenant/cross-Paper database tests (`T3-1-IMPLEMENTATION-REPORT.md`). `DocumentVersion` now carries `paperId`, pinned by composite FKs to both the parent `Document` and the referenced `PaperFile`. Extraction runs/pages/blocks, chunk sets/chunks, citations, embeddings, retrieval, workers and Qdrant remain **unimplemented**. This amendment reconciles the historical blueprint below with approved decision **D-06c** (private extracted text and every derived representation are Workspace-owned) and the 2026-11-30 Product Owner decisions. Full investigation: `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`; approval record: P0 §0D.
+>
+> **Authoritative tenancy for Phase 3 (approved):**
+>
+> - `Paper` remains the **global** bibliographic identity (D-06a: metadata dedupe only, never byte access).
+> - `WorkspacePaper`, `PaperFile`, `Document`, `DocumentVersion`, extraction runs/results, extracted pages/blocks, chunks, embeddings and citations are **Workspace-owned** and carry `workspaceId`.
+> - A `Document` is the Workspace's representation of a `Paper` (1:1 with `WorkspacePaper` in Phase 3). The same global `Paper` may have one `Document` per Workspace, with independent bytes, versions, extraction and vectors.
+> - Cross-Workspace sharing means **shared bibliographic identity only**. It never means shared private bytes, shared extracted text, shared chunks or shared embeddings.
+> - Every new parent relationship uses a composite tenant FK `(workspaceId, parentId) → Parent(workspaceId, id)`, extending D-07.
+>
+> **Approved retrieval and citation semantics:**
+>
+> - **Active retrieval (D-25):** normal retrieval uses only the active `DocumentVersion`, and within it only the active `ExtractionRun` and active `ChunkSet`, selected by explicit pointers — never by "latest `createdAt`". Historical versions are excluded from candidate generation.
+> - **Historical citation resolution (D-25):** citations remain pinned to their original immutable source. Historical resolution resolves directly by pinned IDs and must not silently switch to a newer version or extraction. It is a separate behavior from normal retrieval.
+> - **Dependency-based retention (D-26):** a historical version is not eligible for cleanup while any recorded dependency exists (citations, reports, findings, tasks, notes and other persisted artifacts). Archiving does not remove a dependency. Replacing the active version or re-extracting does not delete history. No retention duration is invented; permanent deletion, legal erasure, Workspace deletion and dependency-removal mechanics remain future lifecycle-policy decisions.
+> - **Re-anchoring (D-32):** stale citations may be re-anchored only through assisted matching with **mandatory user confirmation**. The system never updates a citation automatically; the original citation/source and the re-anchoring history remain preserved.
+> - **Embeddings (D-10b, D-37):** persistence is `APPROVED` (Option C). Persist per-Workspace chunk/document-element embedding **metadata** in PostgreSQL; store the derived **vectors** in **Qdrant** (approved direction D-37). Generate query embeddings on demand, retrieve lexical and dense candidates independently, fuse with RRF, enforce Workspace/version/model/dimensions/`configFingerprint` constraints before similarity results are exposed, and fall back to lexical when embeddings are unavailable. Qdrant is a **derived, rebuildable index**; PostgreSQL remains canonical. The historical pgvector store choice (`D-27`) is **superseded in direction**; Qdrant infrastructure/topology is `D-38` (`DECISION REQUIRED`). See `QDRANT_ALIGNMENT.md` and P0 §0E.2.
+>
+> **What this amends:** the "global" classification of `Document`, `DocumentVersion`, `DocumentChunk` and `ExtractionJob` in §1 and §4.1–4.5 is the **historical blueprint**. It is preserved below for traceability but must not be implemented literally for private uploads. ADR-012's vector-scoping principle is retained; its "chunks remain global" clause is superseded in scope by ADR-022 (approved). `ExtractionJob` as a second queue is replaced by the existing `BackgroundTask` plus a domain `ExtractionRun` (ADR-025, proposed technical).
+>
+> **Technical proposals / deferred:** `D-23` is an approved technical standard; `D-24`, `D-28`, `D-29` and `D-31` remain technical proposals; `D-27` is `SUPERSEDED IN DIRECTION` by D-37 (never approved/implemented); `D-21` and `D-30` remain `DEFERRED`; `D-38` (Qdrant infrastructure) is `DECISION REQUIRED`. No `Embedding` vector column, Qdrant collection/index or embedding persistence (T3-5/T3-5a) is authorized until D-38 is finalized. See the report's §11 decision matrix, P0 §0D/§0E and `QDRANT_ALIGNMENT.md`.
 
 ---
 
 ## 1. Tenancy and access-control conventions
 
-1. **Global vs. tenant-scoped.** `Paper`, `Document`, `DocumentVersion`, `DocumentChunk`, `ExtractionJob` (extract/chunk types) are **global** — content-addressed and shared across workspaces, exactly like the existing `Paper`/`PaperFile`. Everything else carries `workspaceId`.
+> **Phase 3 amendment (2026-11-30, D-22 approved):** item 1 below is the historical blueprint. For Phase 3, `Document`, `DocumentVersion`, extraction entities, `DocumentChunk` and derived representations are **Workspace-owned**, per D-06c, approved D-22 and `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §4. `Paper` alone remains global. The remaining conventions (derived access, vector isolation, composite tenant FKs, 404-not-403, RBAC predicates) still apply.
+
+1. **Global vs. tenant-scoped (historical blueprint — superseded for Phase 3 document entities).** `Paper`, `Document`, `DocumentVersion`, `DocumentChunk`, `ExtractionJob` (extract/chunk types) are **global** — content-addressed and shared across workspaces, exactly like the existing `Paper`/`PaperFile`. Everything else carries `workspaceId`.
 2. **Derived access.** Global document entities are gated through the existing `canAccessPaper(workspaceId, paperId)` (`lib/paper-access.ts`). You never query a chunk without first resolving the allowed paper set.
 3. **Vector-layer isolation.** `Embedding` carries `workspaceId`, so vector search filters `WHERE workspaceId = $current` in SQL — defense in depth beneath the paper-access check.
 4. **Four-tenancy composite FK.** Rows that hang off a library entry keep the existing pattern `(workspaceId, anchorPaperId) → WorkspacePaper(workspaceId, paperId)`, so removing a paper cascades exactly the right rows (as `Annotation`/`Comment` do today).
@@ -410,7 +445,9 @@ Existing (unchanged):  canManageWorkspaceSettings, canRemovePaper,
                        canDeleteAnnotation, canModifyComment
 
 New (packages/core/permissions.ts):
-  canManageProjects(role)          → owner | admin
+  canManageProjects(role)          → owner | admin          [implemented P2/T2-2]
+  canViewProjects(role)            → any active member      [implemented P2/T2-2]
+  canFilePaperToProject(role)      → any active member      [implemented P2/T2-2]
   canManageResearchAreas(role)     → owner | admin
   canAssignTasks(role)             → owner | admin
   canEditOwnedContent(role, isAuthor) → author | admin | owner   (reports, findings, discussions)
@@ -463,6 +500,8 @@ New (packages/core/permissions.ts):
 
 ### 2.3 `Citation` (new — required by the RAG design)
 
+> **Phase 3 amendment (2026-11-30; D-23/D-32 approved):** the coordinate semantics are specified in `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §8 (1-based physical page; Unicode code-point offsets over the pinned `ExtractedPage` snapshot; bbox in PDF points, top-left origin, unrotated page, with stored rotation; multi-region `bboxes`). The citation is pinned to `workspaceId + documentVersionId + extractionRunId + chunkId` and must never silently re-resolve to a newer extraction. `D-23` is an approved technical standard. `D-32` requires assisted re-anchoring with mandatory user confirmation; the original citation/source and re-anchoring history must be preserved.
+
 **Purpose.** A *verifiable source location* attached to an AI answer, finding, or report. This is the artifact that makes RAG answers auditable and navigable.
 
 | Field | Type | Notes |
@@ -502,24 +541,25 @@ New (packages/core/permissions.ts):
 
 Unchanged schema. **New routes required** (currently absent): `PATCH /api/members/[userId] { role }`, `DELETE /api/members/[userId]`. Guard: only `owner|admin`; the last owner cannot be demoted or removed. Every change writes an `AuditLog` row.
 
-### 3.2 `Project` (new)
+### 3.2 `Project` (implemented P2/T2-2, 2026-11-30)
 
-**Purpose.** A collaboration container — groups papers, reports, findings, and tasks that belong to one research effort (a grant, a paper draft, a study). **Flat in v1** (no `parentId`); the hierarchy is `ResearchArea`'s job (see ADR-004 — one tree keeps the mental model clean; Project nesting can be added later without touching ResearchArea).
+**Purpose.** A collaboration container — groups papers that belong to one research effort (a grant, a paper draft, a study). **Flat in v1** (no `parentId`); the hierarchy is `Topic` (the implemented `ResearchArea`; see ADR-004/R-05 — one tree keeps the mental model clean; Project nesting can be added later without touching the hierarchy).
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | String @id | |
-| `workspaceId` | String → Workspace | cascade |
-| `name` | String | |
-| `description` | String? | |
-| `archived` | Boolean @default(false) | archived projects hide from pickers, keep data |
-| `order` | Int @default(0) | manual ordering |
+| `workspaceId` | String → Workspace | cascade; required |
+| `name` | String | 1–1,000 characters (service-validated) |
+| `description` | String? | at most 2,000 characters |
+| `archived` | Boolean @default(false) | archived projects hide from default pickers, keep data; readable/retrievable for authorized active members (D-20, approved 2026-11-30) |
+| `sortOrder` | Int @default(0) | manual ordering (the documented `order` field, named `sortOrder` to match `Topic`) |
 | `createdById` | String? → User | SetNull |
 | `createdAt` / `updatedAt` | DateTime | |
 
-- **Indexes:** `@@index([workspaceId, archived, order])`.
-- **Relations:** `workspacePapers WorkspacePaper[]`, `reports`, `findings`, `tasks`, `members ProjectMember[]` (future).
-- **Access:** view = workspace member; manage (`canManageProjects`) = owner/admin.
+- **Indexes:** `@@unique([workspaceId, id])` (composite-FK target), `@@index([workspaceId, archived, sortOrder])`.
+- **Relations:** `workspacePapers WorkspacePaper[]`. Reports/findings/tasks do not yet carry a project FK; adding one is future work and must not be inferred from the historical sketches in §5/§6.
+- **Access:** view = ACTIVE workspace member; manage (`canManageProjects`) = owner/admin. Filing/unfiling a paper is ordinary library curation, matching `canAssociatePaperTopic` (any ACTIVE member). No `ProjectMember` exists (ADR-005); project access is workspace membership.
+- **Deletion:** archive is the normal soft-retirement action and retains every filing. Hard delete is allowed only for an empty project; `WorkspacePaper`'s composite FK is `RESTRICT`, so a project containing papers cannot be deleted silently.
 
 ### 3.3 `ProjectMember` (new — **deferred**, ADR-005)
 
@@ -542,8 +582,9 @@ Add one nullable FK:
 |---|---|---|
 | `projectId` | String? → Project | **null = library root** (preserves every existing row; no backfill) |
 
-- FK is **composite-tenancy-safe:** `(workspaceId, projectId) → Project(workspaceId, id)` (requires `Project @@unique([workspaceId, id])`, an extra index that guarantees the project belongs to the same workspace).
+- FK is **composite-tenancy-safe:** `(workspaceId, projectId) → Project(workspaceId, id)` (requires `Project @@unique([workspaceId, id])`, an extra index that guarantees the project belongs to the same workspace). The FK is `ON DELETE RESTRICT`; null `projectId` is exempt from the FK (PostgreSQL `MATCH SIMPLE`), which is exactly the library-root case.
 - New indexes: `@@index([workspaceId, projectId])`.
+- **Implemented P2/T2-2 (2026-11-30):** existing rows keep `projectId = NULL` with no backfill; a paper belongs to at most one project in a workspace (`WorkspacePaper` remains unique on `(workspaceId, paperId)`); filing another project reassigns it.
 
 ### 3.5 `ResearchArea` (new — the Research Tree)
 
@@ -585,44 +626,109 @@ Add one nullable FK:
 - FK to `ResearchArea` includes `workspaceId` via `ResearchArea @@unique([workspaceId, id])` so a paper can only be linked to an area **in the same workspace** (structural tenancy, not convention).
 - `@@index([researchAreaId])`, `@@index([workspaceId, paperId])`.
 
+### 3.7 P2/T2-2 implementation amendment — Project model, filing and authorization (2026-11-30)
+
+> This amendment records what shipped. It does not implement any Phase 3 document entity and did not activate D-10b at T2-2 time. **Later amendment (2026-11-30):** the Product Owner approved D-10b (Option C) and D-22; see the Phase 3 amendment above and P0 §0D. No Phase 3 implementation existed when this T2-2 note was written.
+
+**Schema and migration.** One additive migration (`20261130120000_t2_2_projects`) creates `Project`, adds nullable `WorkspacePaper.projectId`, the composite FK and the two indexes above. No applied migration was edited. Existing `WorkspacePaper` rows were verified to survive at `projectId = NULL` on a database migrated from the pre-T2-2 state.
+
+**Filing semantics.**
+
+- A `WorkspacePaper` has zero or one project (`projectId` null = library root). Re-filing replaces the previous project; unfiling writes null.
+- Only a `visible` `WorkspacePaper` in the authoritative route workspace can be filed. A foreign/missing paper is `404 PAPER_NOT_FOUND`.
+- The project must belong to the same workspace. A foreign/missing project is `404 PROJECT_NOT_FOUND` (never an existence oracle).
+- Filing into an archived project is rejected with `409 PROJECT_ARCHIVED`; unfiling is always allowed.
+- Any ACTIVE member may file/unfile. This reuses the P2 paper-curation rule (`canAssociatePaperTopic`), not the OWNER/ADMIN structure rule.
+
+**Authorization.**
+
+- Every `/api/w/[workspaceId]/projects…` route resolves the workspace from the route and requires an ACTIVE membership; a former/disabled member gets the existing `404` workspace response.
+- Read (`GET`) = `canViewProjects` (any ACTIVE member). Create/rename/archive/restore/reorder/delete = `canManageProjects` (owner/admin).
+- Cross-workspace project ids are rejected by the service's workspace-qualified lookup and, structurally, by the composite FK.
+- A project never grants paper access: project retrieval reads only visible `WorkspacePaper` rows in the same workspace and does not consult or broaden `canAccessPaper` channels.
+
+**Deletion/retention.**
+
+- Archive is soft and retains all filings; archived projects are hidden from default list/picker queries but remain readable by active members.
+- Hard delete is restricted to empty projects. A non-empty project returns `409 PROJECT_NOT_EMPTY`; `WorkspacePaper.workspaceId_projectId_fkey` is `RESTRICT` so a concurrent filing cannot be silently unfiled.
+- Deleting a workspace still cascades its projects and papers through the existing workspace FK.
+
+**APIs/UI.**
+
+- `GET/POST /api/w/[workspaceId]/projects`; `GET/PATCH/DELETE /api/w/[workspaceId]/projects/[projectId]`; `GET/PATCH /api/w/[workspaceId]/papers/[paperId]/project`.
+- `/projects` management page, paper-page project picker, and a `?project=` library filter with a row badge. Messages are localized in English and Chinese.
+
+**Retrieval.**
+
+- `scope=project` requires `scopeId`; it resolves a workspace-owned project, then queries only visible `WorkspacePaper` rows with that `projectId`. Missing/foreign ids return `404 PROJECT_NOT_FOUND`, never a workspace fallback.
+- An empty project returns a deterministic empty result. Archived projects remain readable (direct id) for active members.
+- The existing T4-1 bounds are preserved (25 newest project papers, 20 chunks/paper, 400 candidates, 24 dense candidates). Project scope does not implement page-aware chunks/embeddings and does not complete hybrid dense retrieval.
+
+**Unresolved decisions (not silently assumed).**
+
+- **Archived-project retrieval:** **RESOLVED (OPEN-6, D-20, 2026-11-30).** The Product Owner approved Option A: archived Projects remain readable and eligible for authorized retrieval, are hidden from active pickers, reject new filings, preserve records and historical links, and remain subject to normal Workspace membership and Paper visibility authorization. Archive means completion of active project work, not removal from searchable research knowledge. The implementation already matched; no runtime change was needed. See `PHASE-2-CLOSURE-AUDIT.md` §5.5.
+- **Filing role:** the documents define project *management* as owner/admin but do not separately define filing; this implementation follows the existing paper-topic curation rule (any active member).
+- **Project name uniqueness:** no authoritative constraint exists, so duplicate names are allowed within a workspace; ordering is deterministic by `sortOrder`, name, then id.
+- **ResearchArea/PaperResearchArea naming:** **RESOLVED (OPEN-7).** R-05 explicitly approves `Topic` as the authoritative knowledge organization substrate and forbids a parallel hierarchy; the implementation remains `Topic`/`WorkspacePaperTopic`, and the roadmap/plan wording was corrected by `PHASE-2-CLOSURE-AUDIT.md`. No schema rename was performed.
+- **Derived Research Projects / Research Lineage:** registered for future design only (P0 `D-21`, ADR-021, `FUTURE-RESEARCH-LINEAGE.md`). No lineage schema, `DERIVED_FROM` relation, cloning, finding versioning or cross-Workspace reference is implemented or authorized.
+
 ---
 
 ## 4. Document intelligence entities
 
-### 4.1 `Document` (new — global)
+> **Phase 3 amendment (2026-11-30, D-22 approved):** the tenancy labels in §4.1–4.3 (`global`) and the "chunks remain global" assumption in §4.4 are the historical blueprint. The approved target is **Workspace-owned** `Document`, `DocumentVersion`, extraction runs/pages/blocks, `ChunkSet`, `DocumentChunk` and `Citation`, with `Embedding` Workspace-owned as §4.5 already states. See the amendment above and `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §4–§6. The field lists below remain useful as design detail, but no `Document` may be shared across Workspaces for private uploads.
 
-**Purpose.** The logical document we extract. v1: 1:1 with a `Paper` (every document is a paper's PDF). Global and content-shared, mirroring `Paper`.
+### 4.1 `Document` (**implemented in T3-1** — **Workspace-owned**; historical heading said global)
+
+**Purpose.** The Workspace's logical document representation of one `Paper`. In Phase 3 it is 1:1 with a `WorkspacePaper`; the same global `Paper` may have one `Document` per Workspace, each with its own bytes and extraction lifecycle. Historical blueprint: global and content-shared, mirroring `Paper` — **not** implementable for private uploads under D-06c.
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | String @id | |
-| `paperId` | String @unique → Paper | cascade; **1:1 in v1** |
-| `currentVersionId` | String? → DocumentVersion | the live version for retrieval |
+| `workspaceId` | String → Workspace | **Phase 3 tenant owner**; cascade |
+| `paperId` | String | global `Paper` id; the composite FK to `WorkspacePaper(workspaceId, paperId)` enforces that the same Workspace has the Paper |
+| `currentVersionId` | String? → DocumentVersion | **Deferred to T3-2; not created in T3-1.** |
 | `createdAt` / `updatedAt` | DateTime | |
 
-- Access derived: `canAccessPaper(workspaceId, paper.paperId)`.
-- **Future extension (documented, not built):** standalone non-paper documents add a nullable `workspaceId` and become tenant-scoped. v1 does not need this.
+- **Unique:** `@@unique([workspaceId, paperId])` — one document representation per Paper per Workspace in Phase 3; `@@unique([workspaceId, id, paperId])` is the T3-1 follow-up composite target carrying Paper identity into `DocumentVersion`.
+- **Composite tenant FK:** `(workspaceId, paperId) → WorkspacePaper(workspaceId, paperId)`; cascade.
+- **Access:** active membership + `canAccessPaper(workspaceId, paperId)`.
+- **T3-1 implementation:** `id`, `workspaceId`, `paperId`, timestamps, the workspace FK, the composite `WorkspacePaper` FK and the unique indexes exist. Active-version pointers are T3-2.
+- **Historical blueprint:** `paperId @unique`, no `workspaceId`, global — superseded by D-06c/D-22. The same global `Paper` may now have one `Document` per Workspace.
 
-### 4.2 `DocumentVersion` (new — global)
+### 4.2 `DocumentVersion` (**implemented in T3-1** — **Workspace-owned**; historical heading said global)
+
+> **Phase 3 amendment:** a version belongs to a Workspace `Document` and references that Workspace's `PaperFile`. It is not shared across Workspaces. `paperFileId` is required.
+>
+> **T3-1 follow-up invariant:** a version must reference a `PaperFile` belonging to the **same Workspace and the same Paper** as its parent `Document`. The database enforces this through `DocumentVersion.paperId` plus two composite FKs: `(workspaceId, documentId, paperId) → Document(workspaceId, id, paperId)` and `(workspaceId, paperId, paperFileId) → PaperFile(ownerWorkspaceId, paperId, id)`. `paperId` is intentionally redundant with `Document.paperId`; both FKs pin it so it cannot drift.
 
 **Purpose.** A specific revision of the document's bytes + its extraction lifecycle. Enables **reprocessing and version management** (re-upload, improved Docling output, new chunking) without destroying prior results.
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | String @id | |
-| `documentId` | String → Document | cascade |
+| `workspaceId` | String → Workspace | **Phase 3 tenant owner**; cascade |
+| `documentId` | String → Document | composite with `workspaceId` and `paperId` |
+| `paperId` | String → Document / PaperFile | T3-1 follow-up; redundant with `Document.paperId`, required by both Paper-identity composite FKs |
 | `version` | Int | 1-based, monotonic per document; `@@unique([documentId, version])` |
-| `paperFileId` | String? @unique → PaperFile | **link to the existing stored bytes** — `PaperFile` stays the physical object record (no risky migration of upload/storage/snapshot code) |
+| `paperFileId` | String → PaperFile | **required**; Workspace-owned bytes from the same Paper; composite with `workspaceId` and `paperId` |
 | `sha256` | String | content hash (denormalized from `PaperFile` for cheap dedup checks) |
 | `pageCount` | Int? | |
-| `status` | enum `ExtractionStatus` | `pending` \| `processing` \| `ready` \| `failed` — **the authoritative extraction status going forward** (`PaperFile.status` is deprecated for this purpose, kept for backward compat) |
-| `extractor` | String? | e.g. `docling@2.x` — records which pipeline produced it |
-| `createdAt` | DateTime | |
+| `status` | enum `DocumentVersionStatus` | `PENDING` \| `PROCESSING` \| `READY` \| `FAILED` — version lifecycle, distinct from `PaperFile.status` |
+| `activeExtractionRunId` | String? → ExtractionRun | **Deferred to T3-2; not created in T3-1.** |
+| `activeChunkSetId` | String? → ChunkSet | **Deferred to T3-2; not created in T3-1.** |
+| `extractor` | String? | **Deferred to T3-2; not created in T3-1.** |
+| `createdAt` / `updatedAt` | DateTime | |
 
-- **Indexes:** `@@index([documentId, status])`, `@@index([sha256])`.
+- **Composite tenant + Paper FKs:** `(workspaceId, documentId, paperId) → Document(workspaceId, id, paperId)`; `(workspaceId, paperId, paperFileId) → PaperFile(ownerWorkspaceId, paperId, id)`.
+- **T3-1 implementation:** `id`, `workspaceId`, `documentId`, `paperId`, `version`, `paperFileId`, `sha256`, `pageCount`, `status`, timestamps, the composite foreign keys, unique constraints and the positive-version CHECK exist. Active pointers/extractor are T3-2.
+- **Indexes:** `@@unique([documentId, version])`, `@@unique([workspaceId, id])`, `@@index([documentId, status])`, `@@index([workspaceId, documentId])`, `@@index([workspaceId, paperFileId])`.
+- **Historical blueprint:** `paperFileId String? @unique`, no `workspaceId`, status as the extraction truth. Superseded by D-22/D-24.
 - **Why link to `PaperFile` instead of replacing it:** `PaperFile` is wired into `pdf-snapshot`, `storage`, and the upload path (all working, tested). Wrapping it with a version layer is additive and zero-risk; renaming it would be a high-touch migration of the strongest feature (ADR-008).
 
-### 4.3 `ExtractionJob` (new — the document-pipeline job record)
+### 4.3 `ExtractionJob` (historical blueprint — **not the recommended Phase 3 queue**)
+
+> **Phase 3 amendment:** do **not** add a second queue. Reuse the existing `BackgroundTask` (claim/lease/retry/idempotency) and add a Workspace-owned `ExtractionRun` domain record for provenance and result identity (`D-28`/ADR-025). The `ExtractionJob` field list below is preserved as historical design input; its `workspaceId` rule ("only set for embed") is obsolete because every Phase 3 extraction entity is Workspace-owned.
 
 **Purpose.** Domain record of one async pipeline step, with its own status machine, retries, and idempotency. The queue (see ADR-003: Postgres `SKIP LOCKED`, **not** Redis) dispatches work; `ExtractionJob` is the source of truth for *what happened*.
 
@@ -644,48 +750,60 @@ Add one nullable FK:
 - **Indexes:** `@@index([status, runAt])`, `@@index([documentVersionId, type])`.
 - **Claim:** `UPDATE ... SET status='running', lockedAt=now() WHERE id=? AND status IN ('queued','failed') AND (lockedAt IS NULL OR lockedAt < now() - interval '10 min')` — conditional `updateMany`, the proven pattern from `daily-digest.ts:384`.
 
-### 4.4 `DocumentChunk` (new — global)
+### 4.4 `DocumentChunk` (new — **Workspace-owned**; historical heading said global)
+
+> **Phase 3 amendment:** chunks belong to a Workspace-owned `ChunkSet` and are immutable once written. `DocumentChunk.id` is the canonical citation identity; a deterministic `chunkKey` is only a reproducibility/idempotency helper. Cross-Workspace chunk sharing is prohibited. See `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §6.
 
 **Purpose.** A page- and region-aware span of extracted text — the unit of retrieval and the anchor of every citation.
 
 | Field | Type | Notes |
 |---|---|---|
-| `id` | String @id | |
-| `documentVersionId` | String → DocumentVersion | cascade |
-| `extractionJobId` | String? → ExtractionJob | provenance of the run that made it |
-| `ord` | Int | order within the version; `@@unique([documentVersionId, ord])` |
-| `text` | String | the chunk body |
+| `id` | String @id | **canonical citation identity**; immutable |
+| `workspaceId` | String → Workspace | **Phase 3 tenant owner**; cascade |
+| `chunkSetId` | String → ChunkSet | cluster with `workspaceId` |
+| `documentVersionId` | String → DocumentVersion | composite with `workspaceId` |
+| `extractionRunId` | String → ExtractionRun | provenance of the successful run that made it |
+| `ord` | Int | order within the chunk set; `@@unique([chunkSetId, ord])` |
+| `text` | String | the chunk body; write-once |
 | `blockKind` | enum `BlockKind` | `paragraph` \| `heading` \| `table` \| `figure` \| `list` \| `code` |
 | `pageNumber` | Int | **start page** (1-based) — provenance |
 | `endPage` | Int | page where the chunk ends (≠ pageNumber when a block spans pages) |
 | `sectionPath` | String? | heading breadcrumb, e.g. `3 Related Work > 3.1 …` |
-| `bbox` | Json? | page-relative `{x,y,w,h}` in PDF points for `pageNumber` (from Docling provenance) |
-| `charStart` / `charEnd` | Int? | offsets of the chunk within its source block, for precise span highlighting |
+| `bbox` | Json? | page-relative `{x,y,w,h}` in PDF points for `pageNumber` (from Docling/text-layer provenance) |
+| `charStart` / `charEnd` | Int? | **Unicode code-point** offsets within the pinned page snapshot |
 | `tokenCount` | Int | for budgeting |
+| `chunkKey` | String | deterministic reproducibility helper; **not** the citation identity |
 | `searchVector` | tsvector | GIN index — **lexical (sparse) retrieval** half of hybrid search |
 
-- **Indexes:** GIN on `searchVector`; `@@index([documentVersionId, pageNumber])`.
+- **Indexes:** GIN on `searchVector`; `@@index([chunkSetId, pageNumber])`; `@@index([workspaceId, documentVersionId])`.
 - **Chunking rules (see `DOCUMENT_INTELLIGENCE.md`):** page-preserving (a chunk never silently crosses a page boundary unless the source block does), ~512 tokens target with ~64 overlap, tables kept atomic (or split by row with header repetition), `sectionPath` carried through.
-- **Access:** derived via `documentVersion → document → paper → canAccessPaper`.
+- **Access:** active membership → `WorkspacePaper`/`Document`; never query by `chunkId` alone.
+- **Historical blueprint:** global row, `extractionJobId`, offsets called "within its source block". The Phase 3 amendment makes the row Workspace-owned, immutable, code-point offset based, and anchored to `ChunkSet`/`ExtractionRun`.
 
 ### 4.5 `Embedding` (new — **workspace-scoped**)
 
-**Purpose.** The dense half of hybrid search. Scoped per workspace so (a) vector search is tenant-filtered in SQL and (b) each workspace can use its own embedding model.
+> **Phase 3 amendment (2026-11-30; D-10b approved — Option C; D-37 Qdrant direction):** persistence is approved at the product/retrieval-architecture level. Store `model`, `dimensions` and `configFingerprint` on every PostgreSQL metadata row, enforce all three plus `workspaceId` and the active `chunkSetId`/document-version scope **before** similarity results are exposed, and never compare vectors from incompatible models. Generate lexical and dense candidates independently and fuse with RRF; degrade to lexical when embeddings are unavailable. **PostgreSQL is canonical; Qdrant stores the derived vectors and indexes.** The historical pgvector store choice (`D-27`/ADR-010) is **superseded in direction** and must not be implemented. Qdrant deployment/collection/payload/sync/re-index/backup/ops is `D-38` (`DECISION REQUIRED`) and must be finalized before T3-5/T3-5a. The implementation uses the existing `EmbeddingConfig`, not `LlmConfig.embeddingModel`/env (that part of the text below is stale). See `QDRANT_ALIGNMENT.md`, `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §7 and P0 §0D.3/§0E.2.
+
+**Purpose.** The dense half of hybrid search. PostgreSQL holds canonical embedding **metadata** (ownership, element/chunk identity, model, dimensions, fingerprint); Qdrant holds the derived **vectors** and indexes. Scoped per workspace so retrieval is tenant-filtered before results are exposed and each workspace can use its own embedding model.
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | String @id | |
 | `workspaceId` | String → Workspace | cascade — **tenant filter** |
-| `chunkId` | String → DocumentChunk | cascade |
+| `chunkId` | String → DocumentChunk | composite with `workspaceId`; element/chunk identity remains canonical in PostgreSQL |
 | `model` | String | embedding model identifier |
 | `dimensions` | Int | vector width |
-| `vector` | Unsupported("vector(n)") | pgvector column |
+| `configFingerprint` | String | `sha256(provider | baseUrl | model | dimensions)` |
+| `vector` | Unsupported("vector") | **Historical pgvector column — not the selected target. Do not create it.** Vectors are stored in Qdrant. |
 | `createdAt` | DateTime | |
 
-- **Unique:** `@@unique([workspaceId, chunkId, model])` — idempotent re-embedding; changing the model creates new rows rather than clobbering.
-- **Index:** HNSW on `vector` (cosine). *Note:* pgvector ANN with a `workspaceId` pre-filter is imperfect at scale; for self-hosted sizes (thousands–hundreds of thousands of vectors) exact filtered search is correct and fast. If outgrown, switch to per-workspace partial indexes or iterative index scans (documented in `AI_RAG_ARCHITECTURE.md`).
-- **Trigger:** enqueue `embed` job when (a) a chunk set becomes ready for a workspace holding the paper, and (b) a paper is saved into a workspace.
-- **Config:** add nullable `embeddingModel String?` to `LlmConfig` (per-workspace), falling back to a deployment-level `EMBEDDING_MODEL` env.
+- **Unique:** `@@unique([workspaceId, chunkId, model, dimensions, configFingerprint])` — idempotent re-embedding; changing the model creates new metadata rows rather than clobbering.
+- **Filter before similarity:** `workspaceId`, active `chunkSetId`/document-version scope, `configFingerprint`, `model`, `dimensions`. Never mix vectors from different models/dimensions. Qdrant payload filters or a pre-resolved allowed-ID set are required; exact mechanism is `D-38`.
+- **Qdrant reference (PROPOSED; `D-38`):** the metadata row will need a stable Qdrant collection/point reference so the derived vector can be rebuilt and reconciled. Exact fields, collection topology (named vectors vs separate collections), payload schema and indexing strategy are **not decided**.
+- **Index:** Qdrant owns the dense index. Do not create a pgvector/HNSW index. Index type, collection layout, rebuild/re-index and backup/recovery are `D-38`.
+- **Trigger:** enqueue `document.embed` (via `BackgroundTask`) when a chunk set becomes ready for a Workspace holding the paper, and when a paper is saved into a new Workspace.
+- **Config:** use the existing per-Workspace `EmbeddingConfig` (encrypted, destination-bound). The historical `LlmConfig.embeddingModel`/deployment-env fallback is stale and not implemented.
+- **Approval gate:** `D-10b` is **approved** (2026-11-30, Option C); Qdrant is the approved **direction** (`D-37`). No `Embedding` vector column, Qdrant collection/index, embedding persistence (T3-5) or Qdrant integration (T3-5a) may be created until `D-38` is finalized by engineering/ops and infrastructure readiness is confirmed.
 
 ---
 
@@ -907,7 +1025,9 @@ User ──< Session
 
 **Tree projection:** `ResearchArea.parentId` (+ `WorkspacePaper.researchAreaId`, `Task.researchAreaId`).
 **Graph projection (historical):** `Finding` nodes + `FindingRelation` edges. **v2 update (PROPOSED):** canonical typed entities projected as `(entityType, entityId)` nodes + provenance-bearing `KnowledgeRelation` edges; activities, personal reading state and task progress are not graph nodes (P0 v4 §0V.12 / ADR-016).
-**Shared domain:** `Workspace · Project · Paper · WorkspacePaper · Document/Chunk · ReadingReport · Finding · Annotation · Task`.
+**Document hierarchy (2026-11-30, PROPOSED schema):** `DocumentElement` parent/child + `DocumentElementRelation` typed intra-document edges, scoped to one Workspace-owned document/version. This is **separate** from the cross-paper graph and must not be merged with it (§12, ADR-037).
+**Agent runtime (2026-11-30, PROPOSED schema):** `AgentIdentity` (User-owned), `AgentSession`, `AgentMemory` (`USER` or `WORKSPACE` scope), `AgentSkill` (private User-owned). See §12.
+**Shared domain:** `Workspace · Project · Paper · WorkspacePaper · Document/Element/Chunk · ReadingReport · Finding · Annotation · Task`.
 
 ---
 
@@ -922,3 +1042,560 @@ User ──< Session
 | 5 | `CREATE EXTENSION vector` pre-flight + HNSW index; GIN on `DocumentChunk.searchVector` | verify superuser/extension rights on target DB |
 
 **Rules:** never edit an applied migration; keep `packages/core` Prisma-free; every new predicate gets unit tests; every new route gets a `safeParse` (400 on bad input) and a membership check.
+
+> **2026-11-30 note:** this table is the historical Phase 1–5 target and does **not** assign migration numbers to the proposed document-hierarchy or Agent Runtime entities in §12. `CREATE EXTENSION vector` and the pgvector/HNSW row are historical; Qdrant is the intended vector store (`D-37`), with topology/retirement in `D-38`. No migration in this task.
+
+---
+
+## 10. P4 implementation amendment (2026-11-29)
+
+> **Delivery status (committed C6, 2026-12-02):** P4 overall is **`CLOSED WITH DOCUMENTED GATE`**. P4-T01–T05, T07 and T08 are **DONE**; P4-T09 closure is complete; **P4-T06 is `DECISION-GATED / NOT STARTED`** (D-05b reviewer/approval/multi-assignee policy). This amendment documents the implemented data structures only; it does not imply that T06 or its review/approval workflow exists. See `P4-CLOSURE-REPORT.md`.
+
+The target `Task`/`TaskAssignment` sketch in §6 is historical and assumes `Project`/`ResearchArea`, which were not implemented. The actual P4 human-task domain is:
+
+### 10.1 `ResearchTask` (P4-T01)
+
+Workspace-scoped aggregate root. Fields: `id`, `workspaceId`, `title`, `description`, `status` (`TODO|IN_PROGRESS|BLOCKED|DONE|CANCELLED`), `priority` (`LOW|MEDIUM|HIGH|URGENT`), `dueAt`, nullable `createdById` (`SetNull`), immutable `createdByNameSnapshot`, `completedAt`, `archivedAt`, timestamps. `@@unique([workspaceId,id])` is the composite anchor; no `PERSONAL` visibility field (tasks are Workspace-visible per P0 §9).
+
+### 10.2 `TaskAssignment` (P4-T02)
+
+Workspace-scoped single-assignee history:
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | cascade |
+| `taskId` | String | composite FK with `workspaceId` → `ResearchTask(workspaceId,id)` |
+| `assigneeId` | String? → User | `SetNull`; historical user reference |
+| `assigneeMembershipId` | String? → WorkspaceMembership | `SetNull`; active membership proof |
+| `assigneeNameSnapshot` | String | immutable name at assignment |
+| `assignedById` | String? → User | `SetNull` |
+| `assignedByNameSnapshot` | String | immutable assigner name |
+| `createdAt` / `removedAt` | DateTime | history row; never hard-deleted by a user delete |
+
+- **One active assignee:** partial unique index on `(workspaceId, taskId)` where `removedAt IS NULL AND assigneeMembershipId IS NOT NULL`.
+- **Same-Workspace ACTIVE member:** DB trigger rejects a membership from another Workspace, a non-ACTIVE membership, or a user id that does not match the membership; API returns a uniform `404 ASSIGNEE_NOT_FOUND`.
+- **Assignment authority:** existing `canAssignTasks(role) → owner | admin` policy; ordinary members cannot assign.
+- **Departure:** deleting or disabling the membership closes the active row (trigger), retains snapshots, and never deletes the task. A user delete nulls user FKs but keeps `assigneeNameSnapshot`/`assignedByNameSnapshot`.
+- **Deferred:** multi-assignee, reviewers, `TaskReview`, assignment-history UI.
+
+P4-T02 implementation report: `P4-T02-IMPLEMENTATION-REPORT.md`.
+
+### 10.3 `TaskDependency` (P4-T03)
+
+Workspace-scoped directed edge meaning “`taskId` depends on `dependsOnTaskId`”:
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | cascade |
+| `taskId` | String | composite FK with `workspaceId` → `ResearchTask(workspaceId,id)` |
+| `dependsOnTaskId` | String | composite FK with `workspaceId` → `ResearchTask(workspaceId,id)` |
+| `createdById` | String? → User | `SetNull` |
+| `createdByNameSnapshot` | String | immutable creator name |
+| `createdAt` | DateTime | |
+
+- **Constraints:** unique `(workspaceId, taskId, dependsOnTaskId)`; `CHECK (taskId <> dependsOnTaskId)`; recursive DB cycle trigger; per-Workspace `pg_advisory_xact_lock` in the service before cycle detection.
+- **Tenant isolation:** both endpoints must exist in the same Workspace through composite FKs; a cross-Workspace id fails at the database boundary.
+- **Archive/delete:** archiving retains rows but blocks new dependency mutations; hard deletion cascades only when the task/Workspace is purged.
+- **Authorization:** creator or OWNER/ADMIN (`canManageTaskDependencies`); assignees and members with transition rights do not gain dependency rights. Reads are available to active members.
+- **UI:** bounded `blockedBy`/`blocks` summaries on task DTOs plus add/remove controls. No automatic task-status change.
+
+P4-T03 implementation report: `P4-T03-IMPLEMENTATION-REPORT.md`.
+
+### 10.4 `TaskDeliverable` (P4-T04)
+
+Workspace-scoped deliverable with **explicit typed anchors** — no polymorphic `entityType/entityId`:
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | cascade |
+| `taskId` | String | composite FK with `workspaceId` → `ResearchTask(workspaceId,id)` |
+| `kind` | enum `TaskDeliverableKind` | `PAPER|ANNOTATION|TOPIC|TEXT` |
+| `status` | enum `TaskDeliverableStatus` | `ACTIVE|WITHDRAWN` |
+| `paperId` | String? | required for PAPER and ANNOTATION |
+| `annotationId` | String? | required for ANNOTATION |
+| `topicId` | String? | required for TOPIC |
+| `text` | String? | required non-blank for TEXT |
+| `submittedById` | String? → User | `SetNull` |
+| `submittedByNameSnapshot` | String | immutable |
+| `withdrawnById` | String? → User | `SetNull` |
+| `withdrawnByNameSnapshot` | String? | immutable withdrawal actor |
+| `withdrawnAt` | DateTime? | soft-withdrawal timestamp |
+
+- **Anchor integrity:** `(workspaceId,paperId)` → `WorkspacePaper`; `(workspaceId,paperId,annotationId)` → `Annotation` (an additive unique target on `(workspaceId,paperId,id)`); `(workspaceId,topicId)` → `Topic`. A CHECK enforces exactly one anchor shape. Anchor FKs use `NO ACTION`.
+- **No polymorphism:** no generic entity type/id column or JSON anchor.
+- **Lifecycle:** multiple active deliverables per task are allowed. Withdrawal is soft (`WITHDRAWN` + actor/time); no hard delete. Replacement = withdraw then submit.
+- **Authorization:** submit = current assignee, creator or OWNER/ADMIN; withdraw = submitter, creator or OWNER/ADMIN; read = members.
+- **Visibility:** annotation anchors are validated with the central annotation visibility predicate, so another member's `PERSONAL` annotation cannot be published through a deliverable.
+- **Deferred:** `Finding`/`Note` anchors, file uploads and review decisions.
+
+P4-T04 implementation report: `P4-T04-IMPLEMENTATION-REPORT.md`.
+
+### 10.5 `Activity` — P4-T05 human-task events (P4-T05)
+
+The existing `Activity` feed is reused; no parallel notification system was introduced.
+
+- **New `ActivityType` values:** `RESEARCH_TASK_CREATED`, `RESEARCH_TASK_UPDATED`, `RESEARCH_TASK_STATUS_CHANGED`, `RESEARCH_TASK_ASSIGNED`, `RESEARCH_TASK_UNASSIGNED`, `RESEARCH_TASK_ARCHIVED`, `RESEARCH_TASK_DEPENDENCY_ADDED`, `RESEARCH_TASK_DEPENDENCY_REMOVED`, `RESEARCH_TASK_DELIVERABLE_SUBMITTED`, `RESEARCH_TASK_DELIVERABLE_WITHDRAWN`.
+- **D-11 retention:** `Activity.actorId` is nullable with `ON DELETE SET NULL`; `actorNameSnapshot` is written at event time and backfilled for existing rows (`Former member` fallback, never email).
+- **Metadata allowlist:** ids/statuses/small flags only (`status`, `fromStatus`, `toStatus`, `assigneeId`, `previousAssigneeId`, `reassigned`, `dependencyId`, `dependsOnTaskId`, `deliverableId`, `kind`, anchor ids, `reason`, `fields`). No title, description, deliverable text, annotation quote, path, URL or credential.
+- **Transactional emission:** task create/update/status/archive/assign/unassign/dependency/deliverable mutations emit in the same database transaction as the mutation. Failed/rolled-back mutations emit nothing.
+- **Assignment notification:** the in-app Activity Feed is the notification surface (`RESEARCH_TASK_ASSIGNED`/`UNASSIGNED`); external email/push remains out of scope.
+- **Feed API:** existing `/api/activities` supports the new types, Workspace scope, `resourceType=research_task`, cursor pagination and stable `(createdAt desc, id desc)` ordering.
+
+P4-T05 implementation report: `P4-T05-IMPLEMENTATION-REPORT.md`.
+
+### 10.6 Departure and attribution hardening (P4-T07)
+
+All P4 child rows use nullable user FKs + immutable name snapshots:
+
+| Entity | Historical identities | Deletion behavior |
+|---|---|---|
+| `ResearchTask` | `createdById?` + `createdByNameSnapshot` | User delete → FK null, task retained |
+| `TaskAssignment` | `assigneeId?` + `assigneeNameSnapshot`; `assignedById?` + `assignedByNameSnapshot` | Membership delete closes active row; user delete nulls user FKs; row/snapshots retained |
+| `TaskDependency` | `createdById?` + `createdByNameSnapshot` | User delete → FK null; edge retained |
+| `TaskDeliverable` | `submittedById?` + `submittedByNameSnapshot`; `withdrawnById?` + `withdrawnByNameSnapshot` | User delete → FKs null; row/snapshots retained |
+| `Activity` | `actorId?` + `actorNameSnapshot` | User delete → FK null; event retained |
+
+DTOs expose `formerMember: true` when an attribution FK is null, and the UI appends a localized “former member” suffix. No historical identity is reassigned or fabricated.
+
+**Migration fix:** `task_assignment_membership_guard` now skips the live-membership check when `assigneeId` is NULL. This allows legitimate User deletion after the membership cascade without weakening the same-Workspace ACTIVE membership rule for live assignments.
+
+**Not changed:** P3 `Annotation.author`/`Comment.author` cascades remain a P3-T08/T09 dependency; P4 does not alter them. Assignment authority remains the existing OWNER/ADMIN `canAssignTasks` policy; the T07 plan wording mentioning “creator” is documented as a discrepancy requiring a product decision.
+
+P4-T07 implementation report: `P4-T07-IMPLEMENTATION-REPORT.md`.
+
+### 10.7 Progress rollups and board semantics (P4-T08)
+
+No table, column, enum or index was added. Progress is derived from the authoritative `ResearchTask` rows.
+
+**Metric definitions (all Workspace-scoped, all filters applied):**
+
+| Metric | Definition | Exclusions |
+|---|---|---|
+| `tasks` | Count of matching, non-archived tasks (sum of `byStatus`) | Archived |
+| `active` | `TODO + IN_PROGRESS + BLOCKED` | `DONE`, `CANCELLED`, archived |
+| `completed` | `DONE` | Archived |
+| `blocked` | Explicit status `BLOCKED` (not a derived dependency flag) | `DONE`, `CANCELLED`, archived |
+| `cancelled` | `CANCELLED` | Archived |
+| `overdue` | Active status and `dueAt` non-null and `dueAt < now` | `DONE`, `CANCELLED`, undated, archived |
+| `unassigned` | Matching tasks with no active `TaskAssignment` | Archived |
+| `byStatus` | Count per `ResearchTaskStatus` | Archived |
+| `byAssignee` | Per active assignee plus an explicit unassigned bucket: `total`, `active`, `completed`, `blocked`, `cancelled`, `overdue` | Archived |
+| `archivedExcluded` | Matching archived tasks, reported separately | Never added to any active/completed/blocked/overdue metric |
+
+- **No double counting:** `TaskAssignment` is joined only on `removedAt IS NULL AND assigneeMembershipId IS NOT NULL`; the P4-T02 partial unique index guarantees at most one active row per task. Historical assignment rows are retained but not joined, so they cannot multiply counts.
+- **Assignment vs completion:** assignment contributes only to attribution/grouping; it never marks a task complete. Deliverable existence never implies completion.
+- **Archived tasks:** always excluded from progress even when the list has `includeArchived=true`; the UI reports the excluded count separately.
+- **Due-date/overdue boundary:** a UI calendar date is stored at the end of that UTC day (`23:59:59.000Z`); a task is not overdue at the start of its due day.
+- **Query strategy:** three fixed queries per rollup request — `groupBy(status)`, archived `count`, and one aggregate SQL query grouped by active assignee. Cost is bounded by Workspace tasks and membership cardinality, not by per-task queries or application-memory row scans.
+- **Board:** five status columns from the existing status model, using the same server list/progress filters. No drag-and-drop; transitions use the existing conditional transition API and retain its 422/409 behavior.
+
+P4-T08 implementation report: `P4-T08-IMPLEMENTATION-REPORT.md`.
+
+---
+
+## 11. P5 implementation amendment — Reading Reports and Findings (P5-T01)
+
+> **Delivery status (committed C6, 2026-12-02):** P5 overall is **`PARTIAL`**. The T5-1–T5-4 task-level implementation evidence below remains valid, but the **Citation/Conversation substrate is absent**: `Citation`, `DocumentChunk`, `Conversation` and `ConversationMessage` do not exist. Citation attachment/resolution and AI-answer publishing with `provenance=ai_assisted` are **`BLOCKED`**, and T5-5 is gated/partial. Do not read this amendment as a completed Phase 5. See `P5-CLOSURE-REPORT.md`.
+
+The historical §5 sketch assumed `Project`/`ResearchArea` and a `Citation` owner model that do not exist in this repository. P5-T01 implements the first bounded slice without inventing those dependencies.
+
+### 11.1 `ReadingReport`
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | cascade |
+| `paperId` | String? | composite FK `(workspaceId, paperId) → WorkspacePaper`; `NO ACTION` |
+| `authorId` | String? → User | `SetNull`; immutable `authorNameSnapshot` |
+| `title` / `body` | String | non-blank title; Markdown body |
+| `status` | `ReadingReportStatus` | `DRAFT | PUBLISHED` |
+| `visibility` | `Visibility` | default `WORKSPACE`; `PERSONAL` is author-only |
+| `sharedAt` | DateTime? | set only by explicit `PERSONAL → WORKSPACE` share |
+| `publishedAt` | DateTime? | `CHECK ((status='PUBLISHED') = (publishedAt IS NOT NULL))` |
+| `archivedAt` | DateTime? | soft archive; no application hard delete |
+
+- Composite `@@unique([workspaceId,id])`.
+- Indexes: `(workspaceId,status,updatedAt)`, `(workspaceId,archivedAt)`, `(workspaceId,paperId)`, `(workspaceId,visibility,authorId)`, `(authorId)`.
+- Standalone reports are allowed because `Project`/`ResearchArea` never landed. No invented project FK.
+
+### 11.2 `ResearchFinding`
+
+Atomic research claim / future graph node.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | cascade |
+| `reportId` | String? | composite FK to `ReadingReport(workspaceId,id)`; cascade |
+| `paperId` | String? | composite FK to `WorkspacePaper`; `NO ACTION` |
+| `authorId` | String? → User | `SetNull` + `authorNameSnapshot` |
+| `statement` / `detail` | String / String? | non-blank statement; Markdown detail |
+| `status` | `ResearchFindingStatus` | `DRAFT | PUBLISHED` |
+| `provenance` | `ResearchFindingProvenance` | `HUMAN | AI_ASSISTED`; visible label |
+| `confidence` | Float? | `CHECK 0..1` |
+| `visibility` / `sharedAt` | Visibility / DateTime? | same D-02 rules as reports |
+| `publishedAt` / `archivedAt` | DateTime? | publication and soft archive |
+
+- Composite `@@unique([workspaceId,id])`; indexes mirror reports plus `(workspaceId,reportId)`.
+
+### 11.3 `FindingRelation`
+
+Typed first-class edge prepared for the future graph phase; **no graph API or generic node table is implemented**.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | cascade |
+| `fromFindingId` / `toFindingId` | String | composite FKs to `ResearchFinding(workspaceId,id)`; cascade |
+| `kind` | `FindingRelationKind` | `SUPPORTS | CONTRADICTS | EXTENDS | RELATED_TO | DERIVED_FROM` |
+| `provenance` | `FindingRelationProvenance` | `HUMAN | AI_SUGGESTED` |
+| `confidence` | Float? | `CHECK 0..1` |
+| `createdById` / `createdByNameSnapshot` | User? / String | D-11 retention |
+
+- `CHECK (fromFindingId <> toFindingId)`.
+- Unique `(workspaceId, fromFindingId, toFindingId, kind, provenance)` — human and AI assertions are distinct; AI edges never auto-verify.
+- Indexes: `(workspaceId,kind)`, `(workspaceId,fromFindingId)`, `(workspaceId,toFindingId)`, `(createdById)`.
+
+### 11.4 Visibility, attribution and lifecycle
+
+- D-02 applies to both reports and findings: `WORKSPACE` readable by active members; `PERSONAL` readable only by the author. OWNER/ADMIN get no automatic personal access.
+- New rows default to `WORKSPACE` per D-02b. The share endpoint is author-only, one-way, emits `Activity(CONTENT_SHARED)` + `AuditEvent(CONTENT_SHARED)` with id-only metadata.
+- D-11: author FKs are nullable `SetNull`; snapshots preserve display attribution. No authorship transfer.
+- Publication is `DRAFT → PUBLISHED` only in this slice; no reopen/review state is invented.
+- Archive is soft. No application hard-delete route exists.
+- Cross-Workspace report/paper anchors are rejected by composite FKs and service validation.
+
+P5-T01 implementation report: `P5-T01-IMPLEMENTATION-REPORT.md`.
+
+### 11.5 `Discussion` (P5-T03)
+
+ADR-009 keeps `Comment` unchanged for paper/annotation threads and adds a second, explicitly anchored thread table.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | cascade |
+| `anchorReportId` | String? | composite FK `(workspaceId, anchorReportId) → ReadingReport`; cascade |
+| `anchorFindingId` | String? | composite FK `(workspaceId, anchorFindingId) → ResearchFinding`; cascade |
+| `anchorTaskId` | String? | composite FK `(workspaceId, anchorTaskId) → ResearchTask`; cascade |
+| `authorId` / `authorNameSnapshot` | String? → User / String | `SetNull` + immutable D-11 snapshot |
+| `parentId` | String? → Discussion | self thread; composite `(workspaceId, parentId)` FK with `NO ACTION` |
+| `body` | String | Markdown; non-blank while live |
+| `pageNumber` / `quotedText` | Int? / String? | optional quote anchor |
+| `deletedAt` | DateTime? | tombstone; body is cleared, replies retained |
+| `createdAt` / `updatedAt` | DateTime | |
+
+- `CHECK` exactly one of the three anchors is non-null, and no self-parent.
+- Replies must carry the same anchor as their parent; this is enforced by a database trigger **and** the service.
+- Indexes: `(workspaceId, anchorReportId, createdAt, id)`, `(workspaceId, anchorFindingId, createdAt, id)`, `(workspaceId, anchorTaskId, createdAt, id)`, `(workspaceId, parentId)`, `(authorId)`.
+- No `visibility` column: effective visibility is inherited from the anchor. A PERSONAL report/finding stays author-only; OWNER/ADMIN get no automatic access. Task anchors are Workspace-visible.
+- Read = active member who can read the anchor. Create/reply = any member who can read the anchor (`canPublishToDiscussion`). Edit/delete = author, or OWNER/ADMIN only for WORKSPACE anchors.
+- Delete is a tombstone, not a cascade: the body, quoted text and page reference are cleared, `deletedAt` is set, and replies plus attribution survive. No application hard-delete route exists.
+- WORKSPACE-anchored mutations emit `Activity(DISCUSSION_CREATED|UPDATED|DELETED)` with id-only metadata. PERSONAL-anchored mutations emit no shared Activity.
+- Bounded cursor pagination is ordered deterministically by `(createdAt asc, id asc)`; the API cap is 100.
+
+### 11.6 Publication events (P5-T03)
+
+Publication remains the P5-T01 contract: an explicit, one-way `DRAFT → PUBLISHED` status transition with `publishedAt`; it does **not** change D-02 visibility and is idempotent on repeat. T5-3 adds auditability without changing that lifecycle:
+
+- A real transition writes `AuditEvent(CONTENT_PUBLISHED)` with id-only metadata.
+- A transition of WORKSPACE-visible content also writes `Activity(CONTENT_PUBLISHED)`. A PERSONAL publication writes the audit row only, so it does not appear in the member feed.
+- No event is written when the row is already `PUBLISHED`, when authorization fails, or when the conditional update loses a race.
+- `PUBLISHED` is not equivalent to `WORKSPACE`; sharing remains the separate author-only D-02 action.
+
+### 11.7 Permissions and audit completion (P5-T04)
+
+T5-4 closes the Phase 5 permission/audit gaps without changing the approved D-02/D-11 model.
+
+**Permission rules**
+
+- Updates, archive, publish and share first authorize the row through the central visibility predicate. Another author's PERSONAL row therefore returns `404` (no existence oracle), not `403`.
+- A non-author may mutate WORKSPACE content only where the existing role rule allows it (`OWNER/ADMIN`); an ordinary member receives `403`. Sharing remains author-only.
+- Archived content cannot be shared or published; archive itself remains idempotent and soft.
+- A finding's `reportId` anchor is itself a protected read: creating or moving a finding onto an inaccessible PERSONAL report is rejected with `404`.
+- A finding may be WORKSPACE-visible while anchored to the author's PERSONAL report. The finding's `report` projection is serialized only when the viewer can read that report; the raw relation fields never reach the client.
+- A report's `findingCount` counts only findings the viewer can read. Filtering findings by an inaccessible PERSONAL report returns an empty page rather than an existence oracle.
+- Discussion update/delete inherits the same anchor-first rule as read/create; a hidden PERSONAL anchor yields `404`.
+
+**Activity rules**
+
+`READING_REPORT_CREATED`, `READING_REPORT_UPDATED`, `READING_REPORT_ARCHIVED`, `RESEARCH_FINDING_CREATED`, `RESEARCH_FINDING_UPDATED` and `RESEARCH_FINDING_ARCHIVED` are contribution activity, not security audit. They are emitted only for WORKSPACE-visible rows, with id-only metadata (`{reportId}` / `{findingId}`), and in the same transaction as the mutation. PERSONAL mutations and failed/lost-race updates emit nothing. Repeated archive emits no duplicate.
+
+**Audit rules**
+
+Sharing and publication keep the two-log `CONTENT_SHARED` / `CONTENT_PUBLISHED` rows already established in P5-T01/P5-T03. Report/finding/discussion CRUD deliberately writes no `AuditEvent`: the P3/D-08 two-log model assigns contribution mutations to `Activity` and reserves `AuditEvent` for security/administrative events. Audit metadata remains id-only, actor/workspace snapshots are immutable, and the audit read route remains OWNER-only and bounded.
+
+**FindingRelation**
+
+`FindingRelation` remains schema-only (no mutation or traversal API). Its composite tenant FKs and unique edge key remain the integrity boundary; graph API permissions and relation audit are deferred to the graph task.
+
+---
+
+## 12. Document hierarchy and Agent Runtime — PROPOSED data-model implications (2026-11-30)
+
+> **STATUS: PROPOSED TECHNICAL DESIGN — NOT APPROVED SCHEMA.** This section records data-model implications of approved requirements/directions (`D-33`–`D-47`). It is **not** an approved schema, does not create Prisma models, and authorizes **no migration**. Field names, relations, enums and indexes are illustrative proposals for a later design/implementation task. The approved parts are the ownership, provenance, isolation and boundary requirements stated here and in P0 §0E. If this section conflicts with an approved decision, the approved decision governs.
+
+### 12.1 Ownership summary
+
+| Data | Owner | Scope | Notes |
+|---|---|---|---|
+| `Paper` | Global | Bibliographic identity | Metadata dedupe only; no private bytes/derived data (`D-06a`/`D-22`) |
+| `Document`, `DocumentVersion`, extraction runs/pages/blocks | Workspace | Per Workspace | `workspaceId` + composite tenant FKs |
+| Document element hierarchy / element relationships | Workspace | Per Workspace/document | **Document-level**, not cross-paper graph (`D-34`, ADR-037) |
+| Semantic enrichment / LLM interpretations | Workspace | Per Workspace/document | Provenance + model identity + epistemic status; never replaces source |
+| Representation / chunk / embedding metadata | Workspace | Per Workspace/document/version | Canonical metadata in PostgreSQL |
+| Qdrant points/vectors | Derived | Mirrors canonical representations | Rebuildable; not a source of truth (`D-37`) |
+| `Citation` | Workspace | Pinned to Workspace/version/run | `D-23`/`D-25`/`D-32` unchanged |
+| Agent identity | User | Global across that user's Workspaces | Not Workspace-owned (`D-41`) |
+| Agent session / turns | User (Agent) | Per session; Workspace-tagged content | Must respect Workspace access boundaries (`D-47`) |
+| Global personal memory | User | Across that user's Workspaces | No silent Workspace content promotion (`D-43`/`D-44`) |
+| Workspace research memory | User + Workspace | Isolated per Workspace | Never cross-Workspace (`D-43`) |
+| Workspace knowledge (papers/topics/findings/reports/discussions) | Workspace | Shared per authorization | Existing D-02/D-07 rules |
+| Private Skill | User | Private to that user | No automatic sharing (`D-42`) |
+
+### 12.2 Hierarchical document model (PROPOSED)
+
+#### `DocumentElement` (proposed)
+
+| Field | Type (illustrative) | Notes |
+|---|---|---|
+| `id` | String @id | Stable within a document/version generation |
+| `workspaceId` | String | **Required tenant owner** |
+| `documentId` / `documentVersionId` / `extractionRunId` | String | Composite tenant FKs; pin to generation |
+| `parentId` | String? | Self-FK within the same Workspace/document/version; null for root |
+| `ord` | Int | Deterministic sibling order; unique per `(parentId, ord)` |
+| `elementType` | enum/string | Extensible: root/section/paragraph/concept/claim/method/experiment/table/figure/equation/caption/limitation/future_work/… |
+| `text` | String? | Source text for this element; write-once per generation |
+| `pageNumber` / `endPage` | Int? | 1-based physical page(s) |
+| `bbox` / `bboxes` | Json? | PDF-point region(s); multi-region array |
+| `charStart` / `charEnd` | Int? | Unicode code-point offsets in the pinned page snapshot |
+| `sectionPath` | String? | Breadcrumb for display/filtering |
+| `sourceKind` | enum | `EXTRACTED` / `LAYOUT_DERIVED` / `USER_CORRECTED` |
+| `confidence` | Float? | Only for derived/extracted estimates where meaningful |
+| `metadata` | Json? | Bounded, sanitized, no secrets |
+| `createdAt` / `updatedAt` | DateTime | |
+
+Rules:
+
+- `parentId` must reference an element in the **same** Workspace/document/version; cross-document/cross-Workspace parents are invalid.
+- No fixed depth cap in the model; query/ingest traversal must bound depth and node counts.
+- Cycle prevention is mandatory (same discipline as the Topic tree).
+- Source `text` is immutable within an extraction generation. User corrections are separate rows/fields with attribution, not silent source overwrite.
+- Deletion/retention follows `D-26`; elements referenced by citations/artifacts are not destructively pruned while dependencies exist.
+- Hierarchy is Workspace-owned; cross-Workspace element reuse is prohibited.
+
+#### `DocumentElementRelation` (proposed)
+
+| Field | Type (illustrative) | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String | Required |
+| `documentId` / `documentVersionId` | String | Scoping/generation |
+| `subjectElementId` / `objectElementId` | String | Composite tenant FKs to `DocumentElement` |
+| `kind` | enum/string | Extensible: `DISCUSSES`, `VISUALIZES`, `SUPPORTS`, `CONTRADICTS`, `DEFINES`, `REFERS_TO`, `EVIDENCE_FOR`, `CAPTION_OF`, … |
+| `origin` | enum | `EXTRACTED` / `LLM_INFERRED` / `USER_CONFIRMED` / `USER_CORRECTED` |
+| `status` | enum | `PROPOSED` / `CONFIRMED` / `REJECTED` (semantics per origin) |
+| `confidence` | Float? | Only meaningful for inferred |
+| `provenance` | Json? | Source element ids, run id, page/bbox/quote, model/config reference |
+| `createdById` | String? | User for confirmations/corrections; null/system for extraction |
+| `createdAt` / `updatedAt` | DateTime | |
+
+Rules:
+
+- Both endpoints must belong to the same Workspace/document/version; no cross-Workspace relation.
+- `origin=LLM_INFERRED` is never treated as verified fact; status/confidence must be returned to the UI/Agent.
+- Re-running enrichment is idempotent where deterministic and must not silently overwrite user-confirmed/corrected relations.
+- **These are intra-document relationships.** They are not `KnowledgeRelation` edges and must not be merged into the cross-paper Knowledge Graph (ADR-037).
+
+#### `DocumentEnrichment` (proposed)
+
+An additive record for LLM-generated interpretations: target element/relation, enrichment type (summary/role/concept/claim/description/explanation), generated text, source references, model/provider/config fingerprint, prompt/version reference, confidence/status, createdAt. It never replaces `DocumentElement.text` or extraction output; re-enrichment creates a new record/generation with provenance. LLM unavailability leaves the structural model intact (`D-35`).
+
+### 12.3 Structure-aware representations and embeddings (PROPOSED)
+
+#### `DocumentRepresentation` (proposed)
+
+| Field | Type (illustrative) | Notes |
+|---|---|---|
+| `id` | String @id | Canonical representation identity |
+| `workspaceId` | String | Required |
+| `documentId` / `documentVersionId` / `extractionRunId` | String | Version pinning |
+| `chunkSetId` / generation | String? | For chunk-based generations |
+| `elementId` | String? | Source element(s) |
+| `representationType` | enum/string | `PAPER_SUMMARY`, `SECTION_SUMMARY`, `PASSAGE`, `TABLE`, `FIGURE`, `EQUATION`, `CONCEPT`, `CLAIM`, … |
+| `text` | String | Representation text; generated content labelled |
+| `sectionPath` | String? | Structural context |
+| `sourceProvenance` | Json | Page/bbox/quote/element ids |
+| `generationKind` | enum | `EXTRACTED` / `GENERATED` / `USER_CONFIRMED` |
+| `embeddingConfigFingerprint` | String? | Compatibility identity if embedded |
+| `createdAt` | DateTime | |
+
+Rules:
+
+- Not every representation must be embedded (`D-36`); representation selection is a technical assessment.
+- Embedding metadata records `model`, `dimensions`, `configFingerprint`; incompatible spaces are never compared.
+- PostgreSQL is canonical; Qdrant points map to `DocumentRepresentation`/element ids and are rebuildable (`D-37`).
+- Normal retrieval uses active `DocumentVersion`/`ExtractionRun`/`ChunkSet` pointers (`D-25`), never "latest by createdAt".
+- Historical representations/citations obey `D-26`; no automatic destructive prune.
+
+#### Qdrant (derived; no schema in this document)
+
+- Point payload (illustrative): `workspaceId`, `documentId`, `documentVersionId`, `extractionRunId`, `chunkSetId`, `representationId`, `elementId`, `representationType`, `sectionPath`, model/dimensions/fingerprint, provenance handle.
+- Qdrant is **not** the source of truth; collection topology/point schema/sync/re-index/rebuild are `D-38` (`QDRANT_ALIGNMENT.md`).
+- Mandatory filters before similarity: Workspace, active version/run/set, representation type, embedding compatibility, authorized documents.
+- No Qdrant-only citation/hierarchy/relationship data.
+
+### 12.4 Agent identity, sessions, memory and Skills (PROPOSED)
+
+#### `AgentIdentity` / `AgentProfile` (proposed)
+
+| Field | Type (illustrative) | Notes |
+|---|---|---|
+| `id` | String @id | Agent identity |
+| `userId` | String @unique | **One identity per User**; User-owned, not Workspace-owned |
+| `displayName` | String? | |
+| `personality` / `behaviorConfig` | Json? | Bounded/sanitized |
+| `preferences` | Json? | Personal preferences; no Workspace-private content by default |
+| `status` | enum | active/disabled |
+| `createdAt` / `updatedAt` | DateTime | |
+
+Rules: no Workspace FK on identity; Workspace membership is not inherited by identity; access is always via authorized tools. Agent-specific secrets/config are server-side and never stored in prompts/memory.
+
+#### `AgentSession` / `AgentTurn` (proposed)
+
+- Session belongs to one `AgentIdentity`/`userId`.
+- Turns may be tagged with the Workspace context in which they occurred.
+- Session retrieval must respect current membership/Workspace boundaries; Workspace A turns must not be surfaced in Workspace B unless the same user is currently authorized **and** the session policy explicitly allows cross-Workspace display (`D-44`/`D-47` — DECISION REQUIRED).
+- Session history is not global memory and is not automatically promoted.
+
+#### `AgentMemory` (proposed)
+
+| Field | Type (illustrative) | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `userId` | String | Owner |
+| `scope` | enum | `USER` (`GLOBAL_PERSONAL`) or `WORKSPACE` (`RESEARCH`) |
+| `workspaceId` | String? | **Required for `WORKSPACE`; null for `USER`**; enforce with CHECK |
+| `kind` | enum/string | preference/interest/hypothesis/decision/finding/context/… |
+| `content` | String | Bounded; no secrets |
+| `source` | enum/Json | `USER_STATED` / `AGENT_DERIVED` / `PROMOTED`; provenance |
+| `status` | enum | active/archived/pending-review |
+| `createdAt` / `updatedAt` | DateTime | |
+
+Mandatory constraints:
+
+- `scope=USER` ⇒ `workspaceId IS NULL`; `scope=WORKSPACE` ⇒ `workspaceId IS NOT NULL`.
+- Global personal memory reads must include `userId = actingUser` only.
+- Workspace research memory reads must include `userId = actingUser AND workspaceId = currentWorkspace` only.
+- No query may union Workspace memory across Workspaces for context assembly.
+- Workspace-derived content cannot be written with `scope=USER` without an explicit promotion record/authorization (`D-44`).
+- No automatic promotion/synchronization job may exist.
+- Memory must not contain another user's private data, private Skills or cross-Workspace content.
+- Retention/deletion/encryption/audit remain `D-44` decisions.
+
+#### `AgentMemoryPromotion` (proposed, only if `D-44` approves promotion)
+
+Records explicit user-authorized promotion of a specific Workspace memory item into global personal memory: source workspace/memory id, target memory id, actor, timestamp, consent/audit reference, content hash. No bulk/automatic promotion; no cross-Workspace sync.
+
+#### `AgentSkill` (proposed)
+
+| Field | Type (illustrative) | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `ownerUserId` | String | **User-owned private Skill**; server-side ownership enforcement |
+| `name` / `description` | String | |
+| `instructions` / `content` | String | Skill definition; treat as untrusted input |
+| `version` | Int/String | |
+| `status` | enum | draft/active/archived |
+| `createdAt` / `updatedAt` | DateTime | |
+
+Rules:
+
+- No `workspaceId` ownership. Optional Workspace context must not change ownership.
+- Reads/writes require `ownerUserId = actingUser`; no other user, Workspace member or Agent may read it.
+- A Skill cannot grant permissions; tool calls re-authorize as the user.
+- Skill sharing/publishing/collaborative management is out of scope; do not add sharing columns/endpoints by implication.
+- Skill execution is **not** authorized by this document.
+
+#### Agent tool invocation/audit (proposed)
+
+Sanitized records for tool name, acting user, Workspace, resource ids/handles, authorization outcome, latency/status, and correlation/session id. No document text, prompts, secrets or cross-tenant identifiers. Agent-generated persistent writes must emit the domain's normal audit/activity events (`D-47`).
+
+### 12.5 Cross-cutting invariants
+
+1. Every document-derived row carries `workspaceId` and uses composite tenant FKs where a tenant parent exists (`D-07`/`D-22`).
+2. Element/relationship/representation queries never accept a bare id without Workspace authorization.
+3. User-owned Agent identity/Skills/memory never use `workspaceId` as their ownership key.
+4. Workspace research memory is keyed by `(userId, workspaceId)` and cannot be read with only `userId`.
+5. Qdrant is filtered before similarity and is never an authorization source.
+6. LLM-inferred content/relationships retain provenance/epistemic status and are not silently verified.
+7. Historical data referenced by citations/artifacts is retained (`D-26`); no automatic destructive prune.
+8. Agent prompts/profile names/directory separation are not security controls.
+9. No schema in this section is approved; a future migration requires its own design and authorization.
+
+### 12.6 Migration strategy
+
+**None in this task.** This section sketches a target only. A future additive migration must be separately designed, reviewed against `D-07`/`D-22`, tested for cross-Workspace isolation, and must not edit applied migrations. The historical migration table in §9 is unchanged and does not include these proposed entities.
+
+---
+
+## 13. Research Library implementation amendment (L1a, 2026-12-02)
+
+> **Status: `PASS` — L1a is formally closed for the WORKSPACE-only release** (`RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md`, L1a-11R.1, 2026-12-02). The entities below are **implemented** additive schema, not proposals. `PRIVATE` is **not activated**; `TASK_PARTICIPANTS` is **not implemented**; L1b has **not started**. No Task Manager, non-paper resource, second document pipeline, graph, Qdrant or Agent table exists in L1a.
+
+### 13.1 Identity and tenancy
+
+- `Paper` remains the **global bibliographic identity**; it is not made private by a Library resource.
+- `LibraryResource` is the **Workspace-owned catalog/access wrapper** for one saved paper. It is unique per `(workspaceId, paperId)` and is reachable only through `WorkspacePaper(workspaceId, paperId)`.
+- A composite FK `(workspaceId, paperId) → WorkspacePaper(workspaceId, paperId)` proves that a resource wraps a Paper the Workspace actually owns. A foreign Workspace has no `WorkspacePaper`, `LibraryResource` or private `PaperFile`, so cross-Workspace rows are impossible/absent at the database boundary.
+- L1 is **paper-backed only**: `paperId` is required and `category = PAPER`; the other category enum values are declared but not creatable in L1a.
+
+### 13.2 `LibraryResource`
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | cascade; tenant owner |
+| `category` | `LibraryResourceCategory` | `PAPER` only in L1; `BOOK`/`TECHNICAL_REPORT`/`DATASET`/`DOCUMENTATION`/`OTHER` are reserved |
+| `title` | String | paper-derived catalog title |
+| `description` | String? | editable metadata |
+| `ownerId` | String? → User | `SetNull`; ownership is explicit and nullable |
+| `ownerNameSnapshot` | String | immutable D-11 attribution |
+| `accessScope` | `LibraryAccessScope` | enum declares `WORKSPACE`/`PRIVATE`/`TASK_PARTICIPANTS`; **only `WORKSPACE` is usable in L1a** |
+| `state` | `LibraryResourceState` | `ACTIVE`/`ARCHIVED`; archive is the only retirement |
+| `archivedAt` | DateTime? | |
+| `paperId` | String | composite with `workspaceId` to `WorkspacePaper` |
+| `createdAt` / `updatedAt` | DateTime | |
+
+- **Unique:** `@@unique([workspaceId, paperId])` (one resource per Workspace/Paper); `@@unique([workspaceId, id])` (composite target for references).
+- **Indexes:** `(workspaceId, category, state)`, `(workspaceId, accessScope, state)`, `(workspaceId, ownerId)`, `(workspaceId, state, updatedAt)`.
+- **Relationship to document intelligence:** a `LibraryResource` is **not** a `Document`/`DocumentVersion`. The latter are the Workspace-owned document representation (T3-1); the resource is catalog/access metadata over the same `WorkspacePaper`. Neither replaces the other.
+
+### 13.3 Task and Project references
+
+Both are Workspace-owned, append-only reference-history tables. They never copy content, create a `DocumentVersion`, change ownership or grant access.
+
+| Entity | Fields | Integrity |
+|---|---|---|
+| `LibraryResourceTask` | `id`, `workspaceId`, `resourceId`, `taskId`, `createdById?`/`createdByNameSnapshot`, `createdAt`, `removedById?`/`removedByNameSnapshot?`, `removedAt?` | composite `(workspaceId, resourceId)` → `LibraryResource`; `(workspaceId, taskId)` → `ResearchTask`; one active row per `(workspaceId, resourceId, taskId)` via a partial unique index; removal is soft and attributed |
+| `LibraryResourceProject` | `id`, `workspaceId`, `resourceId`, `projectId`, same attribution/removal fields | composite `(workspaceId, resourceId)` → `LibraryResource`; `(workspaceId, projectId)` → `Project`; one active row per pair; removal is soft and attributed |
+
+- References are **history**, not access grants. A Project reference never grants library access. A Task reference is relevant to `TASK_PARTICIPANTS` only in L1b; in L1a that scope is unavailable.
+- `WorkspacePaper.projectId` remains a **separate home filing** and is not converted into or unified with Library references.
+- The L1b `TaskManager` representation is **not implemented**; it is a proposed L1b design only and must not be treated as part of the current schema.
+
+### 13.4 Authorization, lifecycle and retention
+
+- A single server-side resolver (`apps/web/lib/library-access.ts`) is the policy source; list surfaces use its query predicate and detail/file/mutation surfaces call it before returning metadata or bytes. No client-supplied workspace, role, owner or scope is trusted.
+- **`WORKSPACE`** is implemented: any ACTIVE member reads; owner or `OWNER`/`ADMIN` manages core metadata/archive/ownership; any ACTIVE member curates Topic links; archived resources remain readable per scope but read-only.
+- **`PRIVATE`** is an approved design but **not activated**: no creation/transition path exists, and the catalog/release gate is WORKSPACE-only. If later activated, it is owner-only with no `OWNER`/`ADMIN` override and no new shared references.
+- **`TASK_PARTICIPANTS`** is an approved design but **not implemented**: the resolver fails closed. L1b requires `TaskManager`, the exhaustive eligible set `Creator ∪ Active Assignees ∪ Task Manager`, union across qualifying tasks, request-time revocation, and the RT-01–RT-16 security suite.
+- Archive/restore synchronizes `LibraryResource.state` and `WorkspacePaper.state` transactionally. There is no hard delete, purge or destructive cascade in L1. Owner departure follows the per-scope policy and preserves D-11 snapshots; D-26 dependency-based retention continues to apply.
+- References are soft-removed and retain attribution. Removing the last Task reference from a future `TASK_PARTICIPANTS` resource must preserve the stored scope and fall back to owner-only; it must never auto-transition to `PRIVATE`.
+
+### 13.5 L1a boundary
+
+L1a does **not** implement `PRIVATE`, `TASK_PARTICIPANTS`, `TaskManager`, `LibraryResourceTopic`, non-paper resources, a second reader/upload pipeline, hard delete, cross-Workspace sharing, Qdrant, embeddings, Agent tools or Knowledge Graph integration. L1b has not started. No Time Tracking/`TimeEntry` or Solidtime-derived table is present or approved; `UD1`–`UD13` remain unresolved in `SOLIDTIME_REUSE_AND_INTEGRATION_ASSESSMENT.md`. See `RESEARCH_LIBRARY_L0_DECISION_GATE.md` §13.4 and `RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md` §9.

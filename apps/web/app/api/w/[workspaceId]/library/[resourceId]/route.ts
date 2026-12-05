@@ -5,6 +5,7 @@ import {
   changeLibraryResourceAccessScope,
   getLibraryResourceManagementView,
   libraryManagementErrorResponse,
+  removeLibraryResource,
   restoreLibraryResource,
   transferLibraryResourceOwner,
   updateLibraryResourceDescription
@@ -33,6 +34,7 @@ const updateSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("archive"), confirm: z.boolean() }).strict(),
+  z.object({ action: z.literal("remove"), confirm: z.boolean() }).strict(),
   z.object({ action: z.literal("restore"), confirm: z.boolean() }).strict()
 ]);
 
@@ -95,6 +97,12 @@ export async function PATCH(request: Request, { params }: Params) {
       case "archive":
         return Response.json(
           await archiveLibraryResource({ ...input, confirm: parsed.data.confirm })
+        );
+      case "remove":
+        // User-facing "Remove from Library" maps to the reversible L1a-07
+        // soft retirement. It never deletes the Paper or its private bytes.
+        return Response.json(
+          await removeLibraryResource({ ...input, confirm: parsed.data.confirm })
         );
       case "restore":
         return Response.json(

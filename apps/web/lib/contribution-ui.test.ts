@@ -7,6 +7,8 @@ import {
   deriveContributorOptions,
   derivePaperOptions,
   mergeContributionPages,
+  mergeContributorOptions,
+  mergePaperOptions,
   parseDeepLinkParams,
   shareAnnotation,
   type ContributionItem
@@ -88,6 +90,44 @@ describe("P3-T07 contribution query and pagination helpers", () => {
         { id: "paper-2", title: "paper-2" }
       ])
     );
+  });
+});
+
+describe("P3-T07-2 filter option retention", () => {
+  it("keeps known paper and contributor choices when a reset page is empty", () => {
+    const knownPapers = [{ id: "paper-1", title: "Primary Paper" }];
+    const knownContributors = [{ id: "user-a", name: "Alice" }];
+
+    expect(mergePaperOptions(knownPapers, [])).toEqual(knownPapers);
+    expect(mergeContributorOptions(knownContributors, [])).toEqual(knownContributors);
+  });
+
+  it("adds newly loaded choices, de-duplicates ids and keeps a stable sort", () => {
+    const papers = mergePaperOptions([{ id: "paper-2", title: "Zeta" }], [
+      item("annotation", "ann-1", { paperId: "paper-2", paperTitle: "Zeta" }),
+      item("comment", "com-1", { paperId: "paper-1", paperTitle: "Alpha" })
+    ]);
+    expect(papers).toEqual([
+      { id: "paper-1", title: "Alpha" },
+      { id: "paper-2", title: "Zeta" }
+    ]);
+
+    const contributors = mergeContributorOptions([{ id: "user-b", name: "Bob" }], [
+      item("annotation", "ann-1", { author: { id: "user-a", name: "Alice" } }),
+      item("comment", "com-1", { author: { id: "user-b", name: "Bob" } })
+    ]);
+    expect(contributors).toEqual([
+      { id: "user-a", name: "Alice" },
+      { id: "user-b", name: "Bob" }
+    ]);
+  });
+
+  it("does not let a retained option widen visibility: no email or role fields exist", () => {
+    const options = mergeContributorOptions([], [
+      item("annotation", "ann-1", { author: { id: "user-x", name: null } })
+    ]);
+    expect(options).toEqual([{ id: "user-x", name: "user-x" }]);
+    expect(JSON.stringify(options)).not.toMatch(/email|role|invitation/i);
   });
 });
 

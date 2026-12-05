@@ -1,6 +1,10 @@
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getEnv } from "./env";
+import { createLogger } from "./logging/logger";
+import { LOG_EVENTS } from "./logging/types";
+
+const log = createLogger({ category: "AUTHENTICATION", subsystem: "AUTH" });
 
 const cookieName = "paper_viewer_session";
 
@@ -30,6 +34,11 @@ export function readSessionToken(token: string | undefined): SessionPayload | nu
 
   const [body, signature] = token.split(".");
   if (!body || !signature) {
+    log.warn(LOG_EVENTS.AUTH_TOKEN_INVALID, {
+      message: "Session token rejected: malformed envelope",
+      outcome: "DENIED",
+      metadata: { reason: "malformed" }
+    });
     return null;
   }
 
@@ -38,6 +47,11 @@ export function readSessionToken(token: string | undefined): SessionPayload | nu
   const expectedBuffer = Buffer.from(expected);
 
   if (actualBuffer.length !== expectedBuffer.length || !timingSafeEqual(actualBuffer, expectedBuffer)) {
+    log.warn(LOG_EVENTS.AUTH_TOKEN_INVALID, {
+      message: "Session token rejected: signature mismatch",
+      outcome: "DENIED",
+      metadata: { reason: "signature" }
+    });
     return null;
   }
 
@@ -57,6 +71,11 @@ export function readSessionToken(token: string | undefined): SessionPayload | nu
         : undefined;
     return { userId: payload.userId, ...(defaultWorkspaceId ? { defaultWorkspaceId } : {}) };
   } catch {
+    log.warn(LOG_EVENTS.AUTH_TOKEN_INVALID, {
+      message: "Session token rejected: unreadable payload",
+      outcome: "DENIED",
+      metadata: { reason: "payload" }
+    });
     return null;
   }
 }

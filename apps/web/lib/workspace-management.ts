@@ -1,6 +1,6 @@
 import { prisma } from "@paper-viewer/db";
 import type { AuditAction, Prisma, PrismaClient, Workspace, WorkspaceMembership, WorkspaceRole } from "@prisma/client";
-import { sanitizeAuditMetadata } from "./audit";
+import { buildAuditEventData } from "./audit";
 import { recordResearchTaskActivity } from "./research-task-activity";
 
 /**
@@ -41,18 +41,17 @@ async function writeAudit(
     metadata?: unknown;
   }
 ): Promise<void> {
-  const metadata = sanitizeAuditMetadata(params.metadata);
   await tx.auditEvent.create({
-    data: {
+    data: buildAuditEventData({
       workspaceId: params.workspaceId,
-      workspaceName: params.workspaceName.slice(0, 200),
-      actorId: params.actor.id,
-      actorName: (params.actor.name ?? params.actor.id).slice(0, 200),
+      workspaceName: params.workspaceName,
+      actor: params.actor,
       action: params.action,
-      targetType: params.targetType.slice(0, 100),
-      targetId: params.targetId?.slice(0, 200) ?? null,
-      ...(metadata ? { metadata } : {})
-    }
+      targetType: params.targetType,
+      targetId: params.targetId,
+      metadata: params.metadata,
+      subsystem: "AUTHORIZATION"
+    })
   });
 }
 

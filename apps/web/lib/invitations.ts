@@ -1,7 +1,7 @@
 import { randomBytes, createHash } from "node:crypto";
 import { prisma } from "@paper-viewer/db";
 import type { WorkspaceRole } from "@prisma/client";
-import { sanitizeAuditMetadata } from "./audit";
+import { buildAuditEventData } from "./audit";
 import { WorkspaceRuleError, type WorkspaceRef } from "./workspace-management";
 
 /**
@@ -27,7 +27,6 @@ export async function createInvitation(params: {
   }
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashInvitationToken(token);
-  const metadata = sanitizeAuditMetadata({ role: params.role });
   await prisma.$transaction(async (tx) => {
     // Re-inviting the same address invalidates outstanding tokens.
     await tx.invitation.updateMany({
@@ -45,16 +44,16 @@ export async function createInvitation(params: {
       }
     });
     await tx.auditEvent.create({
-      data: {
+      data: buildAuditEventData({
         workspaceId: params.workspace.id,
-        workspaceName: params.workspace.name.slice(0, 200),
-        actorId: params.actor.id,
-        actorName: (params.actor.name ?? params.actor.id).slice(0, 200),
+        workspaceName: params.workspace.name,
+        actor: params.actor,
         action: "MEMBER_INVITED",
         targetType: "Invitation",
         targetId: email,
-        ...(metadata ? { metadata } : {})
-      }
+        metadata: { role: params.role },
+        subsystem: "AUTHORIZATION"
+      })
     });
     await tx.activity.create({
       data: {
@@ -123,15 +122,15 @@ export async function acceptInvitationForUser(params: {
     });
     const workspace = await tx.workspace.findUnique({ where: { id: invitation.workspaceId } });
     await tx.auditEvent.create({
-      data: {
+      data: buildAuditEventData({
         workspaceId: invitation.workspaceId,
         workspaceName: workspace?.name ?? invitation.workspaceId,
-        actorId: params.user.id,
-        actorName: params.user.id,
+        actor: { id: params.user.id, name: params.user.id },
         action: "INVITATION_ACCEPTED",
         targetType: "Invitation",
-        targetId: invitation.id
-      }
+        targetId: invitation.id,
+        subsystem: "AUTHORIZATION"
+      })
     });
     await tx.activity.create({
       data: {

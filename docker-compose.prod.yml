@@ -95,6 +95,16 @@ services:
       DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
       # Override the localhost default from .env with the internal service name.
       S3_ENDPOINT: http://minio:9000
+      # Observability v1: durable JSONL logs + audit spool on a named volume.
+      LOG_SERVICE_NAME: researchflow-api
+      LOG_DIR: /app/logs
+      AUDIT_SPOOL_DIR: /app/logs/audit-spool
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-14}
+      LOG_SECURITY_RETENTION_DAYS: ${LOG_SECURITY_RETENTION_DAYS:-90}
+      DB_SLOW_QUERY_MS: ${DB_SLOW_QUERY_MS:-1000}
+      SLOW_REQUEST_MS: ${SLOW_REQUEST_MS:-2000}
+    volumes:
+      - app_logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,6 +130,14 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
       DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
       S3_ENDPOINT: http://minio:9000
+      LOG_SERVICE_NAME: researchflow-worker
+      LOG_DIR: /app/logs
+      AUDIT_SPOOL_DIR: /app/logs/audit-spool
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-14}
+      LOG_SECURITY_RETENTION_DAYS: ${LOG_SECURITY_RETENTION_DAYS:-90}
+      DB_SLOW_QUERY_MS: ${DB_SLOW_QUERY_MS:-1000}
+    volumes:
+      - app_logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -137,3 +155,4 @@ services:
 volumes:
   postgres_data:
   minio_data:
+  app_logs:

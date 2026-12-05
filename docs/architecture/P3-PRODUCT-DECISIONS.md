@@ -6,6 +6,8 @@
 **Branch / HEAD:** `feat/llm-api-key-encryption` / `81edda5c4f48be3d5400c121b81567d7051b6093`
 
 > **This document records approvals; it does not create them.** The explicit Product Owner decisions of 2026-11-26 are recorded in §0. Everything else remains `PROPOSED`, `DEFERRED`, or `NEEDS PRODUCT OWNER APPROVAL`. Recommendations are labelled as recommendations and remain distinguishable from approvals. Historical analysis below is preserved; where an older line still says `PROPOSED` / `NEEDS PRODUCT OWNER APPROVAL` for a decision listed in §0, §0 governs.
+>
+> **Later delivery scope note (2026-12-03):** this P3 record predates Research Library L1a and does not govern its access scopes. L1a is **`PASS` for WORKSPACE-only**; `PRIVATE` is **not activated** and `TASK_PARTICIPANTS` is **not implemented** (L1b not ready/not authorized pending a finalized `TaskManager` representation). P4 is **`CLOSED WITH DOCUMENTED GATE`** (T06 decision-gated/not started). Roadmap Phase 5 (Reading Reports/Findings/Discussions) is **`PARTIAL`**: the citation/conversation substrate is absent and citation/AI-answer publishing is blocked. The Knowledge Graph (`P5`/`P6` vision, `D-12`–`D-19`) remains **`PROPOSED`** and unimplemented. See `SECURITY_DESIGN.md` §12, `P4-CLOSURE-REPORT.md` and `P5-CLOSURE-REPORT.md`.
 
 Related: `P3-ARCHITECTURE-RECONCILIATION.md`, `P3-DOMAIN-MODEL.md`, `P3-ROADMAP.md`, `P3-DECISION-RATIFICATION-REPORT.md`.
 
@@ -61,7 +63,7 @@ P3 inherits the following from `P0-product-decisions.md` §0A (Product Owner app
 | D-15 | Attribution + Activity hybrid; no `Contribution` table | `APPROVED` 2026-11-26 (see §0) |
 | D-02d | Unshare reversal | `APPROVED: KEEP DEFERRED` 2026-11-26 (see §0) |
 
-**Not approved:** D-12–D-14, D-16–D-19 (P5/P6 vision), D-03b, D-04b, D-05b, D-10b, the D-11 technical/legal details (R-02 remainder), the R-06 snapshot policy, and D-15.5. D-15.2, D-15.3, D-15.4, and D-15.6 were **APPROVED on 2026-11-28** (§0, §2.7). D-02d is **APPROVED: KEEP DEFERRED** (it remains unimplemented by decision, not unresolved).
+**Not approved:** D-12–D-14, D-16–D-19 (P5/P6 vision), D-03b, D-04b, D-05b, the D-11 technical/legal details (R-02 remainder), the R-06 snapshot policy, and D-15.5. D-15.2, D-15.3, D-15.4, and D-15.6 were **APPROVED on 2026-11-28** (§0, §2.7). D-02d is **APPROVED: KEEP DEFERRED** (it remains unimplemented by decision, not unresolved). **D-10b is no longer in this list:** the Product Owner approved embedding persistence Option C on 2026-11-30 (P0 §0D.3; `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §0.1). It remains outside P3 scope and does not complete any P3 task.
 
 ---
 

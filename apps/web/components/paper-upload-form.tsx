@@ -38,8 +38,12 @@ export function PaperUploadForm() {
     try {
       // Structured errors carry a code the UI can turn into an actionable
       // hint; anything else stays the server's plain-text message.
-      const body = JSON.parse(text) as { error?: string };
+      const body = JSON.parse(text) as { error?: string; message?: string };
       if (body.error === "publisher_blocked") message = t("publisherBlocked");
+      else if (body.error === "storage_unavailable") message = t("storageUnavailable");
+      else if (body.error === "storage_failed") message = t("storageFailed");
+      else if (body.error === "paper_persist_failed") message = t("paperPersistFailed");
+      else if (body.message) message = body.message;
     } catch {
       // plain-text error, keep as is
     }

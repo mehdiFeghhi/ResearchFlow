@@ -7,6 +7,7 @@ import { isReadingState, readingStates } from "@paper-viewer/core/paper-status";
 import { PaperUploadForm } from "@/components/paper-upload-form";
 import { MoreTopics } from "@/components/more-topics";
 import { LibrarySearch } from "@/components/library-search";
+import { LibraryRemoveButton } from "@/components/library-remove-button";
 import { FilterDropdown } from "@/components/filter-dropdown";
 import { LabelChip } from "@/components/label-chip";
 import { TopicChip } from "@/components/topic-chip";
@@ -601,6 +602,13 @@ export default async function LibraryPage({
                 >
                   {t("manageResource")}
                 </Link>
+              ) : null}
+              {row.canManage && row.state === "ACTIVE" ? (
+                <LibraryRemoveButton
+                  workspaceId={context.workspaceId}
+                  resourceId={row.resourceId}
+                  title={row.title}
+                />
               ) : null}
               <Link
                 href={`/library/${row.resourceId}`}

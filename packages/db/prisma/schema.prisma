@@ -57,6 +57,28 @@ enum AuditAction {
   /// L1a-08 — Task/Project reference append-only history.
   LIBRARY_REFERENCE_CREATED
   LIBRARY_REFERENCE_REMOVED
+  /// Observability v1 — important user/security actions that were previously
+  /// only visible in mutable Activity rows or operational logs.
+  PAPER_INGESTED
+  PAPER_REMOVED
+  TOPIC_CREATED
+  TOPIC_UPDATED
+  TOPIC_ARCHIVED
+  RESEARCH_TASK_CREATED
+  RESEARCH_TASK_ASSIGNED
+  RESEARCH_TASK_TRANSITIONED
+  DELIVERABLE_SUBMITTED
+  DELIVERABLE_WITHDRAWN
+  /// Reading the append-only audit trail is itself an audited action.
+  AUDIT_VIEWED
+}
+
+/// Observability v1 — outcome of an audited action. Audit rows remain
+/// append-only; the outcome is recorded at insert time, never rewritten.
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+  DENIED
 }
 
 enum ReadingState {
@@ -1596,7 +1618,7 @@ model EmbeddingConfig {
  * document content, credentials, quotes or storage paths.
  */
 model AuditEvent {
-  id            String      @id @default(cuid())
+  id            String       @id @default(cuid())
   workspaceId   String?
   workspaceName String
   actorId       String?
@@ -1605,11 +1627,23 @@ model AuditEvent {
   targetType    String
   targetId      String?
   metadata      Json?
-  createdAt     DateTime    @default(now())
+  createdAt     DateTime     @default(now())
+  /// Observability v1 — stable event identifier from the audit catalog
+  /// (e.g. WORKSPACE_CREATED). Nullable for rows written before the catalog.
+  event         String?
+  outcome       AuditOutcome @default(SUCCESS)
+  subsystem     String?
+  requestId     String?
+  traceId       String?
+  errorCode     String?
 
   @@index([workspaceId, createdAt])
   @@index([workspaceId, action])
   @@index([workspaceId, targetType, targetId])
+  @@index([workspaceId, outcome, createdAt])
+  @@index([event, createdAt])
+  @@index([traceId])
+  @@index([requestId])
 }
 
 /**

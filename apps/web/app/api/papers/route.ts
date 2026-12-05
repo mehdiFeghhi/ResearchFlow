@@ -1,19 +1,48 @@
-import { validatePdfUpload } from "@paper-viewer/core/upload-validation";
+import { validatePdfBytes, validatePdfUpload } from "@paper-viewer/core/upload-validation";
 import type { CanonicalTopicAssignment } from "@paper-viewer/core/topic-classification";
 import { prisma } from "@paper-viewer/db";
 import { ensureLibraryResourceForWorkspacePaper } from "@paper-viewer/db/library-resources";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { fetchArxivMetadata } from "@/lib/arxiv";
-import { requireCurrentUser } from "@/lib/auth";
+import { recordAuditSafe } from "@/lib/audit";
+import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
-import { storePrivatePdf } from "@/lib/private-storage";
+import { bindLogContext } from "@/lib/logging/context";
+import { createLogger } from "@/lib/logging/logger";
+import { withRequestLogging } from "@/lib/logging/http";
+import { LOG_EVENTS } from "@/lib/logging/types";
+import {
+  assertPrivateStorageConfigured,
+  storePrivatePdf,
+  type StoredPdf
+} from "@/lib/private-storage";
 import { findLibraryDuplicate } from "@/lib/library-dedup";
-import { libraryResourceReadScopeWhere } from "@/lib/library-access";
+import { canonicalizeArxivId } from "@/lib/paper-identity";
+import { PaperIdentityConflictError, publishPaperOnce } from "@/lib/paper-publication";
 import { resolveLlmConfig, type LlmRuntimeConfig } from "@/lib/llm-config";
 import { getExistingTopics, assignTopics } from "@/lib/topics";
 import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
 import { extractPdfText } from "@/lib/pdf-extract";
 import { SafeFetchError, safeFetchUrl } from "@/lib/safe-fetch-url";
+
+const log = createLogger({ category: "DOCUMENT_INGESTION", subsystem: "INGESTION" });
+
+async function auditPaperIngested(
+  user: CurrentUser,
+  paperId: string,
+  metadata: Record<string, string | boolean>
+): Promise<void> {
+  await recordAuditSafe({
+    workspaceId: user.workspaceId,
+    workspaceName: user.workspaceName ?? user.workspaceId,
+    actor: { id: user.id, name: user.name },
+    action: "PAPER_INGESTED",
+    targetType: "Paper",
+    targetId: paperId,
+    subsystem: "INGESTION",
+    metadata
+  });
+}
 
 type PaperMetadata = {
   title: string;
@@ -24,8 +53,7 @@ type PaperMetadata = {
 };
 
 function parseArxivId(url: string): string | null {
-  const m = url.match(/arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5}(?:v\d+)?)/);
-  return m ? m[1]! : null;
+  return canonicalizeArxivId(url);
 }
 
 /**
@@ -151,49 +179,156 @@ async function extractMetadataViaLlm(
   return JSON.parse(jsonStr);
 }
 
-/**
- * P1/D-06: all uploaded bytes are PRIVATE and workspace-owned. S3/MinIO objects
- * get an ownerWorkspaceId + composite tenant FK; Blob objects get a workspace-
- * prefixed private pathname stored as an opaque reference on WorkspacePaper.
- * The legacy global Paper.blobUrl is never written again.
- */
-async function storePdfBytes(params: {
-  workspaceId: string;
-  paperId: string;
-  bytes: Uint8Array;
-  sha256: string;
-  fileName: string;
-}): Promise<void> {
-  const { workspaceId, paperId, bytes, sha256, fileName } = params;
-  const stored = await storePrivatePdf({ workspaceId, paperId, sha256, bytes });
+type StorageFailureCode = "storage_unavailable" | "storage_failed";
 
-  if (stored.backend === "s3") {
-    await prisma.paperFile.create({
-      data: {
-        paperId,
-        ownerWorkspaceId: workspaceId,
-        objectKey: stored.objectKey,
-        fileName,
-        contentType: "application/pdf",
-        byteLength: bytes.byteLength,
-        sha256,
-        status: "ready"
-      }
-    });
-    return;
+const STORAGE_FAILURE_MESSAGES: Record<StorageFailureCode, string> = {
+  storage_unavailable:
+    "Private PDF storage is not configured on this deployment. Ask an administrator to configure S3/MinIO or Vercel Blob.",
+  storage_failed:
+    "The PDF could not be stored privately. Please try again; if the problem persists, contact an administrator."
+};
+
+/** Provider error messages can contain endpoints/buckets; log only stable codes. */
+function errorContext(error: unknown): { errorName: string; errorCode?: string } {
+  if (!(error instanceof Error)) {
+    return { errorName: "UnknownError" };
   }
-
-  await prisma.workspacePaper.update({
-    where: { workspaceId_paperId: { workspaceId, paperId } },
-    data: { blobUrl: stored.reference }
-  });
+  const code = (error as Error & { code?: unknown }).code;
+  return {
+    errorName: error.name,
+    ...(typeof code === "string" || typeof code === "number" ? { errorCode: String(code) } : {})
+  };
 }
 
-export async function POST(request: Request) {
+/**
+ * Structured, non-sensitive failure for the client. The correlation id is for
+ * server logs only; neither storage endpoints nor provider errors are returned.
+ */
+function storageFailureResponse(params: {
+  code: StorageFailureCode;
+  correlationId: string;
+  workspaceId: string;
+  paperId?: string;
+  error: unknown;
+}): Response {
+  const context = errorContext(params.error);
+  log.error(params.code === "storage_unavailable" ? LOG_EVENTS.STORAGE_CONFIGURATION_MISSING : LOG_EVENTS.PRIVATE_PDF_STORAGE_FAILED, {
+    message: "PDF ingestion failed at private storage",
+    error: params.error,
+    workspaceId: params.workspaceId,
+    ...(params.paperId ? { resourceType: "Paper", resourceId: params.paperId } : {}),
+    metadata: { code: params.code, correlationId: params.correlationId, ...context }
+  });
+  log.error(LOG_EVENTS.INGESTION_FAILED, {
+    message: "PDF ingestion failed",
+    error: params.error,
+    workspaceId: params.workspaceId,
+    ...(params.paperId ? { resourceType: "Paper", resourceId: params.paperId } : {}),
+    metadata: { code: params.code, correlationId: params.correlationId }
+  });
+
+  return Response.json(
+    {
+      error: params.code,
+      message: STORAGE_FAILURE_MESSAGES[params.code],
+      correlationId: params.correlationId
+    },
+    { status: params.code === "storage_unavailable" ? 503 : 502 }
+  );
+}
+
+/** Preflight so a missing backend fails before any Paper row is created. */
+function requirePrivateStorage(workspaceId: string): Response | null {
+  try {
+    assertPrivateStorageConfigured();
+    return null;
+  } catch (error) {
+    return storageFailureResponse({
+      code: "storage_unavailable",
+      correlationId: randomUUID(),
+      workspaceId,
+      error
+    });
+  }
+}
+
+/**
+ * The private object is already durable, but the database rows that make it
+ * usable were not. Never delete the object here: another in-flight writer may
+ * have the same content-addressed key, and a zero-reference snapshot cannot
+ * prove the absence of an in-flight reference. The object is retained for
+ * deferred reconciliation; no Paper was published by this request.
+ */
+function paperPersistFailureResponse(params: {
+  correlationId: string;
+  workspaceId: string;
+  paperId?: string;
+  error: unknown;
+}): Response {
+  log.error(LOG_EVENTS.STORAGE_METADATA_PERSISTENCE_FAILED, {
+    message: "PDF object was stored but its paper metadata could not be saved",
+    error: params.error,
+    workspaceId: params.workspaceId,
+    ...(params.paperId ? { resourceType: "Paper", resourceId: params.paperId } : {}),
+    metadata: { correlationId: params.correlationId, ...errorContext(params.error) }
+  });
+  log.error(LOG_EVENTS.INGESTION_FAILED, {
+    message: "PDF ingestion failed while persisting paper metadata",
+    error: params.error,
+    workspaceId: params.workspaceId,
+    ...(params.paperId ? { resourceType: "Paper", resourceId: params.paperId } : {}),
+    metadata: { correlationId: params.correlationId }
+  });
+
+  return Response.json(
+    {
+      error: "paper_persist_failed",
+      message:
+        "The PDF was stored, but the paper record could not be saved. Please try again; if the problem persists, contact an administrator.",
+      correlationId: params.correlationId
+    },
+    { status: 500 }
+  );
+}
+
+function paperFileCreateData(params: {
+  workspaceId: string;
+  paperId: string;
+  fileName: string;
+  byteLength: number;
+  sha256: string;
+  objectKey: string;
+}) {
+  return {
+    paperId: params.paperId,
+    ownerWorkspaceId: params.workspaceId,
+    objectKey: params.objectKey,
+    fileName: params.fileName,
+    contentType: "application/pdf",
+    byteLength: params.byteLength,
+    sha256: params.sha256,
+    status: "ready" as const
+  };
+}
+
+async function ingestPaperHandler(request: Request) {
   const user = await requireCurrentUser();
   const env = getEnv();
+  const startedAt = Date.now();
 
   const contentType = request.headers.get("content-type") || "";
+  const source = contentType.includes("application/json") ? "url" : "upload";
+
+  bindLogContext({
+    userId: user.id,
+    workspaceId: user.workspaceId,
+    operation: "ingestPaper",
+    resourceType: "Paper"
+  });
+  log.info(LOG_EVENTS.INGESTION_STARTED, {
+    message: "PDF ingestion started",
+    metadata: { source }
+  });
 
   let bytes: Uint8Array;
   let fileName: string;
@@ -221,8 +356,12 @@ export async function POST(request: Request) {
       return new Response(e instanceof Error ? e.message : "Failed to fetch PDF", { status: 400 });
     }
 
-    if (bytes.byteLength > env.MAX_PDF_UPLOAD_MB * 1024 * 1024) {
-      return new Response(`PDF exceeds ${env.MAX_PDF_UPLOAD_MB}MB limit`, { status: 400 });
+    const validation = validatePdfBytes({
+      bytes,
+      maxBytes: env.MAX_PDF_UPLOAD_MB * 1024 * 1024
+    });
+    if (!validation.ok) {
+      return new Response(validation.reason, { status: 400 });
     }
   } else {
     const formData = await request.formData();
@@ -239,7 +378,8 @@ export async function POST(request: Request) {
       fileName: file.name,
       contentType: file.type,
       byteLength: bytes.byteLength,
-      maxBytes: env.MAX_PDF_UPLOAD_MB * 1024 * 1024
+      maxBytes: env.MAX_PDF_UPLOAD_MB * 1024 * 1024,
+      bytes
     });
 
     if (!validation.ok) {
@@ -247,20 +387,16 @@ export async function POST(request: Request) {
     }
   }
 
-  // If arxiv URL, check for existing paper to avoid duplicates
-  if (arxivId) {
-    const existing = await prisma.workspacePaper.findFirst({
-      where: {
-        workspaceId: user.workspaceId,
-        paper: { arxivId },
-        state: "visible",
-        libraryResource: { is: libraryResourceReadScopeWhere(user.id) }
-      }
+  if (pdfUrl) {
+    log.info(LOG_EVENTS.INGESTION_DOWNLOAD_COMPLETED, {
+      message: "PDF downloaded from its source",
+      metadata: { source, byteLength: bytes.byteLength, arxiv: Boolean(arxivId) }
     });
-    if (existing) {
-      return Response.json({ ok: true, paperId: existing.paperId });
-    }
   }
+  log.info(LOG_EVENTS.INGESTION_PDF_VALIDATED, {
+    message: "PDF bytes validated",
+    metadata: { source, byteLength: bytes.byteLength, arxiv: Boolean(arxivId) }
+  });
 
   // Resolve the LLM configuration once (DB first, env as fallback); it is null when
   // unconfigured, and metadata and topics each degrade softly on their own.
@@ -326,24 +462,104 @@ export async function POST(request: Request) {
         }
       }
     });
-    const hasPdf =
+    const hasStoredBytes =
       duplicate !== null &&
-      (duplicate.pdfUrl !== null ||
-        duplicate.arxivId !== null ||
-        duplicate.files.length > 0 ||
-        Boolean(duplicate.workspacePapers[0]?.blobUrl));
-    if (!hasPdf) {
-      try {
-        await storePdfBytes({ workspaceId: user.workspaceId, paperId: duplicateId, bytes, sha256, fileName });
-        if (pdfUrl) {
-          await prisma.paper.update({ where: { id: duplicateId }, data: { pdfUrl } });
-        }
-      } catch (error) {
-        // Attaching is best-effort; pointing at the existing row still beats a twin.
-        console.error("[upload] attaching pdf to existing paper failed", duplicateId, error);
-      }
+      (duplicate.files.length > 0 || Boolean(duplicate.workspacePapers[0]?.blobUrl));
+    if (hasStoredBytes) {
+      await auditPaperIngested(user, duplicateId, {
+        source,
+        duplicate: true,
+        reusedExistingBytes: true
+      });
+      log.info(LOG_EVENTS.INGESTION_COMPLETED, {
+        message: "Duplicate paper already has durable workspace-owned bytes",
+        resourceType: "Paper",
+        resourceId: duplicateId,
+        durationMs: Date.now() - startedAt,
+        metadata: { source, duplicate: true, reusedExistingBytes: true }
+      });
+      return Response.json({ ok: true, paperId: duplicateId, duplicate: true });
     }
+
+    // Remote provenance is not durable storage: arxivId/pdfUrl only let the
+    // viewer re-fetch. An explicit upload must still persist its bytes.
+    const unavailable = requirePrivateStorage(user.workspaceId);
+    if (unavailable) {
+      return unavailable;
+    }
+
+    let stored: StoredPdf;
+    try {
+      stored = await storePrivatePdf({
+        workspaceId: user.workspaceId,
+        paperId: duplicateId,
+        sha256,
+        bytes
+      });
+    } catch (error) {
+      return storageFailureResponse({
+        code: "storage_failed",
+        correlationId: randomUUID(),
+        workspaceId: user.workspaceId,
+        paperId: duplicateId,
+        error
+      });
+    }
+
+    try {
+      await prisma.$transaction(async (tx) => {
+        if (stored.backend === "s3") {
+          await tx.paperFile.create({
+            data: paperFileCreateData({
+              workspaceId: user.workspaceId,
+              paperId: duplicateId,
+              fileName,
+              byteLength: bytes.byteLength,
+              sha256,
+              objectKey: stored.objectKey
+            })
+          });
+        } else {
+          await tx.workspacePaper.update({
+            where: { workspaceId_paperId: { workspaceId: user.workspaceId, paperId: duplicateId } },
+            data: { blobUrl: stored.reference }
+          });
+        }
+
+        if (pdfUrl) {
+          await tx.paper.update({ where: { id: duplicateId }, data: { pdfUrl } });
+        }
+      });
+    } catch (error) {
+      // The existing Paper and its metadata are untouched; the just-written
+      // object is retained rather than risk deleting a concurrent reference.
+      return paperPersistFailureResponse({
+        correlationId: randomUUID(),
+        workspaceId: user.workspaceId,
+        paperId: duplicateId,
+        error
+      });
+    }
+    await auditPaperIngested(user, duplicateId, {
+      source,
+      duplicate: true,
+      attachedBytes: true
+    });
+    log.info(LOG_EVENTS.INGESTION_COMPLETED, {
+      message: "Bytes attached to an existing paper",
+      resourceType: "Paper",
+      resourceId: duplicateId,
+      durationMs: Date.now() - startedAt,
+      metadata: { source, duplicate: true, attachedBytes: true, backend: stored.backend }
+    });
     return Response.json({ ok: true, paperId: duplicateId, duplicate: true });
+  }
+
+  // Storage is a hard prerequisite for a new local/URL paper. Check before the
+  // topic LLM call and, critically, before the Paper transaction.
+  const unavailable = requirePrivateStorage(user.workspaceId);
+  if (unavailable) {
+    return unavailable;
   }
 
   const existingTopics = await getExistingTopics(user.workspaceId);
@@ -364,45 +580,154 @@ export async function POST(request: Request) {
     };
   }
 
-  const paper = await prisma.$transaction(async (tx) => {
-    const created = await tx.paper.create({
-      data: {
-        title: metadata.title,
-        abstract: metadata.abstract || null,
-        authors: metadata.authors,
-        source: arxivId ? "arxiv" : "manual",
-        ...(publishedAt ? { publishedAt } : {}),
-        ...(arxivId ? { arxivId } : {}),
-        ...(pdfUrl ? { pdfUrl } : {}),
-        workspacePapers: {
-          create: {
-            workspaceId: user.workspaceId,
-            importedById: user.id,
-            tags: []
-          }
-        }
-      }
-    });
-
-    await ensureLibraryResourceForWorkspacePaper(tx, {
+  // Write the private object before publishing any Paper row. The id is
+  // generated locally, so no other request can discover/adopt the Paper until
+  // the bytes are already durable. If the following transaction fails, the
+  // object is retained as an orphan; there is no Paper to roll back and no
+  // object deletion that could race a concurrent writer.
+  const paperId = randomUUID();
+  let stored: StoredPdf;
+  try {
+    stored = await storePrivatePdf({
       workspaceId: user.workspaceId,
-      paperId: created.id,
-      syncState: true
+      paperId,
+      sha256,
+      bytes
     });
-
-    await syncPaperTopicsInTransaction(tx, {
+  } catch (error) {
+    return storageFailureResponse({
+      code: "storage_failed",
+      correlationId: randomUUID(),
       workspaceId: user.workspaceId,
-      paperId: created.id,
-      actorId: user.id,
-      topicIds: topicAssignment.topicIds,
-      newTopicNames: topicAssignment.newTopicNames,
-      mode: "replace"
+      paperId,
+      error
     });
+  }
 
-    return created;
+  log.info(LOG_EVENTS.INGESTION_STORAGE_PERSISTED, {
+    message: "PDF object persisted before publishing the paper row",
+    resourceType: "Paper",
+    resourceId: paperId,
+    metadata: { source, backend: stored.backend, byteLength: bytes.byteLength }
   });
 
-  if (metadata.summary) {
+  let publication;
+  try {
+    publication = await publishPaperOnce({
+      db: prisma,
+      userId: user.id,
+      workspaceId: user.workspaceId,
+      identity: {
+        title: metadata.title,
+        arxivId,
+        source: arxivId ? "arxiv" : "manual"
+      },
+      metadata: {
+        id: paperId,
+        abstract: metadata.abstract || null,
+        authors: metadata.authors,
+        ...(publishedAt ? { publishedAt } : {}),
+        ...(pdfUrl ? { pdfUrl } : {})
+      },
+      // The service owns the global Paper row. This callback only creates
+      // Workspace-owned rows; a reused global Paper still gets this
+      // Workspace's association, file metadata and catalog entry.
+      publish: async (tx, resolved) => {
+        const resolvedPaperId = resolved.paper.id;
+        await tx.workspacePaper.create({
+          data: {
+            workspaceId: user.workspaceId,
+            paperId: resolvedPaperId,
+            importedById: user.id,
+            tags: [],
+            ...(stored.backend === "blob" ? { blobUrl: stored.reference } : {})
+          }
+        });
+
+        if (stored.backend === "s3") {
+          await tx.paperFile.create({
+            data: paperFileCreateData({
+              workspaceId: user.workspaceId,
+              paperId: resolvedPaperId,
+              fileName,
+              byteLength: bytes.byteLength,
+              sha256,
+              objectKey: stored.objectKey
+            })
+          });
+        }
+
+        // A newly created Paper already carries pdfUrl in its create data; a
+        // reused global Paper learns the new remote provenance here.
+        if (pdfUrl && !resolved.paperCreated) {
+          await tx.paper.update({
+            where: { id: resolvedPaperId },
+            data: { pdfUrl }
+          });
+        }
+
+        await ensureLibraryResourceForWorkspacePaper(tx, {
+          workspaceId: user.workspaceId,
+          paperId: resolvedPaperId,
+          syncState: true
+        });
+
+        await syncPaperTopicsInTransaction(tx, {
+          workspaceId: user.workspaceId,
+          paperId: resolvedPaperId,
+          actorId: user.id,
+          topicIds: topicAssignment.topicIds,
+          newTopicNames: topicAssignment.newTopicNames,
+          mode: "replace"
+        });
+
+        return { id: resolvedPaperId };
+      }
+    });
+  } catch (error) {
+    if (error instanceof PaperIdentityConflictError) {
+      return Response.json(
+        {
+          error: "paper_identity_conflict",
+          message: "This paper's DOI and arXiv identifiers point at different records.",
+          correlationId: randomUUID()
+        },
+        { status: 409 }
+      );
+    }
+    return paperPersistFailureResponse({
+      correlationId: randomUUID(),
+      workspaceId: user.workspaceId,
+      paperId,
+      error
+    });
+  }
+
+  if (publication.kind === "duplicate") {
+    // A concurrent request won the publication race. Its Paper is already
+    // published with durable bytes, so this request adopts that identity and
+    // leaves the object it wrote as a retained orphan (never deletes it).
+    await auditPaperIngested(user, publication.paperId, {
+      source,
+      duplicate: true,
+      racedPublication: true
+    });
+    log.info(LOG_EVENTS.INGESTION_COMPLETED, {
+      message: "Concurrent ingestion adopted the published paper identity",
+      resourceType: "Paper",
+      resourceId: publication.paperId,
+      durationMs: Date.now() - startedAt,
+      metadata: { source, duplicate: true, racedPublication: true, backend: stored.backend }
+    });
+    return Response.json({
+      ok: true,
+      paperId: publication.paperId,
+      duplicate: true
+    });
+  }
+
+  const paper = publication.value;
+  if (metadata.summary && publication.paperCreated) {
     await prisma.paperAnalysis.create({
       data: {
         paperId: paper.id,
@@ -414,13 +739,22 @@ export async function POST(request: Request) {
     });
   }
 
-  try {
-    await storePdfBytes({ workspaceId: user.workspaceId, paperId: paper.id, bytes, sha256, fileName });
-  } catch (error) {
-    // The paper row is already useful without the file (metadata, analysis);
-    // the PDF can be re-attached by uploading again.
-    console.error("[upload] storing pdf failed", paper.id, error);
-  }
-
+  await auditPaperIngested(user, paper.id, {
+    source,
+    duplicate: false,
+    arxiv: Boolean(arxivId)
+  });
+  log.info(LOG_EVENTS.INGESTION_COMPLETED, {
+    message: "PDF ingestion completed",
+    resourceType: "Paper",
+    resourceId: paper.id,
+    durationMs: Date.now() - startedAt,
+    metadata: { source, duplicate: false, backend: stored.backend, byteLength: bytes.byteLength }
+  });
   return Response.json({ ok: true, paperId: paper.id });
 }
+
+export const POST = withRequestLogging(ingestPaperHandler, {
+  route: "/api/papers",
+  operation: "ingestPaper"
+});

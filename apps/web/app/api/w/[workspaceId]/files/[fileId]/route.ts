@@ -1,12 +1,21 @@
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { prisma } from "@paper-viewer/db";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
-import { deletePrivatePdf } from "@/lib/private-storage";
+import { deletePaperFileMetadata } from "@/lib/paper-file-deletion";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 
 type Params = { params: Promise<{ workspaceId: string; fileId: string }> };
 
-/** Delete only private bytes owned by this workspace; the canonical Paper row survives. */
+/**
+ * Remove only this workspace's PaperFile metadata; the canonical Paper row and
+ * the physical object are retained.
+ *
+ * Deleting bytes before the database commits can leave dangling metadata when
+ * the transaction fails or a restrictive reference (DocumentVersion) blocks the
+ * delete. Deleting bytes after commit can race a concurrent upload that
+ * republishes the same content-addressed key. The metadata-first transition
+ * below is the safe boundary; orphan reconciliation owns physical deletion.
+ */
 export async function DELETE(_request: Request, { params }: Params) {
   const { workspaceId, fileId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
@@ -23,12 +32,20 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (!file || !(await canMutatePaperForUser(resolved.context.user.id, workspaceId, file.paperId))) {
     return Response.json({ error: "File not found" }, { status: 404 });
   }
-  await deletePrivatePdf({ backend: "s3", objectKey: file.objectKey });
-  await prisma.$transaction(async (tx) => {
-    await tx.paperFileExtract.deleteMany({
-      where: { ownerWorkspaceId: workspaceId, paperId: file.paperId }
-    });
-    await tx.paperFile.delete({ where: { id: file.id } });
+
+  const result = await deletePaperFileMetadata({
+    fileId: file.id,
+    workspaceId,
+    paperId: file.paperId,
+    objectKey: file.objectKey
   });
+
+  if (result.kind === "not_found") {
+    return Response.json({ error: "File not found" }, { status: 404 });
+  }
+  if (result.kind === "in_use") {
+    return Response.json({ error: "File is still referenced" }, { status: 409 });
+  }
+
   return Response.json({ ok: true });
 }

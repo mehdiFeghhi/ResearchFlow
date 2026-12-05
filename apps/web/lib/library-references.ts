@@ -1,7 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { canTransitionResearchTaskAsActor } from "@paper-viewer/core/research-tasks";
-import { sanitizeAuditMetadata } from "./audit";
+import { buildAuditEventData } from "./audit";
 import {
   LIBRARY_RESOURCE_NOT_FOUND_MESSAGE,
   libraryResourceReadScopeWhere,
@@ -300,24 +300,22 @@ async function writeReferenceAudit(
   if (!workspace) {
     throw new LibraryReferenceError(404, "NOT_FOUND", LIBRARY_RESOURCE_NOT_FOUND_MESSAGE);
   }
-  const metadata = sanitizeAuditMetadata({
-    referenceId: input.referenceId,
-    resourceId: input.resourceId,
-    targetId: input.targetId,
-    kind: input.kind
-  });
   await tx.auditEvent.create({
-    data: {
+    data: buildAuditEventData({
       workspaceId: input.workspaceId,
-      workspaceName: workspace.name.slice(0, 200),
-      actorId: input.actorId,
-      actorName: input.actorName,
+      workspaceName: workspace.name,
+      actor: { id: input.actorId, name: input.actorName },
       action: input.action,
-      targetType:
-        input.kind === "task" ? "LibraryResourceTask" : "LibraryResourceProject",
-      targetId: input.referenceId.slice(0, 200),
-      ...(metadata ? { metadata } : {})
-    }
+      targetType: input.kind === "task" ? "LibraryResourceTask" : "LibraryResourceProject",
+      targetId: input.referenceId,
+      metadata: {
+        referenceId: input.referenceId,
+        resourceId: input.resourceId,
+        targetId: input.targetId,
+        kind: input.kind
+      },
+      subsystem: "AUTHORIZATION"
+    })
   });
 }
 

@@ -218,6 +218,11 @@
     "manageArchived": "资源已归档。",
     "manageRestored": "资源已恢复。",
     "manageLifecycleFailed": "无法更改生命周期状态。",
+    "removeFromLibrary": "从文库移除",
+    "removeFromLibraryLabel": "从本文库移除 {title}",
+    "removeConfirm": "从本文库移除“{title}”？\n\n移除后会从默认文库列表隐藏，并可从“已归档”列表恢复。论文记录、PDF 文件、标注、评论、任务和项目引用都会保留。此操作不会从 ResearchFlow 或存储中删除该文档。",
+    "removed": "已从本文库移除。你可以从“已归档”列表恢复。",
+    "removeFailed": "无法从本文库移除此文档。",
     "referenceTasksHeading": "被任务引用",
     "referenceProjectsHeading": "被项目引用",
     "referenceTasksEmpty": "暂无任务引用。",
@@ -267,6 +272,9 @@
     "urlFailed": "无法从该链接添加论文",
     "uploadFailed": "上传失败，请重试。",
     "duplicateMerged": "该论文已在文库中，已为你打开现有条目。",
+    "storageUnavailable": "当前部署未配置私有 PDF 存储。请联系管理员配置 S3/MinIO 或 Vercel Blob。",
+    "storageFailed": "PDF 未能存入私有存储，请重试；如果问题持续，请联系管理员。",
+    "paperPersistFailed": "PDF 已存入私有存储，但论文记录保存失败。请重试；如果问题持续，请联系管理员。",
     "publisherBlocked": "该出版商网站（ACM/IEEE）拒绝服务器抓取。请在浏览器中打开链接下载 PDF，再用「上传 PDF」上传。"
   },
   "workspace": {

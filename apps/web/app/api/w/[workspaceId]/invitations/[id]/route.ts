@@ -1,10 +1,12 @@
 import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { recordAuditSafe } from "@/lib/audit";
+import { withRequestLogging } from "@/lib/logging/http";
 
 type Params = { params: Promise<{ workspaceId: string; id: string }> };
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function revokeInvitationHandler(_request: Request, { params }: Params) {
   const { workspaceId, id } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -21,16 +23,19 @@ export async function DELETE(_request: Request, { params }: Params) {
     return Response.json({ error: "Invitation not found" }, { status: 404 });
   }
   await prisma.invitation.update({ where: { id }, data: { revokedAt: new Date() } });
-  await prisma.auditEvent.create({
-    data: {
-      workspaceId,
-      workspaceName: resolved.context.workspace.name,
-      actorId: resolved.context.user.id,
-      actorName: resolved.context.user.name ?? resolved.context.user.id,
-      action: "INVITATION_REVOKED",
-      targetType: "Invitation",
-      targetId: id
-    }
+  await recordAuditSafe({
+    workspaceId,
+    workspaceName: resolved.context.workspace.name,
+    actor: resolved.context.user,
+    action: "INVITATION_REVOKED",
+    targetType: "Invitation",
+    targetId: id,
+    subsystem: "AUTHORIZATION"
   });
   return Response.json({ ok: true });
 }
+
+export const DELETE = withRequestLogging(revokeInvitationHandler, {
+  route: "/api/w/[workspaceId]/invitations/[id]",
+  operation: "revokeInvitation"
+});

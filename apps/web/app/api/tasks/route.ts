@@ -4,6 +4,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { getCurrentUser } from "@/lib/auth";
+import { bindLogContext } from "@/lib/logging/context";
+import { withRequestLogging } from "@/lib/logging/http";
+import { createLogger } from "@/lib/logging/logger";
+import { LOG_EVENTS } from "@/lib/logging/types";
 import { canAccessPaperForUser, canUsePaperForEmbedding } from "@/lib/paper-access";
 import { recordActivity } from "@/lib/background/activities";
 import { findHandler } from "@/lib/background/handlers";
@@ -29,9 +33,12 @@ const listSchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional()
 });
 
-export async function POST(request: Request) {
+const log = createLogger({ category: "TASKS_AND_BACKGROUND_JOBS", subsystem: "WORKER" });
+
+async function createTaskHandler(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
+  bindLogContext({ userId: user.id, workspaceId: user.workspaceId, operation: "createBackgroundTask" });
 
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -75,6 +82,15 @@ export async function POST(request: Request) {
     ...(input.runAfter ? { runAfter: new Date(input.runAfter) } : {}),
     ...(input.maxAttempts ? { maxAttempts: input.maxAttempts } : {})
   });
+  log.info(LOG_EVENTS.JOB_CREATED, {
+    message: "Background task created",
+    jobId: task.id,
+    workspaceId: user.workspaceId,
+    userId: user.id,
+    resourceType: "BackgroundTask",
+    resourceId: task.id,
+    metadata: { type: task.type, maxAttempts: task.maxAttempts }
+  });
   await recordActivity(prisma, {
     workspaceId: user.workspaceId,
     actorId: user.id,
@@ -86,6 +102,11 @@ export async function POST(request: Request) {
 
   return Response.json({ task: serializeTask(task) }, { status: 201 });
 }
+
+export const POST = withRequestLogging(createTaskHandler, {
+  route: "/api/tasks",
+  operation: "createBackgroundTask"
+});
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();

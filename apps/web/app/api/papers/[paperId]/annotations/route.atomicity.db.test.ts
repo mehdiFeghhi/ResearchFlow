@@ -147,6 +147,27 @@ describeDb("P3-T04 real-database transaction atomicity and rollback", () => {
       update: {},
       create: { workspaceId: WS, paperId: PAPER }
     });
+    // L1a access composition requires an ACTIVE WORKSPACE LibraryResource and a
+    // live membership before the paper/annotation routes will authorize.
+    await base.workspaceMembership.upsert({
+      where: { workspaceId_userId: { workspaceId: WS, userId: USER } },
+      update: {},
+      create: { workspaceId: WS, userId: USER, role: "member", status: "ACTIVE" }
+    });
+    await base.libraryResource.upsert({
+      where: { workspaceId_paperId: { workspaceId: WS, paperId: PAPER } },
+      update: {},
+      create: {
+        workspaceId: WS,
+        paperId: PAPER,
+        category: "PAPER",
+        title: "p",
+        ownerId: USER,
+        ownerNameSnapshot: USER,
+        accessScope: "WORKSPACE",
+        state: "ACTIVE"
+      }
+    });
   });
 
   beforeEach(async () => {

@@ -5,9 +5,9 @@ import { useTranslations } from "next-intl";
 import {
   buildContributionsQuery,
   contributionKey,
-  deriveContributorOptions,
-  derivePaperOptions,
   mergeContributionPages,
+  mergeContributorOptions,
+  mergePaperOptions,
   type ContributionFilters,
   type ContributionItem,
   type ContributionPage
@@ -23,8 +23,19 @@ type TopicOption = { id: string; name: string; archivedAt?: string | null };
  * authoritative value, never a session default chosen by the client. Filters
  * map one-to-one to the API contract and are combined in a single fetch. No
  * total or `hasMore` is invented: `nextCursor` is the only "more" signal.
+ *
+ * P3-T07-2 workspace isolation: `WorkspaceSwitcher` changes Workspace with
+ * `router.refresh()`, which updates props without unmounting mounted client
+ * components. This outer component is state-free and keys the stateful panel by
+ * `workspaceId`, so a Workspace transition tears down every filter, option and
+ * request derived from the previous Workspace. Within one Workspace the key is
+ * stable, so empty/reset fetches still retain known filter options.
  */
 export function ContributionPanel({ workspaceId }: { workspaceId: string }) {
+  return <WorkspaceContributionPanel key={workspaceId} workspaceId={workspaceId} />;
+}
+
+function WorkspaceContributionPanel({ workspaceId }: { workspaceId: string }) {
   const t = useTranslations("contributions");
   const [filters, setFilters] = useState<ContributionFilters>({});
   const [items, setItems] = useState<ContributionItem[]>([]);
@@ -32,6 +43,11 @@ export function ContributionPanel({ workspaceId }: { workspaceId: string }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadingMore, setLoadingMore] = useState(false);
   const [topics, setTopics] = useState<TopicOption[]>([]);
+  // P3-T07-2: choices are accumulated from successful pages, never rebuilt from
+  // the transiently empty `items` during a reset fetch. A selected filter keeps
+  // its option even when the new result set is still loading or is empty.
+  const [paperOptions, setPaperOptions] = useState<Array<{ id: string; title: string }>>([]);
+  const [contributorOptions, setContributorOptions] = useState<Array<{ id: string; name: string }>>([]);
   // A superseded request must never overwrite a newer filter's result.
   const requestId = useRef(0);
 
@@ -56,6 +72,8 @@ export function ContributionPanel({ workspaceId }: { workspaceId: string }) {
         setItems((previous) =>
           mode === "reset" ? page.items : mergeContributionPages(previous, page.items)
         );
+        setPaperOptions((previous) => mergePaperOptions(previous, page.items));
+        setContributorOptions((previous) => mergeContributorOptions(previous, page.items));
         setCursor(page.nextCursor);
         setStatus("ready");
       } catch {
@@ -87,8 +105,6 @@ export function ContributionPanel({ workspaceId }: { workspaceId: string }) {
     };
   }, [workspaceId]);
 
-  const paperOptions = useMemo(() => derivePaperOptions(items), [items]);
-  const contributorOptions = useMemo(() => deriveContributorOptions(items), [items]);
   const topicOptions = useMemo(() => {
     const byId = new Map(topics.map((topic) => [topic.id, topic.name]));
     for (const item of items) {

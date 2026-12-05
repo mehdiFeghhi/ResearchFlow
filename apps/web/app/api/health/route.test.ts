@@ -6,6 +6,10 @@ const { prismaMock, getEnv } = vi.hoisted(() => ({
 }));
 vi.mock("@paper-viewer/db", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/env", () => ({ getEnv }));
+vi.mock("@/lib/logging/sink", () => ({
+  getLogSinkStatus: () => ({ stdout: "ok", file: "disabled", directoryConfigured: false })
+}));
+vi.mock("@/lib/logging/audit-spool", () => ({ getAuditSpoolBacklog: () => 0 }));
 
 const { GET } = await import("./route");
 
@@ -23,7 +27,12 @@ describe("GET /api/health", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       status: "ok",
-      checks: { env: "ok", database: "ok" }
+      checks: {
+        env: "ok",
+        database: "ok",
+        logSink: "disabled",
+        auditSpoolPending: 0
+      }
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
   });

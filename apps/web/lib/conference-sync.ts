@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@paper-viewer/db";
 import { isUniqueViolation } from "@/lib/daily-digest";
-import { normalizeTitle } from "@/lib/paper-identity";
+import {
+  canonicalizeArxivId,
+  canonicalizeDoi,
+  normalizeTitle
+} from "@/lib/paper-identity";
+import { resolveOrCreatePaper } from "@/lib/paper-publication";
 import { canRenderPdf } from "@/lib/paper-pdf";
 import { SafeFetchError, safeFetchUrl } from "@/lib/safe-fetch-url";
 
@@ -138,7 +143,7 @@ export function parseConferenceFeed(raw: unknown): ConferenceFeedParseResult {
       skipped += 1;
       continue;
     }
-    const doi = asTrimmedString(record.doi);
+    const doi = canonicalizeDoi(asTrimmedString(record.doi));
     const rawUrl = asTrimmedString(record.url ?? record.ee);
     // csconf-papers ships an explicit pdf_url since 2026-08; older shapes used
     // pdfUrl/pdf or relied on `url` itself being a .pdf file.
@@ -146,6 +151,9 @@ export function parseConferenceFeed(raw: unknown): ConferenceFeedParseResult {
     // An arXiv pdf link also names the paper's arXiv id — capture it so
     // identity resolution can merge with digest/import twins.
     const arxivFromUrl = (explicitPdf ?? rawUrl ?? "").match(ARXIV_URL_ID)?.[1] ?? null;
+    const arxivId = canonicalizeArxivId(
+      asTrimmedString(record.arxiv_id ?? record.arxivId ?? record.arxiv) ?? arxivFromUrl
+    );
     entries.push({
       venue: venue.toUpperCase(),
       year,
@@ -157,7 +165,7 @@ export function parseConferenceFeed(raw: unknown): ConferenceFeedParseResult {
       doi,
       // csconf-papers ships arxiv_id since 2026-08 (Semantic Scholar DOI-batch
       // match, exact by construction); the camelCase variants are older shapes.
-      arxivId: asTrimmedString(record.arxiv_id ?? record.arxivId ?? record.arxiv) ?? arxivFromUrl
+      arxivId
     });
   }
   return { entries, skipped };
@@ -388,30 +396,30 @@ export async function syncConferencePapers(feed: unknown): Promise<ConferenceImp
     }
   }
 
-  if (toCreate.length > 0) {
-    // skipDuplicates absorbs same-title collisions inside one feed as well as
-    // races with a concurrent sync; the re-query below picks the winners up.
-    await prisma.paper.createMany({
-      data: toCreate.map((entry) => ({
+  let createdPapers = 0;
+  for (const entry of toCreate) {
+    // Every global Paper insert goes through the shared identity service.
+    // `skipDuplicates` alone never resolved DOI/arXiv ambiguity or serialized
+    // concurrent syncs, so it is not used for Paper creation here anymore.
+    const sourceId = conferenceSourceId(entry);
+    const resolution = await resolveOrCreatePaper({
+      db: prisma,
+      identity: {
         title: entry.title,
-        authors: entry.authors,
-        abstract: entry.abstract,
-        pdfUrl: entry.pdfUrl,
-        externalUrl: entry.externalUrl,
         doi: entry.doi,
         arxivId: entry.arxivId,
         source: "conference",
-        sourceId: conferenceSourceId(entry)
-      })),
-      skipDuplicates: true
+        sourceId
+      },
+      metadata: {
+        authors: entry.authors,
+        abstract: entry.abstract,
+        pdfUrl: entry.pdfUrl,
+        externalUrl: entry.externalUrl
+      }
     });
-    const created = await prisma.paper.findMany({
-      where: { source: "conference", sourceId: { in: toCreate.map((entry) => conferenceSourceId(entry)) } },
-      select: { id: true, sourceId: true }
-    });
-    for (const paper of created) {
-      bySourceId.set(paper.sourceId!, paper.id);
-    }
+    bySourceId.set(sourceId, resolution.paper.id);
+    if (resolution.created) createdPapers += 1;
   }
 
   // Later syncs can learn links the first import lacked (DBLP indexes a venue
@@ -516,7 +524,7 @@ export async function syncConferencePapers(feed: unknown): Promise<ConferenceImp
 
   return {
     entries: entries.length,
-    createdPapers: toCreate.length,
+    createdPapers,
     linkedExisting,
     skipped,
     removedDuplicates,

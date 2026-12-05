@@ -96,15 +96,19 @@ Errors are generic and bounded: `{ "error": "…" }` for validation/permission p
 
 ## 6. Persistence decision
 
+> **Phase 3 decision status (2026-11-30):** this P1 implementation remains historically accurate — vectors are still not persisted in the current code, and `D-10a` deferred persistence at the time. T4-1 demonstrated the concrete retrieval requirement, and the Product Owner has now **APPROVED `D-10b` (Option C)**: persisted per-Workspace chunk/representation embeddings, query embeddings on demand, independent lexical + dense candidate retrieval, RRF fusion, model/dimension/configuration-fingerprint compatibility filters, and lexical-only fallback. This approves the product/retrieval architecture; it does **not** implement it. **The intended vector store is Qdrant (`D-37`); the earlier pgvector proposal (`D-27`/ADR-010) is superseded in direction and is not approved.** Qdrant collection topology, sync/re-index, rebuild and the formal retirement of `D-27` remain **DECISION REQUIRED** (`D-38`). Hierarchical/structure-aware representations (`D-33`–`D-36`) extend what may be embedded; not every representation necessarily gets a vector. `D-21`/`D-30` remain deferred. See `architecture/PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §0.1/§7, P0 §0D.3, P0 §0E.1–§0E.2, `QDRANT_ALIGNMENT.md` and `DOCUMENT_INTELLIGENCE.md` §3C.
+
+**ResearchFlow does not implement embedding generation itself.** Model execution remains behind the external embedding API boundary; this document adds no local embedding model, inference server, GPU requirement or vector database. The delivered P1 adapter validates external vectors and discards them; `D-10b`/`D-37` approve persistence and a derived Qdrant index but are not implemented here.
+
 **Vectors are not persisted in P1-T06, and no vector store was added.** The task validates embeddings and returns a SHA-256 checksum of them, then discards the vectors.
 
 Reasons:
 
-- No requirement in this task needs retrieval yet; adding pgvector/Qdrant without a demonstrated query would introduce an unvalidated dependency and an operational burden that contradicts the self-hosting goal.
+- No requirement in this task needs retrieval yet; adding a vector store without a demonstrated query would introduce an unvalidated dependency and an operational burden. *(Historical rationale: the current approved direction now selects Qdrant `D-37` after `D-10b` demonstrated the retrieval need; Qdrant remains self-hostable, and its topology/ops are `D-38`. This bullet records the original P1 scope, not a rejection of the approved direction.)*
 - The existing PostgreSQL deployment is enough to queue and run the work; a vector index can be added later without changing the provider adapter, encryption model or task contract.
 - Persisting vectors would also require an embedding-version/rotation story (re-embed on model change), which is explicitly out of scope.
 
-**Follow-up when retrieval is actually needed:** add a `PaperChunk`/`PaperEmbedding` table (pgvector or a separate store), write vectors inside the handler, key them by `(paperId, model, dimensions, chunkIndex)`, and re-embed on model change. The current handler is already idempotent and deterministic, so it can be extended without changing the API or credential design.
+**Follow-up when retrieval is actually needed (historical wording, updated direction):** persist canonical embedding metadata in PostgreSQL (Workspace, document/version/run/set, representation/element id, model, dimensions, configuration fingerprint) and store vectors in **Qdrant** as a derived, rebuildable index (`D-37`). Do not key vectors by bare `paperId` in a way that could cross Workspaces; every vector belongs to a Workspace-owned representation. Re-index on model/config change without mixing spaces. The current handler is idempotent and deterministic, so it can be extended without changing the API or credential design. Exact schema, collection topology and sync/re-index responsibilities are `PROPOSED`/`DECISION REQUIRED` (`D-36`/`D-38`), not authorized here.
 
 ## 7. Task integration
 
@@ -143,6 +147,6 @@ The embedding client tests stub `safeFetchUrl` through the existing P1-T03 test 
 - **Key rotation:** `pnpm llm:keys:rotate` re-encrypts both `LlmConfig` and `EmbeddingConfig` envelopes whose `kid` differs from the active KEK version, using conditional updates that preserve destination bindings. It prints a rotation-readiness summary; a non-zero `total` means a historical KEK is still required and the command exits non-zero. See the runbook in `DEPLOYMENT.md`.
 - **Provider outage:** 429/500/502/503 are retried with capped backoff; timeouts and network errors fail the task and follow the P1-T05 retry policy. Inspect `GET /api/tasks?status=FAILED`.
 - **No UI:** configuration is API-only by scope. The existing Settings → LLM page is untouched.
-- **No vector search/RAG:** see §6.
-- **No local models:** by design; private/localhost endpoints are blocked by the SSRF policy, so a public HTTPS gateway is required.
+- **No vector search/RAG:** see §6. This is the historical P1 scope; `D-10b` approves persisted hybrid retrieval and `D-37` selects Qdrant as the intended store, but neither is implemented by this document.
+- **No local models (embedding adapter):** by design for this adapter; private/localhost embedding endpoints are blocked by the SSRF policy, so a public HTTPS gateway is required. **This does not govern the Agent Runtime:** `D-46` separately requires provider abstraction and support for local/self-hosted **Agent** model execution, with its own secure transport/allow-list policy (`DECISION REQUIRED`). Do not weaken this embedding SSRF control to satisfy the Agent requirement.
 - **Container verification:** the worker runs in the same image as the web app and needs no new service. Docker/Podman was unavailable in the development environment, so the Compose worker path was not re-executed for this task (same limitation recorded for P1-T04); the worker is covered by unit tests and by the unchanged P1-T05 process configuration.

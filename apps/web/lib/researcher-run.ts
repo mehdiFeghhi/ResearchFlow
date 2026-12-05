@@ -1,5 +1,9 @@
 import { prisma } from "@paper-viewer/db";
+import { createLogger } from "@/lib/logging/logger";
+import { LOG_EVENTS } from "@/lib/logging/types";
 import { ensureMonthlyIssue, type IssueResult } from "@/lib/researcher-digest";
+
+const log = createLogger({ category: "TASKS_AND_BACKGROUND_JOBS", subsystem: "WORKER" });
 import {
   classifyPendingPapers, syncResearchers, type ClassifyResult, type ResearcherSyncResult
 } from "@/lib/researcher-sync";
@@ -42,7 +46,11 @@ export async function runResearchers(workspaceIds: readonly string[]): Promise<R
   try {
     sync = await syncResearchers();
   } catch (error) {
-    console.error("[researchers] sync failed", error);
+    log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+      message: "Researcher catalog sync failed",
+      error,
+      metadata: { integration: "researchers" }
+    });
     sync = { error: messageOf(error) };
   }
 
@@ -72,7 +80,11 @@ export async function runResearchers(workspaceIds: readonly string[]): Promise<R
         classify.remaining > 0 ? { status: "deferred" } : await ensureMonthlyIssue(workspaceId, now, deadline);
       workspaces.push({ workspaceId, classify, issue });
     } catch (error) {
-      console.error("[researchers] workspace failed", workspaceId, error);
+      log.error(LOG_EVENTS.JOB_FAILED, {
+        message: "Researcher digest workspace run failed",
+        workspaceId,
+        error
+      });
       workspaces.push({ workspaceId, issue: { status: "error", message: messageOf(error) } });
     }
   }

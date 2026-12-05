@@ -1,5 +1,9 @@
 # Technical Assessment — Collaborative AI Research Workspace
 
+> **Historical audit (2026-11-21) — not a current architecture decision.** This document is preserved as the pre-Phase-1 assessment. Its pgvector recommendations and diagrams describe the audit date and are **superseded in direction** by the approved Qdrant direction (`D-37`, 2026-11-30). PostgreSQL remains canonical; Qdrant is a derived, rebuildable index; Qdrant infrastructure/topology is `D-38` (`DECISION REQUIRED`). See `architecture/P0-product-decisions.md` §0E.2 and `architecture/QDRANT_ALIGNMENT.md`. Do not implement pgvector as the target store.
+>
+> **Later delivery (2026-12-02):** the audit predates the delivered phases. Research Library L1a is **`PASS` for WORKSPACE-only** (`PRIVATE` not activated; `TASK_PARTICIPANTS` not implemented; L1b not started). The P4 human research-task workstream (this audit's Phase 6) is **`CLOSED WITH DOCUMENTED GATE`** (T06 decision-gated/not started). Roadmap Phase 5 (Reading Reports/Findings/Discussions; this audit's Phase 4) is **`PARTIAL`**: the Citation/Conversation substrate is absent and citation/AI-answer publishing is blocked. The Knowledge Graph remains **`PROPOSED`** and unimplemented (this audit's "Phase 5", the roadmap's Phase 7 / P0 P5). These statuses do not retroactively make the audit's recommendations approved.
+
 **Repository audited:** `paper-viewer` (github.com/tshi92/paper-viewer), branch `main` @ `f68223d`
 **Audit date:** 2026-11-21
 **Method:** Source-level inspection of all application code (27,301 lines of TypeScript across 4 workspace projects), database schema and 23 migrations, CI configuration, and deployment manifests. Verification performed by running `pnpm -r lint` (typecheck: **clean**), `pnpm -r test` (unit: **286/286 passing**), and inspecting the git tree (**unmodified** — no source code, migrations, or configuration were changed during this audit).
@@ -106,7 +110,7 @@ DailyDigest (workspaceId+date unique, paperIds[], pendingPaperIds[], lockedAt mu
 
 **Design decisions worth preserving:**
 
-1. **`Paper` is global; `WorkspacePaper` is the per-workspace join** with `state` (visible/archived), `tags`, `importedById`. Cross-workspace dedup via `@@unique([source, sourceId])`, `@@unique([doi])`, `@@unique([arxivId])`. This is the correct shape for "one copy of the PDF, one set of highlights per workspace."
+1. **`Paper` is global; `WorkspacePaper` is the per-workspace join** with `state` (visible/archived), `tags`, `importedById`. Cross-workspace dedup via `@@unique([source, sourceId])`, `@@unique([doi])`, `@@unique([arxivId])`. This is the correct shape for "one global bibliographic identity, with private files and derived representations owned per workspace." Do not read the audit's "one copy of the PDF" wording as cross-workspace byte sharing: the later approved `D-06c`/`D-22` rules make private files, document versions, extraction outputs, chunks, embeddings and citations Workspace-owned. Global Paper identity never authorizes another Workspace's content.
 2. **Annotations and Comments hang off the composite FK `(workspaceId, paperId)`** → `WorkspacePaper`, so deleting a paper from a library cascades exactly the right rows.
 3. **Idempotency by unique constraint** everywhere (digest day, analysis first-writer, direction classification, label names) — a mature pattern to extend.
 4. Token secrets stored as **SHA-256 hashes** (`Invitation`, `PasswordReset`) — correct.

@@ -27,7 +27,13 @@ import {
   type PaperAnalysisResult
 } from "@/lib/llm";
 import { runAdaptivePool } from "@/lib/adaptive-pool";
+import { createLogger } from "@/lib/logging/logger";
+import { canonicalizeArxivId } from "@/lib/paper-identity";
+import { resolveOrCreatePaper } from "@/lib/paper-publication";
+import { LOG_EVENTS } from "@/lib/logging/types";
 import { isCompleteOverview } from "@/lib/prompts";
+
+const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 import { getPaperText } from "@/lib/paper-text";
 import type { SourceMaterial } from "@/lib/prompts";
 import { toOutputLanguage, type OutputLanguage } from "@paper-viewer/core/llm-config";
@@ -263,37 +269,30 @@ async function seenArxivIds(workspaceId: string): Promise<Set<string>> {
 
 /**
  * Store arXiv metadata directly (title/abstract/authors always come from the RSS
- * feed, never from an LLM-extracted version).
- * Between the find and the create another run may have inserted the same paper,
- * so on a P2002 we read its row back.
+ * feed, never from an LLM-extracted version). Identity resolution, the advisory
+ * lock and the post-lock recheck are owned by the shared Paper service; this
+ * wrapper only supplies the digest's source metadata.
  */
-async function upsertArxivPaper(candidate: ArxivPaper): Promise<PaperRow> {
-  const existing = await prisma.paper.findUnique({ where: { arxivId: candidate.arxivId } });
-  if (existing) {
-    return existing;
+async function upsertArxivPaper(candidate: ArxivPaper): Promise<{ id: string }> {
+  const arxivId = canonicalizeArxivId(candidate.arxivId);
+  if (!arxivId) {
+    throw new Error(`Daily digest received a malformed arXiv id: ${candidate.arxivId}`);
   }
-  try {
-    return await prisma.paper.create({
-      data: {
-        title: candidate.title,
-        abstract: candidate.abstract || null,
-        authors: candidate.authors,
-        source: "arxiv",
-        sourceId: candidate.arxivId,
-        arxivId: candidate.arxivId,
-        publishedAt: candidate.publishedAt ? new Date(candidate.publishedAt) : null
-      }
-    });
-  } catch (error) {
-    if (!isUniqueViolation(error)) {
-      throw error;
+  const resolution = await resolveOrCreatePaper({
+    db: prisma,
+    identity: {
+      title: candidate.title,
+      arxivId,
+      source: "arxiv",
+      sourceId: arxivId
+    },
+    metadata: {
+      abstract: candidate.abstract || null,
+      authors: candidate.authors,
+      publishedAt: candidate.publishedAt ? new Date(candidate.publishedAt) : null
     }
-    const raced = await prisma.paper.findUnique({ where: { arxivId: candidate.arxivId } });
-    if (!raced) {
-      throw error;
-    }
-    return raced;
-  }
+  });
+  return { id: resolution.paper.id };
 }
 
 type Preferences = {
@@ -469,7 +468,13 @@ async function processPaper(params: {
   try {
     await ensurePdfSnapshot(paperId, workspaceId);
   } catch (error) {
-    console.error("[daily-digest] pdf snapshot failed", paperId, error);
+    log.warn(LOG_EVENTS.STORAGE_UPLOAD_FAILED, {
+      message: "Daily digest PDF snapshot failed",
+      resourceType: "Paper",
+      resourceId: paperId,
+      workspaceId,
+      error
+    });
   }
 
   // What the analysis is written from. The prompt asks for a motivation, a
@@ -485,7 +490,12 @@ async function processPaper(params: {
   } else {
     const fullText = (await getPaperText(paperId, workspaceId))?.trim();
     if (!fullText) {
-      console.warn("[analysis] skipped: no abstract and no readable PDF", paperId);
+      log.info(LOG_EVENTS.EXTRACTION_FAILED, {
+        message: "Analysis skipped: no abstract and no readable PDF",
+        resourceType: "Paper",
+        resourceId: paperId,
+        workspaceId
+      });
       return false;
     }
     source = { kind: "fullText", text: fullText };
@@ -812,7 +822,13 @@ async function advanceDigest(params: {
         // Dequeue even when the analysis failed, otherwise this paper would
         // block the digest forever; the next run re-queues what has no
         // analysis and retries it.
-        console.error("[daily-digest] analysis failed", paperId, error);
+        log.error(LOG_EVENTS.LLM_REQUEST_FAILED, {
+          message: "Daily digest analysis failed",
+          resourceType: "Paper",
+          resourceId: paperId,
+          workspaceId,
+          error
+        });
       }
       await dequeue(paperId);
       return "done";
@@ -849,7 +865,11 @@ async function advanceDigest(params: {
       try {
         overviewSummary = await generateOverview(llm, results, prefs.topics, language);
       } catch (error) {
-        console.error("[daily-digest] overview failed", error);
+        log.error(LOG_EVENTS.LLM_REQUEST_FAILED, {
+          message: "Daily digest overview generation failed",
+          workspaceId,
+          error
+        });
       }
     }
     digest = await prisma.dailyDigest.update({
@@ -872,7 +892,11 @@ async function advanceDigest(params: {
       // On a failed push, clear the timestamp again and leave it for the next
       // scan to retry
       await revertFeishuSend(digest.id);
-      console.error("[daily-digest] feishu delivery failed, will retry on next run", digest.id);
+      log.warn(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+        message: "Feishu digest delivery failed; the next run will retry",
+        workspaceId,
+        metadata: { integration: "feishu", digestId: digest.id }
+      });
     }
   }
 

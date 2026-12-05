@@ -16,7 +16,7 @@ import type { WorkspaceRole } from "@paper-viewer/core/permissions";
 import { visibleResearchOutputWhere } from "@paper-viewer/core/visibility";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
-import { sanitizeAuditMetadata } from "./audit";
+import { buildAuditEventData } from "./audit";
 import { recordActivity } from "./background/activities";
 import { libraryResourceReadScopeWhere } from "./library-access";
 
@@ -851,16 +851,16 @@ async function publishReportInternal(
     });
     if (updated.count !== 1) return false;
     await tx.auditEvent.create({
-      data: {
+      data: buildAuditEventData({
         workspaceId: input.workspaceId,
-        workspaceName: workspace.name.slice(0, 200),
-        actorId: input.actor.id,
-        actorName: (input.actor.name?.trim() || input.actor.id).slice(0, 200),
+        workspaceName: workspace.name,
+        actor: input.actor,
         action: "CONTENT_PUBLISHED",
         targetType: "reading_report",
         targetId: input.reportId,
-        metadata: sanitizeAuditMetadata({ reportId: input.reportId }) ?? {}
-      }
+        metadata: { reportId: input.reportId },
+        subsystem: "AUTHORIZATION"
+      })
     });
     if (existing.visibility === "WORKSPACE") {
       await recordActivity(tx, {
@@ -933,16 +933,16 @@ export async function publishResearchFinding(
     });
     if (updated.count !== 1) return false;
     await tx.auditEvent.create({
-      data: {
+      data: buildAuditEventData({
         workspaceId: input.workspaceId,
-        workspaceName: workspace.name.slice(0, 200),
-        actorId: input.actor.id,
-        actorName: (input.actor.name?.trim() || input.actor.id).slice(0, 200),
+        workspaceName: workspace.name,
+        actor: input.actor,
         action: "CONTENT_PUBLISHED",
         targetType: "research_finding",
         targetId: input.findingId,
-        metadata: sanitizeAuditMetadata({ findingId: input.findingId }) ?? {}
-      }
+        metadata: { findingId: input.findingId },
+        subsystem: "AUTHORIZATION"
+      })
     });
     if (existing.visibility === "WORKSPACE") {
       await recordActivity(tx, {
@@ -1117,16 +1117,16 @@ export async function shareReadingReport(
     });
     if (updated.count !== 1) return false;
     await tx.auditEvent.create({
-      data: {
+      data: buildAuditEventData({
         workspaceId: input.workspaceId,
-        workspaceName: input.workspaceName.slice(0, 200),
-        actorId: input.actor.id,
-        actorName: (input.actor.name?.trim() || input.actor.id).slice(0, 200),
+        workspaceName: input.workspaceName,
+        actor: input.actor,
         action: "CONTENT_SHARED",
         targetType: "reading_report",
         targetId: input.reportId,
-        metadata: sanitizeAuditMetadata({ reportId: input.reportId }) ?? {}
-      }
+        metadata: { reportId: input.reportId },
+        subsystem: "AUTHORIZATION"
+      })
     });
     await recordActivity(tx, {
       workspaceId: input.workspaceId,
@@ -1208,16 +1208,16 @@ export async function shareResearchFinding(
     });
     if (updated.count !== 1) return false;
     await tx.auditEvent.create({
-      data: {
+      data: buildAuditEventData({
         workspaceId: input.workspaceId,
-        workspaceName: input.workspaceName.slice(0, 200),
-        actorId: input.actor.id,
-        actorName: (input.actor.name?.trim() || input.actor.id).slice(0, 200),
+        workspaceName: input.workspaceName,
+        actor: input.actor,
         action: "CONTENT_SHARED",
         targetType: "research_finding",
         targetId: input.findingId,
-        metadata: sanitizeAuditMetadata({ findingId: input.findingId }) ?? {}
-      }
+        metadata: { findingId: input.findingId },
+        subsystem: "AUTHORIZATION"
+      })
     });
     await recordActivity(tx, {
       workspaceId: input.workspaceId,

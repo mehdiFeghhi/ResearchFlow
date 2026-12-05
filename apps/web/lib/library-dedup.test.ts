@@ -24,6 +24,26 @@ describe("matchDuplicate", () => {
     expect(matchDuplicate(rows, { title: "Entirely Different", arxivId: "2608.10402" })).toBe("p1");
   });
 
+  it("matches canonical DOI/arXiv forms against legacy raw spellings", () => {
+    const rows = [
+      row("doi-row", { doi: "https://doi.org/10.1145/ABC" }),
+      row("arxiv-row", { arxivId: "arXiv:2307.08691v2" })
+    ];
+    expect(
+      matchDuplicate(rows, { title: "Different", doi: "10.1145/abc" })
+    ).toBe("doi-row");
+    expect(
+      matchDuplicate(rows, { title: "Different", arxivId: "https://arxiv.org/abs/2307.08691" })
+    ).toBe("arxiv-row");
+  });
+
+  it("never matches malformed identifiers as shared identity", () => {
+    const rows = [row("p1", { doi: "not-a-doi", arxivId: "not-an-arxiv" })];
+    expect(
+      matchDuplicate(rows, { title: "Different", doi: "not-a-doi", arxivId: "not-an-arxiv" })
+    ).toBeNull();
+  });
+
   it("matches by normalized title across case and punctuation", () => {
     const rows = [
       row("p1", { title: "ECHO: Efficient KV Cache Offloading with Lossless Prefetching" })

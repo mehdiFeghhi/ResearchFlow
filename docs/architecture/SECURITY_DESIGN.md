@@ -39,8 +39,13 @@
 | Stolen session cookie | `paper_viewer_session` HMAC cookie | short expiry + server-side revocation (`Session`) |
 | Malicious workspace member | user-supplied PDF URLs, LLM base URLs, LLM cost | SSRF guard, key non-exfiltration, rate limits, RBAC |
 | DB read / backup leak | `LlmConfig.apiKey` plaintext | envelope encryption |
-| Cross-tenant snooping | any route or vector query | server-side membership checks + `workspaceId` on rows + 404 |
-| Abuse of login/reset/LLM | unthrottled endpoints | rate limiting (Redis or in-memory) |
+| Cross-tenant snooping | any route or vector query | server-side membership checks + `workspaceId` on rows + 404 + Qdrant filters |
+| Library scope bypass / `PRIVATE` or `TASK_PARTICIPANTS` leak | catalog, paper, file, retrieval, activity, Task/Project reference surfaces | single Workspace-scoped resolver + composition + 404/empty; only `WORKSPACE` activated (§12) |
+| Agent cross-user memory/Skill/session access | Agent Runtime, tools, memory, Skills | server-side ownership/authorization; prompts/profiles are not boundaries (§11) |
+| Workspace content leaking into global memory | memory writes/promotion | scope constraints + explicit promotion only; no automatic sync (§11) |
+| Qdrant cross-Workspace or incompatible-space retrieval | vector search | Workspace/version/compatibility filters before exposure; Qdrant never authorizes (§11) |
+| Hermes upstream compromise/instability | adapted Agent Core | pinned version, adapter boundary, license/security review (`D-40`) |
+| Abuse of login/reset/LLM/Agent | unthrottled endpoints | rate limiting (Redis or in-memory); Agent quotas/cost limits |
 | Crash mid-job | worker processing | claims/locks, idempotency, retries, dead-letter |
 | Malicious/invalid input | 13 raw `.parse` call sites | `safeParse` sweep → 400 |
 
@@ -169,6 +174,7 @@
 - Indexes: `@@index([workspaceId, createdAt])`, `@@index([workspaceId, action])`, `@@index([workspaceId, targetType, targetId])`. There is **no** `@@index([actorId, createdAt])`.
 - Access: OWNER only (`GET /api/w/[workspaceId]/audit`). The Activity Feed is a separate, mutable, all-member table.
 - **Retention (approved 2026-11-22, D-08b/c):** 12 months Activity, 24 months Audit, 30-day Workspace recovery. Cleanup is operational; **no automatic purge exists in P1**, and no purge job is enabled.
+- **Observability v1 (2026-12-03):** audit rows now carry `event`, `outcome`, `subsystem`, `requestId`, `traceId` and `errorCode` (additive). Non-transactional audit writes retry, then fsync the complete payload to `AUDIT_SPOOL_DIR` and raise `AuditDeliveryError`; `pnpm audit:spool:drain` replays it. Transactional writes still fail the business transaction. Audit-trail reads are OWNER-only and emit `AUDIT_VIEWED`. Operational logs are centrally redacted and never stored in the canonical database; see `CENTRALIZED-LOGGING-AND-OBSERVABILITY.md`.
 
 ---
 
@@ -186,8 +192,167 @@
 | Cron/ingest secrets (S8) | `timingSafeEqual` | Already correct |
 | Job reliability | `SKIP LOCKED` claim + idempotency + dead-letter | Phase 3 |
 | Cross-tenant isolation | composite FKs + workspaceId + 404 + tests | All phases |
+| Research Library scope enforcement | single resolver + access-filtered composition + 404/empty | **L1a implemented (WORKSPACE only)** |
+| `PRIVATE` / `TASK_PARTICIPANTS` activation | owner-only / participant-resolver designs are approved but deliberately not enabled | **Not activated (L1a)**; L1b not started |
+| Agent cross-user memory/Skill access | server-side scope/ownership filters; no prompt/profile reliance | Phase 10 / `D-47` |
+| Workspace content promoted to global memory | explicit promotion only; no automatic sync | Phase 10 / `D-44` |
+| Qdrant cross-Workspace/incompatible retrieval | pre-similarity filters; Qdrant derived/not authorizing | Phase 3H / `D-38` |
+| Hermes upstream compromise | adapter boundary, pinned version, licensing/security review | Phase 10 / `D-40` |
 
 **Residual risks requiring human decision:**
 - **AGPL-3.0** (verified license): any self-hosted modified fork served over a network must publish its source. If the intended product is proprietary, licensing must be settled before derivation (audit A7).
 - Vercel deployment cannot host the worker → worker-dependent intelligence features require the self-hosted Compose topology (ADR-007).
 - Encryption KEK is a deployment secret; losing it means re-entering LLM keys (documented runbook needed).
+
+---
+
+## 11. Agent Runtime, memory, Skills and Qdrant isolation (2026-11-30)
+
+> **Status:** the twelve invariants below are **APPROVED ARCHITECTURAL REQUIREMENTS** (`D-47`). Detailed policies are **DECISION REQUIRED** (`D-44`–`D-47`). No runtime, memory, Skill, Qdrant or Hermes implementation is authorized by this section.
+
+### 11.1 Mandatory invariants
+
+1. A User Agent cannot access another user's personal memory.
+2. A User Agent cannot access another user's private Skills.
+3. Global personal memory is shared only across Workspaces of the same User.
+4. Workspace research memory is isolated by Workspace.
+5. Workspace document representations cannot leak across Workspaces.
+6. Qdrant retrieval must apply Workspace and document-version filters **before** similarity results are exposed.
+7. Tool calls must enforce active membership and authorization **server-side**.
+8. Agent prompts are **not** security boundaries.
+9. Hermes profile isolation alone is **not** sufficient proof of multi-tenant security.
+10. Workspace context must not be persisted into global personal memory without explicit user authorization.
+11. Session retrieval must respect the same ownership and Workspace boundaries as the data used in that session.
+12. Agent-generated changes to persistent research data must follow ResearchFlow's domain authorization and audit policies.
+
+If a required policy is not defined, record **DECISION REQUIRED**; do not invent one.
+
+### 11.2 Enforcement layers
+
+| Layer | Required enforcement | Not sufficient |
+|---|---|---|
+| Identity/auth | Authenticated `userId` from the signed session; server-resolved Workspace context | Client-supplied user/workspace/agent ids |
+| Agent identity | One identity per User; ownership check on every read/write of personality/preferences/sessions | Workspace membership implying Agent sharing |
+| Memory access | `scope=USER` filtered by `userId`; `scope=WORKSPACE` filtered by `userId + workspaceId`; no cross-Workspace union; no automatic promotion | Prompt instructions; memory labels; UI filtering only |
+| Private Skills | `ownerUserId = actingUser` enforced in data access; no sharing columns/endpoints by implication | Skill name/profile/directory separation |
+| Tool calls | Membership + role/visibility + resource ownership re-checked server-side per call | Agent prompt/tool description; model self-restraint |
+| Sessions | User-owned; Workspace-tagged turns; retrieval respects current membership/Workspace boundaries | Session history treated as global memory |
+| Qdrant | Workspace + active version/run/set + representation + model/dimensions/fingerprint filters before similarity; server-only credentials | Post-filtering results; Qdrant payload as authorization |
+| Runtime | Per-user context isolation, quotas, secret scoping, bounded execution, cleanup | Shared mutable global context; profile isolation alone |
+| Writes/audit | Domain authorization + audit/activity for persistent changes; sanitized metadata | Agent-generated writes bypassing normal routes/policies |
+| Hermes boundary | Pinned upstream, adapter boundary, license/security review, no direct domain coupling | Importing unstable internals throughout the domain |
+
+### 11.3 Memory-specific rules
+
+- Global personal memory is **User-owned**, not Workspace-owned. It may be used across that user's Workspaces.
+- Workspace research memory is keyed by `(userId, workspaceId)` and must never be read with only `userId`.
+- Workspace-derived content must not be written to global memory without an explicit, auditable, user-authorized promotion operation (`D-44`).
+- Automatic promotion and cross-Workspace synchronization are prohibited. No background job may implement them.
+- Leaving/deleting a Workspace must make its research memory unreachable from other Workspaces.
+- Memory content must be bounded/sanitized and must not contain secrets or another user's private data.
+- Session history is not memory and must not be silently promoted.
+
+### 11.4 Private Skills
+
+- Skills are User-owned and private; no automatic Workspace sharing/publishing.
+- Ownership is enforced server-side on every read/write/execute.
+- A Skill cannot grant permissions the user lacks; every tool call re-authorizes.
+- Skill instructions are untrusted input, not authorization.
+- Sharing/publishing/collaborative management is out of scope; do not add endpoints/columns by implication.
+
+### 11.5 Qdrant
+
+- Qdrant is a derived, rebuildable index, never a source of truth or authorization authority.
+- Every query filters Workspace, active document version/run/set, representation type and embedding compatibility before similarity results are exposed.
+- Cross-Workspace retrieval and incompatible-vector comparison must be impossible by construction and covered by tests.
+- Qdrant credentials are server-side; no client-direct access.
+- Deleting/archiving a Workspace/document must make derived points unreachable even before physical cleanup.
+- Rebuild/re-index/failure behavior is `D-38` (`QDRANT_ALIGNMENT.md`).
+
+### 11.6 Hermes boundary
+
+- Do not rely on Hermes profile isolation for tenant security.
+- Adapt upstream Agent Core behind a ResearchFlow-owned boundary; pin versions and preserve license/attribution.
+- Complete the source-level security/licensing/upstream assessment (`D-40`) before code extraction.
+- Tool authorization, memory scoping and audit remain ResearchFlow responsibilities, not upstream defaults.
+
+### 11.7 Decisions required
+
+| ID | Policy still required |
+|---|---|
+| D-38 | Qdrant topology/sync/rebuild/failure/ops and formal pgvector retirement |
+| D-40 | Hermes component reuse/security/licensing/upstream maintenance |
+| D-44 | Memory promotion/consent/retention/deletion/audit/encryption/session boundary |
+| D-45 | Shared-runtime isolation mechanism/quotas/secrets/sandboxing |
+| D-46 | Model-selection and local/self-hosted transport/SSRF/allow-list policy |
+| D-47 | Tool-authorization matrix, agent-write/audit/rate/cost policy |
+
+**No runtime implementation was performed by this section.**
+
+---
+
+## 12. Research Library access-scope security (L1a, 2026-12-02)
+
+> **Status:** L1a is **`PASS` for the WORKSPACE-only release** (`RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md`, L1a-11R.1). **`WORKSPACE` is implemented and tested.** **`PRIVATE` is approved as a design but not activated.** **`TASK_PARTICIPANTS` is approved as a design but not implemented** and always fails closed. L1b has not started. No Task Manager, non-paper resource, Qdrant, embedding, Agent or Knowledge Graph integration exists in L1a.
+
+### 12.1 Boundary and resolver
+
+- Every Library request starts from the server-resolved route Workspace and an **ACTIVE** `WorkspaceMembership`; a missing/inactive membership, deleted Workspace, or foreign resource returns `404`.
+- A single server-side resolver is the access-policy source. List/count/facet surfaces use its query predicate; detail, file, metadata and mutation surfaces call it before returning data or bytes.
+- Client-supplied `workspaceId`, role, owner, scope or task/reference ids are never authorization inputs. There is no permission cache; membership/scope/state are re-read per request.
+- Archived Workspaces are readable per scope but all management/writes are denied. Archived resources remain readable per scope but read-only except restore.
+- Denial is `404`/empty (no existence oracle). A management denial on an already-readable resource is `403`. Cross-Workspace rows are impossible through composite tenant FKs and still return `404` at the service boundary.
+
+### 12.2 Access-scope matrix
+
+| Scope | Read | Write / management | Activation status |
+|---|---|---|---|
+| **`WORKSPACE`** | Any ACTIVE member of the owning Workspace; lists/counts/search/retrieval/activity filtered to readable resources | Owner or `OWNER`/`ADMIN` for core metadata, archive/restore, ownership transfer; any ACTIVE member for Topic curation; references follow their own authority | **APPROVED + IMPLEMENTED + VERIFIED (L1a)** |
+| **`PRIVATE`** | Owner only, if activated; `OWNER`/`ADMIN` get no override; not listed/counted for anyone else | Owner only; no new shared Task/Project references | **APPROVED DESIGN — NOT ACTIVATED**; no creation/transition path; excluded by the WORKSPACE-only release gate |
+| **`TASK_PARTICIPANTS`** | If implemented, exactly `Task Creator ∪ Current Active Assignees ∪ Task Manager` for qualifying active Task references; union across tasks | Owner/authorized editor plus task edit authority for access-granting reference changes | **APPROVED DESIGN — NOT IMPLEMENTED**; resolver fails closed; requires L1b `TaskManager` + RT-01–RT-16 |
+
+- `WORKSPACE` visibility never implies `PRIVATE`, `TASK_PARTICIPANTS`, public or system-wide access.
+- For `TASK_PARTICIPANTS`, role-only `OWNER`/`ADMIN`, reviewers, approvers, Project members, task viewers, commenters and deliverable submitters do **not** gain access. Task participants are not an approval/reviewer electorate.
+- `PRIVATE` protects Workspace-owned metadata/bytes/derived content; it does not retract a globally public `Paper` copy that exists outside the resource.
+
+### 12.3 Composition and resource-level checks
+
+The resolver is composed into, not duplicated by, every saved-paper surface:
+
+- `/library` list/detail and catalog facets/counts;
+- paper page, private file/proxy/download/arXiv routes;
+- annotations, comments, labels, area images, reading state and chat/analysis;
+- retrieval (`paper`, `project`, `workspace`) candidate sets;
+- Topic/project pages and project retrieval;
+- Task/deliverable anchors and Library Task/Project references;
+- Activity and notification rows;
+- save/remove/upload paths.
+
+Reference rows never grant access and never copy content. `WorkspacePaper.projectId` is a separate filing, not a Library access grant. For `TASK_PARTICIPANTS`, adding a reference is an access-granting action and requires explicit authority/audit in L1b; removing the last reference preserves the stored scope and falls back to owner-only.
+
+### 12.4 Background, deferred and file authorization
+
+- The worker validator re-checks Workspace ACTIVE/not deleted, creator membership for USER tasks, a visible `WorkspacePaper`, and an ACTIVE `WORKSPACE` catalog row before invoking a handler.
+- Deferred snapshot/analysis callbacks re-check the requester's membership, Workspace, paper link and current scope at execution time.
+- The single PDF read path uses `canAccessPaperForUser` and workspace-owned storage; it never returns a storage URL or legacy public URL. File responses use `Cache-Control: private, no-store`.
+- Real S3/Blob byte retrieval was not end-to-end exercised in L1a; the application authorization boundary and route composition were tested. Do not claim object-store verification.
+
+### 12.5 Lifecycle, attribution and retention
+
+- Archive is the only user-facing retirement in L1; archive/restore synchronizes `LibraryResource.state` and `WorkspacePaper.state` in one transaction with a version guard and audit row. No hard delete/purge/destructive cascade is exposed.
+- Owner departure follows the per-scope policy: retain `WORKSPACE` as unowned with snapshot, archive `PRIVATE` with no transfer, retain `TASK_PARTICIPANTS` for qualifying participants; `ownerId` is `SetNull` and D-11 snapshots are immutable.
+- D-26 dependency-based retention continues to apply. No purge job or legal-erasure workflow exists.
+
+### 12.6 Implemented vs approved vs proposed
+
+| Control / policy | Classification |
+|---|---|
+| `WORKSPACE` library resource authorization, tenancy FKs, 404/empty semantics, archive/restore, references, D-11 snapshots | **IMPLEMENTED + TESTED (L1a)** |
+| `PRIVATE` owner-only access design | **APPROVED REQUIREMENT — NOT ACTIVATED** |
+| `TASK_PARTICIPANTS` participant design (`Creator ∪ Active Assignees ∪ Task Manager`) | **APPROVED DESIGN — NOT IMPLEMENTED** (L1b) |
+| `TaskManager`, participant resolver/composition, RT-01–RT-16 | **NOT IMPLEMENTED** |
+| Hard delete/purge/legal erasure/Workspace deletion, non-paper resources, `LibraryResourceTopic`, real object-store verification | **DEFERRED / NOT IMPLEMENTED** |
+| Time Tracking / Solidtime assessment (`UD1`–`UD13`, including monitoring/privacy) | **ASSESSMENT ONLY — NOT IMPLEMENTED**; unresolved |
+| Qdrant, embeddings, Agent tools/memory, Knowledge Graph | **OUT OF SCOPE / NOT IMPLEMENTED** |
+
+**No security guarantee is claimed for an unactivated scope.** L1a's verified guarantee is WORKSPACE-only isolation with no cross-Workspace access and no `PRIVATE`/`TASK_PARTICIPANTS` exposure.

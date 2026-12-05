@@ -74,6 +74,9 @@ vi.mock("@/components/topic-chip", () => ({
 vi.mock("@/components/more-topics", () => ({
   MoreTopics: () => <div data-testid="more-topics" />
 }));
+vi.mock("@/components/library-remove-button", () => ({
+  LibraryRemoveButton: () => <div data-testid="library-remove-button" />
+}));
 
 vi.mock("@/lib/library-catalog", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/library-catalog")>();
@@ -161,6 +164,24 @@ describe("L1a-05 Library page", () => {
     expect(html).toContain("manageResourceLabel");
     expect(html).toContain("openResourceLabel");
     expect(html).toContain("resourceCount");
+  });
+
+  it("offers removal only for an active resource the viewer may manage", async () => {
+    listMock.mockResolvedValue(emptyResult({ rows: [row()], total: 1 }) as never);
+    const manageable = await renderPage();
+    expect(manageable).toContain('data-testid="library-remove-button"');
+
+    listMock.mockResolvedValue(
+      emptyResult({ rows: [{ ...row(), state: "ARCHIVED" }], total: 1 }) as never
+    );
+    const archived = await renderPage({ resourceState: "ARCHIVED" });
+    expect(archived).not.toContain('data-testid="library-remove-button"');
+
+    listMock.mockResolvedValue(
+      emptyResult({ rows: [{ ...row(), canManage: false }], total: 1 }) as never
+    );
+    const readOnly = await renderPage();
+    expect(readOnly).not.toContain('data-testid="library-remove-button"');
   });
 
   it("passes search, category and shelf filters into the authorized query", async () => {

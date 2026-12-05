@@ -1,7 +1,13 @@
 import { prisma } from "@paper-viewer/db";
 import { analyzePaperOnDemand } from "@/lib/daily-digest";
 import { requireCurrentUser } from "@/lib/auth";
+import { bindLogContext } from "@/lib/logging/context";
+import { withRequestLogging } from "@/lib/logging/http";
+import { createLogger } from "@/lib/logging/logger";
+import { LOG_EVENTS } from "@/lib/logging/types";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+
+const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
 // An LLM analysis of one paper takes tens of seconds — sometimes minutes —
 // which the default function time limit cannot accommodate. Production runs
@@ -22,11 +28,23 @@ function describeFailure(error: unknown): string {
   return message.slice(0, MAX_REASON_LENGTH) || "unknown error";
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function analyzeHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
+  const startedAt = Date.now();
+  bindLogContext({
+    userId: user.id,
+    workspaceId: user.workspaceId,
+    resourceType: "Paper",
+    resourceId: paperId,
+    operation: "analyzePaper"
+  });
 
   if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    log.warn(LOG_EVENTS.AUTHZ_ACCESS_DENIED, {
+      message: "Paper analysis denied: paper is not accessible in this workspace",
+      outcome: "DENIED"
+    });
     return Response.json({ error: "not found" }, { status: 404 });
   }
 
@@ -67,7 +85,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   try {
     generated = await analyzePaperOnDemand(user.workspaceId, paperId, { replace: regenerate });
   } catch (error) {
-    console.error("[analyze] on-demand analysis failed", paperId, error);
+    log.error(LOG_EVENTS.LLM_REQUEST_FAILED, {
+      message: "On-demand paper analysis failed",
+      durationMs: Date.now() - startedAt,
+      error,
+      metadata: { regenerate }
+    });
     // The reason travels to the client, not just to the platform log nobody
     // reading this app can open: a rate limit, a timed-out model and a rejected
     // request all look identical from "please try again", and only one of them
@@ -76,9 +99,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     return Response.json({ error: describeFailure(error) }, { status: 502 });
   }
 
+  log.info(LOG_EVENTS.LLM_REQUEST_COMPLETED, {
+    message: generated ? "On-demand paper analysis completed" : "Paper had no analysable source",
+    durationMs: Date.now() - startedAt,
+    outcome: generated ? "SUCCESS" : "PARTIAL",
+    metadata: { regenerate, generated }
+  });
+
   // `generated: false` is not an error: the paper carries no abstract and no
   // readable PDF, so there was nothing to write an intro from. The client stops
   // waiting and explains that, rather than polling for an analysis that will
   // never appear.
   return Response.json({ ok: true, generated });
 }
+
+export const POST = withRequestLogging(analyzeHandler, {
+  route: "/api/papers/[paperId]/analyze",
+  operation: "analyzePaper"
+});

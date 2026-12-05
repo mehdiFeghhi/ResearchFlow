@@ -218,6 +218,11 @@
     "manageArchived": "Resource archived.",
     "manageRestored": "Resource restored.",
     "manageLifecycleFailed": "Could not change the lifecycle state.",
+    "removeFromLibrary": "Remove from Library",
+    "removeFromLibraryLabel": "Remove {title} from this Library",
+    "removeConfirm": "Remove \"{title}\" from this Library?\n\nIt will be hidden from the default Library list and can be restored from the Archived shelf. The paper record, PDF file, annotations, comments, tasks and project references are kept. This does not delete the document from ResearchFlow or from storage.",
+    "removed": "Removed from this Library. You can restore it from the Archived shelf.",
+    "removeFailed": "Could not remove the document from this Library.",
     "referenceTasksHeading": "Referenced by tasks",
     "referenceProjectsHeading": "Referenced by projects",
     "referenceTasksEmpty": "No task references.",
@@ -267,6 +272,9 @@
     "urlFailed": "Failed to add paper from URL",
     "uploadFailed": "Upload failed. Please try again.",
     "duplicateMerged": "Already in the library — opened the existing entry.",
+    "storageUnavailable": "Private PDF storage is not configured on this deployment. Ask an administrator to configure S3/MinIO or Vercel Blob.",
+    "storageFailed": "The PDF could not be stored privately. Please try again; if the problem persists, contact an administrator.",
+    "paperPersistFailed": "The PDF was stored, but the paper record could not be saved. Please try again; if the problem persists, contact an administrator.",
     "publisherBlocked": "This publisher (ACM/IEEE) blocks server-side downloads. Open the link in your browser, download the PDF, then use Upload PDF."
   },
   "workspace": {

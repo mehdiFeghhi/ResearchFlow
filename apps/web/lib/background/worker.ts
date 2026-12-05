@@ -12,6 +12,8 @@ import { recordActivity, type ActivityDb } from "./activities";
 import { findHandler, type TaskHandler } from "./handlers";
 import { sanitizeError } from "./sanitize";
 import { requiresWorkspaceAuthorization } from "./task-types";
+import { createLogger } from "../logging/logger";
+import { LOG_EVENTS } from "../logging/types";
 import {
   claimTask,
   completeTask,
@@ -28,8 +30,58 @@ import {
 export type WorkerLogEvent = { level: "info" | "warn" | "error"; event: string; [key: string]: unknown };
 export type WorkerLogger = (entry: WorkerLogEvent) => void;
 
+const workerLog = createLogger({
+  category: "TASKS_AND_BACKGROUND_JOBS",
+  subsystem: "WORKER",
+  service: "researchflow-worker"
+});
+
+const WORKER_EVENT_MAP: Record<string, string> = {
+  task_started: LOG_EVENTS.JOB_STARTED,
+  task_completed: LOG_EVENTS.JOB_COMPLETED,
+  task_failed: LOG_EVENTS.JOB_FAILED,
+  task_retry_scheduled: LOG_EVENTS.JOB_RETRIED,
+  task_skipped: "JOB_SKIPPED",
+  task_result_discarded: "JOB_RESULT_DISCARDED",
+  task_workspace_invalid: LOG_EVENTS.AUTHZ_ACCESS_DENIED,
+  worker_started: "WORKER_STARTED",
+  worker_stopping: "WORKER_STOPPING",
+  worker_stopped: "WORKER_STOPPED",
+  worker_fatal: "WORKER_FATAL",
+  shutdown_signal: "WORKER_SHUTDOWN_SIGNAL",
+  poll_failed: "WORKER_POLL_FAILED",
+  heartbeat_failed: "WORKER_HEARTBEAT_FAILED",
+  stale_recovery_failed: "WORKER_STALE_RECOVERY_FAILED"
+};
+
+const WORKER_LEVEL_MAP = { info: "INFO", warn: "WARN", error: "ERROR" } as const;
+
+/**
+ * Adapter from the worker's small logger interface to the canonical logger.
+ * The worker's existing fields are preserved as metadata; taskId is promoted
+ * to jobId/resourceId so a dashboard can correlate every step of one job.
+ */
 export const jsonLogger: WorkerLogger = (entry) => {
-  console.log(JSON.stringify({ ts: new Date().toISOString(), worker: "researchflow-task-worker", ...entry }));
+  const { level, event, error, taskId, workerId, ...rest } = entry;
+  const mappedEvent = WORKER_EVENT_MAP[event] ?? `WORKER_${event.toUpperCase()}`;
+  const errorValue =
+    error instanceof Error
+      ? error
+      : typeof error === "string" && error.length > 0
+        ? new Error(error)
+        : undefined;
+  const metadata = { ...rest, ...(workerId ? { workerId } : {}) };
+
+  workerLog.log({
+    event: mappedEvent,
+    level: WORKER_LEVEL_MAP[level],
+    message: `Background worker: ${event.replace(/_/g, " ")}`,
+    ...(typeof taskId === "string"
+      ? { jobId: taskId, resourceType: "BackgroundTask", resourceId: taskId }
+      : {}),
+    ...(errorValue ? { error: errorValue } : {}),
+    metadata
+  });
 };
 
 export type WorkspaceAuthorizationCheck = (params: {
@@ -76,6 +128,14 @@ export function createWorker(options: WorkerOptions) {
       log("warn", "task_skipped", { taskId: task.id, reason: "no longer RUNNING" });
       return;
     }
+
+    log("info", "task_started", {
+      taskId: current.id,
+      workspaceId: current.workspaceId,
+      type: current.type,
+      attempt: current.attempts,
+      maxAttempts: current.maxAttempts
+    });
 
     // P1/D-09b + P1-T10-A: re-verify workspace + resource authorization at
     // execution time. This is no longer conditional: every task carries a

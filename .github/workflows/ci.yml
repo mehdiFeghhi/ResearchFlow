@@ -5,18 +5,29 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
 jobs:
-  test:
+  static:
+    name: Static checks and standard tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
-      # prisma generate and the unit tests never open a connection; these
-      # only satisfy schema env() validation.
+      # prisma generate and the standard unit suite never open a connection;
+      # these satisfy schema env() validation without a database service.
       DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci"
       DIRECT_URL: "postgresql://ci:ci@localhost:5432/ci"
     steps:
       - uses: actions/checkout@v4
 
-      # Reads the pnpm version from the packageManager field.
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
@@ -26,14 +37,192 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # No postinstall hook generates the Prisma client; the type checks
-      # below fail without it. Bypasses the root `db:generate` script, whose
-      # `corepack pnpm` indirection can stall on the corepack download prompt
-      # in CI.
-      - run: pnpm --filter @paper-viewer/db prisma:generate
+      - name: Generate Prisma Client
+        run: pnpm --filter @paper-viewer/db prisma:generate
+
+      - name: Validate Prisma schema
+        run: pnpm --filter @paper-viewer/db exec prisma validate --schema prisma/schema.prisma
 
       - name: Typecheck
         run: pnpm -r lint
 
-      - name: Unit tests
+      - name: Standard unit tests
         run: pnpm -r test
+
+  database:
+    name: PostgreSQL migrations and DB-gated tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: ci
+      PGPASSWORD: ci
+      # CI-only disposable databases. None of these is a production target.
+      APP_DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_app_test"
+      SUITE_DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_suite_test"
+      UPGRADE_DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_p3t01_upgrade_test"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @paper-viewer/db prisma:generate
+
+      - name: Create disposable databases
+        run: |
+          set -euo pipefail
+          test "$APP_DATABASE_URL" != "$SUITE_DATABASE_URL"
+          test "$APP_DATABASE_URL" != "$UPGRADE_DATABASE_URL"
+          test "$SUITE_DATABASE_URL" != "$UPGRADE_DATABASE_URL"
+          for url in "$APP_DATABASE_URL" "$SUITE_DATABASE_URL" "$UPGRADE_DATABASE_URL"; do
+            case "$url" in
+              postgresql://ci:ci@localhost:5432/*) ;;
+              *)
+                echo "::error::Refusing to use a non-local or non-CI database URL"
+                exit 1
+                ;;
+            esac
+            database_name=$(node -e 'console.log(new URL(process.argv[1]).pathname.slice(1))' "$url")
+            case "$database_name" in
+              *test*) ;;
+              *)
+                echo "::error::Refusing to use non-disposable database '$database_name'"
+                exit 1
+                ;;
+            esac
+          done
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE ci_app_test'
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE ci_suite_test'
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE ci_p3t01_upgrade_test'
+
+      - name: Apply all migrations to disposable databases
+        run: |
+          set -euo pipefail
+          for url in "$APP_DATABASE_URL" "$SUITE_DATABASE_URL" "$UPGRADE_DATABASE_URL"; do
+            DATABASE_URL="$url" DIRECT_URL="$url" \
+              pnpm --filter @paper-viewer/db exec prisma migrate deploy --schema prisma/schema.prisma
+          done
+
+      - name: Verify migration history, observability migration, and schema drift
+        run: |
+          set -euo pipefail
+          expected=$(find packages/db/prisma/migrations -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' ')
+          applied=$(psql "$SUITE_DATABASE_URL" -Atc 'select count(*) from "_prisma_migrations" where finished_at is not null;')
+          failed=$(psql "$SUITE_DATABASE_URL" -Atc 'select count(*) from "_prisma_migrations" where finished_at is null;')
+          echo "Expected migrations: $expected; applied: $applied; failed: $failed"
+          test "$expected" -ge 55
+          test "$applied" -eq "$expected"
+          test "$failed" -eq 0
+          test "$(psql "$SUITE_DATABASE_URL" -Atc "select count(*) from \"_prisma_migrations\" where migration_name = '20261203120000_observability_audit_fields' and finished_at is not null;")" -eq 1
+          test "$(psql "$SUITE_DATABASE_URL" -Atc "select count(*) from information_schema.columns where table_name = 'AuditEvent' and column_name in ('event','outcome','subsystem','requestId','traceId','errorCode');")" -eq 6
+          export DATABASE_URL="$SUITE_DATABASE_URL"
+          export DIRECT_URL="$SUITE_DATABASE_URL"
+          pnpm --filter @paper-viewer/db exec prisma migrate status --schema prisma/schema.prisma
+          pnpm --filter @paper-viewer/db exec prisma migrate diff \
+            --from-url "$SUITE_DATABASE_URL" \
+            --to-schema-datamodel prisma/schema.prisma \
+            --exit-code
+
+      - name: Configure DB-gated test environment
+        run: |
+          set -euo pipefail
+          {
+            echo "DATABASE_URL=$APP_DATABASE_URL"
+            echo "DIRECT_URL=$APP_DATABASE_URL"
+            echo "P3_T01_UPGRADE_DATABASE_URL=$UPGRADE_DATABASE_URL"
+            for variable in \
+              L1A01_TEST_DATABASE_URL \
+              L1A02_TEST_DATABASE_URL \
+              L1A03_TEST_DATABASE_URL \
+              L1A04_TEST_DATABASE_URL \
+              L1A05_TEST_DATABASE_URL \
+              L1A06_TEST_DATABASE_URL \
+              L1A07_TEST_DATABASE_URL \
+              L1A08_TEST_DATABASE_URL \
+              L1A09_TEST_DATABASE_URL \
+              LIBRARY_REMOVAL_TEST_DATABASE_URL \
+              P2_T01_TEST_DATABASE_URL \
+              P2_T02_TEST_DATABASE_URL \
+              P2_T03_TEST_DATABASE_URL \
+              P2_T05_TEST_DATABASE_URL \
+              P3_T01_TEST_DATABASE_URL \
+              P3_T02_TEST_DATABASE_URL \
+              P3_T04_TEST_DATABASE_URL \
+              P3_T05_TEST_DATABASE_URL \
+              P3_T06_TEST_DATABASE_URL \
+              P4_T01_TEST_DATABASE_URL \
+              P4_T02_TEST_DATABASE_URL \
+              P4_T03_TEST_DATABASE_URL \
+              P4_T04_TEST_DATABASE_URL \
+              P4_T05_TEST_DATABASE_URL \
+              P4_T07_TEST_DATABASE_URL \
+              P4_T08_TEST_DATABASE_URL \
+              P5_T01_TEST_DATABASE_URL \
+              P5_T03_TEST_DATABASE_URL \
+              P5_T04_TEST_DATABASE_URL \
+              PAPER_FILE_DELETION_TEST_DATABASE_URL \
+              PAPER_FILE_REPLACEMENT_TEST_DATABASE_URL \
+              PAPER_IDENTITY_TEST_DATABASE_URL \
+              PAPER_PUBLICATION_TEST_DATABASE_URL \
+              T2_2_TEST_DATABASE_URL \
+              T3_1_TEST_DATABASE_URL \
+              T4_1_TEST_DATABASE_URL
+            do
+              echo "$variable=$SUITE_DATABASE_URL"
+            done
+          } >> "$GITHUB_ENV"
+
+      - name: DB-gated packages/db tests
+        run: pnpm --filter @paper-viewer/db exec vitest run --maxWorkers=1 --no-file-parallelism
+
+      - name: DB-gated apps/web tests
+        run: pnpm --filter @paper-viewer/web exec vitest run --maxWorkers=1 --no-file-parallelism
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # The build does not connect; these satisfy schema/env validation.
+      DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci"
+      DIRECT_URL: "postgresql://ci:ci@localhost:5432/ci"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @paper-viewer/db prisma:generate
+
+      - name: Build Next.js
+        run: pnpm --filter @paper-viewer/web build

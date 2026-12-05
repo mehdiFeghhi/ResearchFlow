@@ -675,6 +675,7 @@ implementation amendments.
 | The relational model and proposed extensions | [Data Model](docs/architecture/DATA_MODEL.md) |
 | Why the architecture looks this way | [Architectural Decisions](docs/architecture/ARCHITECTURAL_DECISIONS.md) |
 | Security, tenancy, credentials, and audit | [Security and Reliability Design](docs/architecture/SECURITY_DESIGN.md) |
+| Structured logging, observability, and audit delivery | [Centralized Logging and Observability](docs/architecture/CENTRALIZED-LOGGING-AND-OBSERVABILITY.md) |
 | The phased delivery plan and current status | [Development Roadmap](docs/architecture/DEVELOPMENT_ROADMAP.md) |
 | Research Library product and architecture | [Library assessment](docs/architecture/RESEARCH_LIBRARY_ARCHITECTURE_ASSESSMENT.md) · [L0 decision gate](docs/architecture/RESEARCH_LIBRARY_L0_DECISION_GATE.md) · [L1a-05 report](docs/architecture/RESEARCH_LIBRARY_L1A_05_IMPLEMENTATION_REPORT.md) |
 | Retrieval, citations, and the RAG direction | [AI and RAG Architecture](docs/architecture/AI_RAG_ARCHITECTURE.md) |

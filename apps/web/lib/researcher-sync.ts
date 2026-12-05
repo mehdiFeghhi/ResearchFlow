@@ -4,6 +4,8 @@ import { completeJson } from "@/lib/llm";
 import { resolveLlmConfig } from "@/lib/llm-config";
 import { directionPrompt } from "@/lib/prompts";
 import { DIRECTION_IDS, OTHER_DIRECTION_ID, fromIsoDay, windowStart } from "@/lib/researchers";
+import { canonicalizeArxivId } from "@/lib/paper-identity";
+import { resolveOrCreatePaper } from "@/lib/paper-publication";
 
 /**
  * The Researchers page's ingest: csconf-papers' data/researchers.json into the
@@ -218,7 +220,8 @@ export async function syncResearchers(): Promise<ResearcherSyncResult> {
     result.backfilled = ensured.backfilled;
     const { count } = await prisma.researcherPaper.createMany({
       data: plan.newLinks.flatMap((l) => {
-        const paperId = ensured.byArxiv.get(l.paper.arxivId);
+        const arxivId = canonicalizeArxivId(l.paper.arxivId) ?? l.paper.arxivId;
+        const paperId = ensured.byArxiv.get(arxivId);
         return paperId ? [{ researcherSlug: l.slug, paperId, position: l.paper.position }] : [];
       }),
       skipDuplicates: true
@@ -241,32 +244,47 @@ export async function syncResearchers(): Promise<ResearcherSyncResult> {
  * arxivId, and an abs-page externalUrl would repeat that link as "source".
  */
 async function ensurePapers(papers: FeedPaper[]) {
-  const ids = papers.map((p) => p.arxivId);
+  const normalized = papers.map((paper) => {
+    const arxivId = canonicalizeArxivId(paper.arxivId);
+    if (!arxivId) {
+      throw new Error(`researchers.json contains a malformed arXiv id: ${paper.arxivId}`);
+    }
+    return { ...paper, arxivId };
+  });
+  const ids = normalized.map((p) => p.arxivId);
   const existing = await prisma.paper.findMany({
     where: { arxivId: { in: ids } },
     select: { id: true, arxivId: true, abstract: true, publishedAt: true }
   });
-  const patches = backfillPatches(papers, existing);
+  const patches = backfillPatches(normalized, existing);
   for (const [id, data] of patches) {
     await prisma.paper.update({ where: { id }, data });
   }
-  const known = new Set(existing.map((p) => p.arxivId));
-  const missing = papers.filter((p) => !known.has(p.arxivId));
+  const byArxiv = new Map(existing.filter((p) => p.arxivId).map((p) => [p.arxivId!, p.id]));
   let created = 0;
-  if (missing.length) {
-    const { count } = await prisma.paper.createMany({
-      data: missing.map((p) => ({
-        title: p.title, abstract: p.abstract || null, authors: p.authors,
-        source: "arxiv", sourceId: p.arxivId, arxivId: p.arxivId, publishedAt: fromIsoDay(p.published)
-      })),
-      skipDuplicates: true
+  for (const paper of normalized) {
+    if (byArxiv.has(paper.arxivId)) continue;
+    // `skipDuplicates` alone is not identity resolution: route every creation
+    // through the authoritative service so it takes the same advisory lock and
+    // post-lock recheck as every other path.
+    const resolution = await resolveOrCreatePaper({
+      db: prisma,
+      identity: {
+        title: paper.title,
+        arxivId: paper.arxivId,
+        source: "arxiv",
+        sourceId: paper.arxivId
+      },
+      metadata: {
+        abstract: paper.abstract || null,
+        authors: paper.authors,
+        publishedAt: fromIsoDay(paper.published)
+      }
     });
-    created = count;
+    byArxiv.set(paper.arxivId, resolution.paper.id);
+    if (resolution.created) created += 1;
   }
-  const rows = missing.length
-    ? await prisma.paper.findMany({ where: { arxivId: { in: ids } }, select: { id: true, arxivId: true } })
-    : existing;
-  return { byArxiv: new Map(rows.map((p) => [p.arxivId!, p.id])), created, backfilled: patches.size };
+  return { byArxiv, created, backfilled: patches.size };
 }
 
 // ---------------------------------------------------------- classification
