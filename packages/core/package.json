@@ -11,6 +11,7 @@
     "./paper-status": "./src/paper-status.ts",
     "./research-outputs": "./src/research-outputs.ts",
     "./discussions": "./src/discussions.ts",
+    "./extraction-lifecycle": "./src/extraction-lifecycle.ts",
     "./research-tasks": "./src/research-tasks.ts",
     "./topic-backfill": "./src/topic-backfill.ts",
     "./topic-classification": "./src/topic-classification.ts",

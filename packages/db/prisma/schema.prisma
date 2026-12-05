@@ -110,6 +110,30 @@ enum DocumentVersionStatus {
   FAILED
 }
 
+/// T3-2 — lifecycle of one domain extraction attempt.
+///
+/// `BackgroundTask` remains the only executable queue. This state records the
+/// domain outcome only. A run is never active merely because it exists or is
+/// the newest row; activation is a separate explicit pointer update.
+enum ExtractionRunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+/// T3-2/T3-3 — structural kind of an extracted block. Chunking consumes these
+/// kinds so re-chunking does not require re-extraction. Values are storage
+/// vocabulary, not a retrieval policy.
+enum BlockKind {
+  PARAGRAPH
+  HEADING
+  TABLE
+  FIGURE
+  LIST
+  CODE
+}
+
 /// L1a-01 — fixed resource-type taxonomy. L1 permits only PAPER at the database
 /// level; the remaining values reserve the approved L2 direction without
 /// enabling non-paper content.
@@ -379,6 +403,9 @@ model Workspace {
   workspacePapers WorkspacePaper[]
   documents       Document[]
   documentVersions DocumentVersion[]
+  extractionRuns  ExtractionRun[]
+  extractedPages  ExtractedPage[]
+  extractionBlocks ExtractionBlock[]
   labels          Label[]
   paperDirections PaperDirection[]
   researcherDigests ResearcherDigest[]
@@ -852,18 +879,27 @@ model LibraryResourceProject {
  * `Paper` remains the global bibliographic identity. This row, its versions,
  * extracted representations and citations are Workspace-owned. The composite
  * FK to `WorkspacePaper(workspaceId, paperId)` makes a cross-Workspace document
- * impossible at the database level. `currentVersionId` and extraction/chunk
- * pointers are deliberately not modelled in T3-1; they belong to T3-2.
+ * impossible at the database level.
+ *
+ * T3-2 adds the explicit `currentVersionId` active pointer. It is deliberately
+ * nullable because a Document starts without a ready version. The pointer is
+ * never inferred from `createdAt`, version number or insertion order. Its
+ * composite FK pins the target to the same Workspace **and** the same Document,
+ * so a foreign or sibling document's version cannot be activated.
  */
 model Document {
   id          String   @id @default(cuid())
   workspaceId String
   paperId     String
+  /// T3-2 — explicit active-version pointer. NULL until a version is activated.
+  currentVersionId String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   workspacePaper WorkspacePaper @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
-  versions    DocumentVersion[]
+  versions    DocumentVersion[] @relation("DocumentVersions")
+  /// T3-2 — same-Workspace and same-Document proof for the active version.
+  currentVersion DocumentVersion? @relation("DocumentCurrentVersion", fields: [workspaceId, id, currentVersionId], references: [workspaceId, documentId, id], onDelete: NoAction, onUpdate: Cascade)
 
   @@unique([workspaceId, paperId])
   @@unique([workspaceId, id])
@@ -871,6 +907,7 @@ model Document {
   /// identity into `DocumentVersion`'s relationship foreign key.
   @@unique([workspaceId, id, paperId])
   @@index([workspaceId, paperId])
+  @@index([workspaceId, currentVersionId])
 }
 
 /**
@@ -884,6 +921,13 @@ model Document {
  * keys require it to match, so application code cannot make it inconsistent.
  * `paperFileId` is required. Legacy `PaperFile` rows with a NULL
  * `ownerWorkspaceId` cannot be referenced and are not backfilled.
+ *
+ * T3-2 adds the explicit `activeExtractionRunId` pointer. It is never selected
+ * by `MAX(createdAt)` or "latest insert"; the pointer is the only source of
+ * truth. Its composite FK requires the run to belong to this exact
+ * Workspace + DocumentVersion, so a run from another version (or another
+ * Workspace) can never be activated. The previous pointer stays untouched
+ * while a new run is queued/running/failed.
  */
 model DocumentVersion {
   id          String   @id @default(cuid())
@@ -895,17 +939,153 @@ model DocumentVersion {
   sha256      String
   pageCount   Int?
   status      DocumentVersionStatus @default(PENDING)
+  /// T3-2 — explicit active-extraction pointer; NULL until a run is activated.
+  activeExtractionRunId String?
+  /// T3-2 — denormalized active engine label for display (e.g. `unpdf@1.6.2`).
+  extractor   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  document    Document  @relation(fields: [workspaceId, documentId, paperId], references: [workspaceId, id, paperId], onDelete: Cascade)
+  document    Document  @relation("DocumentVersions", fields: [workspaceId, documentId, paperId], references: [workspaceId, id, paperId], onDelete: Cascade)
   paperFile   PaperFile @relation(fields: [workspaceId, paperId, paperFileId], references: [ownerWorkspaceId, paperId, id], onDelete: Restrict)
+  /// T3-2 — same-Workspace and same-DocumentVersion proof for the active run.
+  activeExtractionRun ExtractionRun? @relation("DocumentVersionActiveExtractionRun", fields: [workspaceId, id, activeExtractionRunId], references: [workspaceId, documentVersionId, id], onDelete: NoAction, onUpdate: Cascade)
+  currentForDocuments Document[] @relation("DocumentCurrentVersion")
+  extractionRuns ExtractionRun[] @relation("ExtractionRunDocumentVersion")
 
   @@unique([documentId, version])
   @@unique([workspaceId, id])
+  /// T3-2 — composite target for `Document.currentVersionId`.
+  @@unique([workspaceId, documentId, id])
   @@index([documentId, status])
   @@index([workspaceId, documentId])
   @@index([workspaceId, paperFileId])
+  @@index([workspaceId, activeExtractionRunId])
+}
+
+/**
+ * T3-2/D-22/D-28 — one Workspace-owned domain extraction attempt.
+ *
+ * `BackgroundTask` is the queue: it owns claiming, leases, retries and
+ * idempotency. `ExtractionRun` is the domain provenance/result identity: which
+ * engine and configuration produced which pages/blocks, and which successful
+ * run a version explicitly activates. It is not a second queue and does not
+ * execute anything.
+ *
+ * A newly created run is `QUEUED` and never active. Only an explicit
+ * `activateExtractionRun` transaction may move `DocumentVersion`'s pointer, and
+ * only after the run is `SUCCEEDED`. Failed and running runs can never become
+ * active. Activation never deletes or replaces historical runs.
+ */
+model ExtractionRun {
+  id                String   @id @default(cuid())
+  workspaceId       String
+  documentVersionId String
+  /// Domain step label reserved for T3-4 (`extract`, later `re-extract`).
+  kind              String   @default("extract")
+  status            ExtractionRunStatus @default(QUEUED)
+  /// Optional correlation to the existing BackgroundTask queue row.
+  backgroundTaskId  String?
+  /// Optional domain idempotency key; unique within the Workspace.
+  idempotencyKey    String?
+  engine            String?
+  engineVersion     String?
+  /// Hash of engine/config options, not of document content.
+  configHash        String?
+  /// Sanitized, bounded error text. Never document contents or credentials.
+  error             String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  documentVersion DocumentVersion @relation("ExtractionRunDocumentVersion", fields: [workspaceId, documentVersionId], references: [workspaceId, id], onDelete: Cascade)
+  /// T3-2 remediation — optional queue correlation, database-proven to be in
+  /// the same Workspace. NoAction prevents deleting a referenced queue row.
+  backgroundTask  BackgroundTask? @relation(fields: [workspaceId, backgroundTaskId], references: [workspaceId, id], onDelete: NoAction, onUpdate: Cascade)
+  pages           ExtractedPage[]
+  blocks          ExtractionBlock[]
+  activeForDocumentVersions DocumentVersion[] @relation("DocumentVersionActiveExtractionRun")
+
+  /// Composite target for `DocumentVersion.activeExtractionRunId`.
+  @@unique([workspaceId, documentVersionId, id])
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, idempotencyKey])
+  @@index([workspaceId, documentVersionId, status])
+  @@index([workspaceId, documentVersionId, createdAt])
+  @@index([workspaceId, backgroundTaskId])
+}
+
+/**
+ * T3-2 — immutable page snapshot produced by one extraction run.
+ *
+ * Text, geometry and rotation are write-once. Corrections/re-extraction create
+ * a new `ExtractionRun`; they never mutate a page that a citation may pin.
+ * `textSha256` detects drift between a citation snapshot and this row.
+ */
+model ExtractedPage {
+  id              String   @id @default(cuid())
+  workspaceId     String
+  extractionRunId String
+  /// 1-based physical page index in the pinned PDF bytes.
+  pageNumber      Int
+  widthPt         Float
+  heightPt        Float
+  /// Unrotated page rotation: 0, 90, 180 or 270.
+  rotation        Int      @default(0)
+  /// Verbatim extracted text snapshot (NUL removed); never rewritten.
+  text            String
+  textSha256      String
+  /// Printed label for display only; never used for resolution.
+  pageLabel       String?
+  createdAt       DateTime @default(now())
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  extractionRun ExtractionRun  @relation(fields: [workspaceId, extractionRunId], references: [workspaceId, id], onDelete: Cascade)
+  blocks        ExtractionBlock[]
+
+  @@unique([workspaceId, id])
+  /// Composite target for blocks: a block's page must belong to the same run.
+  @@unique([workspaceId, extractionRunId, id])
+  @@unique([workspaceId, extractionRunId, pageNumber])
+  @@index([workspaceId, extractionRunId])
+}
+
+/**
+ * T3-2 — immutable structural unit within one extraction run/page.
+ *
+ * Blocks preserve headings, paragraphs, lists, tables, figures and code so
+ * T3-3 can re-chunk without re-extraction. `ord` is deterministic within the
+ * run. The composite FKs prove the block, its run and its page all belong to
+ * the same Workspace and run.
+ */
+model ExtractionBlock {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  extractionRunId String
+  pageId          String
+  /// Deterministic order within the extraction run.
+  ord             Int
+  kind            BlockKind
+  text            String
+  /// Page-relative rect in PDF points (top-left origin, unrotated page).
+  bbox            Json?
+  /// Display breadcrumb, e.g. `3 Related Work > 3.1 ...`.
+  sectionPath     String?
+  /// Unicode code-point offsets within the pinned page snapshot.
+  charStart       Int?
+  charEnd         Int?
+  tableMeta       Json?
+  createdAt       DateTime  @default(now())
+
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  extractionRun ExtractionRun  @relation(fields: [workspaceId, extractionRunId], references: [workspaceId, id], onDelete: Cascade)
+  page          ExtractedPage  @relation(fields: [workspaceId, extractionRunId, pageId], references: [workspaceId, extractionRunId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, extractionRunId, ord])
+  @@index([workspaceId, extractionRunId, pageId, ord])
 }
 
 /**
@@ -1210,8 +1390,12 @@ model BackgroundTask {
   updatedAt       DateTime   @updatedAt
   workspace       Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdBy       User       @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  extractionRuns  ExtractionRun[]
 
   @@unique([workspaceId, idempotencyKey])
+  /// T3-2 remediation — composite target so an ExtractionRun can prove its
+  /// optional queue correlation belongs to the same Workspace.
+  @@unique([workspaceId, id])
   @@index([status, runAfter])
   @@index([workspaceId, createdAt])
   @@index([workspaceId, type])

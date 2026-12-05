@@ -130,7 +130,7 @@ describe("T3-1 follow-up document-version Paper identity migration", () => {
     expect(schema).toMatch(/model Document \{[\s\S]*@@unique\(\[workspaceId, id, paperId\]\)/);
     expect(schema).toMatch(/model DocumentVersion \{[\s\S]*paperId\s+String/);
     expect(schema).toMatch(
-      /document\s+Document\s+@relation\(fields: \[workspaceId, documentId, paperId\], references: \[workspaceId, id, paperId\]/
+      /document\s+Document\s+@relation\((?:"DocumentVersions",\s*)?fields: \[workspaceId, documentId, paperId\], references: \[workspaceId, id, paperId\]/
     );
     expect(schema).toMatch(
       /paperFile\s+PaperFile\s+@relation\(fields: \[workspaceId, paperId, paperFileId\], references: \[ownerWorkspaceId, paperId, id\]/
