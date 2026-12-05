@@ -4,7 +4,8 @@ import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { prisma } from "@paper-viewer/db";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getEnv } from "@/lib/env";
-import { deletePrivatePdf, storePrivatePdf } from "@/lib/private-storage";
+import { persistS3PaperFileReplacement } from "@/lib/paper-file-replacement";
+import { storePrivatePdf } from "@/lib/private-storage";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 
 type Params = { params: Promise<{ workspaceId: string }> };
@@ -52,48 +53,56 @@ export async function POST(request: Request, { params }: Params) {
 
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const stored = await storePrivatePdf({ workspaceId, paperId: paperIdValue, sha256, bytes });
-  const previous = await prisma.paperFile.findFirst({
-    where: { ownerWorkspaceId: workspaceId, paperId: paperIdValue },
-    orderBy: { createdAt: "desc" }
-  });
 
-  await prisma.$transaction(async (tx) => {
-    await tx.paperFileExtract.deleteMany({ where: { ownerWorkspaceId: workspaceId, paperId: paperIdValue } });
-    if (stored.backend === "s3") {
-      await tx.paperFile.create({
-        data: {
-          paperId: paperIdValue,
-          ownerWorkspaceId: workspaceId,
-          objectKey: stored.objectKey,
-          fileName: file.name,
-          contentType: "application/pdf",
-          byteLength: bytes.byteLength,
-          sha256,
-          status: "ready"
-        }
+  let paperFileId: string | undefined;
+  if (stored.backend === "s3") {
+    // Content-addressed keys can already have a PaperFile row. Reuse it rather
+    // than creating a duplicate that the unique index would reject; a
+    // concurrent unique conflict is reconciled against the committed row.
+    const replacement = await persistS3PaperFileReplacement({
+      workspaceId,
+      paperId: paperIdValue,
+      objectKey: stored.objectKey,
+      fileName: file.name,
+      contentType: "application/pdf",
+      byteLength: bytes.byteLength,
+      sha256,
+      status: "ready"
+    });
+    paperFileId = replacement.paperFileId;
+  } else {
+    await prisma.$transaction(async (tx) => {
+      // The Blob pathname is content-addressed too. Keep the existing cache
+      // when the same bytes are already the current content; otherwise the
+      // stored extract belongs to superseded content.
+      const current = await tx.paperFile.findFirst({
+        where: { ownerWorkspaceId: workspaceId, paperId: paperIdValue },
+        orderBy: { createdAt: "desc" },
+        select: { sha256: true }
       });
-      await tx.workspacePaper.update({
-        where: { workspaceId_paperId: { workspaceId, paperId: paperIdValue } },
-        data: { blobUrl: null }
-      });
-    } else {
+      const contentUnchanged = current ? current.sha256 === sha256 : link.blobUrl === stored.reference;
+      if (!contentUnchanged) {
+        await tx.paperFileExtract.deleteMany({
+          where: { ownerWorkspaceId: workspaceId, paperId: paperIdValue }
+        });
+      }
       await tx.workspacePaper.update({
         where: { workspaceId_paperId: { workspaceId, paperId: paperIdValue } },
         data: { blobUrl: stored.reference }
       });
       await tx.paperFile.deleteMany({ where: { ownerWorkspaceId: workspaceId, paperId: paperIdValue } });
-    }
-  });
-
-  if (previous) {
-    await deletePrivatePdf({ backend: "s3", objectKey: previous.objectKey });
-  } else if (link.blobUrl) {
-    try {
-      await deletePrivatePdf({ backend: "blob", reference: link.blobUrl });
-    } catch {
-      // Best-effort cleanup of the superseded private object.
-    }
+    });
   }
 
-  return Response.json({ ok: true });
+  // The object key is (workspace, paper, content hash). Identical bytes
+  // therefore address the *same* object, and a concurrent writer may already
+  // have published a reference to it. Deleting a superseded key after commit
+  // would be an unsafe check-then-delete race: the "previous" row can be gone,
+  // but an in-flight writer can still commit a reference to that key.
+  //
+  // Retain the superseded object instead. A future reconciliation job must
+  // enumerate workspace objects, compare them with current PaperFile rows and
+  // apply an age grace period before deleting zero-reference objects. Never
+  // delete here, including on metadata failure after a successful object write.
+  return Response.json(paperFileId ? { ok: true, paperFileId } : { ok: true });
 }

@@ -267,6 +267,9 @@
     "urlFailed": "无法从该链接添加论文",
     "uploadFailed": "上传失败，请重试。",
     "duplicateMerged": "该论文已在文库中，已为你打开现有条目。",
+    "storageUnavailable": "当前部署未配置私有 PDF 存储。请联系管理员配置 S3/MinIO 或 Vercel Blob。",
+    "storageFailed": "PDF 未能存入私有存储，请重试；如果问题持续，请联系管理员。",
+    "paperPersistFailed": "PDF 已存入私有存储，但论文记录保存失败。请重试；如果问题持续，请联系管理员。",
     "publisherBlocked": "该出版商网站（ACM/IEEE）拒绝服务器抓取。请在浏览器中打开链接下载 PDF，再用「上传 PDF」上传。"
   },
   "workspace": {

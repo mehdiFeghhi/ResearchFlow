@@ -37,7 +37,10 @@ const {
   anonymousReadSucceeds,
   verifyStoredPdfPrivacy,
   verifyStoredPdfIntegrity,
-  storePrivatePdf
+  storePrivatePdf,
+  isPrivateStorageConfigured,
+  assertPrivateStorageConfigured,
+  PrivateStorageNotConfiguredError
 } = await import("./private-storage");
 
 const { headPdfObject, getPdfObjectAcl, getPdfObject, putPdfObject, deletePdfObject } = await import(
@@ -297,24 +300,22 @@ describe("storePrivatePdf fail-closed guarantee (P1-T13)", () => {
     expect(headPdfObject).toHaveBeenCalled();
   });
 
-  it("throws and removes the object when privacy is indeterminate", async () => {
+  it("throws but retains the object when privacy is indeterminate", async () => {
     vi.mocked(getPdfObjectAcl).mockRejectedValue(new Error("ACLs unsupported"));
 
     await expect(
       storePrivatePdf({ workspaceId: "w1", paperId: "p1", sha256, bytes })
     ).rejects.toThrow(/indeterminate/);
-    expect(deletePdfObject).toHaveBeenCalledWith(
-      expect.objectContaining({ key: objectKey })
-    );
+    expect(deletePdfObject).not.toHaveBeenCalled();
   });
 
-  it("throws and removes the object when the written bytes do not match", async () => {
+  it("throws but retains the object when the written bytes do not match", async () => {
     vi.mocked(getPdfObject).mockResolvedValue(s3Body(new Uint8Array([0, 0, 0, 0])) as never);
 
     await expect(
       storePrivatePdf({ workspaceId: "w1", paperId: "p1", sha256, bytes })
     ).rejects.toThrow(/integrity verification failed/);
-    expect(deletePdfObject).toHaveBeenCalled();
+    expect(deletePdfObject).not.toHaveBeenCalled();
   });
 
   it("refuses to write when no private backend is configured", async () => {
@@ -324,5 +325,34 @@ describe("storePrivatePdf fail-closed guarantee (P1-T13)", () => {
     await expect(
       storePrivatePdf({ workspaceId: "w1", paperId: "p1", sha256, bytes })
     ).rejects.toThrow(/No private storage backend/);
+  });
+});
+
+describe("private storage configuration detection", () => {
+  it("reports unconfigured when neither backend is present", () => {
+    getS3Config.mockReturnValue(null);
+    getEnv.mockReturnValue({});
+    expect(isPrivateStorageConfigured()).toBe(false);
+    expect(() => assertPrivateStorageConfigured()).toThrow(PrivateStorageNotConfiguredError);
+  });
+
+  it("reports configured when S3 settings are present", () => {
+    getS3Config.mockReturnValue({
+      endpoint: "http://localhost:9000",
+      region: "us-east-1",
+      accessKeyId: "a",
+      secretAccessKey: "b",
+      bucket: "papers",
+      forcePathStyle: true
+    });
+    getEnv.mockReturnValue({});
+    expect(isPrivateStorageConfigured()).toBe(true);
+    expect(() => assertPrivateStorageConfigured()).not.toThrow();
+  });
+
+  it("reports configured when a Blob token is present", () => {
+    getS3Config.mockReturnValue(null);
+    getEnv.mockReturnValue({ BLOB_READ_WRITE_TOKEN: "token" });
+    expect(isPrivateStorageConfigured()).toBe(true);
   });
 });

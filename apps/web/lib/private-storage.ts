@@ -11,6 +11,10 @@ import {
   putPdfObject
 } from "@paper-viewer/storage/pdf-storage";
 import { getEnv, getS3Config } from "./env";
+import { createLogger } from "./logging/logger";
+import { LOG_EVENTS } from "./logging/types";
+
+const log = createLogger({ category: "FILE_STORAGE", subsystem: "PDF_STORAGE" });
 
 /**
  * P1/D-06 (approved 2026-11-22): Workspace-owned PDF bytes are PRIVATE.
@@ -29,8 +33,39 @@ export type StoredPdf =
   | { backend: "s3"; objectKey: string }
   | { backend: "blob"; reference: string };
 
+export class PrivateStorageNotConfiguredError extends Error {
+  constructor() {
+    super("No private storage backend configured");
+    this.name = "PrivateStorageNotConfiguredError";
+  }
+}
+
 export function createPrivateBlobPath(workspaceId: string, paperId: string, sha256: string): string {
   return `workspaces/${workspaceId}/papers/${paperId}/${sha256}.pdf`;
+}
+
+/**
+ * Whether this deployment has a private object store. Checked before a route
+ * creates any database state, so a missing backend is an actionable 503 rather
+ * than an orphaned Paper row. Actual write failures are still fail-closed in
+ * `storePrivatePdf`.
+ */
+export function isPrivateStorageConfigured(): boolean {
+  if (getS3Config()) {
+    return true;
+  }
+  return Boolean(getEnv().BLOB_READ_WRITE_TOKEN);
+}
+
+export function assertPrivateStorageConfigured(): void {
+  if (!isPrivateStorageConfigured()) {
+    log.error(LOG_EVENTS.STORAGE_CONFIGURATION_MISSING, {
+      message: "No private PDF storage backend is configured",
+      error: new PrivateStorageNotConfiguredError(),
+      metadata: { backends: ["s3", "vercel-blob"] }
+    });
+    throw new PrivateStorageNotConfiguredError();
+  }
 }
 
 export class LegacyPublicUrlError extends Error {
@@ -216,41 +251,79 @@ export async function storePrivatePdf(params: {
   sha256: string;
   bytes: Uint8Array;
 }): Promise<StoredPdf> {
-  const s3 = getS3Config();
-  if (s3) {
-    const objectKey = createPdfObjectKey({
-      workspaceId: params.workspaceId,
-      paperId: params.paperId,
-      sha256: params.sha256
-    });
-    await putPdfObject({
-      client: createS3Client(s3),
-      bucket: s3.bucket,
-      key: objectKey,
-      body: params.bytes,
-      contentType: "application/pdf"
-    });
-    const stored: StoredPdf = { backend: "s3", objectKey };
-    await assertVerifiedPrivateCopy(stored, params.sha256, params.bytes.byteLength);
-    return stored;
-  }
+  const startedAt = Date.now();
+  const base = {
+    workspaceId: params.workspaceId,
+    resourceType: "Paper",
+    resourceId: params.paperId,
+    operation: "storePrivatePdf",
+    metadata: { byteLength: params.bytes.byteLength }
+  };
 
-  const token = getEnv().BLOB_READ_WRITE_TOKEN;
-  if (!token) {
-    throw new Error("No private storage backend configured");
+  try {
+    assertPrivateStorageConfigured();
+    const s3 = getS3Config();
+    log.info(LOG_EVENTS.STORAGE_UPLOAD_STARTED, {
+      ...base,
+      message: "Private PDF storage operation started",
+      metadata: { ...base.metadata, backend: s3 ? "s3" : "vercel-blob" }
+    });
+
+    if (s3) {
+      const objectKey = createPdfObjectKey({
+        workspaceId: params.workspaceId,
+        paperId: params.paperId,
+        sha256: params.sha256
+      });
+      await putPdfObject({
+        client: createS3Client(s3),
+        bucket: s3.bucket,
+        key: objectKey,
+        body: params.bytes,
+        contentType: "application/pdf"
+      });
+      const stored: StoredPdf = { backend: "s3", objectKey };
+      await assertVerifiedPrivateCopy(stored, params.sha256, params.bytes.byteLength);
+      log.info(LOG_EVENTS.STORAGE_UPLOAD_COMPLETED, {
+        ...base,
+        message: "Private PDF stored and verified",
+        durationMs: Date.now() - startedAt,
+        metadata: { ...base.metadata, backend: "s3", verified: true }
+      });
+      return stored;
+    }
+
+    const token = getEnv().BLOB_READ_WRITE_TOKEN;
+    if (!token) {
+      throw new PrivateStorageNotConfiguredError();
+    }
+    const reference = createPrivateBlobPath(params.workspaceId, params.paperId, params.sha256);
+    await put(reference, Buffer.from(params.bytes), {
+      access: "private",
+      contentType: "application/pdf",
+      token,
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      cacheControlMaxAge: 0
+    });
+    const stored: StoredPdf = { backend: "blob", reference };
+    await assertVerifiedPrivateCopy(stored, params.sha256, params.bytes.byteLength);
+    log.info(LOG_EVENTS.STORAGE_UPLOAD_COMPLETED, {
+      ...base,
+      message: "Private PDF stored and verified",
+      durationMs: Date.now() - startedAt,
+      metadata: { ...base.metadata, backend: "vercel-blob", verified: true }
+    });
+    return stored;
+  } catch (error) {
+    log.error(LOG_EVENTS.PRIVATE_PDF_STORAGE_FAILED, {
+      ...base,
+      message: "Private PDF storage operation failed",
+      durationMs: Date.now() - startedAt,
+      error
+    });
+    throw error;
   }
-  const reference = createPrivateBlobPath(params.workspaceId, params.paperId, params.sha256);
-  await put(reference, Buffer.from(params.bytes), {
-    access: "private",
-    contentType: "application/pdf",
-    token,
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    cacheControlMaxAge: 0
-  });
-  const stored: StoredPdf = { backend: "blob", reference };
-  await assertVerifiedPrivateCopy(stored, params.sha256, params.bytes.byteLength);
-  return stored;
 }
 
 /**
@@ -258,8 +331,13 @@ export async function storePrivatePdf(params: {
  * migration) gets the same fail-closed guarantee. P1-T10-C already said an
  * indeterminate privacy check is a blocker, never a pass; before this helper,
  * only the migration re-checked, so an upload could persist a reference to an
- * unverified object. A failed verification deletes the just-written object
- * best-effort and throws, so no caller can write a reference to it.
+ * unverified object.
+ *
+ * A failed verification throws and no caller receives a reference. The object
+ * is deliberately NOT deleted: the key is content-addressed and a concurrent
+ * writer may be using the same key. Retaining it is recoverable; deleting a
+ * concurrent writer's object is data loss. Operators/reconciliation must
+ * handle retained objects.
  */
 async function assertVerifiedPrivateCopy(
   stored: StoredPdf,
@@ -268,14 +346,12 @@ async function assertVerifiedPrivateCopy(
 ): Promise<void> {
   const integrity = await verifyStoredPdfIntegrity(stored, { sha256, byteLength });
   if (!integrity.ok) {
-    await deletePrivatePdf(stored).catch(() => undefined);
     throw new Error(
       `Private storage integrity verification failed: ${integrity.reason}${integrity.indeterminate ? " (indeterminate)" : ""}`
     );
   }
   const privacy = await verifyStoredPdfPrivacy(stored, sha256);
   if (!privacy.ok) {
-    await deletePrivatePdf(stored).catch(() => undefined);
     throw new Error(
       `Private storage verification failed: ${privacy.reason}${privacy.indeterminate ? " (indeterminate)" : ""}`
     );
@@ -310,31 +386,72 @@ export async function readWorkspacePdf(params: {
   workspaceId: string;
   paperId: string;
 }): Promise<{ bytes: Uint8Array; fileName: string } | null> {
-  const file = await prisma.paperFile.findFirst({
-    where: { ownerWorkspaceId: params.workspaceId, paperId: params.paperId },
-    orderBy: { createdAt: "desc" }
-  });
-  if (file) {
-    const bytes = await readS3Pdf(file.objectKey, params.workspaceId);
-    return bytes ? { bytes, fileName: file.fileName } : null;
-  }
+  const startedAt = Date.now();
+  const base = {
+    workspaceId: params.workspaceId,
+    resourceType: "Paper",
+    resourceId: params.paperId,
+    operation: "readWorkspacePdf"
+  };
 
-  const link = await prisma.workspacePaper.findUnique({
-    where: { workspaceId_paperId: { workspaceId: params.workspaceId, paperId: params.paperId } }
-  });
-  if (link?.blobUrl) {
-    // A legacy http(s) value is treated as "not found", never fetched.
-    try {
-      const bytes = await readBlobPdf(link.blobUrl, params.workspaceId);
-      return bytes ? { bytes, fileName: `${params.paperId}.pdf` } : null;
-    } catch (error) {
-      if (error instanceof LegacyPublicUrlError || error instanceof CrossWorkspaceReferenceError) {
-        return null;
+  try {
+    const file = await prisma.paperFile.findFirst({
+      where: { ownerWorkspaceId: params.workspaceId, paperId: params.paperId },
+      orderBy: { createdAt: "desc" }
+    });
+    if (file) {
+      const bytes = await readS3Pdf(file.objectKey, params.workspaceId);
+      if (bytes) {
+        log.info(LOG_EVENTS.STORAGE_DOWNLOAD_COMPLETED, {
+          ...base,
+          message: "Private PDF read from S3",
+          durationMs: Date.now() - startedAt,
+          metadata: { backend: "s3", byteLength: bytes.byteLength }
+        });
+        return { bytes, fileName: file.fileName };
       }
-      throw error;
+      return null;
     }
+
+    const link = await prisma.workspacePaper.findUnique({
+      where: { workspaceId_paperId: { workspaceId: params.workspaceId, paperId: params.paperId } }
+    });
+    if (link?.blobUrl) {
+      // A legacy http(s) value is treated as "not found", never fetched.
+      try {
+        const bytes = await readBlobPdf(link.blobUrl, params.workspaceId);
+        if (bytes) {
+          log.info(LOG_EVENTS.STORAGE_DOWNLOAD_COMPLETED, {
+            ...base,
+            message: "Private PDF read from Blob",
+            durationMs: Date.now() - startedAt,
+            metadata: { backend: "vercel-blob", byteLength: bytes.byteLength }
+          });
+        }
+        return bytes ? { bytes, fileName: `${params.paperId}.pdf` } : null;
+      } catch (error) {
+        if (error instanceof LegacyPublicUrlError || error instanceof CrossWorkspaceReferenceError) {
+          log.warn(LOG_EVENTS.STORAGE_DOWNLOAD_FAILED, {
+            ...base,
+            message: "Rejected a non-private or cross-workspace storage reference",
+            durationMs: Date.now() - startedAt,
+            error
+          });
+          return null;
+        }
+        throw error;
+      }
+    }
+    return null;
+  } catch (error) {
+    log.error(LOG_EVENTS.STORAGE_DOWNLOAD_FAILED, {
+      ...base,
+      message: "Private PDF read failed",
+      durationMs: Date.now() - startedAt,
+      error
+    });
+    throw error;
   }
-  return null;
 }
 
 export async function deletePrivatePdf(stored: StoredPdf): Promise<void> {
@@ -342,6 +459,11 @@ export async function deletePrivatePdf(stored: StoredPdf): Promise<void> {
     const s3 = getS3Config();
     if (s3) {
       await deletePdfObject({ client: createS3Client(s3), bucket: s3.bucket, key: stored.objectKey });
+      log.info(LOG_EVENTS.STORAGE_OBJECT_DELETED, {
+        message: "Private PDF object deleted",
+        operation: "deletePrivatePdf",
+        metadata: { backend: "s3" }
+      });
     }
     return;
   }
@@ -349,5 +471,10 @@ export async function deletePrivatePdf(stored: StoredPdf): Promise<void> {
   const token = getEnv().BLOB_READ_WRITE_TOKEN;
   if (token) {
     await del(stored.reference, { token });
+    log.info(LOG_EVENTS.STORAGE_OBJECT_DELETED, {
+      message: "Private PDF object deleted",
+      operation: "deletePrivatePdf",
+      metadata: { backend: "vercel-blob" }
+    });
   }
 }
