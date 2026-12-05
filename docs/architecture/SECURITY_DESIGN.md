@@ -174,6 +174,7 @@
 - Indexes: `@@index([workspaceId, createdAt])`, `@@index([workspaceId, action])`, `@@index([workspaceId, targetType, targetId])`. There is **no** `@@index([actorId, createdAt])`.
 - Access: OWNER only (`GET /api/w/[workspaceId]/audit`). The Activity Feed is a separate, mutable, all-member table.
 - **Retention (approved 2026-11-22, D-08b/c):** 12 months Activity, 24 months Audit, 30-day Workspace recovery. Cleanup is operational; **no automatic purge exists in P1**, and no purge job is enabled.
+- **Observability v1 (2026-12-03):** audit rows now carry `event`, `outcome`, `subsystem`, `requestId`, `traceId` and `errorCode` (additive). Non-transactional audit writes retry, then fsync the complete payload to `AUDIT_SPOOL_DIR` and raise `AuditDeliveryError`; `pnpm audit:spool:drain` replays it. Transactional writes still fail the business transaction. Audit-trail reads are OWNER-only and emit `AUDIT_VIEWED`. Operational logs are centrally redacted and never stored in the canonical database; see `CENTRALIZED-LOGGING-AND-OBSERVABILITY.md`.
 
 ---
 

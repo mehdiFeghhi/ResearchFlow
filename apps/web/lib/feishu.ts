@@ -8,7 +8,11 @@
  */
 
 import type { OutputLanguage } from "@paper-viewer/core/llm-config";
+import { createLogger } from "./logging/logger";
+import { LOG_EVENTS } from "./logging/types";
 import { safeFetchUrl } from "./safe-fetch-url";
+
+const log = createLogger({ category: "EXTERNAL_INTEGRATIONS", subsystem: "INTEGRATIONS" });
 
 export type DigestPaper = {
   id: string;
@@ -168,7 +172,11 @@ export async function sendFeishuCard(
       assertAccepted(await readPayload(response));
       return true;
     } catch (error) {
-      console.error("[feishu]", `attempt ${attempt}/${MAX_ATTEMPTS} failed:`, error);
+      log.warn(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+        message: "Feishu webhook delivery attempt failed",
+        error,
+        metadata: { integration: "feishu", attempt, maxAttempts: MAX_ATTEMPTS }
+      });
       const backoff = RETRY_DELAY_MS[attempt - 1];
       if (backoff !== undefined && attempt < MAX_ATTEMPTS) {
         await delay(backoff);

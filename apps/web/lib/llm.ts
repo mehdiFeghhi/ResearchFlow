@@ -1,8 +1,12 @@
 import type { LlmRuntimeConfig } from "./llm-config";
 import type { OutputLanguage } from "@paper-viewer/core/llm-config";
 import type { ArxivPaper } from "./arxiv";
+import { createLogger } from "./logging/logger";
+import { LOG_EVENTS } from "./logging/types";
 import { safeFetchUrl } from "./safe-fetch-url";
 import { analysisPrompt, isCompleteOverview, overviewPrompt, type Prompt, type SourceMaterial } from "./prompts";
+
+const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
 export type PaperAnalysisResult = {
   title: string;
@@ -65,6 +69,15 @@ function disableThinking(model: string): Record<string, unknown> {
   return /kimi|deepseek/i.test(model) ? { thinking: { type: "disabled" } } : {};
 }
 
+/** Never log the full endpoint or credentials: the host identifies the provider. */
+function providerHost(baseUrl: string): string {
+  try {
+    return new URL(baseUrl).hostname;
+  } catch {
+    return "invalid-endpoint";
+  }
+}
+
 async function fetchChatCompletions(
   config: LlmRuntimeConfig,
   payload: Record<string, unknown>,
@@ -82,6 +95,16 @@ async function fetchChatCompletions(
   // this call carries the API key, redirects are rejected outright rather than
   // followed (no hop may ever receive the Authorization header).
   const url = `${config.baseUrl}/chat/completions`;
+  const base = {
+    operation: "chat-completions",
+    metadata: { provider: providerHost(config.baseUrl), model: config.model, streaming, timeoutMs }
+  };
+  const startedAt = Date.now();
+  log.debug(LOG_EVENTS.LLM_REQUEST_STARTED, {
+    ...base,
+    message: "LLM request started"
+  });
+
   const init: RequestInit = {
     method: "POST",
     headers: {
@@ -92,16 +115,41 @@ async function fetchChatCompletions(
   };
   const options = { redirect: "error" as const, timeoutMs };
 
-  if (!streaming) {
-    return safeFetchUrl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }, options);
-  }
-
-  const controller = new AbortController();
-  const headerTimer = setTimeout(() => controller.abort(), 30_000);
   try {
-    return await safeFetchUrl(url, { ...init, signal: controller.signal }, { ...options, timeoutMs: 30_000 });
-  } finally {
-    clearTimeout(headerTimer);
+    if (!streaming) {
+      const response = await safeFetchUrl(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }, options);
+      log.debug(LOG_EVENTS.LLM_REQUEST_COMPLETED, {
+        ...base,
+        message: "LLM response headers received",
+        durationMs: Date.now() - startedAt,
+        metadata: { ...base.metadata, status: response.status }
+      });
+      return response;
+    }
+
+    const controller = new AbortController();
+    const headerTimer = setTimeout(() => controller.abort(), 30_000);
+    try {
+      const response = await safeFetchUrl(url, { ...init, signal: controller.signal }, { ...options, timeoutMs: 30_000 });
+      log.debug(LOG_EVENTS.LLM_REQUEST_COMPLETED, {
+        ...base,
+        message: "LLM streaming response headers received",
+        durationMs: Date.now() - startedAt,
+        metadata: { ...base.metadata, status: response.status }
+      });
+      return response;
+    } finally {
+      clearTimeout(headerTimer);
+    }
+  } catch (error) {
+    const timeout = error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
+    log.warn(timeout ? LOG_EVENTS.LLM_TIMEOUT : LOG_EVENTS.LLM_REQUEST_FAILED, {
+      ...base,
+      message: timeout ? "LLM request timed out" : "LLM request failed before a response",
+      durationMs: Date.now() - startedAt,
+      error
+    });
+    throw error;
   }
 }
 
@@ -127,6 +175,17 @@ export async function requestChatCompletions(
     if (response.ok || delay === undefined || !RETRIABLE_STATUS.has(response.status)) {
       return response;
     }
+    log.warn(LOG_EVENTS.LLM_RETRY, {
+      message: "Retrying LLM request after a transient provider response",
+      operation: "chat-completions",
+      metadata: {
+        provider: providerHost(config.baseUrl),
+        model: config.model,
+        status: response.status,
+        attempt: attempt + 1,
+        delayMs: delay
+      }
+    });
     // Drain the failed body so the connection can be reused, then wait.
     await response.text().catch(() => "");
     await new Promise((resolve) => setTimeout(resolve, delay));
@@ -142,6 +201,19 @@ async function callLlm(
   maxTokens = 16000,
   opts: { timeoutMs?: number; extraPayload?: Record<string, unknown> } = {}
 ): Promise<string> {
+  const startedAt = Date.now();
+  const metadata = {
+    provider: providerHost(config.baseUrl),
+    model: config.model,
+    maxTokens,
+    messageCount: messages.length
+  };
+  log.info(LOG_EVENTS.LLM_REQUEST_STARTED, {
+    message: "LLM completion requested",
+    operation: "callLlm",
+    metadata
+  });
+
   const response = await requestChatCompletions(
     config,
     {
@@ -156,29 +228,65 @@ async function callLlm(
 
   if (!response.ok) {
     const text = await response.text();
+    const failed = response.status === 429
+      ? new LlmRateLimitError(`LLM API error 429: ${text}`)
+      : new Error(`LLM API error ${response.status}: ${text}`);
+    log.error(response.status === 429 ? LOG_EVENTS.LLM_RATE_LIMITED : LOG_EVENTS.LLM_REQUEST_FAILED, {
+      message: response.status === 429 ? "LLM provider rate limit reached" : "LLM completion failed",
+      operation: "callLlm",
+      durationMs: Date.now() - startedAt,
+      error: failed,
+      metadata: { ...metadata, status: response.status }
+    });
     // 429 keeps its identity: the analysis pool reads it as "the provider is
     // telling us to slow down" and shrinks its parallelism, where every other
     // failure is just a failed paper.
-    if (response.status === 429) {
-      throw new LlmRateLimitError(`LLM API error 429: ${text}`);
-    }
-    throw new Error(`LLM API error ${response.status}: ${text}`);
+    throw failed;
   }
 
   const data = await response.json() as {
     choices: { finish_reason?: string; message: { content: string; reasoning_content?: string } }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   };
   const choice = data.choices[0]!;
   // These two mean the text is not what was asked for, whatever it looks like:
   // the provider stopped at a token cap or a content filter. Other values are
   // left alone — this endpoint is workspace-configurable and providers differ.
   if (choice.finish_reason === "length" || choice.finish_reason === "content_filter") {
-    throw new Error(`LLM stopped early: finish_reason=${choice.finish_reason}`);
+    const failed = new Error(`LLM stopped early: finish_reason=${choice.finish_reason}`);
+    log.error(LOG_EVENTS.LLM_REQUEST_FAILED, {
+      message: "LLM completion stopped early",
+      operation: "callLlm",
+      durationMs: Date.now() - startedAt,
+      error: failed,
+      metadata: { ...metadata, finishReason: choice.finish_reason }
+    });
+    throw failed;
   }
   const content = choice.message.content;
   if (!content) {
-    throw new Error("LLM returned empty content (reasoning model may need higher max_tokens)");
+    const failed = new Error("LLM returned empty content (reasoning model may need higher max_tokens)");
+    log.error(LOG_EVENTS.LLM_REQUEST_FAILED, {
+      message: "LLM returned an empty completion",
+      operation: "callLlm",
+      durationMs: Date.now() - startedAt,
+      error: failed,
+      metadata
+    });
+    throw failed;
   }
+  log.info(LOG_EVENTS.LLM_REQUEST_COMPLETED, {
+    message: "LLM completion received",
+    operation: "callLlm",
+    durationMs: Date.now() - startedAt,
+    metadata: {
+      ...metadata,
+      finishReason: choice.finish_reason ?? "unknown",
+      promptTokens: data.usage?.prompt_tokens,
+      completionTokens: data.usage?.completion_tokens,
+      totalTokens: data.usage?.total_tokens
+    }
+  });
   return content;
 }
 
@@ -187,7 +295,17 @@ function parseJson<T>(text: string): T {
   if (jsonStr.startsWith("```")) {
     jsonStr = jsonStr.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "");
   }
-  return JSON.parse(jsonStr) as T;
+  try {
+    return JSON.parse(jsonStr) as T;
+  } catch (error) {
+    log.warn(LOG_EVENTS.LLM_OUTPUT_VALIDATION_FAILED, {
+      message: "LLM output was not valid JSON",
+      operation: "parseJson",
+      error,
+      metadata: { outputCharacters: text.length }
+    });
+    throw error;
+  }
 }
 
 /**

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withRequestLogging } from "@/lib/logging/http";
 import { getSessionPayload, setSessionDefaultWorkspace } from "@/lib/session";
 import { getAuthenticatedUser } from "@/lib/workspace-context";
 import { createWorkspaceForUser, listWorkspacesForUser, WorkspaceRuleError } from "@/lib/workspace-management";
@@ -22,7 +23,7 @@ export async function GET() {
   return Response.json({ workspaces, defaultWorkspaceId: payload?.defaultWorkspaceId ?? null });
 }
 
-export async function POST(request: Request) {
+async function createWorkspaceHandler(request: Request) {
   const user = await getAuthenticatedUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -52,3 +53,8 @@ export async function POST(request: Request) {
     throw error;
   }
 }
+
+export const POST = withRequestLogging(createWorkspaceHandler, {
+  route: "/api/workspaces",
+  operation: "createWorkspace"
+});

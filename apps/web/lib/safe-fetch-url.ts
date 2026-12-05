@@ -24,6 +24,10 @@ import https from "node:https";
 import net from "node:net";
 import tls from "node:tls";
 import { Duplex, Readable } from "node:stream";
+import { createLogger } from "./logging/logger";
+import { LOG_EVENTS } from "./logging/types";
+
+const log = createLogger({ category: "EXTERNAL_INTEGRATIONS", subsystem: "INTEGRATIONS" });
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -617,6 +621,18 @@ export async function safeFetchUrl(url: string, init: RequestInit = {}, options:
   const headers = toHeaderRecord(init.headers);
   const visited = new Set<string>();
   const maxRedirects = options.maxRedirects ?? 3;
+  const startedAt = Date.now();
+  const host = (() => {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return "invalid-url";
+    }
+  })();
+  const base = {
+    operation: "safeFetchUrl",
+    metadata: { host, method: init.method ?? "GET", timeoutMs }
+  };
 
   try {
     for (let hops = 0; ; hops += 1) {
@@ -653,12 +669,21 @@ export async function safeFetchUrl(url: string, init: RequestInit = {}, options:
       }
 
       if (!isRedirect || !response.headers.has("location")) {
-        if (options.maxResponseBytes === undefined) return response;
-        return new Response(capBody(response.body, options.maxResponseBytes, () => timeoutController.abort()), {
-          status: response.status,
-          statusText: response.statusText,
-          headers: response.headers
+        const completed = options.maxResponseBytes === undefined
+          ? response
+          : new Response(capBody(response.body, options.maxResponseBytes, () => timeoutController.abort()), {
+              status: response.status,
+              statusText: response.statusText,
+              headers: response.headers
+            });
+        log.debug(LOG_EVENTS.INTEGRATION_REQUEST_COMPLETED, {
+          ...base,
+          message: "Outbound request completed",
+          durationMs: Date.now() - startedAt,
+          outcome: completed.ok ? "SUCCESS" : "FAILURE",
+          metadata: { ...base.metadata, status: completed.status, redirects: hops }
         });
+        return completed;
       }
 
       if (hops >= maxRedirects) {
@@ -678,6 +703,20 @@ export async function safeFetchUrl(url: string, init: RequestInit = {}, options:
       }
       currentUrl = next;
     }
+  } catch (error) {
+    const timeout = error instanceof SafeFetchError && error.code === "timeout";
+    const event = timeout
+      ? LOG_EVENTS.INTEGRATION_TIMEOUT
+      : error instanceof SafeFetchError && error.code === "blocked-address"
+        ? LOG_EVENTS.INTEGRATION_BLOCKED_REQUEST
+        : LOG_EVENTS.INTEGRATION_REQUEST_FAILED;
+    log.warn(event, {
+      ...base,
+      message: timeout ? "Outbound request timed out" : "Outbound request failed",
+      durationMs: Date.now() - startedAt,
+      error
+    });
+    throw error;
   } finally {
     clearHopTimer?.();
   }

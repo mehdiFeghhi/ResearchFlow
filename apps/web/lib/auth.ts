@@ -7,6 +7,7 @@ export type CurrentUser = {
   email: string;
   name: string | null;
   workspaceId: string;
+  workspaceName?: string;
   role: WorkspaceRole;
 };
 
@@ -25,6 +26,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     email: context.user.email,
     name: context.user.name,
     workspaceId: context.workspaceId,
+    workspaceName: context.workspace.name,
     role: context.role
   };
 }

@@ -1,5 +1,9 @@
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
+import { bindLogContext } from "@/lib/logging/context";
+import { withRequestLogging } from "@/lib/logging/http";
+import { createLogger } from "@/lib/logging/logger";
+import { LOG_EVENTS } from "@/lib/logging/types";
 import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 import { resolveLlmConfig, type LlmRuntimeConfig } from "@/lib/llm-config";
@@ -15,11 +19,25 @@ const chatSchema = z.object({
   message: z.string().min(1).max(5000)
 });
 
-export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
+
+async function chatHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
+  const startedAt = Date.now();
+  bindLogContext({
+    userId: user.id,
+    workspaceId: user.workspaceId,
+    resourceType: "Paper",
+    resourceId: paperId,
+    operation: "paperChat"
+  });
 
   if (!(await canMutatePaperForUser(user.id, user.workspaceId, paperId))) {
+    log.warn(LOG_EVENTS.AUTHZ_ACCESS_DENIED, {
+      message: "Paper chat denied: paper is not accessible in this workspace",
+      outcome: "DENIED"
+    });
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
@@ -48,6 +66,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
 
   const body = await request.json();
   const { message } = chatSchema.parse(body);
+  log.info(LOG_EVENTS.LLM_REQUEST_STARTED, {
+    message: "Paper chat request started",
+    metadata: { messageCharacters: message.length, historyRequested: 20 }
+  });
 
   // Get paper text content (prefer the full text, falling back to the abstract/title when it cannot be fetched)
   const paperContent = (await getPaperText(paperId, user.workspaceId)) ?? wp.paper.abstract ?? wp.paper.title;
@@ -105,7 +127,13 @@ ${paperContent.slice(0, 60000)}`
 
   if (!response.ok || !response.body) {
     const detail = (await response.text().catch(() => "")).slice(0, 200);
-    console.error("[chat] LLM request failed", response.status, detail);
+    const failed = new Error(`LLM API error ${response.status}: ${detail}`);
+    log.error(response.status === 429 ? LOG_EVENTS.LLM_RATE_LIMITED : LOG_EVENTS.LLM_REQUEST_FAILED, {
+      message: "Paper chat LLM request failed",
+      durationMs: Date.now() - startedAt,
+      error: failed,
+      metadata: { status: response.status }
+    });
     // 429 after retries = the org's single slot is still busy (digest run or a
     // teammate's analysis); tell the client so it can say so instead of a
     // generic failure.
@@ -162,9 +190,19 @@ ${paperContent.slice(0, 60000)}`
           });
         }
 
+        log.info(LOG_EVENTS.LLM_REQUEST_COMPLETED, {
+          message: "Paper chat response streamed",
+          durationMs: Date.now() - startedAt,
+          metadata: { responseCharacters: fullContent.length }
+        });
         controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
         controller.close();
       } catch (err) {
+        log.error(LOG_EVENTS.LLM_REQUEST_FAILED, {
+          message: "Paper chat stream failed",
+          durationMs: Date.now() - startedAt,
+          error: err
+        });
         controller.error(err);
       }
     }
@@ -178,6 +216,11 @@ ${paperContent.slice(0, 60000)}`
     }
   });
 }
+
+export const POST = withRequestLogging(chatHandler, {
+  route: "/api/papers/[paperId]/chat",
+  operation: "paperChat"
+});
 
 // GET: fetch chat history
 export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {

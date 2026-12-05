@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
-import { sanitizeAuditMetadata } from "@/lib/audit";
+import { buildAuditEventData } from "@/lib/audit";
 import { recordContributionActivity } from "@/lib/background/activities";
 import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { canMutatePaperForUser } from "@/lib/paper-access";
@@ -100,16 +100,16 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     await tx.auditEvent.create({
-      data: {
+      data: buildAuditEventData({
         workspaceId: scopedWorkspaceId,
-        workspaceName: workspace.name.slice(0, 200),
-        actorId: user.id,
-        actorName: (user.name ?? user.id).slice(0, 200),
+        workspaceName: workspace.name,
+        actor: { id: user.id, name: user.name },
         action: "CONTENT_SHARED",
         targetType: "annotation",
         targetId: annotationId,
-        metadata: sanitizeAuditMetadata({ paperId, annotationId }) ?? {}
-      }
+        metadata: { paperId, annotationId },
+        subsystem: "AUTHORIZATION"
+      })
     });
 
     await recordContributionActivity(tx, {

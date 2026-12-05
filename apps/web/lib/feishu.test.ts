@@ -138,11 +138,9 @@ describe("sendFeishuCard", () => {
       throw new Error("ECONNRESET");
     });
     stubSafeFetch(fetchMock);
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(sendFeishuCard(WEBHOOK, buildCard(), noDelay)).resolves.toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(errorSpy).toHaveBeenCalledWith("[feishu]", expect.stringContaining("attempt"), expect.anything());
   });
 
   it("treats a non-zero business code as a failure even on HTTP 200", async () => {

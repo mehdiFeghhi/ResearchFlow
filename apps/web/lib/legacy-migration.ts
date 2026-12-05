@@ -9,6 +9,8 @@ import {
   listPdfObjects
 } from "@paper-viewer/storage/pdf-storage";
 import { getEnv, getS3Config } from "./env";
+import { createLogger } from "./logging/logger";
+import { LOG_EVENTS } from "./logging/types";
 import {
   anonymousReadSucceeds,
   storePrivatePdf,
@@ -26,6 +28,8 @@ import {
   resolveVerifiedIssue,
   startCutoverMarker
 } from "./migration-issue";
+
+const log = createLogger({ category: "FILE_STORAGE", subsystem: "OBJECT_STORAGE" });
 
 type S3ClientLike = ReturnType<typeof createS3Client>;
 type S3ConfigLike = NonNullable<ReturnType<typeof getS3Config>>;
@@ -121,7 +125,10 @@ async function migrateBlobObjects(
 ): Promise<void> {
   const token = getEnv().BLOB_READ_WRITE_TOKEN;
   if (!token) {
-    console.error("[migrate-legacy-files] BLOB_READ_WRITE_TOKEN is not set; Blob objects cannot be migrated.");
+    log.warn(LOG_EVENTS.STORAGE_CONFIGURATION_MISSING, {
+      message: "Legacy Blob objects cannot be migrated: BLOB_READ_WRITE_TOKEN is not set",
+      metadata: { backend: "vercel-blob", operation: "migrateLegacyBlobObjects" }
+    });
     return;
   }
 

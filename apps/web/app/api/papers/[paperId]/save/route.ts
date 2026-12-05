@@ -9,7 +9,11 @@ import { findLibraryDuplicate } from "@/lib/library-dedup";
 import { ensurePdfSnapshot } from "@/lib/pdf-snapshot";
 import { requireCurrentUser } from "@/lib/auth";
 import { canRunDeferredWorkspaceWrite } from "@/lib/background/workspace-guard";
+import { createLogger } from "@/lib/logging/logger";
+import { LOG_EVENTS } from "@/lib/logging/types";
 import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
+
+const log = createLogger({ category: "DOCUMENT_INGESTION", subsystem: "INGESTION" });
 
 // The post-save analysis and PDF pinning run in after(), side by side; give
 // them the same budget as /analyze.
@@ -139,7 +143,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
       if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId, user.id))) return;
       await ensurePdfSnapshot(paperId, user.workspaceId);
     } catch (error) {
-      console.error("[save] pdf snapshot failed", paperId, error);
+      log.warn(LOG_EVENTS.STORAGE_UPLOAD_FAILED, {
+        message: "PDF snapshot failed after saving a paper",
+        workspaceId: user.workspaceId,
+        resourceType: "Paper",
+        resourceId: paperId,
+        error
+      });
     }
   });
 
@@ -157,7 +167,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
         if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId, user.id))) return;
         await analyzePaperOnDemand(user.workspaceId, paperId);
       } catch (error) {
-        console.error("[save] post-save analysis failed", paperId, error);
+        log.error(LOG_EVENTS.LLM_REQUEST_FAILED, {
+          message: "Post-save paper analysis failed",
+          workspaceId: user.workspaceId,
+          resourceType: "Paper",
+          resourceId: paperId,
+          error
+        });
       }
     });
   }

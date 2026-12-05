@@ -1,5 +1,9 @@
 import { Resend } from "resend";
 import { getEnv } from "@/lib/env";
+import { createLogger } from "@/lib/logging/logger";
+import { LOG_EVENTS } from "@/lib/logging/types";
+
+const log = createLogger({ category: "EXTERNAL_INTEGRATIONS", subsystem: "INTEGRATIONS" });
 
 /**
  * Outgoing mail: invitation links and password-reset links.
@@ -42,14 +46,19 @@ export async function deliver(
   try {
     result = await send(message);
   } catch (error) {
-    console.error("[email] send failed to complete", { subject: message.subject, error });
+    log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+      message: "Email send failed to complete",
+      error,
+      metadata: { integration: "resend", subject: message.subject }
+    });
     return false;
   }
 
   if (result.error) {
-    console.error("[email] provider refused the send", {
-      subject: message.subject,
-      error: result.error
+    log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+      message: "Email provider refused the send",
+      error: result.error,
+      metadata: { integration: "resend", subject: message.subject }
     });
     return false;
   }

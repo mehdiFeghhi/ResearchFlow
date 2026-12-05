@@ -1,7 +1,11 @@
 import { prisma } from "@paper-viewer/db";
 import { extractPdfText } from "@/lib/pdf-extract";
+import { createLogger } from "@/lib/logging/logger";
+import { LOG_EVENTS } from "@/lib/logging/types";
 import { readWorkspacePdf } from "@/lib/private-storage";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
+
+const log = createLogger({ category: "DOCUMENT_EXTRACTION", subsystem: "EXTRACTION" });
 
 const FETCH_TIMEOUT_MS = 20_000;
 // PaperFileExtract is only a cache, so over-long text is truncated before being
@@ -61,6 +65,14 @@ export async function getPaperText(paperId: string, workspaceId: string): Promis
   try {
     const cached = await prisma.paperFileExtract.findUnique({ where });
     if (cached) {
+      log.debug(LOG_EVENTS.EXTRACTION_COMPLETED, {
+        message: "Using cached paper text",
+        resourceType: "Paper",
+        resourceId: paperId,
+        workspaceId,
+        operation: "getPaperText",
+        metadata: { source: "cache", characters: cached.textContent.length }
+      });
       return cached.textContent;
     }
 
@@ -74,8 +86,17 @@ export async function getPaperText(paperId: string, workspaceId: string): Promis
 
     // Private, workspace-owned bytes first; arXiv is a public fallback source.
     const stored = await readWorkspacePdf({ workspaceId, paperId });
+    const source = stored ? "private-storage" : paper.arxivId ? "arxiv" : "none";
     const bytes = stored?.bytes ?? (paper.arxivId ? await downloadBytes(`https://arxiv.org/pdf/${paper.arxivId}`) : null);
     if (!bytes) {
+      log.info(LOG_EVENTS.EXTRACTION_FAILED, {
+        message: "No readable PDF bytes are available for this paper",
+        resourceType: "Paper",
+        resourceId: paperId,
+        workspaceId,
+        operation: "getPaperText",
+        metadata: { source, arxivAvailable: Boolean(paper.arxivId) }
+      });
       return null;
     }
 
@@ -83,11 +104,28 @@ export async function getPaperText(paperId: string, workspaceId: string): Promis
     try {
       // Text extracted from some PDFs contains NUL characters, which Postgres's
       // UTF8 encoding rejects outright
-      text = (await extractPdfText(bytes)).replaceAll("\u0000", "");
-    } catch {
+      text = (await extractPdfText(bytes, { paperId, workspaceId, operation: "getPaperText" })).replaceAll("\u0000", "");
+    } catch (error) {
+      log.warn(LOG_EVENTS.EXTRACTION_FAILED, {
+        message: "PDF text extraction failed; treating the paper as unreadable",
+        resourceType: "Paper",
+        resourceId: paperId,
+        workspaceId,
+        operation: "getPaperText",
+        error,
+        metadata: { source }
+      });
       return null;
     }
     if (!text.trim()) {
+      log.warn(LOG_EVENTS.EXTRACTION_OCR_REQUIRED, {
+        message: "PDF extraction produced empty text; OCR may be required",
+        resourceType: "Paper",
+        resourceId: paperId,
+        workspaceId,
+        operation: "getPaperText",
+        metadata: { source }
+      });
       return null;
     }
 

@@ -5,6 +5,7 @@
   "main": "./src/client.ts",
   "exports": {
     ".": "./src/client.ts",
+    "./observability": "./src/observability.ts",
     "./library-resources": "./src/library-resources.ts",
     "./paper-topics": "./src/paper-topics.ts",
     "./topic-backfill": "./src/topic-backfill.ts",
