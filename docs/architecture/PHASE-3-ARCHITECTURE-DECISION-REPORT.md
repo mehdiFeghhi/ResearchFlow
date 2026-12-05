@@ -49,6 +49,14 @@ Not implemented: extraction runs/pages/blocks, `ChunkSet`/`DocumentChunk`, citat
 
 ---
 
+## 0.4 — T3-2 implementation update (2026-12-05)
+
+**T3-2 is IMPLEMENTED and verified for its persistence/state-machine scope, then remediated after independent audit.** `ExtractionRun`, `ExtractedPage` and `ExtractionBlock` now exist as Workspace-owned tables with composite tenant FKs. `Document.currentVersionId` and `DocumentVersion.activeExtractionRunId` are explicit pointers (the extraction pointer belongs to the immutable version, not to `Document`; `Document` selects the current version). The extraction state machine, terminal page/block/provenance immutability, new-run retry semantics, same-Workspace BackgroundTask FK, current-version READY protection, success completeness, activation eligibility and pointer atomicity are enforced in both the repository layer and the database (CHECK constraints and triggers). The full evidence is in `T3-2-IMPLEMENTATION-REPORT.md` and `T3-2-REMEDIATION-REPORT.md`.
+
+Still not implemented: `ChunkSet`/`DocumentChunk`, `activeChunkSetId`, citations, embedding persistence, retrieval v2, workers, Docling, Qdrant collections/indexes and any extraction engine. T3-2 deliberately reuses `BackgroundTask` and does not add a second queue. No vector-store implementation was introduced.
+
+---
+
 ## 0. Verdict
 
 | Question | Verdict |
@@ -388,8 +396,10 @@ PENDING ──> PROCESSING ──> READY
 
 ```
 QUEUED ──> RUNNING ──> SUCCEEDED
-                 └──> FAILED ──> (BackgroundTask retry) ──> RUNNING
+                 └──> FAILED (terminal; retry creates a new ExtractionRun)
 ```
+
+A failed run is never returned to `RUNNING`; retry is a new `ExtractionRun` with independent provenance/idempotency and a `QUEUED` initial state. This preserves the failed attempt's immutable pages/blocks and error history.
 
 `ChunkSet.status`
 
@@ -412,10 +422,10 @@ BUILDING ──> READY
    Yes. `ExtractionRun` + `ExtractedPage` + `ExtractionBlock` are immutable. Coexistence is required for citations and for rollback.
 
 4. **How are failures and retries represented?**
-   `BackgroundTask` carries the operational retry/lease state. `ExtractionRun` records each domain attempt, its error (sanitized), and its outcome. A failed run is never promoted. Exhausted retries leave `DocumentVersion.status=FAILED` while the previous active result remains usable.
+   `BackgroundTask` carries the operational retry/lease state. `ExtractionRun` records one domain attempt, its error (sanitized), and its outcome. A failed run is terminal and is never promoted or returned to `RUNNING`. A retry creates a **new** `ExtractionRun` with a new identity/provenance and `QUEUED` status; the failed run, its pages/blocks and its error remain immutable history. Exhausted retries leave `DocumentVersion.status=FAILED` while the previous active result remains usable.
 
 5. **How is the active extraction result selected?**
-   Only by the `DocumentVersion.activeExtractionRunId` / `activeChunkSetId` pointers, updated transactionally after success. Retrieval never infers "latest by createdAt".
+   Only by the `DocumentVersion.activeExtractionRunId` / `activeChunkSetId` pointers, updated transactionally after success. Retrieval never infers "latest by createdAt". T3-2 remediation enforces this and protects completed snapshots against later INSERT/UPDATE/DELETE.
 
 6. **Can a previously active extraction be superseded without losing historical citations?**
    Yes. Superseding flips pointers; it never deletes the old pages, blocks, chunks or embeddings. Citations remain pinned to their run/chunk.

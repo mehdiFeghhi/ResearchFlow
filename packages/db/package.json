@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/client.ts",
     "./observability": "./src/observability.ts",
+    "./extraction": "./src/extraction.ts",
     "./library-resources": "./src/library-resources.ts",
     "./paper-topics": "./src/paper-topics.ts",
     "./topic-backfill": "./src/topic-backfill.ts",
@@ -24,6 +25,8 @@
     "test:visibility-enforcement-db": "vitest run tests/visibility-enforcement.db.test.ts",
     "test:activity-types-db": "vitest run tests/p3t04-activity-types.test.ts",
     "test:document-tenancy-db": "vitest run tests/document-tenancy.db.test.ts",
+    "test:extraction-db": "vitest run tests/extraction-persistence.db.test.ts",
+    "test:extraction-started-at-db": "vitest run tests/extraction-started-at.db.test.ts",
     "test:library-resource-db": "vitest run tests/library-resource.db.test.ts",
     "test:library-resource-backfill-db": "vitest run tests/library-resource-backfill.db.test.ts",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma",

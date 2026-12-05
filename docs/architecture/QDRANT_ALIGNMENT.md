@@ -106,6 +106,17 @@ T3-1 is **implemented and verified** (2026-11-30) independently of Qdrant deploy
 
 See `T3-1-IMPLEMENTATION-REPORT.md`.
 
+### T3-2 — Extraction persistence and active pointers
+
+T3-2 is **implemented, remediated and verified** (2026-12-05) independently of Qdrant deployment. It adds the Workspace-owned `ExtractionRun`/`ExtractedPage`/`ExtractionBlock` tables, the explicit `Document.currentVersionId` and `DocumentVersion.activeExtractionRunId` pointers, the extraction state machine, terminal snapshot/provenance immutability, new-run retry semantics, a database-enforced BackgroundTask correlation and current-version READY protection. It does **not**:
+
+- execute extraction or add a worker, Docling sidecar or second queue;
+- create `ChunkSet`/`DocumentChunk` or `activeChunkSetId`;
+- create an embedding table, vector column/index or Qdrant collection;
+- select an active extraction by timestamp; activation is an explicit pointer transaction.
+
+See `T3-2-IMPLEMENTATION-REPORT.md` and `T3-2-REMEDIATION-REPORT.md`.
+
 ### T3-1a — Vector-store infrastructure pre-flight
 
 Separate from T3-1. Assess Qdrant deployment/ops readiness and the D-38 decision inputs. No collections, indexes or integration are created. This task may run in parallel with the tenancy schema, but it does not block T3-1.

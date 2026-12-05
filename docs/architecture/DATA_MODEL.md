@@ -403,7 +403,7 @@ See `P2-TOPIC-HIERARCHY.md` and `P2-T06-REPORT.md`.
 
 ## Phase 3 — Document tenancy amendment (decision gate, 2026-11-30)
 
-> **Status: APPROVED target architecture (`D-22`, 2026-11-30, Product Owner); T3-1 tenancy schema implemented (2026-11-30), with the same-Paper `DocumentVersion` correction applied (2026-11-30).** Phase 2 is closed. **`Document`, `DocumentVersion`, the `DocumentVersionStatus` enum, the `PaperFile(ownerWorkspaceId, id)` composite unique and composite tenant FKs now exist** with additive migrations and cross-tenant/cross-Paper database tests (`T3-1-IMPLEMENTATION-REPORT.md`). `DocumentVersion` now carries `paperId`, pinned by composite FKs to both the parent `Document` and the referenced `PaperFile`. Extraction runs/pages/blocks, chunk sets/chunks, citations, embeddings, retrieval, workers and Qdrant remain **unimplemented**. This amendment reconciles the historical blueprint below with approved decision **D-06c** (private extracted text and every derived representation are Workspace-owned) and the 2026-11-30 Product Owner decisions. Full investigation: `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`; approval record: P0 §0D.
+> **Status: APPROVED target architecture (`D-22`, 2026-11-30, Product Owner); T3-1 tenancy schema implemented (2026-11-30); T3-2 extraction persistence implemented and remediated (2026-12-05).** Phase 2 is closed. **`Document`, `DocumentVersion`, the `DocumentVersionStatus` enum, the `PaperFile(ownerWorkspaceId, id)` composite unique and composite tenant FKs now exist** with additive migrations and cross-tenant/cross-Paper database tests (`T3-1-IMPLEMENTATION-REPORT.md`). `DocumentVersion` now carries `paperId`, pinned by composite FKs to both the parent `Document` and the referenced `PaperFile`. **T3-2 adds `ExtractionRun`, `ExtractedPage`, `ExtractionBlock`, `Document.currentVersionId`, `DocumentVersion.activeExtractionRunId`, `DocumentVersion.extractor`, the extraction state machine, terminal snapshot/provenance immutability, new-run retry semantics, a database-enforced BackgroundTask correlation, a READY current-version guard, success completeness and explicit pointer activation** (`T3-2-IMPLEMENTATION-REPORT.md`, `T3-2-REMEDIATION-REPORT.md`). **The extraction pointer is stored on `DocumentVersion`, not `Document`:** a Document may have many versions, and the active extraction is a property of one immutable version (D-25). `Document.currentVersionId` selects the version; that version's `activeExtractionRunId` selects its extraction. `activeChunkSetId`, chunk sets/chunks, citations, embeddings, retrieval, workers and Qdrant remain **unimplemented** (T3-3+). This amendment reconciles the historical blueprint below with approved decision **D-06c** (private extracted text and every derived representation are Workspace-owned) and the 2026-11-30 Product Owner decisions. Full investigation: `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`; approval record: P0 §0D.
 >
 > **Authoritative tenancy for Phase 3 (approved):**
 >
@@ -676,7 +676,7 @@ Add one nullable FK:
 
 ## 4. Document intelligence entities
 
-> **Phase 3 amendment (2026-11-30, D-22 approved):** the tenancy labels in §4.1–4.3 (`global`) and the "chunks remain global" assumption in §4.4 are the historical blueprint. The approved target is **Workspace-owned** `Document`, `DocumentVersion`, extraction runs/pages/blocks, `ChunkSet`, `DocumentChunk` and `Citation`, with `Embedding` Workspace-owned as §4.5 already states. See the amendment above and `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §4–§6. The field lists below remain useful as design detail, but no `Document` may be shared across Workspaces for private uploads.
+> **Phase 3 amendment (2026-11-30, D-22 approved; T3-2 implemented 2026-12-05):** the tenancy labels in §4.1–4.3 (`global`) and the "chunks remain global" assumption in §4.4 are the historical blueprint. The approved target is **Workspace-owned** `Document`, `DocumentVersion`, extraction runs/pages/blocks, `ChunkSet`, `DocumentChunk` and `Citation`, with `Embedding` Workspace-owned as §4.5 already states. **T3-2 now implements the extraction runs/pages/blocks slice; `Document.currentVersionId` and `DocumentVersion.activeExtractionRunId` are explicit pointers.** `ChunkSet`/`DocumentChunk`, citations, embeddings and retrieval remain later tasks. See §4.2A, the amendment above and `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §4–§6. The field lists below remain useful as design detail, but no `Document` may be shared across Workspaces for private uploads.
 
 ### 4.1 `Document` (**implemented in T3-1** — **Workspace-owned**; historical heading said global)
 
@@ -687,13 +687,13 @@ Add one nullable FK:
 | `id` | String @id | |
 | `workspaceId` | String → Workspace | **Phase 3 tenant owner**; cascade |
 | `paperId` | String | global `Paper` id; the composite FK to `WorkspacePaper(workspaceId, paperId)` enforces that the same Workspace has the Paper |
-| `currentVersionId` | String? → DocumentVersion | **Deferred to T3-2; not created in T3-1.** |
+| `currentVersionId` | String? → DocumentVersion | **Implemented in T3-2.** Explicit active-version pointer; nullable until a READY version is activated. Composite FK `(workspaceId, id, currentVersionId) → DocumentVersion(workspaceId, documentId, id)` proves same Workspace and same Document. Never inferred from `createdAt`/version number. |
 | `createdAt` / `updatedAt` | DateTime | |
 
 - **Unique:** `@@unique([workspaceId, paperId])` — one document representation per Paper per Workspace in Phase 3; `@@unique([workspaceId, id, paperId])` is the T3-1 follow-up composite target carrying Paper identity into `DocumentVersion`.
 - **Composite tenant FK:** `(workspaceId, paperId) → WorkspacePaper(workspaceId, paperId)`; cascade.
 - **Access:** active membership + `canAccessPaper(workspaceId, paperId)`.
-- **T3-1 implementation:** `id`, `workspaceId`, `paperId`, timestamps, the workspace FK, the composite `WorkspacePaper` FK and the unique indexes exist. Active-version pointers are T3-2.
+- **T3-1 implementation:** `id`, `workspaceId`, `paperId`, timestamps, the workspace FK, the composite `WorkspacePaper` FK and the unique indexes exist. T3-2 adds `currentVersionId` and its same-Workspace/same-Document composite FK plus a READY-status trigger.
 - **Historical blueprint:** `paperId @unique`, no `workspaceId`, global — superseded by D-06c/D-22. The same global `Paper` may now have one `Document` per Workspace.
 
 ### 4.2 `DocumentVersion` (**implemented in T3-1** — **Workspace-owned**; historical heading said global)
@@ -715,16 +715,95 @@ Add one nullable FK:
 | `sha256` | String | content hash (denormalized from `PaperFile` for cheap dedup checks) |
 | `pageCount` | Int? | |
 | `status` | enum `DocumentVersionStatus` | `PENDING` \| `PROCESSING` \| `READY` \| `FAILED` — version lifecycle, distinct from `PaperFile.status` |
-| `activeExtractionRunId` | String? → ExtractionRun | **Deferred to T3-2; not created in T3-1.** |
-| `activeChunkSetId` | String? → ChunkSet | **Deferred to T3-2; not created in T3-1.** |
-| `extractor` | String? | **Deferred to T3-2; not created in T3-1.** |
+| `activeExtractionRunId` | String? → ExtractionRun | **Implemented in T3-2.** Explicit active-extraction pointer; nullable until a SUCCEEDED run is explicitly activated. Composite FK `(workspaceId, id, activeExtractionRunId) → ExtractionRun(workspaceId, documentVersionId, id)` proves same Workspace **and** same version. A database trigger rejects a non-SUCCEEDED target. |
+| `activeChunkSetId` | String? → ChunkSet | **Deferred to T3-3; not created in T3-2** (the `ChunkSet` table does not exist yet). |
+| `extractor` | String? | **Implemented in T3-2.** Denormalized active engine label for display (e.g. `unpdf@1.6.2`); set by activation, never used for selection. |
 | `createdAt` / `updatedAt` | DateTime | |
 
 - **Composite tenant + Paper FKs:** `(workspaceId, documentId, paperId) → Document(workspaceId, id, paperId)`; `(workspaceId, paperId, paperFileId) → PaperFile(ownerWorkspaceId, paperId, id)`.
-- **T3-1 implementation:** `id`, `workspaceId`, `documentId`, `paperId`, `version`, `paperFileId`, `sha256`, `pageCount`, `status`, timestamps, the composite foreign keys, unique constraints and the positive-version CHECK exist. Active pointers/extractor are T3-2.
+- **T3-1 implementation:** `id`, `workspaceId`, `documentId`, `paperId`, `version`, `paperFileId`, `sha256`, `pageCount`, `status`, timestamps, the composite foreign keys, unique constraints and the positive-version CHECK exist. **T3-2 adds `activeExtractionRunId`, `extractor`, the same-version composite pointer FK, the SUCCEEDED-status activation trigger and the `(workspaceId, documentId, id)` composite target.**
 - **Indexes:** `@@unique([documentId, version])`, `@@unique([workspaceId, id])`, `@@index([documentId, status])`, `@@index([workspaceId, documentId])`, `@@index([workspaceId, paperFileId])`.
 - **Historical blueprint:** `paperFileId String? @unique`, no `workspaceId`, status as the extraction truth. Superseded by D-22/D-24.
 - **Why link to `PaperFile` instead of replacing it:** `PaperFile` is wired into `pdf-snapshot`, `storage`, and the upload path (all working, tested). Wrapping it with a version layer is additive and zero-risk; renaming it would be a high-touch migration of the strongest feature (ADR-008).
+
+### 4.2A `ExtractionRun`, `ExtractedPage`, `ExtractionBlock` (**implemented in T3-2** — Workspace-owned)
+
+> **Status: implemented 2026-12-05.** Additive migration `20261205120000_t3_2_extraction_persistence`; real-PostgreSQL tests in `packages/db/tests/extraction-persistence.db.test.ts`; report: `T3-2-IMPLEMENTATION-REPORT.md`. This subsection is authoritative for T3-2 fields. T3-3/T3-4 consume the same rows; they do not create a parallel extraction model.
+
+#### `ExtractionRun`
+
+One domain extraction attempt and its provenance. The executable queue is the existing `BackgroundTask`; this table does **not** claim, lease or retry work.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | Stable run identity. |
+| `workspaceId` | String → Workspace | Tenant owner; cascade. |
+| `documentVersionId` | String → DocumentVersion | Composite tenant FK `(workspaceId, documentVersionId) → DocumentVersion(workspaceId, id)`; cascade. |
+| `kind` | String @default("extract") | Domain step label reserved for T3-4. |
+| `status` | enum `ExtractionRunStatus` | `QUEUED` \| `RUNNING` \| `SUCCEEDED` \| `FAILED`; database trigger requires a new row to start `QUEUED` and enforces the transition map. |
+| `backgroundTaskId` | String? | Optional correlation to the existing queue row; database-enforced composite FK `(workspaceId, backgroundTaskId) → BackgroundTask(workspaceId, id)` (NULL is allowed). |
+| `idempotencyKey` | String? | Optional domain idempotency key; `@@unique([workspaceId, idempotencyKey])`. |
+| `engine` / `engineVersion` | String? | Provenance (e.g. `unpdf` / `1.6.2`). |
+| `configHash` | String? | Hash of engine/config options, never document content. |
+| `error` | String? | Sanitized, bounded diagnostic; never extracted text or credentials. |
+| `startedAt` / `finishedAt` | DateTime? | Domain timing. |
+| `createdAt` / `updatedAt` | DateTime | |
+
+- **Indexes:** `(workspaceId, documentVersionId, status)`, `(workspaceId, documentVersionId, createdAt)`, `(workspaceId, backgroundTaskId)`.
+- **Composite targets:** `(workspaceId, id)` for children and `(workspaceId, documentVersionId, id)` for the active pointer.
+- **Lifecycle:** only `QUEUED → RUNNING`, `QUEUED → FAILED`, `RUNNING → SUCCEEDED`, `RUNNING → FAILED` are allowed. `SUCCEEDED` and `FAILED` are terminal. A retry creates a **new** `ExtractionRun`; a failed run is never returned to `RUNNING`. Creation is never activation. A `SUCCEEDED` run requires at least one `ExtractedPage`.
+- **Immutability:** identity/provenance fields are immutable from creation; `startedAt` is write-once (only `QUEUED → RUNNING` may initialize it; terminal transitions preserve it; pre-execution `QUEUED → FAILED` keeps it NULL). Terminal states freeze status, error and timestamps. Direct deletion of a completed run is rejected unless an approved retention operation is added; Document/Workspace lifecycle cascades remain possible.
+
+#### `ExtractedPage`
+
+Immutable page snapshot of one run.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | Tenant owner; cascade. |
+| `extractionRunId` | String → ExtractionRun | Composite tenant FK; cascade. |
+| `pageNumber` | Int | 1-based physical page; `CHECK > 0`; unique per run. |
+| `widthPt` / `heightPt` | Float | PDF points; `CHECK > 0`. |
+| `rotation` | Int @default(0) | `0|90|180|270` CHECK. |
+| `text` | String | Verbatim snapshot; write-once trigger. |
+| `textSha256` | String | Drift detector; write-once trigger. |
+| `pageLabel` | String? | Display only; never used for resolution. |
+| `createdAt` | DateTime | |
+
+- **Uniques:** `(workspaceId, id)`, `(workspaceId, extractionRunId, id)`, `(workspaceId, extractionRunId, pageNumber)`.
+- **Immutability:** text, geometry, rotation, identity and `textSha256` cannot be updated. `pageLabel` is display-only and may be corrected only while the parent run is `RUNNING`. After the run becomes `SUCCEEDED` or `FAILED`, INSERT/UPDATE/DELETE are rejected by a database trigger; the parent run row is locked so page writes serialize with the success transition. Cascade deletion from an explicitly deleted Document/Workspace remains possible.
+
+#### `ExtractionBlock`
+
+Immutable structural unit consumed by T3-3 chunking.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | |
+| `workspaceId` | String → Workspace | Tenant owner; cascade. |
+| `extractionRunId` | String → ExtractionRun | Composite tenant FK; cascade. |
+| `pageId` | String → ExtractedPage | Composite FK `(workspaceId, extractionRunId, pageId) → ExtractedPage(workspaceId, extractionRunId, id)`; cascade. |
+| `ord` | Int | Deterministic order within the run; `CHECK >= 0`; unique per run. |
+| `kind` | enum `BlockKind` | `PARAGRAPH` \| `HEADING` \| `TABLE` \| `FIGURE` \| `LIST` \| `CODE`. |
+| `text` | String | Write-once. |
+| `bbox` | Json? | Page-relative rect in PDF points (top-left origin, unrotated page). |
+| `sectionPath` | String? | Display breadcrumb. |
+| `charStart` / `charEnd` | Int? | Unicode code-point offsets in the pinned page snapshot; range CHECK. |
+| `tableMeta` | Json? | Optional table metadata. |
+| `createdAt` | DateTime | |
+
+- **Uniques:** `(workspaceId, id)`, `(workspaceId, extractionRunId, ord)`.
+- **Index:** `(workspaceId, extractionRunId, pageId, ord)`.
+- **Immutability:** all content/identity fields are write-once. INSERT/UPDATE/DELETE is permitted only while the parent run is `RUNNING`; completed/failed snapshots are immutable. Deletion is permitted only through an explicit parent Document/Workspace lifecycle cascade until an approved retention operation is implemented.
+
+#### Active extraction resolution
+
+`Document.currentVersionId` → `DocumentVersion.activeExtractionRunId` → `ExtractionRun`. Both pointers are nullable and explicit. There is **no** `MAX(createdAt)`, latest-insert or version-number selection of the active extraction. Activation is a separate transaction that locks the version and run rows and atomically updates the pointer; concurrent activations serialize to one consistent pointer. The previous pointer remains valid while a new run is queued/running/failed.
+
+**Current-version invariant (T3-2 remediation):** if `Document.currentVersionId` is non-NULL, the referenced version must remain `READY`. The pointer write locks the version row; a `DocumentVersion` status update cannot move a currently referenced version out of `READY`.
+
+**Retry semantics (T3-2 remediation):** a retry creates a new `ExtractionRun` (new identity, new provenance, `QUEUED`); the failed run remains terminal with its pages/blocks and sanitized error intact. There is no `FAILED → RUNNING` transition.
 
 ### 4.3 `ExtractionJob` (historical blueprint — **not the recommended Phase 3 queue**)
 
