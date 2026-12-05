@@ -14,12 +14,15 @@ import { fileURLToPath } from "node:url";
  * `P3_T01_UPGRADE_DATABASE_URL` is set. `psql` must be on PATH.
  *
  * Preparation:
- *   createdb paper_viewer_p3t01_upgrade
- *   # apply every migration BEFORE 20261126120000_annotation_visibility
+ *   createdb paper_viewer_p3t01_upgrade_test
+ *   DATABASE_URL=… DIRECT_URL=… pnpm --filter @paper-viewer/db exec prisma migrate deploy
  *   P3_T01_UPGRADE_DATABASE_URL=… pnpm --filter @paper-viewer/db test:visibility-upgrade
  *
- * The test itself simulates the legacy shape, so the prepared database may be
- * fully migrated or pre-migration; it will drop the T01 columns/type first.
+ * Run against the full migration history. The current Prisma client expects
+ * post-T01 columns such as WorkspacePaper.projectId, and later migrations reuse
+ * the Visibility enum on ReadingReport/ResearchFinding. The test therefore
+ * removes the T01 shape and those later enum dependents before replaying the
+ * real T01 migration; it does not restore them (the database is disposable).
  */
 const databaseUrl = process.env.P3_T01_UPGRADE_DATABASE_URL;
 
@@ -93,6 +96,15 @@ describeDb("P3-T01 upgrade backfill", () => {
     // Simulate the pre-T01 shape.
     await prisma.$executeRawUnsafe('ALTER TABLE "Annotation" DROP COLUMN IF EXISTS "visibility"');
     await prisma.$executeRawUnsafe('ALTER TABLE "Annotation" DROP COLUMN IF EXISTS "sharedAt"');
+    // Later phases reuse Visibility on these tables. Remove those dependents so
+    // this rehearsal can run against the full, current migration history.
+    // ALTER TABLE IF EXISTS keeps the statement a no-op on an older pre-T01 DB.
+    await prisma.$executeRawUnsafe(
+      'ALTER TABLE IF EXISTS "ReadingReport" DROP COLUMN IF EXISTS "visibility"'
+    );
+    await prisma.$executeRawUnsafe(
+      'ALTER TABLE IF EXISTS "ResearchFinding" DROP COLUMN IF EXISTS "visibility"'
+    );
     await prisma.$executeRawUnsafe('DROP TYPE IF EXISTS "Visibility"');
 
     const context = await seedContext();

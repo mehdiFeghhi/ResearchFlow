@@ -170,6 +170,29 @@ describeDb("P3-T06 real PostgreSQL contribution view", () => {
         create: wp
       });
     }
+    // L1a access composition: contribution visibility is intersected with the
+    // LibraryResource catalog. Seed a WORKSPACE resource for every paper.
+    await db.libraryResource.createMany({
+      data: [
+        { workspaceId: WS, paperId: P1, title: "Primary Paper", state: "ACTIVE" as const },
+        { workspaceId: WS, paperId: P2, title: "Second Paper", state: "ACTIVE" as const },
+        {
+          workspaceId: WS,
+          paperId: P_ARCHIVED,
+          title: "Archived Library Paper",
+          state: "ARCHIVED" as const,
+          archivedAt: old(20)
+        },
+        { workspaceId: WS_OTHER, paperId: PX, title: "Other Workspace Paper", state: "ACTIVE" as const },
+        { workspaceId: WS_ARCHIVED, paperId: P1, title: "Primary Paper", state: "ACTIVE" as const }
+      ].map((resource) => ({
+        ...resource,
+        category: "PAPER" as const,
+        ownerNameSnapshot: "P3-T06 fixture",
+        accessScope: "WORKSPACE" as const
+      })),
+      skipDuplicates: true
+    });
     for (const topic of [
       { id: T_ROOT, parentId: null, name: "Root", slug: `root-${run}`, archivedAt: null },
       { id: T_CHILD, parentId: T_ROOT, name: "Child", slug: `child-${run}`, archivedAt: null },
@@ -526,6 +549,17 @@ describeDb("P3-T06 real PostgreSQL contribution view", () => {
       });
       await db.workspacePaper.create({
         data: { workspaceId: WS, paperId: perfPaper, state: "visible" }
+      });
+      await db.libraryResource.create({
+        data: {
+          workspaceId: WS,
+          paperId: perfPaper,
+          category: "PAPER",
+          title: "Performance Paper",
+          ownerNameSnapshot: "P3-T06 fixture",
+          accessScope: "WORKSPACE",
+          state: "ACTIVE"
+        }
       });
       const annotations = Array.from({ length: 120 }, (_, index) => ({
         id: id(`perf-annotation-${index}`),

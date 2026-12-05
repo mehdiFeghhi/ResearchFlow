@@ -199,6 +199,24 @@ describeDb("P3-T05 real-database share authorization, atomicity and idempotency"
       update: {},
       create: { workspaceId: ARCHIVED_WS, paperId: PAPER }
     });
+    // L1a access composition requires a LibraryResource catalog row; WORKSPACE
+    // scope is readable by active members.
+    for (const workspaceId of [WS, ARCHIVED_WS]) {
+      await base.libraryResource.upsert({
+        where: { workspaceId_paperId: { workspaceId, paperId: PAPER } },
+        update: {},
+        create: {
+          workspaceId,
+          paperId: PAPER,
+          category: "PAPER",
+          title: "p",
+          ownerId: OWNER,
+          ownerNameSnapshot: OWNER,
+          accessScope: "WORKSPACE",
+          state: "ACTIVE"
+        }
+      });
+    }
   });
 
   beforeEach(async () => {
