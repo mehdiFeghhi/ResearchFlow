@@ -7,7 +7,7 @@ import {
   type LibraryAccessFailure,
   type LibraryResourcePermissions
 } from "./library-access";
-import { sanitizeAuditMetadata } from "./audit";
+import { buildAuditEventData } from "./audit";
 
 /**
  * L1a-06 — ownership, metadata and access-scope management for one
@@ -160,18 +160,17 @@ async function writeLibraryAudit(
   if (!workspace) {
     throw new LibraryManagementError(404, "NOT_FOUND", LIBRARY_RESOURCE_NOT_FOUND_MESSAGE);
   }
-  const metadata = sanitizeAuditMetadata(input.metadata);
   await tx.auditEvent.create({
-    data: {
+    data: buildAuditEventData({
       workspaceId: input.workspaceId,
-      workspaceName: workspace.name.slice(0, 200),
-      actorId: input.actor.id,
-      actorName: actorName(input.actor),
+      workspaceName: workspace.name,
+      actor: { id: input.actor.id, name: actorName(input.actor) },
       action: input.action,
       targetType: "LibraryResource",
-      targetId: input.resourceId.slice(0, 200),
-      ...(metadata ? { metadata } : {})
-    }
+      targetId: input.resourceId,
+      metadata: input.metadata,
+      subsystem: "AUTHORIZATION"
+    })
   });
 }
 
@@ -736,6 +735,29 @@ export async function restoreLibraryResource(
   db: PrismaClient = prisma
 ): Promise<LibraryResourceManagementView> {
   return transitionLibraryResourceLifecycle(input, "ACTIVE", db);
+}
+
+/**
+ * Remove one document from the current Workspace Library.
+ *
+ * "Removal" is the established L1a-07 soft-retirement transition, not a hard
+ * delete: the catalog row moves to ARCHIVED, the WorkspacePaper is archived in
+ * the same transaction, and the global Paper, PaperFile/blob reference,
+ * Document, annotations, comments, readings, Task references and Project
+ * references are all retained. Physical PDF deletion is a separate operation
+ * and is never implied by a Library removal.
+ *
+ * Authorization, confirmation, optimistic-concurrency guard and the
+ * `LIBRARY_RESOURCE_ARCHIVED` audit event are the same as `archive`: the
+ * L1a-03 resolver decides (WORKSPACE owner or OWNER/ADMIN), and PRIVATE /
+ * TASK_PARTICIPANTS / cross-Workspace rows stay outside the enabled surface.
+ * Repeating the request is an idempotent no-op.
+ */
+export async function removeLibraryResource(
+  input: LibraryLifecycleInput,
+  db: PrismaClient = prisma
+): Promise<LibraryResourceManagementView> {
+  return transitionLibraryResourceLifecycle(input, "ARCHIVED", db);
 }
 
 /**

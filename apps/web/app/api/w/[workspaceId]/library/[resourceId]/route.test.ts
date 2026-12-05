@@ -15,6 +15,7 @@ vi.mock("@/lib/library-resource-management", async (importOriginal) => {
     transferLibraryResourceOwner: vi.fn(),
     changeLibraryResourceAccessScope: vi.fn(),
     archiveLibraryResource: vi.fn(),
+    removeLibraryResource: vi.fn(),
     restoreLibraryResource: vi.fn()
   };
 });
@@ -25,6 +26,7 @@ import {
   changeLibraryResourceAccessScope,
   getLibraryResourceManagementView,
   LibraryManagementError,
+  removeLibraryResource,
   restoreLibraryResource,
   transferLibraryResourceOwner,
   updateLibraryResourceDescription
@@ -35,6 +37,7 @@ const updateMock = vi.mocked(updateLibraryResourceDescription);
 const transferMock = vi.mocked(transferLibraryResourceOwner);
 const scopeMock = vi.mocked(changeLibraryResourceAccessScope);
 const archiveMock = vi.mocked(archiveLibraryResource);
+const removeMock = vi.mocked(removeLibraryResource);
 const restoreMock = vi.mocked(restoreLibraryResource);
 
 const context = {
@@ -192,6 +195,49 @@ describe("L1a-06 Library resource API route", () => {
     response = await patch({ action: "archive" });
     expect(response.status).toBe(400);
     expect(archiveMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("dispatches an explicit remove action to the scoped removal service", async () => {
+    removeMock.mockResolvedValue(view as never);
+
+    const response = await patch({ action: "remove", confirm: true });
+
+    expect(response.status).toBe(200);
+    expect(removeMock).toHaveBeenCalledWith({
+      userId: "u-1",
+      workspaceId: "ws-1",
+      resourceId: "res-1",
+      confirm: true
+    });
+    expect(archiveMock).not.toHaveBeenCalled();
+  });
+
+  it("requires explicit confirmation for remove and does not call the service without it", async () => {
+    const response = await patch({ action: "remove" });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe("INVALID_INPUT");
+    expect(removeMock).not.toHaveBeenCalled();
+  });
+
+  it("maps a removal authorization denial to the established error shape", async () => {
+    removeMock.mockRejectedValue(
+      new LibraryManagementError(404, "NOT_FOUND", "Library resource not found")
+    );
+
+    const response = await patch({ action: "remove", confirm: true });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      error: "Library resource not found",
+      code: "NOT_FOUND"
+    });
+  });
+
+  it("requests a writable Workspace for removal", async () => {
+    removeMock.mockResolvedValue(view as never);
+    await patch({ action: "remove", confirm: true });
+    expect(resolveMock).toHaveBeenCalledWith("ws-1", { writable: true });
   });
 
   it("requests a writable Workspace for mutations", async () => {
