@@ -117,6 +117,18 @@ T3-2 is **implemented, remediated and verified** (2026-12-05) independently of Q
 
 See `T3-2-IMPLEMENTATION-REPORT.md` and `T3-2-REMEDIATION-REPORT.md`.
 
+### T3-3 — Chunker core and chunk persistence
+
+T3-3 is **implemented and verified** (2026-12-06) independently of Qdrant deployment. It adds the Workspace-owned `ChunkSet`/`DocumentChunk` tables, the explicit `DocumentVersion.activeChunkSetId` pointer, the chunk-set state machine, immutable chunk snapshots, a page-preserving pure chunker, an atomic rebuild service and a GIN-indexed `searchVector` derived from chunk text. It does **not**:
+
+- execute extraction or add a worker, Docling sidecar or second queue;
+- generate, persist or query embeddings;
+- create a vector column, pgvector extension or Qdrant collection/index;
+- implement lexical/dense retrieval, RRF, citations or RAG;
+- select an active chunk set by timestamp; activation is an explicit pointer transaction.
+
+The `searchVector` column is only the future lexical substrate; it is not queried by T3-3. See `T3-3-IMPLEMENTATION-REPORT.md`.
+
 ### T3-1a — Vector-store infrastructure pre-flight
 
 Separate from T3-1. Assess Qdrant deployment/ops readiness and the D-38 decision inputs. No collections, indexes or integration are created. This task may run in parallel with the tenancy schema, but it does not block T3-1.

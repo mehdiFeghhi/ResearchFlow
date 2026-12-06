@@ -128,7 +128,7 @@ Event identifiers are constants in `apps/web/lib/logging/types.ts`
 | Database | `DB_CONNECTION_FAILED`, `DB_QUERY_FAILED`, `DB_SLOW_QUERY`, `DB_TRANSACTION_FAILED`, `DB_CONSTRAINT_VIOLATION` |
 | Storage | `STORAGE_UPLOAD_STARTED/COMPLETED/FAILED`, `STORAGE_DOWNLOAD_COMPLETED/FAILED`, `STORAGE_OBJECT_DELETED`, `STORAGE_CONFIGURATION_MISSING`, `STORAGE_CONNECTIVITY_FAILED`, `STORAGE_METADATA_PERSISTENCE_FAILED`, `PRIVATE_PDF_STORAGE_FAILED` |
 | Ingestion | `INGESTION_STARTED`, `INGESTION_SOURCE_VALIDATED`, `INGESTION_DOWNLOAD_COMPLETED`, `INGESTION_PDF_VALIDATED`, `INGESTION_STORAGE_PERSISTED`, `INGESTION_COMPLETED`, `INGESTION_FAILED` |
-| Extraction | `EXTRACTION_STARTED`, `EXTRACTION_COMPLETED`, `EXTRACTION_PARSER_SELECTED`, `EXTRACTION_OCR_REQUIRED`, `EXTRACTION_FAILED`; T3-2 lifecycle: `EXTRACTION_RUN_CREATED`, `EXTRACTION_ACTIVATED`, `DOCUMENT_VERSION_ACTIVATED` |
+| Extraction | `EXTRACTION_STARTED`, `EXTRACTION_COMPLETED`, `EXTRACTION_PARSER_SELECTED`, `EXTRACTION_OCR_REQUIRED`, `EXTRACTION_FAILED`; T3-2 lifecycle: `EXTRACTION_RUN_CREATED`, `EXTRACTION_ACTIVATED`, `DOCUMENT_VERSION_ACTIVATED`; T3-3 chunk lifecycle: `CHUNK_SET_CREATED`, `CHUNK_SET_READY`, `CHUNK_SET_FAILED`, `CHUNK_SET_ACTIVATED` |
 | AI/LLM | `LLM_PROVIDER_SELECTED`, `LLM_MODEL_SELECTED`, `LLM_REQUEST_STARTED/COMPLETED/FAILED`, `LLM_RATE_LIMITED`, `LLM_RETRY`, `LLM_TIMEOUT`, `LLM_TOOL_INVOKED`, `LLM_OUTPUT_VALIDATION_FAILED` |
 | Jobs | `JOB_CREATED`, `JOB_STARTED`, `JOB_COMPLETED`, `JOB_FAILED`, `JOB_RETRIED`, `JOB_CANCELLED`, `JOB_TIMEOUT` |
 | Integrations | `INTEGRATION_REQUEST_STARTED/COMPLETED/FAILED`, `INTEGRATION_TIMEOUT`, `INTEGRATION_RATE_LIMITED`, `INTEGRATION_BLOCKED_REQUEST`, `INTEGRATION_CONFIGURATION_FAILED` |
@@ -466,7 +466,7 @@ existing field names; the dashboard contract does not change.
 | Database | Prisma `error` events; opt-in slow-query events (`DB_SLOW_QUERY_MS`); no parameters. |
 | File storage | configuration missing, upload start/complete/fail, download, delete, verification failure, RCA-specific `PRIVATE_PDF_STORAGE_FAILED`. |
 | PDF ingestion | upload and URL paths, validation, download, storage persistence, duplicate/reuse, completion/failure, audit `PAPER_INGESTED`. |
-| Document extraction | T3-2 runtime lifecycle boundary (`apps/web/lib/documents/extraction-runtime.ts`): run created/started/completed/failed, activation, document-version activation. Identifiers/states only; document text and raw errors are never logged. T3-4 adds the actual worker. |
+| Document extraction | T3-2 runtime lifecycle boundary (`apps/web/lib/documents/extraction-runtime.ts`): run created/started/completed/failed, activation, document-version activation. T3-3 chunk lifecycle boundary (`apps/web/lib/documents/chunking-runtime.ts`): chunk-set created/ready/failed/activated with chunk counts. Identifiers/states/counts only; document/chunk text and raw errors are never logged. T3-4 adds the actual worker. |
 | AI/LLM | provider/model selection, request lifecycle, status, retry, timeout, token usage, output JSON validation; no prompts/keys/content. |
 | Background jobs | create, worker start/complete/fail/retry/skip, cancel, stale recovery/poll failures; `jobId` correlation. |
 | External integrations | `safeFetchUrl` host/status/timeout/blocked, Resend email, Feishu retries, conference catalog sync. |

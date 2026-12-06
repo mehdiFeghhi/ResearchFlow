@@ -190,6 +190,7 @@ jobs:
               T2_2_TEST_DATABASE_URL \
               T3_1_TEST_DATABASE_URL \
               T3_2_TEST_DATABASE_URL \
+              T3_3_TEST_DATABASE_URL \
               T4_1_TEST_DATABASE_URL
             do
               echo "$variable=$SUITE_DATABASE_URL"

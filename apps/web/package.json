@@ -13,6 +13,7 @@
     "test:library-resource-management-db": "vitest run lib/library-resource-management.db.test.ts",
     "test:library-resource-lifecycle-db": "vitest run lib/library-resource-lifecycle.db.test.ts",
     "test:library-references-db": "vitest run lib/library-references.db.test.ts",
+    "test:chunking-runtime-db": "vitest run lib/documents/chunking-runtime.db.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
