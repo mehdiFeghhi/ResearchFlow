@@ -403,7 +403,7 @@ See `P2-TOPIC-HIERARCHY.md` and `P2-T06-REPORT.md`.
 
 ## Phase 3 — Document tenancy amendment (decision gate, 2026-11-30)
 
-> **Status: APPROVED target architecture (`D-22`, 2026-11-30, Product Owner); T3-1 tenancy schema implemented (2026-11-30); T3-2 extraction persistence implemented and remediated (2026-12-05).** Phase 2 is closed. **`Document`, `DocumentVersion`, the `DocumentVersionStatus` enum, the `PaperFile(ownerWorkspaceId, id)` composite unique and composite tenant FKs now exist** with additive migrations and cross-tenant/cross-Paper database tests (`T3-1-IMPLEMENTATION-REPORT.md`). `DocumentVersion` now carries `paperId`, pinned by composite FKs to both the parent `Document` and the referenced `PaperFile`. **T3-2 adds `ExtractionRun`, `ExtractedPage`, `ExtractionBlock`, `Document.currentVersionId`, `DocumentVersion.activeExtractionRunId`, `DocumentVersion.extractor`, the extraction state machine, terminal snapshot/provenance immutability, new-run retry semantics, a database-enforced BackgroundTask correlation, a READY current-version guard, success completeness and explicit pointer activation** (`T3-2-IMPLEMENTATION-REPORT.md`, `T3-2-REMEDIATION-REPORT.md`). **The extraction pointer is stored on `DocumentVersion`, not `Document`:** a Document may have many versions, and the active extraction is a property of one immutable version (D-25). `Document.currentVersionId` selects the version; that version's `activeExtractionRunId` selects its extraction. `activeChunkSetId`, chunk sets/chunks, citations, embeddings, retrieval, workers and Qdrant remain **unimplemented** (T3-3+). This amendment reconciles the historical blueprint below with approved decision **D-06c** (private extracted text and every derived representation are Workspace-owned) and the 2026-11-30 Product Owner decisions. Full investigation: `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`; approval record: P0 §0D.
+> **Status: APPROVED target architecture (`D-22`, 2026-11-30, Product Owner); T3-1 tenancy schema implemented (2026-11-30); T3-2 extraction persistence implemented and remediated (2026-12-05); T3-3 chunk persistence implemented (2026-12-06).** Phase 2 is closed. **`Document`, `DocumentVersion`, the `DocumentVersionStatus` enum, the `PaperFile(ownerWorkspaceId, id)` composite unique and composite tenant FKs now exist** with additive migrations and cross-tenant/cross-Paper database tests (`T3-1-IMPLEMENTATION-REPORT.md`). `DocumentVersion` now carries `paperId`, pinned by composite FKs to both the parent `Document` and the referenced `PaperFile`. **T3-2 adds `ExtractionRun`, `ExtractedPage`, `ExtractionBlock`, `Document.currentVersionId`, `DocumentVersion.activeExtractionRunId`, `DocumentVersion.extractor`, the extraction state machine, terminal snapshot/provenance immutability, new-run retry semantics, a database-enforced BackgroundTask correlation, a READY current-version guard, success completeness and explicit pointer activation** (`T3-2-IMPLEMENTATION-REPORT.md`, `T3-2-REMEDIATION-REPORT.md`). **T3-3 adds `ChunkSet`, `DocumentChunk`, `DocumentVersion.activeChunkSetId`, the chunk-set state machine, immutable chunk snapshots, GIN-indexed `searchVector`, page-preserving chunking and explicit chunk-set activation** (`T3-3-IMPLEMENTATION-REPORT.md`). **The extraction pointer is stored on `DocumentVersion`, not `Document`:** a Document may have many versions, and the active extraction/chunk generation is a property of one immutable version (D-25). `Document.currentVersionId` selects the version; that version's `activeExtractionRunId` selects its extraction and `activeChunkSetId` selects its chunk generation. Citations, embeddings, retrieval, workers and Qdrant remain **unimplemented** (T3-4+). This amendment reconciles the historical blueprint below with approved decision **D-06c** (private extracted text and every derived representation are Workspace-owned) and the 2026-11-30 Product Owner decisions. Full investigation: `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`; approval record: P0 §0D.
 >
 > **Authoritative tenancy for Phase 3 (approved):**
 >
@@ -716,12 +716,12 @@ Add one nullable FK:
 | `pageCount` | Int? | |
 | `status` | enum `DocumentVersionStatus` | `PENDING` \| `PROCESSING` \| `READY` \| `FAILED` — version lifecycle, distinct from `PaperFile.status` |
 | `activeExtractionRunId` | String? → ExtractionRun | **Implemented in T3-2.** Explicit active-extraction pointer; nullable until a SUCCEEDED run is explicitly activated. Composite FK `(workspaceId, id, activeExtractionRunId) → ExtractionRun(workspaceId, documentVersionId, id)` proves same Workspace **and** same version. A database trigger rejects a non-SUCCEEDED target. |
-| `activeChunkSetId` | String? → ChunkSet | **Deferred to T3-3; not created in T3-2** (the `ChunkSet` table does not exist yet). |
+| `activeChunkSetId` | String? → ChunkSet | **Implemented in T3-3.** Explicit active-chunk-set pointer; nullable until a READY generation is explicitly activated. Composite FK `(workspaceId, id, activeChunkSetId) → ChunkSet(workspaceId, documentVersionId, id)` proves same Workspace **and** same version. A database trigger requires the target to be READY and built from the currently active `ExtractionRun`. |
 | `extractor` | String? | **Implemented in T3-2.** Denormalized active engine label for display (e.g. `unpdf@1.6.2`); set by activation, never used for selection. |
 | `createdAt` / `updatedAt` | DateTime | |
 
 - **Composite tenant + Paper FKs:** `(workspaceId, documentId, paperId) → Document(workspaceId, id, paperId)`; `(workspaceId, paperId, paperFileId) → PaperFile(ownerWorkspaceId, paperId, id)`.
-- **T3-1 implementation:** `id`, `workspaceId`, `documentId`, `paperId`, `version`, `paperFileId`, `sha256`, `pageCount`, `status`, timestamps, the composite foreign keys, unique constraints and the positive-version CHECK exist. **T3-2 adds `activeExtractionRunId`, `extractor`, the same-version composite pointer FK, the SUCCEEDED-status activation trigger and the `(workspaceId, documentId, id)` composite target.**
+- **T3-1 implementation:** `id`, `workspaceId`, `documentId`, `paperId`, `version`, `paperFileId`, `sha256`, `pageCount`, `status`, timestamps, the composite foreign keys, unique constraints and the positive-version CHECK exist. **T3-2 adds `activeExtractionRunId`, `extractor`, the same-version composite pointer FK, the SUCCEEDED-status activation trigger and the `(workspaceId, documentId, id)` composite target. T3-3 adds `activeChunkSetId`, its same-version composite pointer FK, the READY+active-run activation trigger and the `(workspaceId, documentVersionId, id)` ChunkSet target.**
 - **Indexes:** `@@unique([documentId, version])`, `@@unique([workspaceId, id])`, `@@index([documentId, status])`, `@@index([workspaceId, documentId])`, `@@index([workspaceId, paperFileId])`.
 - **Historical blueprint:** `paperFileId String? @unique`, no `workspaceId`, status as the extraction truth. Superseded by D-22/D-24.
 - **Why link to `PaperFile` instead of replacing it:** `PaperFile` is wired into `pdf-snapshot`, `storage`, and the upload path (all working, tested). Wrapping it with a version layer is additive and zero-risk; renaming it would be a high-touch migration of the strongest feature (ADR-008).
@@ -829,33 +829,60 @@ Immutable structural unit consumed by T3-3 chunking.
 - **Indexes:** `@@index([status, runAt])`, `@@index([documentVersionId, type])`.
 - **Claim:** `UPDATE ... SET status='running', lockedAt=now() WHERE id=? AND status IN ('queued','failed') AND (lockedAt IS NULL OR lockedAt < now() - interval '10 min')` — conditional `updateMany`, the proven pattern from `daily-digest.ts:384`.
 
-### 4.4 `DocumentChunk` (new — **Workspace-owned**; historical heading said global)
+### 4.4 `ChunkSet` and `DocumentChunk` (**implemented in T3-3** — **Workspace-owned**; historical heading said global)
 
-> **Phase 3 amendment:** chunks belong to a Workspace-owned `ChunkSet` and are immutable once written. `DocumentChunk.id` is the canonical citation identity; a deterministic `chunkKey` is only a reproducibility/idempotency helper. Cross-Workspace chunk sharing is prohibited. See `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §6.
+> **Status: implemented 2026-12-06.** Additive migration `20261206120000_t3_3_chunk_persistence`; real-PostgreSQL tests in `packages/db/tests/chunk-persistence.db.test.ts`; pure-chunker unit tests in `packages/core/tests/chunking.test.ts`; report: `T3-3-IMPLEMENTATION-REPORT.md`. Chunks belong to a Workspace-owned `ChunkSet` and are immutable once written. `DocumentChunk.id` is the canonical citation identity; a deterministic `chunkKey` is only a reproducibility/idempotency helper. Cross-Workspace chunk sharing is prohibited. See `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §6.
 
-**Purpose.** A page- and region-aware span of extracted text — the unit of retrieval and the anchor of every citation.
+#### `ChunkSet`
+
+One immutable chunking generation for a `DocumentVersion`. It is built only from a `SUCCEEDED` `ExtractionRun` of the same Workspace and version.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | String @id | Generation identity. |
+| `workspaceId` | String → Workspace | Tenant owner; cascade. |
+| `documentVersionId` | String → DocumentVersion | Composite tenant FK `(workspaceId, documentVersionId) → DocumentVersion(workspaceId, id)`; cascade. |
+| `extractionRunId` | String → ExtractionRun | Composite FK `(workspaceId, documentVersionId, extractionRunId) → ExtractionRun(workspaceId, documentVersionId, id)`; the source run must be `SUCCEEDED`. |
+| `chunkerVersion` | String | Algorithm version, e.g. `t3-3.3`; any output-affecting change must bump it. |
+| `configHash` | String | Hash of the numeric chunking budget; never document content. |
+| `status` | enum `ChunkSetStatus` | `BUILDING` \| `READY` \| `FAILED`; a new row must start `BUILDING`. |
+| `error` | String? | Sanitized, bounded failure diagnostic; never chunk/page text or credentials. |
+| `finishedAt` | DateTime? | Set on `READY`/`FAILED`. |
+| `createdAt` / `updatedAt` | DateTime | `updatedAt` is frozen once the set reaches a terminal state. |
+
+- **Uniques:** `(workspaceId, id)`, `(workspaceId, documentVersionId, id)` (active-pointer target), `(workspaceId, id, documentVersionId, extractionRunId)` (chunk consistency target).
+- **Lifecycle:** only `BUILDING → READY` and `BUILDING → FAILED` are allowed. Terminal generations are fully immutable. `READY` requires at least one `DocumentChunk`. Direct deletion of a completed set is rejected unless it is a parent lifecycle cascade; old generations are retained (D-26).
+- **Activation:** `DocumentVersion.activeChunkSetId` is the only selection mechanism. It must point at a `READY` set of the same Workspace/version built from the currently active `ExtractionRun`. Never inferred from `createdAt`, `ord` or insertion order.
+
+#### `DocumentChunk`
+
+**Purpose.** A page- and region-aware span of extracted text — the unit of retrieval and the anchor of every citation. It is immutable once written.
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | String @id | **canonical citation identity**; immutable |
 | `workspaceId` | String → Workspace | **Phase 3 tenant owner**; cascade |
-| `chunkSetId` | String → ChunkSet | cluster with `workspaceId` |
-| `documentVersionId` | String → DocumentVersion | composite with `workspaceId` |
-| `extractionRunId` | String → ExtractionRun | provenance of the successful run that made it |
-| `ord` | Int | order within the chunk set; `@@unique([chunkSetId, ord])` |
+| `chunkSetId` | String → ChunkSet | composite with `workspaceId`, `documentVersionId`, `extractionRunId` |
+| `documentVersionId` | String → DocumentVersion | composite with `workspaceId`; pinned to the chunk set |
+| `extractionRunId` | String → ExtractionRun | provenance of the successful run that made it; pinned to the chunk set |
+| `pageId` | String → ExtractedPage | composite FK `(workspaceId, extractionRunId, pageId, pageNumber) → ExtractedPage(workspaceId, extractionRunId, id, pageNumber)`; start page |
+| `ord` | Int | deterministic order within the set; `@@unique([workspaceId, chunkSetId, ord])` |
 | `text` | String | the chunk body; write-once |
-| `blockKind` | enum `BlockKind` | `paragraph` \| `heading` \| `table` \| `figure` \| `list` \| `code` |
-| `pageNumber` | Int | **start page** (1-based) — provenance |
-| `endPage` | Int | page where the chunk ends (≠ pageNumber when a block spans pages) |
+| `blockKind` | enum `BlockKind` | `PARAGRAPH` \| `HEADING` \| `TABLE` \| `FIGURE` \| `LIST` \| `CODE` |
+| `pageNumber` | Int | **start page** (1-based) — pinned to the referenced page row by the composite FK |
+| `endPage` | Int | page where the chunk ends; `CHECK endPage = pageNumber` in T3-3 because blocks are single-page |
 | `sectionPath` | String? | heading breadcrumb, e.g. `3 Related Work > 3.1 …` |
-| `bbox` | Json? | page-relative `{x,y,w,h}` in PDF points for `pageNumber` (from Docling/text-layer provenance) |
-| `charStart` / `charEnd` | Int? | **Unicode code-point** offsets within the pinned page snapshot |
-| `tokenCount` | Int | for budgeting |
-| `chunkKey` | String | deterministic reproducibility helper; **not** the citation identity |
-| `searchVector` | tsvector | GIN index — **lexical (sparse) retrieval** half of hybrid search |
+| `bbox` | Json? | page-relative `{x,y,w,h}` in PDF points for `pageNumber` |
+| `charStart` / `charEnd` | Int? | **Unicode code-point** offsets within the pinned page snapshot. `null` when the chunk is non-contiguous synthetic text: an oversized-table piece with a repeated header, a chunk spanning source blocks whose gap is not exactly the generated separator, or any chunk whose text cannot be proven to be an exact source slice |
+| `tokenCount` | Int | deterministic token-budget estimate; `CHECK > 0` |
+| `chunkKey` | String | deterministic reproducibility helper; **not** the citation identity; `@@unique([workspaceId, chunkSetId, chunkKey])` |
+| `searchVector` | tsvector | derived from `text` by trigger with the `'simple'` configuration; GIN index — lexical half reserved for T3-7 |
+| `createdAt` | DateTime | |
 
-- **Indexes:** GIN on `searchVector`; `@@index([chunkSetId, pageNumber])`; `@@index([workspaceId, documentVersionId])`.
-- **Chunking rules (see `DOCUMENT_INTELLIGENCE.md`):** page-preserving (a chunk never silently crosses a page boundary unless the source block does), ~512 tokens target with ~64 overlap, tables kept atomic (or split by row with header repetition), `sectionPath` carried through.
+- **Composite FK to `ChunkSet`:** `(workspaceId, chunkSetId, documentVersionId, extractionRunId) → ChunkSet(workspaceId, id, documentVersionId, extractionRunId)`. This single FK proves the chunk's set, version and run all agree.
+- **Indexes:** GIN on `searchVector`; `(workspaceId, documentVersionId)`; `(workspaceId, chunkSetId, pageNumber)`.
+- **Immutability:** INSERT/DELETE only while the parent `ChunkSet` is `BUILDING`; the parent row is locked `FOR UPDATE`, so a write and the `BUILDING → READY` transition serialize. UPDATE is rejected unconditionally. Completed snapshots are immutable.
+- **Chunking rules (see `DOCUMENT_INTELLIGENCE.md` / `packages/core/src/chunking.ts`):** page-preserving (a chunk never crosses a page in T3-3), ~512 tokens target with ~64 overlap, tables kept atomic or split by row with header repetition, headings attach to following content without invalidating an atomic table boundary, `sectionPath`/bbox/code-point offsets carried through.
 - **Access:** active membership → `WorkspacePaper`/`Document`; never query by `chunkId` alone.
 - **Historical blueprint:** global row, `extractionJobId`, offsets called "within its source block". The Phase 3 amendment makes the row Workspace-owned, immutable, code-point offset based, and anchored to `ChunkSet`/`ExtractionRun`.
 
@@ -1095,9 +1122,9 @@ User ──< Session
   │      │
   │      └──< WorkspacePaper >── Paper (GLOBAL) ──< PaperFile ──< DocumentVersion >── Document
   │               │                                                  │
-  │               ├──< Annotation ──< Citation(source=annotation)     ├──< ExtractionJob
-  │               ├──< Comment (paper/annotation threads, unchanged)  ├──< DocumentChunk ──< Embedding (per workspace)
-  │               └──< ReadingStateRecord                             └── (chunk → citation source)
+  │               ├──< Annotation ──< Citation(source=annotation)     ├──< ExtractionRun ──< ExtractedPage / ExtractionBlock
+  │               ├──< Comment (paper/annotation threads, unchanged)  ├──< ChunkSet ──< DocumentChunk ──< Embedding (per workspace)
+  │               └──< ReadingStateRecord                             └── active pointers: currentVersionId / activeExtractionRunId / activeChunkSetId
   │
   └──< Annotation.author / Comment.author / Finding.author / …
 ```

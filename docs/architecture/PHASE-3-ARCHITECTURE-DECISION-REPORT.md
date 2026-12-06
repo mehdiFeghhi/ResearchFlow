@@ -57,6 +57,14 @@ Still not implemented: `ChunkSet`/`DocumentChunk`, `activeChunkSetId`, citations
 
 ---
 
+## 0.5 — T3-3 implementation update (2026-12-06)
+
+**T3-3 is IMPLEMENTED for its chunker/chunk-persistence scope.** `ChunkSet` and `DocumentChunk` now exist as Workspace-owned tables with composite tenant FKs; `DocumentVersion.activeChunkSetId` is the explicit active-generation pointer. The pure chunker lives in `packages/core/src/chunking.ts` and is Prisma-free; the rebuild service lives in `packages/db/src/chunking.ts`. The database enforces the `BUILDING → READY/FAILED` state machine, READY completeness (≥1 chunk), terminal and chunk immutability, parent-`BUILDING` write serialization, same-Workspace/same-version/same-run pointer integrity, and a `searchVector` trigger/GIN index. Chunking is page-preserving, table-atomic where the budget allows, overlaps adjacent windows, carries Unicode code-point offsets and does not cross pages in T3-3. Evidence: `T3-3-IMPLEMENTATION-REPORT.md`, `packages/core/tests/chunking.test.ts`, `packages/db/tests/chunk-persistence.db.test.ts`.
+
+Not implemented by T3-3: embeddings/vector persistence, Qdrant collections/indexes, retrieval/RAG/citations, workers, Docling/OCR, upload/reprocess/status endpoints. T3-3 adds no queue: `BackgroundTask` remains the only executable queue. `searchVector` is populated but not queried; lexical retrieval is T3-7.
+
+---
+
 ## 0. Verdict
 
 | Question | Verdict |
@@ -764,7 +772,7 @@ No cycles: chunking does not depend on embeddings; embeddings depend on chunks; 
 | **T3-1** | Workspace-owned document tenancy schema (**no vector backend**) — **IMPLEMENTED 2026-11-30** | T3-0 (PASS) | `Document`, `DocumentVersion`, enums, `PaperFile` composite unique, composite tenant FKs; **no `Embedding` table, no vector column, no Qdrant collection** | Prisma client types; no routes | none | n/a | Additive; fresh-DB + existing-DB rehearsal | Composite FKs reject cross-workspace parents; migration applies on both; no data rewrite | Chunk/extraction tables; vector backend; handlers |
 | **T3-1a** | Vector-store infrastructure pre-flight (Qdrant) | T3-0 (PASS); D-37 direction; D-38 assessment | none | none — evidence/decision inputs only | none | n/a | none | Confirm deployment/ops constraints, collection/payload options, sync/re-index/rebuild, backup/recovery and migration inputs for D-38 | Any Qdrant collection/index/integration; blocking T3-1 |
 | **T3-2** | Extraction persistence and active pointers | T3-1 | `ExtractionRun`, `ExtractedPage`, `ExtractionBlock`, active pointers | Repository/state machine only | none | Workspace-scoped reads | Additive | State-machine tests; failed run never becomes active; old pointer remains until flip | Docling; chunking |
-| **T3-3** | Chunker core + chunk persistence | T3-1, T3-2 | `ChunkSet`, `DocumentChunk`, `searchVector` | Pure chunker in `packages/core`; rebuild service | none | n/a | Additive; GIN index | Determinism, page preservation, table atomicity, overlap, surrogate/CJK offsets, chunkKey stability, immutability | Embeddings; retrieval |
+| **T3-3** | Chunker core + chunk persistence — **IMPLEMENTED 2026-12-06** | T3-1, T3-2 | `ChunkSet`, `DocumentChunk`, `searchVector` | Pure chunker in `packages/core`; rebuild service | none | n/a | Additive; GIN index | Determinism, page preservation, table atomicity, overlap, surrogate/CJK offsets, chunkKey stability, immutability | Embeddings; retrieval |
 | **T3-4a** | Page-aware extraction worker (unpdf fallback) | T3-2, T3-3 | none | `document.extract` / `document.chunk` task handlers; page text + text-item bboxes; active flip | status badges (minimal) | Worker re-verifies workspace | New task types in policy registry | Extract fixture PDF; pages/dimensions/rotation; offsets; failure/retry; no cross-workspace reuse | Docling structure |
 | **T3-4b** | Docling sidecar + structured blocks | T3-4a | none | Sidecar client; heading/table/figure normalization; bbox fallback | none | Sidecar internal-only | Compose service + health | Contract tests; table atomicity; section paths; sidecar unavailable → fallback | Figure artifact storage |
 | **T3-5** | Embedding persistence implementation (metadata + write path) | T3-3, T3-4a, T3-1a; **D-10b APPROVED**; **D-38 finalized + Qdrant infrastructure readiness** | `Embedding` metadata (no pgvector column); Qdrant point reference/collection fields per D-38 | `document.embed` handler; config fingerprint; re-embed; dense search repository | none | Workspace/version/model/fingerprint filters before similarity | Additive metadata; no pgvector extension | Dimension/model mismatch rejected; idempotent upsert; re-embed; lexical fallback; no mixed vectors | Qdrant collection/index creation; external alternative stores |

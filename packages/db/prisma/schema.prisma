@@ -134,6 +134,18 @@ enum BlockKind {
   CODE
 }
 
+/// T3-3 — lifecycle of one chunking generation.
+///
+/// Chunking reads immutable extraction blocks and writes an immutable chunk
+/// generation. `BUILDING` is the only writable state. A generation is never
+/// active merely because it exists; `DocumentVersion.activeChunkSetId` is the
+/// explicit pointer, flipped only after `READY`.
+enum ChunkSetStatus {
+  BUILDING
+  READY
+  FAILED
+}
+
 /// L1a-01 — fixed resource-type taxonomy. L1 permits only PAPER at the database
 /// level; the remaining values reserve the approved L2 direction without
 /// enabling non-paper content.
@@ -406,6 +418,8 @@ model Workspace {
   extractionRuns  ExtractionRun[]
   extractedPages  ExtractedPage[]
   extractionBlocks ExtractionBlock[]
+  chunkSets       ChunkSet[]
+  documentChunks  DocumentChunk[]
   labels          Label[]
   paperDirections PaperDirection[]
   researcherDigests ResearcherDigest[]
@@ -941,6 +955,8 @@ model DocumentVersion {
   status      DocumentVersionStatus @default(PENDING)
   /// T3-2 — explicit active-extraction pointer; NULL until a run is activated.
   activeExtractionRunId String?
+  /// T3-3 — explicit active-chunk-set pointer; NULL until a READY set is activated.
+  activeChunkSetId String?
   /// T3-2 — denormalized active engine label for display (e.g. `unpdf@1.6.2`).
   extractor   String?
   createdAt   DateTime @default(now())
@@ -950,8 +966,11 @@ model DocumentVersion {
   paperFile   PaperFile @relation(fields: [workspaceId, paperId, paperFileId], references: [ownerWorkspaceId, paperId, id], onDelete: Restrict)
   /// T3-2 — same-Workspace and same-DocumentVersion proof for the active run.
   activeExtractionRun ExtractionRun? @relation("DocumentVersionActiveExtractionRun", fields: [workspaceId, id, activeExtractionRunId], references: [workspaceId, documentVersionId, id], onDelete: NoAction, onUpdate: Cascade)
+  /// T3-3 — same-Workspace and same-DocumentVersion proof for the active chunk set.
+  activeChunkSet ChunkSet? @relation("DocumentVersionActiveChunkSet", fields: [workspaceId, id, activeChunkSetId], references: [workspaceId, documentVersionId, id], onDelete: NoAction, onUpdate: Cascade)
   currentForDocuments Document[] @relation("DocumentCurrentVersion")
   extractionRuns ExtractionRun[] @relation("ExtractionRunDocumentVersion")
+  chunkSets ChunkSet[] @relation("ChunkSetDocumentVersion")
 
   @@unique([documentId, version])
   @@unique([workspaceId, id])
@@ -961,6 +980,7 @@ model DocumentVersion {
   @@index([workspaceId, documentId])
   @@index([workspaceId, paperFileId])
   @@index([workspaceId, activeExtractionRunId])
+  @@index([workspaceId, activeChunkSetId])
 }
 
 /**
@@ -1006,6 +1026,7 @@ model ExtractionRun {
   backgroundTask  BackgroundTask? @relation(fields: [workspaceId, backgroundTaskId], references: [workspaceId, id], onDelete: NoAction, onUpdate: Cascade)
   pages           ExtractedPage[]
   blocks          ExtractionBlock[]
+  chunkSets       ChunkSet[] @relation("ChunkSetExtractionRun")
   activeForDocumentVersions DocumentVersion[] @relation("DocumentVersionActiveExtractionRun")
 
   /// Composite target for `DocumentVersion.activeExtractionRunId`.
@@ -1044,11 +1065,14 @@ model ExtractedPage {
   workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   extractionRun ExtractionRun  @relation(fields: [workspaceId, extractionRunId], references: [workspaceId, id], onDelete: Cascade)
   blocks        ExtractionBlock[]
+  chunks        DocumentChunk[] @relation("DocumentChunkPage")
 
   @@unique([workspaceId, id])
   /// Composite target for blocks: a block's page must belong to the same run.
   @@unique([workspaceId, extractionRunId, id])
   @@unique([workspaceId, extractionRunId, pageNumber])
+  /// Composite target so a chunk's denormalized pageNumber must match the page.
+  @@unique([workspaceId, extractionRunId, id, pageNumber])
   @@index([workspaceId, extractionRunId])
 }
 
@@ -1086,6 +1110,96 @@ model ExtractionBlock {
   @@unique([workspaceId, id])
   @@unique([workspaceId, extractionRunId, ord])
   @@index([workspaceId, extractionRunId, pageId, ord])
+}
+
+/**
+ * T3-3/D-22/D-25 — one immutable chunking generation for a DocumentVersion.
+ * A chunk set is built only from a SUCCEEDED `ExtractionRun` of the same
+ * DocumentVersion and Workspace. `BUILDING` is the only writable state; once
+ * `READY` (or `FAILED`) the generation and its chunks are immutable. The active
+ * generation is selected only by `DocumentVersion.activeChunkSetId`, never by
+ * "latest createdAt".
+ */
+model ChunkSet {
+  id                String         @id @default(cuid())
+  workspaceId       String
+  documentVersionId String
+  extractionRunId   String
+  chunkerVersion    String
+  configHash        String
+  status            ChunkSetStatus @default(BUILDING)
+  /// Sanitized failure diagnostic; never extracted text or credentials.
+  error             String?
+  finishedAt        DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  workspace                 Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  documentVersion           DocumentVersion   @relation("ChunkSetDocumentVersion", fields: [workspaceId, documentVersionId], references: [workspaceId, id], onDelete: Cascade)
+  /// The source run must belong to the same Workspace and DocumentVersion.
+  extractionRun             ExtractionRun     @relation("ChunkSetExtractionRun", fields: [workspaceId, documentVersionId, extractionRunId], references: [workspaceId, documentVersionId, id], onDelete: Cascade)
+  chunks                    DocumentChunk[]   @relation("DocumentChunkChunkSet")
+  activeForDocumentVersions DocumentVersion[] @relation("DocumentVersionActiveChunkSet")
+
+  @@unique([workspaceId, id])
+  /// Composite target for `DocumentVersion.activeChunkSetId`.
+  @@unique([workspaceId, documentVersionId, id])
+  /// Composite target so a chunk proves set/version/run consistency.
+  @@unique([workspaceId, id, documentVersionId, extractionRunId])
+  @@index([workspaceId, documentVersionId, status])
+  @@index([workspaceId, extractionRunId])
+}
+
+/**
+ * T3-3 — immutable retrieval/citation unit produced by one chunk set.
+ * Text, offsets, bbox, `ord`, kind and pages are write-once. A correction or a
+ * different chunker version creates a new `ChunkSet`; it never mutates a chunk
+ * that a citation may pin. `DocumentChunk.id` is the canonical citation
+ * identity; `chunkKey` is only a deterministic reproducibility helper.
+ * `searchVector` is derived from `text` by a database trigger with the
+ * `'simple'` text-search configuration. It is the lexical half reserved for
+ * T3-7; this task does not implement retrieval.
+ */
+model DocumentChunk {
+  id                String                   @id @default(cuid())
+  workspaceId       String
+  chunkSetId        String
+  documentVersionId String
+  extractionRunId   String
+  /// Start page; the chunk never spans more than one page in T3-3.
+  pageId            String
+  /// Deterministic order within the chunk set.
+  ord               Int
+  text              String
+  blockKind         BlockKind
+  /// 1-based start page in the pinned PDF.
+  pageNumber        Int
+  /// Page where the chunk ends (equal to pageNumber in T3-3).
+  endPage           Int
+  sectionPath       String?
+  /// Page-relative rect in PDF points (top-left origin, unrotated page).
+  bbox              Json?
+  /// Unicode code-point offsets within the pinned page snapshot.
+  charStart         Int?
+  charEnd           Int?
+  tokenCount        Int
+  /// Deterministic reproducibility helper; NOT the citation identity.
+  chunkKey          String
+  searchVector      Unsupported("tsvector")?
+  createdAt         DateTime                 @default(now())
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Proves the chunk's set, version and run all agree.
+  chunkSet  ChunkSet      @relation("DocumentChunkChunkSet", fields: [workspaceId, chunkSetId, documentVersionId, extractionRunId], references: [workspaceId, id, documentVersionId, extractionRunId], onDelete: Cascade)
+  /// Proves the page belongs to the same run and that `pageNumber` matches it.
+  page      ExtractedPage @relation("DocumentChunkPage", fields: [workspaceId, extractionRunId, pageId, pageNumber], references: [workspaceId, extractionRunId, id, pageNumber], onDelete: Cascade)
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, chunkSetId, ord])
+  @@unique([workspaceId, chunkSetId, chunkKey])
+  @@index([workspaceId, documentVersionId])
+  @@index([workspaceId, chunkSetId, pageNumber])
+  @@index([searchVector], type: Gin)
 }
 
 /**
