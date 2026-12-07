@@ -384,6 +384,19 @@ enum ActivityType {
   JOURNEY_NODE_REMOVED
   JOURNEY_NODE_STATUS_CHANGED
   JOURNEY_NODE_MOVED
+  // Project Manager V1 — Workspace-authoritative Project lifecycle, Task
+  // association and optional Project Lead. Metadata is ids/flags only.
+  PROJECT_CREATED
+  PROJECT_UPDATED
+  PROJECT_ARCHIVED
+  PROJECT_RESTORED
+  PROJECT_DELETED
+  PROJECT_TASK_ASSOCIATED
+  PROJECT_TASK_MOVED
+  PROJECT_TASK_REMOVED
+  PROJECT_LEAD_ASSIGNED
+  PROJECT_LEAD_REASSIGNED
+  PROJECT_LEAD_REMOVED
 }
 
 model User {
@@ -506,6 +519,10 @@ model WorkspaceMembership {
   workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   taskAssignments TaskAssignment[] @relation("TaskAssignmentAssigneeMembership")
+  /// Project Manager V1 — Projects currently led by this membership. A simple
+  /// membership FK + guard trigger is used because a composite FK with
+  /// SET NULL would try to null the non-null `workspaceId`.
+  ledProjects Project[] @relation("ProjectLead")
 
   @@unique([workspaceId, userId])
   @@index([userId])
@@ -764,14 +781,25 @@ model Project {
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  /// Project Manager V1 — optional per-Project leadership. Null means no
+  /// current lead. The reference is to a WorkspaceMembership, not a User,
+  /// because leadership is Workspace-scoped. A database trigger enforces the
+  /// same Workspace and ACTIVE status.
+  leadMembershipId String?
+  /// D-11 durable attribution. Retained when the membership is disabled or
+  /// deleted, so the Project keeps a readable historical lead.
+  leadNameSnapshot String?
 
   workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdBy       User?           @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  leadMembership  WorkspaceMembership? @relation("ProjectLead", fields: [leadMembershipId], references: [id], onDelete: SetNull)
   workspacePapers WorkspacePaper[]
   libraryResourceRefs LibraryResourceProject[]
+  tasks           ResearchTask[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, archived, sortOrder])
+  @@index([workspaceId, leadMembershipId])
 }
 
 model WorkspacePaper {
@@ -922,7 +950,7 @@ model LibraryResourceProject {
 
   workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   resource   LibraryResource @relation(fields: [workspaceId, resourceId], references: [workspaceId, id], onDelete: Cascade)
-  project    Project         @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  project    Project         @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
   createdBy  User?           @relation("LibraryResourceProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   removedBy  User?           @relation("LibraryResourceProjectRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
 
@@ -1585,6 +1613,9 @@ model ResearchTask {
   status                ResearchTaskStatus   @default(TODO)
   priority              ResearchTaskPriority @default(MEDIUM)
   dueAt                 DateTime?
+  /// Project Manager V1 — zero-or-one Project. Null is the normal standalone
+  /// task state. The composite FK proves the Project is in the same Workspace.
+  projectId             String?
   createdById           String?
   createdByNameSnapshot String
   completedAt           DateTime?
@@ -1592,6 +1623,7 @@ model ResearchTask {
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
   workspace             Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project               Project?             @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
   createdBy             User?                @relation("ResearchTaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   assignments           TaskAssignment[]
   dependencies          TaskDependency[]     @relation("TaskDependencyTask")
@@ -1605,6 +1637,8 @@ model ResearchTask {
   @@index([workspaceId, priority])
   @@index([workspaceId, archivedAt])
   @@index([workspaceId, createdAt])
+  @@index([workspaceId, projectId, createdAt])
+  @@index([workspaceId, projectId, archivedAt, status])
 }
 
 /**

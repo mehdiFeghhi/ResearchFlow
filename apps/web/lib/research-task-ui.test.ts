@@ -24,6 +24,8 @@ function task(id: string, overrides: Partial<ResearchTaskItem> = {}): ResearchTa
     status: "TODO",
     priority: "MEDIUM",
     dueAt: null,
+    projectId: null,
+    project: null,
     createdBy: { id: "user-a", name: "Alice", formerMember: false },
     assignee: null,
     blockedBy: [],

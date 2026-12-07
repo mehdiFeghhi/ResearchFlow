@@ -22,6 +22,7 @@ function render(workspaceActive = true) {
       role="member"
       workspaceActive={workspaceActive}
       anchorOptions={{ papers: [], topics: [], annotations: [] }}
+      projects={[{ id: "project-1", name: "Alpha", archived: false }]}
     />
   );
 }
@@ -42,6 +43,9 @@ describe("P4-T01 research task panel", () => {
     expect(html).toContain('data-testid="research-task-view-toggle"');
     expect(html).toContain("researchTasks.viewBoard");
     expect(html).toContain("researchTasks.overdueOnly");
+    expect(html).toContain("researchTasks.projectLabel");
+    expect(html).toContain("researchTasks.allProjects");
+    expect(html).toContain("researchTasks.filterProject");
     expect(html).toContain('data-testid="research-task-progress"');
     expect(html).toContain("researchTasks.progressTitle");
     expect(html).toContain('aria-label="researchTasks.viewMode"');

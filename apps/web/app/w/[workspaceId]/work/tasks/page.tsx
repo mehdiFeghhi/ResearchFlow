@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { prisma } from "@paper-viewer/db";
 import { canAssignTasks } from "@paper-viewer/core/permissions";
 import { ResearchTaskPanel } from "@/components/research-task-panel";
 import { TaskDetail } from "@/components/task-detail";
@@ -17,6 +18,7 @@ import {
   loadResearchTaskAnchorOptions,
   loadResearchTaskMemberOptions
 } from "@/lib/research-task-anchors";
+import { listProjects } from "@/lib/projects";
 import { parseResearchTaskWorkState } from "@/lib/research-task-ui";
 import { getWorkspaceContext } from "@/lib/workspace-context";
 
@@ -55,10 +57,17 @@ export default async function WorkspaceTasksPage({
   const state = parseResearchTaskWorkState(toSearchParams(await searchParams).toString());
 
   const canAssign = canAssignTasks(context.role);
-  const [anchorOptions, members] = await Promise.all([
+  const [anchorOptions, members, projects] = await Promise.all([
     loadResearchTaskAnchorOptions({ workspaceId, viewerId: context.user.id }),
-    canAssign ? loadResearchTaskMemberOptions(workspaceId) : Promise.resolve([])
+    canAssign ? loadResearchTaskMemberOptions(workspaceId) : Promise.resolve([]),
+    listProjects(prisma, {
+      workspaceId,
+      viewerId: context.user.id,
+      includeArchived: true,
+      role: context.role
+    })
   ]);
+  const projectOptions = projects.map(({ id, name, archived }) => ({ id, name, archived }));
 
   let selectedTask: ResearchTaskDto | null = null;
   let selectedMissing = false;
@@ -126,6 +135,10 @@ export default async function WorkspaceTasksPage({
             defaultView="table"
             showHeader={false}
             initialMembers={members}
+            projects={projectOptions}
+            {...(state.filters.projectId === undefined
+              ? {}
+              : { defaultProjectId: state.filters.projectId })}
           />
         </div>
 
@@ -144,6 +157,7 @@ export default async function WorkspaceTasksPage({
                 anchors={anchorOptions}
                 members={members}
                 taskBasePath={taskBasePath}
+                projects={projectOptions}
               />
             </TaskDetailLive>
           ) : (

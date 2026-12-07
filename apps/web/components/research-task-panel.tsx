@@ -54,7 +54,9 @@ export function ResearchTaskPanel({
   selectedTaskId,
   defaultView = "list",
   showHeader = true,
-  initialMembers
+  initialMembers,
+  projects = [],
+  defaultProjectId
 }: {
   workspaceId: string;
   currentUserId: string;
@@ -67,6 +69,10 @@ export function ResearchTaskPanel({
   defaultView?: ResearchTaskView;
   showHeader?: boolean;
   initialMembers?: Array<{ userId: string; name: string }>;
+  /** Project Manager V1 — Projects selectable as a Task home. */
+  projects?: Array<{ id: string; name: string; archived: boolean }>;
+  /** Prefill the create form when arriving from a Project. */
+  defaultProjectId?: string;
 }) {
   const t = useTranslations("researchTasks");
   const tStatus = useTranslations("researchTaskStatus");
@@ -91,6 +97,7 @@ export function ResearchTaskPanel({
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<ResearchTaskPriorityValue>("MEDIUM");
   const [dueDate, setDueDate] = useState("");
+  const [createProjectId, setCreateProjectId] = useState(defaultProjectId ?? "");
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState(false);
   const [actionError, setActionError] = useState(false);
@@ -258,7 +265,8 @@ export function ResearchTaskPanel({
           title: trimmed,
           description: description.trim() === "" ? null : description,
           priority,
-          dueAt: dueDate === "" ? null : dueDateInputToIso(dueDate)
+          dueAt: dueDate === "" ? null : dueDateInputToIso(dueDate),
+          projectId: createProjectId === "" ? null : createProjectId
         })
       });
       if (!response.ok) throw new Error("create failed");
@@ -615,6 +623,25 @@ export function ResearchTaskPanel({
             </label>
           </div>
         </div>
+        {projects.length > 0 ? (
+          <label className="block text-xs font-medium text-muted">
+            {t("projectLabel")}
+            <select
+              value={createProjectId}
+              onChange={(event) => setCreateProjectId(event.target.value)}
+              className="mt-1 w-full rounded border border-control px-2 py-1 text-sm text-ink"
+            >
+              <option value="">{t("noProject")}</option>
+              {projects
+                .filter((project) => !project.archived || project.id === createProjectId)
+                .map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        ) : null}
         <label className="block text-xs font-medium text-muted">
           {t("taskDescription")}
           <textarea
@@ -763,6 +790,23 @@ export function ResearchTaskPanel({
               ))
             : null}
         </select>
+        {projects.length > 0 ? (
+          <select
+            aria-label={t("filterProject")}
+            value={filters.projectId ?? ""}
+            onChange={(event) => setFilter("projectId", event.target.value || undefined)}
+            className="max-w-44 rounded border border-control px-1.5 py-1 text-xs"
+          >
+            <option value="">{t("allProjects")}</option>
+            {projects
+              .filter((project) => !project.archived || project.id === filters.projectId)
+              .map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+          </select>
+        ) : null}
         <label className="inline-flex items-center gap-1.5 text-xs text-muted">
           <input
             type="checkbox"
@@ -952,6 +996,7 @@ export function ResearchTaskPanel({
             <thead className="bg-surface text-muted">
               <tr>
                 <th className="px-3 py-2 font-medium">{t("tableTask")}</th>
+                <th className="px-3 py-2 font-medium">{t("tableProject")}</th>
                 <th className="px-3 py-2 font-medium">{t("tableStatus")}</th>
                 <th className="px-3 py-2 font-medium">{t("tablePriority")}</th>
                 <th className="px-3 py-2 font-medium">{t("tableAssignee")}</th>
@@ -987,6 +1032,9 @@ export function ResearchTaskPanel({
                         {task.createdBy.formerMember ? ` (${t("formerMember")})` : ""}
                         {archived ? ` · ${t("archived")}` : ""}
                       </div>
+                    </td>
+                    <td className="px-3 py-2 align-top text-muted">
+                      {task.project ? task.project.name : t("noProject")}
                     </td>
                     <td className="px-3 py-2 align-top">
                       <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] font-medium text-ink">
@@ -1151,6 +1199,11 @@ export function ResearchTaskPanel({
                     {archived ? (
                       <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted">
                         {t("archived")}
+                      </span>
+                    ) : null}
+                    {task.project ? (
+                      <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                        {task.project.name}
                       </span>
                     ) : null}
                   </div>

@@ -35,7 +35,8 @@ export async function TaskDetail({
   blocksPage,
   anchors,
   members,
-  taskBasePath
+  taskBasePath,
+  projects
 }: {
   workspaceId: string;
   viewerId: string;
@@ -48,6 +49,7 @@ export async function TaskDetail({
   anchors: DeliverableAnchorOptions;
   members: Array<{ userId: string; name: string }>;
   taskBasePath: string;
+  projects: Array<{ id: string; name: string; archived: boolean }>;
 }) {
   const t = await getTranslations("researchTasks");
   const tStatus = await getTranslations("researchTaskStatus");
@@ -110,6 +112,7 @@ export async function TaskDetail({
         canAssign={canAssign}
         workspaceActive={workspaceActive}
         members={members}
+        projects={projects}
       />
 
       <section className="space-y-2 border-t border-border pt-3" aria-labelledby="task-detail-work">

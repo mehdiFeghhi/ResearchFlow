@@ -28,7 +28,10 @@ export async function AppShell({
     { href: "/conferences", label: t("conferences") },
     { href: "/researchers", label: t("researchers") },
     { href: "/library", label: t("library") },
-    { href: "/projects", label: t("projects") },
+    {
+      href: workspace ? `/w/${workspace.id}/projects` : "/projects",
+      label: t("projects")
+    },
     { href: "/topics", label: t("topics") },
     { href: "/contributions", label: t("contributions") },
     { href: "/reports", label: t("reports") },

@@ -48,6 +48,8 @@ export type ResearchTaskItem = {
   status: ResearchTaskStatusValue;
   priority: ResearchTaskPriorityValue;
   dueAt: string | null;
+  projectId: string | null;
+  project: { id: string; name: string; archived: boolean } | null;
   createdBy: { id: string | null; name: string; formerMember: boolean };
   assignee: { id: string | null; name: string; formerMember: boolean } | null;
   blockedBy: ResearchTaskDependencySummary[];
@@ -104,6 +106,8 @@ export type ResearchTaskListFilters = {
   priority?: ResearchTaskPriorityValue;
   /** `me`, `unassigned`, or a Workspace user id. */
   assigneeId?: string;
+  /** Project Manager V1 — one Project in the route Workspace. */
+  projectId?: string;
   /** Inclusive ISO instant upper bound. */
   dueBefore?: string;
   overdue?: boolean;
@@ -161,6 +165,7 @@ function applyResearchTaskFilters(
   if (filters.status) params.set("status", filters.status);
   if (filters.priority) params.set("priority", filters.priority);
   if (filters.assigneeId) params.set("assigneeId", filters.assigneeId);
+  if (filters.projectId) params.set("projectId", filters.projectId);
   if (filters.dueBefore) params.set("dueBefore", filters.dueBefore);
   if (filters.overdue) params.set("overdue", "true");
   if (filters.includeArchived) params.set("includeArchived", "true");
@@ -206,6 +211,7 @@ export function parseResearchTaskListState(search: string): ResearchTaskListStat
   const status = params.get("status");
   const priority = params.get("priority");
   const assigneeId = params.get("assigneeId") ?? undefined;
+  const projectId = params.get("projectId") ?? params.get("project") ?? undefined;
   const dueBefore = parseIsoInstant(params.get("dueBefore"));
   const overdue = params.get("overdue");
   const includeArchived = params.get("includeArchived");
@@ -221,6 +227,7 @@ export function parseResearchTaskListState(search: string): ResearchTaskListStat
         ? { priority: priority as ResearchTaskPriorityValue }
         : {}),
       ...(assigneeId ? { assigneeId } : {}),
+      ...(projectId ? { projectId } : {}),
       ...(dueBefore ? { dueBefore } : {}),
       ...(overdue === "true" || overdue === "1" ? { overdue: true } : {}),
       ...(includeArchived === "true" || includeArchived === "1"
@@ -251,6 +258,13 @@ export function buildResearchTaskListSearch(state: ResearchTaskListState): strin
   const params = new URLSearchParams();
   if (state.view !== "list") params.set("view", state.view);
   applyResearchTaskFilters(params, state.filters);
+  // Shareable Task Manager links use the friendlier `?project=` alias; the API
+  // query uses `projectId` internally.
+  const projectId = params.get("projectId");
+  if (projectId) {
+    params.delete("projectId");
+    params.set("project", projectId);
+  }
   const query = params.toString();
   return query === "" ? "" : `?${query}`;
 }

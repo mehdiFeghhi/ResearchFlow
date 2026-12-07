@@ -5,54 +5,94 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { canManageProjects, type WorkspaceRole } from "@paper-viewer/core/permissions";
+import type { ProjectListPage, ProjectListRowDto } from "@/lib/projects";
 import { ConfirmDialog } from "./confirm-dialog";
 
-export type ProjectRow = {
-  id: string;
-  name: string;
-  description: string | null;
-  archived: boolean;
-  sortOrder: number;
-  paperCount: number;
-};
-
 /**
- * P2/T2-2 — small project CRUD surface. Project access is workspace
- * membership (ADR-005); only OWNER/ADMIN see the management actions and the
- * API enforces the same rule. Deletion is restricted to empty projects; a
- * project with papers is archived instead so filings are never lost silently.
+ * Project Manager V1 — Workspace-authoritative Project list.
+ *
+ * The list is bounded/cursor-paginated, search is server-side, and every
+ * mutation goes through the canonical Project route. A Project Lead is shown as
+ * a responsibility; only OWNER/ADMIN see management actions and the API
+ * re-checks every action.
  */
 export function ProjectManager({
   workspaceId,
   role,
   writable,
-  initialProjects
+  initialPage
 }: {
   workspaceId: string;
   role: WorkspaceRole;
   writable: boolean;
-  initialProjects: ProjectRow[];
+  initialPage: ProjectListPage;
 }) {
   const t = useTranslations("projects");
   const router = useRouter();
   const canManage = canManageProjects(role);
-  const [projects, setProjects] = useState<ProjectRow[]>(initialProjects);
+
+  const [page, setPage] = useState<ProjectListPage>(initialPage);
+  const [query, setQuery] = useState("");
+  const [searchDraft, setSearchDraft] = useState("");
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<ProjectRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ProjectListRowDto | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  async function call(url: string, init: RequestInit): Promise<unknown | null> {
+  async function load(
+    reset: boolean,
+    cursor?: string,
+    overrides?: { q?: string; includeArchived?: boolean }
+  ) {
+    if (reset) {
+      setLoading(true);
+    } else {
+      setLoadingMore(true);
+    }
+    setError(null);
+    try {
+      const effectiveQuery = overrides?.q ?? query;
+      const effectiveArchived = overrides?.includeArchived ?? includeArchived;
+      const params = new URLSearchParams({ limit: "25" });
+      if (effectiveQuery) params.set("q", effectiveQuery);
+      if (effectiveArchived) params.set("includeArchived", "true");
+      if (cursor) params.set("cursor", cursor);
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(workspaceId)}/projects?${params.toString()}`
+      );
+      if (!response.ok) throw new Error("list failed");
+      const next = (await response.json()) as ProjectListPage;
+      setPage((current) =>
+        reset
+          ? next
+          : {
+              ...next,
+              projects: [...current.projects, ...next.projects]
+            }
+      );
+    } catch {
+      setError(t("loadFailed"));
+    } finally {
+      if (reset) setLoading(false);
+      else setLoadingMore(false);
+    }
+  }
+
+  async function mutate(path: string, init: RequestInit): Promise<{ project?: ProjectListRowDto } | null> {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(url, init);
+      const response = await fetch(`/api/w/${encodeURIComponent(workspaceId)}/projects${path}`, init);
       const body = (await response.json().catch(() => ({}))) as {
-        project?: ProjectRow;
+        project?: ProjectListRowDto;
         error?: string;
       };
       if (!response.ok) {
@@ -72,58 +112,68 @@ export function ProjectManager({
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || name.trim() === "") return;
-    const body = (await call(`/api/w/${workspaceId}/projects`, {
+    const body = await mutate("", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name,
         description: description.trim() === "" ? null : description
       })
-    })) as { project?: ProjectRow } | null;
+    });
     if (!body?.project) return;
-    setProjects((current) => [...current, body.project!]);
+    setPage((current) => ({ ...current, projects: [...current.projects, body.project!] }));
     setName("");
     setDescription("");
   }
 
-  async function saveEdit(project: ProjectRow) {
+  async function saveEdit(project: ProjectListRowDto) {
     if (busy || editName.trim() === "") return;
-    const body = (await call(`/api/w/${workspaceId}/projects/${project.id}`, {
+    const body = await mutate(`/${encodeURIComponent(project.id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: editName,
         description: editDescription.trim() === "" ? null : editDescription
       })
-    })) as { project?: ProjectRow } | null;
+    });
     if (!body?.project) return;
-    setProjects((current) =>
-      current.map((row) => (row.id === project.id ? body.project! : row))
-    );
+    setPage((current) => ({
+      ...current,
+      projects: current.projects.map((row) => (row.id === project.id ? body.project! : row))
+    }));
     setEditingId(null);
   }
 
-  async function setArchived(project: ProjectRow, archived: boolean) {
+  async function setArchived(project: ProjectListRowDto, archived: boolean) {
     if (busy) return;
-    const body = (await call(`/api/w/${workspaceId}/projects/${project.id}`, {
+    const body = await mutate(`/${encodeURIComponent(project.id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ archived })
-    })) as { project?: ProjectRow } | null;
+    });
     if (!body?.project) return;
-    setProjects((current) =>
-      current.map((row) => (row.id === project.id ? body.project! : row))
-    );
+    setPage((current) => ({
+      ...current,
+      projects: current.projects.map((row) => (row.id === project.id ? body.project! : row))
+    }));
   }
 
-  async function remove(project: ProjectRow) {
+  async function remove(project: ProjectListRowDto) {
     if (busy) return;
-    const body = await call(`/api/w/${workspaceId}/projects/${project.id}`, {
-      method: "DELETE"
-    });
-    if (body === null) return;
-    setProjects((current) => current.filter((row) => row.id !== project.id));
+    const result = await mutate(`/${encodeURIComponent(project.id)}`, { method: "DELETE" });
+    if (result === null) return;
+    setPage((current) => ({
+      ...current,
+      projects: current.projects.filter((row) => row.id !== project.id)
+    }));
     setDeleteTarget(null);
+  }
+
+  function leadLabel(project: ProjectListRowDto): string {
+    if (!project.lead) return t("leadUnassigned");
+    return project.lead.state === "FORMER"
+      ? t("leadFormer", { name: project.lead.name })
+      : project.lead.name;
   }
 
   return (
@@ -176,111 +226,214 @@ export function ProjectManager({
         </form>
       ) : null}
 
-      <div className="divide-y divide-border rounded border border-border bg-white shadow-card">
-        {projects.length === 0 ? (
-          <p className="px-4 py-8 text-sm text-muted">{t("empty")}</p>
-        ) : (
-          projects.map((project) => (
-            <div key={project.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
-              {editingId === project.id ? (
-                <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
-                  <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted">
-                    {t("nameLabel")}
-                    <input
-                      className="rounded border border-border px-2 py-1.5 text-sm text-ink"
-                      value={editName}
-                      onChange={(event) => setEditName(event.target.value)}
-                      maxLength={1_000}
-                    />
-                  </label>
-                  <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted">
-                    {t("descriptionLabel")}
-                    <input
-                      className="rounded border border-border px-2 py-1.5 text-sm text-ink"
-                      value={editDescription}
-                      onChange={(event) => setEditDescription(event.target.value)}
-                      maxLength={2_000}
-                    />
-                  </label>
-                  <button
-                    className="rounded bg-accent px-3 py-1.5 text-sm text-white disabled:opacity-50"
-                    type="button"
-                    disabled={busy || editName.trim() === ""}
-                    onClick={() => void saveEdit(project)}
-                  >
-                    {t("saveAction")}
-                  </button>
-                  <button
-                    className="rounded border border-border px-3 py-1.5 text-sm"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setEditingId(null)}
-                  >
-                    {t("cancelAction")}
-                  </button>
-                </div>
-              ) : (
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      className="font-medium text-accent hover:underline"
-                      href={`/library?project=${encodeURIComponent(project.id)}`}
-                    >
-                      {project.name}
-                    </Link>
-                    {project.archived ? (
-                      <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] text-muted">
-                        {t("archivedBadge")}
-                      </span>
-                    ) : null}
-                    <span className="text-xs text-muted">
-                      {t("paperCount", { count: project.paperCount })}
-                    </span>
-                  </div>
-                  {project.description ? (
-                    <p className="mt-1 text-sm text-muted">{project.description}</p>
-                  ) : null}
-                </div>
-              )}
-
-              {canManage && writable && editingId !== project.id ? (
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <button
-                    className="rounded border border-border px-2 py-1 text-xs text-muted hover:text-ink"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditingId(project.id);
-                      setEditName(project.name);
-                      setEditDescription(project.description ?? "");
-                    }}
-                  >
-                    {t("editAction")}
-                  </button>
-                  <button
-                    className="rounded border border-border px-2 py-1 text-xs text-muted hover:text-ink"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void setArchived(project, !project.archived)}
-                  >
-                    {project.archived ? t("restoreAction") : t("archiveAction")}
-                  </button>
-                  {project.paperCount === 0 ? (
-                    <button
-                      className="rounded border border-border px-2 py-1 text-xs text-danger hover:border-danger-border"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setDeleteTarget(project)}
-                    >
-                      {t("deleteAction")}
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          ))
-        )}
+      <div className="flex flex-wrap items-end gap-2 rounded border border-border bg-white p-3 shadow-card">
+        <form
+          className="flex min-w-48 flex-1 items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(searchDraft.trim());
+            void load(true, undefined, { q: searchDraft.trim() });
+          }}
+        >
+          <label className="flex flex-1 flex-col gap-1 text-xs text-muted">
+            {t("searchLabel")}
+            <input
+              className="rounded border border-border px-2 py-1.5 text-sm text-ink"
+              value={searchDraft}
+              onChange={(event) => setSearchDraft(event.target.value)}
+              maxLength={200}
+            />
+          </label>
+          <button className="rounded border border-border px-3 py-1.5 text-sm" type="submit">
+            {t("searchAction")}
+          </button>
+        </form>
+        <label className="flex items-center gap-2 text-xs text-muted">
+          <input
+            type="checkbox"
+            checked={includeArchived}
+            onChange={(event) => {
+              const value = event.target.checked;
+              setIncludeArchived(value);
+              setQuery(searchDraft.trim());
+              void load(true, undefined, {
+                includeArchived: value,
+                q: searchDraft.trim()
+              });
+            }}
+          />
+          {t("includeArchived")}
+        </label>
       </div>
+
+      <div className="overflow-x-auto rounded border border-border bg-white shadow-card">
+        <table className="min-w-full text-left text-sm">
+          <thead className="border-b border-border bg-surface text-xs text-muted">
+            <tr>
+              <th className="px-3 py-2 font-medium" scope="col">{t("columnProject")}</th>
+              <th className="px-3 py-2 font-medium" scope="col">{t("columnLead")}</th>
+              <th className="px-3 py-2 font-medium" scope="col">{t("columnStatus")}</th>
+              <th className="px-3 py-2 font-medium" scope="col">{t("columnTasks")}</th>
+              <th className="px-3 py-2 font-medium" scope="col">{t("columnPapers")}</th>
+              <th className="px-3 py-2 font-medium" scope="col">{t("columnUpdated")}</th>
+              <th className="px-3 py-2 font-medium" scope="col">{t("columnActions")}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {loading ? (
+              <tr>
+                <td className="px-3 py-6 text-muted" colSpan={7} role="status">
+                  {t("loading")}
+                </td>
+              </tr>
+            ) : page.projects.length === 0 ? (
+              <tr>
+                <td className="px-3 py-6 text-muted" colSpan={7}>
+                  {query ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      {t("emptySearch")}
+                      <button
+                        type="button"
+                        className="text-accent underline underline-offset-2"
+                        onClick={() => {
+                          setSearchDraft("");
+                          setQuery("");
+                          void load(true, undefined, { q: "" });
+                        }}
+                      >
+                        {t("clearSearch")}
+                      </button>
+                    </span>
+                  ) : (
+                    t("empty")
+                  )}
+                </td>
+              </tr>
+            ) : (
+              page.projects.map((project) => (
+                <tr key={project.id} className="align-top">
+                  <td className="px-3 py-2">
+                    {editingId === project.id ? (
+                      <div className="flex min-w-56 flex-col gap-1">
+                        <input
+                          aria-label={t("nameLabel")}
+                          className="rounded border border-border px-2 py-1 text-sm text-ink"
+                          value={editName}
+                          onChange={(event) => setEditName(event.target.value)}
+                          maxLength={1_000}
+                        />
+                        <input
+                          aria-label={t("descriptionLabel")}
+                          className="rounded border border-border px-2 py-1 text-sm text-ink"
+                          value={editDescription}
+                          onChange={(event) => setEditDescription(event.target.value)}
+                          maxLength={2_000}
+                        />
+                        <div className="flex gap-1">
+                          <button
+                            className="rounded bg-accent px-2 py-1 text-xs text-white disabled:opacity-50"
+                            type="button"
+                            disabled={busy || editName.trim() === ""}
+                            onClick={() => void saveEdit(project)}
+                          >
+                            {t("saveAction")}
+                          </button>
+                          <button
+                            className="rounded border border-border px-2 py-1 text-xs"
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                          >
+                            {t("cancelAction")}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <Link
+                          className="font-medium text-accent hover:underline"
+                          href={`/w/${workspaceId}/projects/${project.id}`}
+                        >
+                          {project.name}
+                        </Link>
+                        {project.description ? (
+                          <p className="mt-1 max-w-md text-xs text-muted">{project.description}</p>
+                        ) : null}
+                      </>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-xs">
+                    <span className={project.lead?.state === "FORMER" ? "text-muted" : ""}>
+                      {leadLabel(project)}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] text-muted">
+                      {project.archived ? t("archivedBadge") : t("activeBadge")}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-xs text-muted">
+                    {t("taskSummary", {
+                      active: project.taskCounts.active,
+                      total: project.taskCounts.total
+                    })}
+                  </td>
+                  <td className="px-3 py-2 text-xs text-muted">{project.paperCount}</td>
+                  <td className="px-3 py-2 text-xs text-muted">
+                    {project.updatedAt.slice(0, 10)}
+                  </td>
+                  <td className="px-3 py-2">
+                    {canManage && writable && editingId !== project.id ? (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          className="rounded border border-border px-2 py-1 text-xs text-muted hover:text-ink"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setEditingId(project.id);
+                            setEditName(project.name);
+                            setEditDescription(project.description ?? "");
+                          }}
+                        >
+                          {t("editAction")}
+                        </button>
+                        <button
+                          className="rounded border border-border px-2 py-1 text-xs text-muted hover:text-ink"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void setArchived(project, !project.archived)}
+                        >
+                          {project.archived ? t("restoreAction") : t("archiveAction")}
+                        </button>
+                        {project.canDelete ? (
+                          <button
+                            className="rounded border border-border px-2 py-1 text-xs text-danger"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setDeleteTarget(project)}
+                          >
+                            {t("deleteAction")}
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {page.nextCursor ? (
+        <button
+          className="rounded border border-border bg-white px-3 py-1.5 text-sm disabled:opacity-50"
+          type="button"
+          disabled={loadingMore}
+          onClick={() => void load(false, page.nextCursor ?? undefined)}
+        >
+          {loadingMore ? t("loading") : t("loadMore")}
+        </button>
+      ) : null}
 
       <ConfirmDialog
         open={deleteTarget !== null}

@@ -28,7 +28,8 @@ export function TaskDetailActions({
   canTransition,
   canAssign,
   workspaceActive,
-  members
+  members,
+  projects = []
 }: {
   workspaceId: string;
   task: ResearchTaskItem;
@@ -37,6 +38,7 @@ export function TaskDetailActions({
   canAssign: boolean;
   workspaceActive: boolean;
   members: Array<{ userId: string; name: string }>;
+  projects?: Array<{ id: string; name: string; archived: boolean }>;
 }) {
   const t = useTranslations("researchTasks");
   const tAction = useTranslations("researchTaskAction");
@@ -51,6 +53,7 @@ export function TaskDetailActions({
   const [description, setDescription] = useState(task.description ?? "");
   const [priority, setPriority] = useState<ResearchTaskPriorityValue>(task.priority);
   const [dueDate, setDueDate] = useState(isoToDueDateInput(task.dueAt));
+  const [projectId, setProjectId] = useState(task.projectId ?? "");
   const [draftTaskId, setDraftTaskId] = useState(task.id);
   const [draftDiscarded, setDraftDiscarded] = useState(false);
   const currentTaskIdRef = useRef(task.id);
@@ -85,7 +88,8 @@ export function TaskDetailActions({
     setDescription(task.description ?? "");
     setPriority(task.priority);
     setDueDate(isoToDueDateInput(task.dueAt));
-  }, [editing, task.description, task.dueAt, task.id, task.priority, task.title]);
+    setProjectId(task.projectId ?? "");
+  }, [editing, task.description, task.dueAt, task.id, task.priority, task.title, task.projectId]);
 
   useEffect(() => {
     if (readOnly) setEditing(false);
@@ -183,7 +187,8 @@ export function TaskDetailActions({
             title: title.trim(),
             description: description.trim() === "" ? null : description,
             priority,
-            dueAt: dueDate === "" ? null : dueDateInputToIso(dueDate)
+            dueAt: dueDate === "" ? null : dueDateInputToIso(dueDate),
+            projectId: projectId === "" ? null : projectId
           })
         }
       );
@@ -338,6 +343,25 @@ export function TaskDetailActions({
               />
             </label>
           </div>
+          {projects.length > 0 ? (
+            <label className="block text-[11px] text-muted">
+              {t("projectLabel")}
+              <select
+                value={projectId}
+                onChange={(event) => setProjectId(event.target.value)}
+                className="mt-1 w-full rounded border border-control px-1.5 py-1 text-xs text-ink"
+              >
+                <option value="">{t("noProject")}</option>
+                {projects
+                  .filter((project) => !project.archived || project.id === projectId)
+                  .map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : null}
           <button
             type="submit"
             disabled={busy}

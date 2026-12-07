@@ -62,7 +62,7 @@ describe("L1a-04 access composition path coverage", () => {
       "app/(dashboard)/library/page.tsx",
       "app/(dashboard)/papers/[paperId]/page.tsx",
       "app/(dashboard)/topics/page.tsx",
-      "app/(dashboard)/projects/page.tsx",
+      "app/w/[workspaceId]/projects/page.tsx",
       "app/(dashboard)/reports/page.tsx",
       "app/(dashboard)/researchers/page.tsx",
       "app/(dashboard)/tasks/page.tsx",

@@ -19,7 +19,8 @@ const createSchema = z
     title: z.string().trim().min(1).max(300),
     description: z.string().max(20_000).nullable().optional(),
     priority: z.enum(RESEARCH_TASK_PRIORITIES).optional(),
-    dueAt: z.string().datetime().nullable().optional()
+    dueAt: z.string().datetime().nullable().optional(),
+    projectId: z.string().trim().min(1).max(200).nullable().optional()
   })
   .strict();
 
@@ -70,7 +71,8 @@ export async function POST(request: Request, { params }: Params) {
       ...(parsed.data.priority === undefined ? {} : { priority: parsed.data.priority }),
       ...(parsed.data.dueAt === undefined
         ? {}
-        : { dueAt: parsed.data.dueAt === null ? null : new Date(parsed.data.dueAt) })
+        : { dueAt: parsed.data.dueAt === null ? null : new Date(parsed.data.dueAt) }),
+      ...(parsed.data.projectId === undefined ? {} : { projectId: parsed.data.projectId })
     });
     return Response.json({ task }, { status: 201 });
   } catch (error) {
