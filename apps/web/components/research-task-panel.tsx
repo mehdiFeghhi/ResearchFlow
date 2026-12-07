@@ -19,6 +19,7 @@ import {
   buildResearchTaskListSearch,
   buildResearchTaskProgressQuery,
   buildResearchTaskQuery,
+  buildResearchTaskSelectionHref,
   dependencyCandidates,
   dueDateInputToIso,
   groupResearchTaskItemsByStatus,
@@ -32,6 +33,10 @@ import {
   type ResearchTaskProgress,
   type ResearchTaskView
 } from "@/lib/research-task-ui";
+import {
+  emitResearchTasksChanged,
+  subscribeResearchTasksChanged
+} from "@/lib/research-task-events";
 import { ResearchTaskDeliverableForm } from "./research-task-deliverable-form";
 
 /**
@@ -44,13 +49,24 @@ export function ResearchTaskPanel({
   currentUserId,
   role,
   workspaceActive,
-  anchorOptions
+  anchorOptions,
+  taskBasePath,
+  selectedTaskId,
+  defaultView = "list",
+  showHeader = true,
+  initialMembers
 }: {
   workspaceId: string;
   currentUserId: string;
   role: WorkspaceRole;
   workspaceActive: boolean;
   anchorOptions: DeliverableAnchorOptions;
+  /** WF-3A: when set, task titles link to the Workspace Task surface. */
+  taskBasePath?: string;
+  selectedTaskId?: string;
+  defaultView?: ResearchTaskView;
+  showHeader?: boolean;
+  initialMembers?: Array<{ userId: string; name: string }>;
 }) {
   const t = useTranslations("researchTasks");
   const tStatus = useTranslations("researchTaskStatus");
@@ -58,8 +74,9 @@ export function ResearchTaskPanel({
   const tAction = useTranslations("researchTaskAction");
   const tDeliverableKind = useTranslations("deliverableKind");
 
-  const [view, setView] = useState<ResearchTaskView>("list");
+  const [view, setView] = useState<ResearchTaskView>(defaultView);
   const [filters, setFilters] = useState<ResearchTaskListFilters>({ includeArchived: false });
+  const [searchDraft, setSearchDraft] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [items, setItems] = useState<ResearchTaskItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -80,7 +97,9 @@ export function ResearchTaskPanel({
   const [dependencyError, setDependencyError] = useState<string | null>(null);
   const [deliverableError, setDeliverableError] = useState<string | null>(null);
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
-  const [members, setMembers] = useState<Array<{ userId: string; name: string }>>([]);
+  const [members, setMembers] = useState<Array<{ userId: string; name: string }>>(
+    initialMembers ?? []
+  );
 
   const canAssign = canAssignTasks(role);
 
@@ -148,21 +167,27 @@ export function ResearchTaskPanel({
 
   // Read shareable state after hydration, then keep the URL in sync. Reading
   // window.location here avoids a server/client initial-render mismatch while
-  // still making filters and the board/list choice bookmarkable.
+  // still making filters and the presentation choice bookmarkable.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
     const initial = parseResearchTaskListState(window.location.search);
-    setView(initial.view);
+    setView(params.has("view") ? initial.view : defaultView);
     setFilters(initial.filters);
+    setSearchDraft(initial.filters.q ?? "");
     setHydrated(true);
-  }, []);
+  }, [defaultView]);
 
   useEffect(() => {
     if (!hydrated) return;
-    const search = buildResearchTaskListSearch({ view, filters });
+    const params = new URLSearchParams(buildResearchTaskListSearch({ view, filters }));
+    // WF-3A: a filter change must not drop the selected task deep link.
+    const task = new URLSearchParams(window.location.search).get("task");
+    if (task) params.set("task", task);
+    const search = params.toString();
     window.history.replaceState(
       window.history.state,
       "",
-      `${window.location.pathname}${search}${window.location.hash}`
+      `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`
     );
   }, [filters, hydrated, view]);
 
@@ -177,7 +202,15 @@ export function ResearchTaskPanel({
   }, [filters, hydrated, loadProgress]);
 
   useEffect(() => {
-    if (!canAssign) return;
+    if (!hydrated) return;
+    return subscribeResearchTasksChanged(() => {
+      void load(filters, null, "reset");
+      void loadProgress(filters);
+    });
+  }, [filters, hydrated, load, loadProgress]);
+
+  useEffect(() => {
+    if (!canAssign || initialMembers !== undefined) return;
     let cancelled = false;
     void fetch(`/api/w/${encodeURIComponent(workspaceId)}/members`)
       .then((response) =>
@@ -199,7 +232,7 @@ export function ResearchTaskPanel({
     return () => {
       cancelled = true;
     };
-  }, [canAssign, workspaceId]);
+  }, [canAssign, initialMembers, workspaceId]);
 
   function setFilter<K extends keyof ResearchTaskListFilters>(
     key: K,
@@ -231,6 +264,7 @@ export function ResearchTaskPanel({
       setPriority("MEDIUM");
       setDueDate("");
       await Promise.all([load(filters, null, "reset"), loadProgress(filters)]);
+      emitResearchTasksChanged();
     } catch {
       setFormError(true);
     } finally {
@@ -263,6 +297,7 @@ export function ResearchTaskPanel({
         setItems((previous) => previous.map((row) => (row.id === data.task!.id ? data.task! : row)));
       }
       await loadProgress(filters);
+      emitResearchTasksChanged();
     } catch {
       setActionError(true);
     } finally {
@@ -310,6 +345,7 @@ export function ResearchTaskPanel({
       // Both endpoints' summaries change (blockedBy and blocks), so refresh the
       // visible page rather than updating only the dependent row.
       await load(filters, null, "reset");
+      emitResearchTasksChanged();
     } catch {
       setDependencyError(t("dependencyError"));
     } finally {
@@ -336,6 +372,7 @@ export function ResearchTaskPanel({
       }
       if (!data.task) throw new Error("dependency mutation failed");
       await load(filters, null, "reset");
+      emitResearchTasksChanged();
     } catch {
       setDependencyError(t("dependencyError"));
     } finally {
@@ -366,6 +403,7 @@ export function ResearchTaskPanel({
       }
       if (!data.task) throw new Error("deliverable response missing task");
       setItems((previous) => previous.map((row) => (row.id === data.task!.id ? data.task! : row)));
+      emitResearchTasksChanged();
     } catch {
       setDeliverableError(t("deliverableError"));
     } finally {
@@ -397,11 +435,33 @@ export function ResearchTaskPanel({
         setItems((previous) => previous.map((row) => (row.id === data.task!.id ? data.task! : row)));
       }
       await loadProgress(filters);
+      emitResearchTasksChanged();
     } catch {
       setActionError(true);
     } finally {
       setBusyTaskId(null);
     }
+  }
+
+  function taskHref(taskId: string): string | null {
+    if (!taskBasePath) return null;
+    return buildResearchTaskSelectionHref(taskBasePath, { view, filters }, taskId);
+  }
+
+  function renderTaskTitle(task: ResearchTaskItem, className: string) {
+    const href = taskHref(task.id);
+    if (href) {
+      return (
+        <Link
+          className={`${className} underline-offset-2 hover:underline`}
+          href={href}
+          aria-current={selectedTaskId === task.id ? "true" : undefined}
+        >
+          {task.title}
+        </Link>
+      );
+    }
+    return <span className={className}>{task.title}</span>;
   }
 
   function renderBoardCard(task: ResearchTaskItem) {
@@ -417,10 +477,14 @@ export function ResearchTaskPanel({
         data-testid="research-task"
         data-task-id={task.id}
         data-status={task.status}
-        className="rounded border border-border bg-white p-3 shadow-card"
+        className={`rounded border bg-white p-3 shadow-card ${
+          selectedTaskId === task.id ? "border-accent ring-1 ring-accent/30" : "border-border"
+        }`}
       >
         <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 text-sm font-semibold text-ink">{task.title}</h3>
+          <h3 className="min-w-0 text-sm font-semibold text-ink">
+            {renderTaskTitle(task, "text-sm font-semibold text-ink")}
+          </h3>
           <div className="flex shrink-0 flex-wrap items-center gap-1">
             <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted">
               {tPriority(task.priority)}
@@ -489,6 +553,7 @@ export function ResearchTaskPanel({
   const boardStatuses = researchTaskBoardStatuses(filters.status);
   const groupedTasks = groupResearchTaskItemsByStatus(items);
   const hasActiveFilters =
+    filters.q !== undefined ||
     filters.status !== undefined ||
     filters.priority !== undefined ||
     filters.assigneeId !== undefined ||
@@ -498,10 +563,12 @@ export function ResearchTaskPanel({
 
   return (
     <section className="space-y-4" data-testid="research-task-panel">
-      <header>
-        <h1 className="text-xl font-semibold">{t("title")}</h1>
-        <p className="mt-1 text-sm text-muted">{t("description")}</p>
-      </header>
+      {showHeader ? (
+        <header>
+          <h1 className="text-xl font-semibold">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted">{t("description")}</p>
+        </header>
+      ) : null}
 
       <form
         onSubmit={createTask}
@@ -590,6 +657,16 @@ export function ResearchTaskPanel({
           </button>
           <button
             type="button"
+            aria-pressed={view === "table"}
+            onClick={() => setView("table")}
+            className={`border-l border-control px-2 py-1 text-xs transition-colors ${
+              view === "table" ? "bg-surface text-ink" : "bg-white text-muted hover:bg-surface"
+            }`}
+          >
+            {t("viewTable")}
+          </button>
+          <button
+            type="button"
             aria-pressed={view === "board"}
             onClick={() => setView("board")}
             className={`border-l border-control px-2 py-1 text-xs transition-colors ${
@@ -599,6 +676,40 @@ export function ResearchTaskPanel({
             {t("viewBoard")}
           </button>
         </div>
+        <form
+          className="flex min-w-0 items-center gap-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setFilter("q", searchDraft.trim() || undefined);
+          }}
+        >
+          <input
+            aria-label={t("searchPlaceholder")}
+            placeholder={t("searchPlaceholder")}
+            value={searchDraft}
+            maxLength={200}
+            onChange={(event) => setSearchDraft(event.target.value)}
+            className="w-40 min-w-0 rounded border border-control px-1.5 py-1 text-xs"
+          />
+          <button
+            type="submit"
+            className="rounded border border-control bg-white px-2 py-1 text-xs text-ink transition-colors hover:bg-surface"
+          >
+            {t("search")}
+          </button>
+          {filters.q ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchDraft("");
+                setFilter("q", undefined);
+              }}
+              className="text-[11px] text-muted underline underline-offset-2"
+            >
+              {t("clearSearch")}
+            </button>
+          ) : null}
+        </form>
         <select
           aria-label={t("filterStatus")}
           value={filters.status ?? ""}
@@ -826,6 +937,100 @@ export function ResearchTaskPanel({
         <p className="rounded border border-border bg-white px-3 py-4 text-sm text-muted">
           {t(hasActiveFilters ? "empty" : "emptyWorkspace")}
         </p>
+      ) : view === "table" ? (
+        <div
+          data-testid="research-task-table"
+          className="overflow-x-auto rounded border border-border bg-white shadow-card"
+        >
+          <table className="w-full min-w-[56rem] border-collapse text-left text-xs">
+            <thead className="bg-surface text-muted">
+              <tr>
+                <th className="px-3 py-2 font-medium">{t("tableTask")}</th>
+                <th className="px-3 py-2 font-medium">{t("tableStatus")}</th>
+                <th className="px-3 py-2 font-medium">{t("tablePriority")}</th>
+                <th className="px-3 py-2 font-medium">{t("tableAssignee")}</th>
+                <th className="px-3 py-2 font-medium">{t("tableDue")}</th>
+                <th className="px-3 py-2 font-medium">{t("tableDependencies")}</th>
+                <th className="px-3 py-2 font-medium">{t("tableDeliverables")}</th>
+                <th className="px-3 py-2 font-medium">{t("tableUpdated")}</th>
+                <th className="px-3 py-2 font-medium">{t("tableActions")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((task) => {
+                const archived = task.archivedAt !== null;
+                const openHref = taskHref(task.id);
+                return (
+                  <tr
+                    key={task.id}
+                    data-testid="research-task-table-row"
+                    data-task-id={task.id}
+                    data-status={task.status}
+                    className={`border-t border-border ${
+                      selectedTaskId === task.id ? "bg-accent/5" : ""
+                    }`}
+                  >
+                    <td className="max-w-[18rem] px-3 py-2 align-top">
+                      <div className="font-medium text-ink">
+                        {renderTaskTitle(task, "font-medium text-ink")}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-muted">
+                        {task.createdBy.name}
+                        {task.createdBy.formerMember ? ` (${t("formerMember")})` : ""}
+                        {archived ? ` · ${t("archived")}` : ""}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] font-medium text-ink">
+                        {tStatus(task.status)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 align-top text-muted">{tPriority(task.priority)}</td>
+                    <td className="px-3 py-2 align-top text-muted">
+                      {task.assignee
+                        ? `${task.assignee.name}${
+                            task.assignee.formerMember ? ` (${t("formerMember")})` : ""
+                          }`
+                        : t("unassigned")}
+                    </td>
+                    <td className="px-3 py-2 align-top text-muted">
+                      <span className={task.overdue ? "font-medium text-danger-deep" : ""}>
+                        {task.dueAt ? task.dueAt.slice(0, 10) : t("noDue")}
+                      </span>
+                      {task.overdue ? (
+                        <span className="ml-1 rounded-sm bg-danger-surface px-1 py-0.5 text-[10px]">
+                          {t("overdue")}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2 align-top text-muted">
+                      {t("tableDependencyCounts", {
+                        blocked: task.blockedBy.length,
+                        blocking: task.blocks.length
+                      })}
+                    </td>
+                    <td className="px-3 py-2 align-top text-muted">
+                      {task.deliverables.filter((item) => item.status === "ACTIVE").length}
+                    </td>
+                    <td className="px-3 py-2 align-top text-muted">
+                      {task.updatedAt.slice(0, 10)}
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      {openHref ? (
+                        <Link
+                          className="font-medium text-accent underline underline-offset-2"
+                          href={openHref}
+                        >
+                          {t("openTask")}
+                        </Link>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : view === "board" ? (
         <div
           data-testid="research-task-board"
@@ -897,11 +1102,15 @@ export function ResearchTaskPanel({
                 data-testid="research-task"
                 data-task-id={task.id}
                 data-status={task.status}
-                className="rounded border border-border bg-white p-3 shadow-card"
+                className={`rounded border bg-white p-3 shadow-card ${
+                  selectedTaskId === task.id ? "border-accent ring-1 ring-accent/30" : "border-border"
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h2 className="text-sm font-semibold text-ink">{task.title}</h2>
+                    <h2 className="text-sm font-semibold text-ink">
+                      {renderTaskTitle(task, "text-sm font-semibold text-ink")}
+                    </h2>
                     {task.description ? (
                       <p className="mt-1 whitespace-pre-line text-xs text-muted">{task.description}</p>
                     ) : null}

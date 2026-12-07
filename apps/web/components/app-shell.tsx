@@ -32,7 +32,9 @@ export async function AppShell({
     { href: "/topics", label: t("topics") },
     { href: "/contributions", label: t("contributions") },
     { href: "/reports", label: t("reports") },
-    { href: "/tasks", label: t("tasks") },
+    // WF-3A — the Workspace-authoritative Task surface. The legacy `/tasks`
+    // route remains the fallback for contexts without a resolved Workspace.
+    { href: workspace ? `/w/${workspace.id}/work/tasks` : "/tasks", label: t("tasks") },
     { href: "/settings", label: t("settings") }
   ];
 

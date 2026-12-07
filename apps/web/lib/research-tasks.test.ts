@@ -33,12 +33,24 @@ describe("P4-T08 ResearchTask query contract", () => {
     expect(filters.limit).toBe(50);
   });
 
+  it("parses a trimmed bounded search term and ignores an empty one", () => {
+    const searched = parseResearchTaskQuery(
+      new URL("https://example.test/api/w/ws-1/research-tasks?q=%20replication%20")
+    );
+    expect(searched.q).toBe("replication");
+    expect(
+      parseResearchTaskQuery(new URL("https://example.test/api/w/ws-1/research-tasks?q=%20%20"))
+        .q
+    ).toBeUndefined();
+  });
+
   it.each([
     "?overdue=maybe",
     "?dueBefore=not-a-date",
     "?status=IN_REVIEW",
     "?priority=HUGE",
-    "?limit=0"
+    "?limit=0",
+    `?q=${"x".repeat(201)}`
   ])("rejects malformed query %s with INVALID_INPUT", (query) => {
     expect(() =>
       parseResearchTaskQuery(new URL(`https://example.test/api/w/ws-1/research-tasks${query}`))

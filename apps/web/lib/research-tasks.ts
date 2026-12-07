@@ -16,6 +16,7 @@ import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { Prisma, type PrismaClient, type ResearchTask } from "@prisma/client";
 import { z } from "zod";
 import { recordResearchTaskActivity } from "./research-task-activity";
+import { decodeActivityCursor, encodeActivityCursor } from "./background/activities";
 import { libraryResourceReadScopeWhere } from "./library-access";
 
 /**
@@ -86,6 +87,8 @@ export type ResearchTaskPage = {
 };
 
 export type ResearchTaskFilters = {
+  /** Bounded case-insensitive title/description search. */
+  q?: string;
   status?: ResearchTaskStatusValue;
   priority?: ResearchTaskPriorityValue;
   /** `me`, `unassigned`, or a Workspace user id. */
@@ -392,6 +395,7 @@ export function decodeResearchTaskCursor(raw: string): ResearchTaskCursor {
 }
 
 const querySchema = z.object({
+  q: z.string().trim().min(1).max(200).optional(),
   status: z.enum(RESEARCH_TASK_STATUSES).optional(),
   priority: z.enum(RESEARCH_TASK_PRIORITIES).optional(),
   assigneeId: z.string().min(1).max(200).optional(),
@@ -404,6 +408,7 @@ const querySchema = z.object({
 /** Parse the list contract; unknown enum values and malformed cursors are 400. */
 export function parseResearchTaskQuery(url: URL): ResearchTaskFilters {
   const parsed = querySchema.safeParse({
+    q: url.searchParams.get("q")?.trim() || undefined,
     status: url.searchParams.get("status") ?? undefined,
     priority: url.searchParams.get("priority") ?? undefined,
     assigneeId: url.searchParams.get("assigneeId") ?? undefined,
@@ -428,6 +433,7 @@ export function parseResearchTaskQuery(url: URL): ResearchTaskFilters {
 
   const cursor = parsed.data.cursor ? decodeResearchTaskCursor(parsed.data.cursor) : undefined;
   return {
+    ...(parsed.data.q === undefined ? {} : { q: parsed.data.q }),
     ...(parsed.data.status === undefined ? {} : { status: parsed.data.status }),
     ...(parsed.data.priority === undefined ? {} : { priority: parsed.data.priority }),
     ...(parsed.data.assigneeId === undefined ? {} : { assigneeId: parsed.data.assigneeId }),
@@ -496,6 +502,16 @@ export function buildResearchTaskWhere(
   const now = options.now ?? new Date();
   const and: Prisma.ResearchTaskWhereInput[] = [];
 
+  if (filters.q) {
+    // Search is intentionally kept inside AND: the cursor predicate also uses
+    // OR at the top level, and spreading it must not overwrite the search.
+    and.push({
+      OR: [
+        { title: { contains: filters.q, mode: "insensitive" } },
+        { description: { contains: filters.q, mode: "insensitive" } }
+      ]
+    });
+  }
   if (filters.overdue) {
     and.push({
       status: { in: [...RESEARCH_TASK_ACTIVE_STATUSES] },
@@ -606,6 +622,12 @@ export async function getResearchTaskProgress(
     Prisma.sql`t."workspaceId" = ${filters.workspaceId}`,
     Prisma.sql`t."archivedAt" IS NULL`
   ];
+  if (filters.q) {
+    const pattern = `%${filters.q}%`;
+    conditions.push(
+      Prisma.sql`(t."title" ILIKE ${pattern} OR t."description" ILIKE ${pattern})`
+    );
+  }
   if (filters.status) {
     conditions.push(Prisma.sql`t."status" = ${filters.status}::"ResearchTaskStatus"`);
   }
@@ -1614,6 +1636,121 @@ export async function withdrawTaskDeliverable(
 
     return getResearchTask({ workspaceId: params.workspaceId, taskId: params.taskId }, tx);
   });
+}
+
+export type ResearchTaskActivityDto = {
+  id: string;
+  type: string;
+  actor: { id: string | null; name: string; formerMember: boolean };
+  metadata: Record<string, string | number | boolean | null> | null;
+  createdAt: string;
+};
+
+export type ResearchTaskActivityPage = {
+  activities: ResearchTaskActivityDto[];
+  nextCursor: string | null;
+  limit: number;
+};
+
+export const DEFAULT_RESEARCH_TASK_ACTIVITY_LIMIT = 20;
+export const MAX_RESEARCH_TASK_ACTIVITY_LIMIT = 100;
+
+/**
+ * WF-3A — task-scoped activity history.
+ *
+ * The task is re-verified in the authoritative Workspace before any activity
+ * row is read. This mirrors the detail route: a foreign or missing task id is
+ * a uniform not-found, and the global session-default activity endpoint is not
+ * reused for Workspace-authoritative pages.
+ */
+export async function listResearchTaskActivity(
+  params: {
+    workspaceId: string;
+    taskId: string;
+    cursor?: string;
+    limit?: number;
+  },
+  db: ResearchTaskDb = prisma
+): Promise<ResearchTaskActivityPage> {
+  const task = await db.researchTask.findFirst({
+    where: { id: params.taskId, workspaceId: params.workspaceId },
+    select: { id: true }
+  });
+  if (!task) {
+    throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+  }
+
+  let cursorWhere: Prisma.ActivityWhereInput = {};
+  if (params.cursor) {
+    let payload;
+    try {
+      payload = decodeActivityCursor(params.cursor);
+    } catch {
+      throw new ResearchTaskError("Invalid cursor", 400, "INVALID_INPUT");
+    }
+    const createdAt = new Date(payload.createdAt);
+    cursorWhere = {
+      OR: [
+        { createdAt: { lt: createdAt } },
+        { createdAt, id: { lt: payload.id } }
+      ]
+    };
+  }
+
+  const limit = Math.min(
+    Math.max(params.limit ?? DEFAULT_RESEARCH_TASK_ACTIVITY_LIMIT, 1),
+    MAX_RESEARCH_TASK_ACTIVITY_LIMIT
+  );
+  const rows = await db.activity.findMany({
+    where: {
+      workspaceId: params.workspaceId,
+      resourceType: "research_task",
+      resourceId: params.taskId,
+      ...cursorWhere
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    select: {
+      id: true,
+      type: true,
+      actorId: true,
+      actorNameSnapshot: true,
+      metadata: true,
+      createdAt: true
+    }
+  });
+
+  const page = rows.length > limit ? rows.slice(0, limit) : rows;
+  const last = page.at(-1);
+
+  return {
+    activities: page.map((row) => {
+      const metadata =
+        row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+          ? (row.metadata as Record<string, string | number | boolean | null>)
+          : null;
+      return {
+        id: row.id,
+        type: row.type,
+        actor: {
+          id: row.actorId,
+          name: row.actorNameSnapshot?.trim() || row.actorId || "Former member",
+          formerMember: row.actorId === null
+        },
+        metadata,
+        createdAt: row.createdAt.toISOString()
+      };
+    }),
+    nextCursor:
+      rows.length > limit && last
+        ? encodeActivityCursor({
+            v: 1,
+            createdAt: last.createdAt.toISOString(),
+            id: last.id
+          })
+        : null,
+    limit
+  };
 }
 
 /** Stable API error shape shared by the ResearchTask routes. */

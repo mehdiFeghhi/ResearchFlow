@@ -6,6 +6,8 @@ import {
   assignResearchTask,
   createResearchTask,
   getResearchTask,
+  getResearchTaskProgress,
+  listResearchTaskActivity,
   listResearchTasks,
   transitionResearchTask,
   unassignResearchTask,
@@ -551,5 +553,153 @@ describeDb("P4-T01/T02 ResearchTask database constraints", () => {
     await expect(getResearchTask({ workspaceId: WS1, taskId: second.id }, prisma)).rejects.toMatchObject({
       status: 404
     });
+  });
+
+  it("searches title and description with the same predicate for the list and progress", async () => {
+    const marker = `WF3A-${Date.now()}`;
+    const titleMatch = await createResearchTask(
+      {
+        workspaceId: WS1,
+        actor: { id: USER3, name: "Carol" },
+        title: `${marker} replication protocol`
+      },
+      prisma
+    );
+    const descriptionMatch = await createResearchTask(
+      {
+        workspaceId: WS1,
+        actor: { id: USER3, name: "Carol" },
+        title: "Unrelated title",
+        description: `Notes about the ${marker} replication protocol`
+      },
+      prisma
+    );
+    await createResearchTask(
+      {
+        workspaceId: WS1,
+        actor: { id: USER3, name: "Carol" },
+        title: "Different work"
+      },
+      prisma
+    );
+
+    const list = await listResearchTasks(
+      {
+        workspaceId: WS1,
+        q: marker.toLowerCase(),
+        includeArchived: false,
+        limit: 10
+      },
+      prisma
+    );
+    expect(new Set(list.items.map((task) => task.id))).toEqual(
+      new Set([titleMatch.id, descriptionMatch.id])
+    );
+
+    const progress = await getResearchTaskProgress(
+      {
+        workspaceId: WS1,
+        q: marker,
+        includeArchived: false,
+        limit: 10
+      },
+      prisma
+    );
+    expect(progress.totals.tasks).toBe(2);
+
+    const archived = await archiveResearchTask(
+      { workspaceId: WS1, taskId: descriptionMatch.id, actor: { id: USER3, name: "Carol" } },
+      prisma
+    );
+    expect(archived.archivedAt).not.toBeNull();
+    const active = await listResearchTasks(
+      { workspaceId: WS1, q: marker, includeArchived: false, limit: 10 },
+      prisma
+    );
+    expect(active.items.map((task) => task.id)).toEqual([titleMatch.id]);
+    const withArchived = await listResearchTasks(
+      { workspaceId: WS1, q: marker, includeArchived: true, limit: 10 },
+      prisma
+    );
+    expect(new Set(withArchived.items.map((task) => task.id))).toEqual(
+      new Set([titleMatch.id, descriptionMatch.id])
+    );
+
+    const crossTenant = await listResearchTasks(
+      { workspaceId: WS2, q: marker, includeArchived: true, limit: 10 },
+      prisma
+    );
+    expect(crossTenant.items).toHaveLength(0);
+  });
+
+  it("returns bounded, ordered, workspace-scoped task activity and rejects foreign tasks", async () => {
+    const task = await createResearchTask(
+      {
+        workspaceId: WS1,
+        actor: { id: USER3, name: "Carol" },
+        title: "Activity task"
+      },
+      prisma
+    );
+    await updateResearchTask(
+      {
+        workspaceId: WS1,
+        taskId: task.id,
+        actor: { id: USER3, name: "Carol" },
+        priority: "HIGH"
+      },
+      prisma
+    );
+    await transitionResearchTask(
+      {
+        workspaceId: WS1,
+        taskId: task.id,
+        actor: { id: USER3, name: "Carol" },
+        from: "TODO",
+        to: "IN_PROGRESS"
+      },
+      prisma
+    );
+
+    const first = await listResearchTaskActivity(
+      { workspaceId: WS1, taskId: task.id, limit: 2 },
+      prisma
+    );
+    expect(first.activities).toHaveLength(2);
+    expect(first.nextCursor).not.toBeNull();
+    expect(first.activities.every((row) => row.actor.name === "Carol")).toBe(true);
+
+    const second = await listResearchTaskActivity(
+      {
+        workspaceId: WS1,
+        taskId: task.id,
+        limit: 2,
+        cursor: first.nextCursor!
+      },
+      prisma
+    );
+    expect(second.activities).toHaveLength(1);
+    expect(second.nextCursor).toBeNull();
+
+    const combined = [...first.activities, ...second.activities];
+    expect(new Set(combined.map((row) => row.id)).size).toBe(3);
+    expect(new Set(combined.map((row) => row.type))).toEqual(
+      new Set([
+        "RESEARCH_TASK_CREATED",
+        "RESEARCH_TASK_UPDATED",
+        "RESEARCH_TASK_STATUS_CHANGED"
+      ])
+    );
+
+    await expect(
+      listResearchTaskActivity({ workspaceId: WS2, taskId: task.id }, prisma)
+    ).rejects.toMatchObject({ status: 404, code: "TASK_NOT_FOUND" });
+
+    await expect(
+      listResearchTaskActivity(
+        { workspaceId: WS1, taskId: task.id, cursor: "not-a-cursor" },
+        prisma
+      )
+    ).rejects.toMatchObject({ status: 400, code: "INVALID_INPUT" });
   });
 });

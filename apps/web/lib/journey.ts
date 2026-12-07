@@ -487,7 +487,7 @@ async function loadTaskTargets(
       entityType: "TASK",
       entityId: row.id,
       title: row.title,
-      href: "/tasks",
+      href: `/w/${encodeURIComponent(workspaceId)}/work/tasks?task=${encodeURIComponent(row.id)}`,
       archived: row.archivedAt !== null,
       status: row.status,
       priority: row.priority,
