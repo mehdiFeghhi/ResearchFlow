@@ -22,6 +22,9 @@ export async function AppShell({
   const displayName = user.name ?? user.email;
   const items = [
     { href: "/today", label: t("today") },
+    // WF-1 — a Workspace-authoritative Journey entry. The canonical default
+    // destination decision (WV-01) remains open, so Today is still first.
+    ...(workspace ? [{ href: `/w/${workspace.id}/journey`, label: t("journey") }] : []),
     { href: "/conferences", label: t("conferences") },
     { href: "/researchers", label: t("researchers") },
     { href: "/library", label: t("library") },

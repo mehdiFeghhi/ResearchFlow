@@ -14,6 +14,7 @@
     "./extraction-lifecycle": "./src/extraction-lifecycle.ts",
     "./chunking": "./src/chunking.ts",
     "./research-tasks": "./src/research-tasks.ts",
+    "./journey": "./src/journey.ts",
     "./topic-backfill": "./src/topic-backfill.ts",
     "./topic-classification": "./src/topic-classification.ts",
     "./topic-graph": "./src/topic-graph.ts",

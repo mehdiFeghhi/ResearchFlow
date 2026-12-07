@@ -1,0 +1,57 @@
+import { z } from "zod";
+import {
+  JOURNEY_COLOR_KEYS,
+  JOURNEY_PATH_NAME_MAX,
+  canCreateJourneyPath
+} from "@paper-viewer/core/journey";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { journeyErrorResponse, updateJourneyPath } from "@/lib/journey";
+
+type Params = { params: Promise<{ workspaceId: string; pathId: string }> };
+
+const updateSchema = z
+  .object({
+    name: z.string().trim().min(1).max(JOURNEY_PATH_NAME_MAX).optional(),
+    colorKey: z.enum(JOURNEY_COLOR_KEYS).optional(),
+    archived: z.boolean().optional()
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.name !== undefined ||
+      value.colorKey !== undefined ||
+      value.archived !== undefined,
+    { message: "At least one field is required" }
+  );
+
+export async function PATCH(request: Request, { params }: Params) {
+  const { workspaceId, pathId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) return resolved.error;
+  if (!canCreateJourneyPath(resolved.context.role)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const parsed = updateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
+  }
+
+  try {
+    const path = await updateJourneyPath({
+      workspaceId,
+      actor: {
+        id: resolved.context.user.id,
+        email: resolved.context.user.email,
+        name: resolved.context.user.name
+      },
+      pathId,
+      ...(parsed.data.name === undefined ? {} : { name: parsed.data.name }),
+      ...(parsed.data.colorKey === undefined ? {} : { colorKey: parsed.data.colorKey }),
+      ...(parsed.data.archived === undefined ? {} : { archived: parsed.data.archived })
+    });
+    return Response.json({ path });
+  } catch (error) {
+    return journeyErrorResponse(error);
+  }
+}

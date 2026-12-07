@@ -280,6 +280,39 @@ enum FindingRelationProvenance {
   AI_SUGGESTED
 }
 
+/// WF-1 — canonical entity kinds a researcher may place on a Journey path.
+/// The node row stores a typed reference; it never copies the entity.
+enum JourneyEntityType {
+  PAPER
+  TASK
+  TOPIC
+  REPORT
+  FINDING
+}
+
+/// WF-1 — a researcher's stated position on one canonical resource.
+enum JourneyNodeStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  BLOCKED
+  ABANDONED
+}
+
+/// WF-1 — the fixed, accessible path palette. Stored as a key, never as
+/// arbitrary hex, so the UI can render a stable identity without trusting a
+/// per-client color.
+enum JourneyColorKey {
+  indigo
+  teal
+  rose
+  amber
+  violet
+  cyan
+  olive
+  slate
+}
+
 enum ActivityType {
   PAPER_CREATED
   PAPER_UPDATED
@@ -341,6 +374,16 @@ enum ActivityType {
   RESEARCH_FINDING_CREATED
   RESEARCH_FINDING_UPDATED
   RESEARCH_FINDING_ARCHIVED
+  // WF-1 — Research Journey path and node mutations. Path visibility is
+  // Workspace-shared; events carry ids only and never private content.
+  JOURNEY_PATH_CREATED
+  JOURNEY_PATH_UPDATED
+  JOURNEY_PATH_ARCHIVED
+  JOURNEY_PATH_RESTORED
+  JOURNEY_NODE_ADDED
+  JOURNEY_NODE_REMOVED
+  JOURNEY_NODE_STATUS_CHANGED
+  JOURNEY_NODE_MOVED
 }
 
 model User {
@@ -381,6 +424,7 @@ model User {
   removedLibraryResourceTasks LibraryResourceTask[] @relation("LibraryResourceTaskRemovedBy")
   createdLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectCreatedBy")
   removedLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectRemovedBy")
+  ownedJourneyPaths JourneyPath[] @relation("JourneyPathOwner")
 }
 
 /**
@@ -443,6 +487,8 @@ model Workspace {
   libraryResources LibraryResource[]
   libraryResourceTasks LibraryResourceTask[]
   libraryResourceProjects LibraryResourceProject[]
+  journeyPaths    JourneyPath[]
+  journeyPathNodes JourneyPathNode[]
   createdBy       User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([status, deletedAt])
@@ -1850,6 +1896,74 @@ model Discussion {
   @@index([workspaceId, anchorTaskId, createdAt, id])
   @@index([workspaceId, parentId])
   @@index([authorId])
+}
+
+/**
+ * WF-1 — one researcher's identifiable path through the shared Workspace
+ * Journey.
+ *
+ * Membership is active Workspace membership (PD-02/JD-01); there is no second
+ * Journey membership table. A path is owned by one member and visible to all
+ * active members. Only the owner mutates it. `ownerNameSnapshot` preserves
+ * D-11 attribution if the owner leaves; `ownerId` becomes NULL but the path and
+ * its history remain readable.
+ *
+ * `colorKey` is a fixed palette key (JD-05), not arbitrary hex. Archiving hides
+ * the path from default views without deleting nodes.
+ */
+model JourneyPath {
+  id                String          @id @default(cuid())
+  workspaceId       String
+  ownerId           String?
+  ownerNameSnapshot String
+  name              String
+  colorKey          JourneyColorKey
+  archivedAt        DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     User?             @relation("JourneyPathOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  nodes     JourneyPathNode[]
+
+  /// Composite target for tenant-safe path-node references.
+  @@unique([workspaceId, id])
+  @@index([workspaceId, archivedAt])
+  @@index([workspaceId, ownerId, archivedAt])
+  @@index([ownerId])
+}
+
+/**
+ * WF-1 — one canonical resource placed on one Journey path.
+ *
+ * The row is membership, not a copy: `entityType` + `entityId` reference the
+ * canonical Paper/Task/Topic/Report/Finding. PostgreSQL cannot express a
+ * polymorphic FK, so `apps/web/lib/journey.ts` validates Workspace ownership and
+ * read authorization on every write and re-authorizes on every read. The unique
+ * key prevents the same canonical entity appearing twice on one path; the same
+ * entity may appear on different paths, which is how a shared node is derived.
+ *
+ * `position` is the researcher's ordering. Reordering uses a per-path advisory
+ * lock; gaps are harmless. `status` is the researcher's journey state and is
+ * deliberately separate from `ResearchTask.status` and `TaskDependency`.
+ */
+model JourneyPathNode {
+  id          String            @id @default(cuid())
+  workspaceId String
+  pathId      String
+  entityType  JourneyEntityType
+  entityId    String
+  status      JourneyNodeStatus @default(PLANNED)
+  position    Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  path      JourneyPath @relation(fields: [workspaceId, pathId], references: [workspaceId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, pathId, entityType, entityId])
+  @@index([workspaceId, pathId, position])
+  @@index([workspaceId, entityType, entityId])
 }
 
 /**

@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { getCurrentUser } from "@/lib/auth";
+import { filterVisibleJourneyActivities } from "@/lib/journey";
 import { listReadableLibraryPaperIds } from "@/lib/library-access";
 import {
   ActivityValidationError,
@@ -26,7 +27,12 @@ const ACTIVITY_TYPES = [
   "DISCUSSION_CREATED", "DISCUSSION_UPDATED", "DISCUSSION_DELETED", "CONTENT_PUBLISHED",
   // P5-T04 — WORKSPACE-visible reading-report/finding contribution events.
   "READING_REPORT_CREATED", "READING_REPORT_UPDATED", "READING_REPORT_ARCHIVED",
-  "RESEARCH_FINDING_CREATED", "RESEARCH_FINDING_UPDATED", "RESEARCH_FINDING_ARCHIVED"
+  "RESEARCH_FINDING_CREATED", "RESEARCH_FINDING_UPDATED", "RESEARCH_FINDING_ARCHIVED",
+  // WF-1 — Journey path/node mutations. Rows are filtered below through the
+  // Journey visibility helper before they leave the API.
+  "JOURNEY_PATH_CREATED", "JOURNEY_PATH_UPDATED", "JOURNEY_PATH_ARCHIVED",
+  "JOURNEY_PATH_RESTORED", "JOURNEY_NODE_ADDED", "JOURNEY_NODE_REMOVED",
+  "JOURNEY_NODE_STATUS_CHANGED", "JOURNEY_NODE_MOVED"
 ] as const;
 
 const querySchema = z.object({
@@ -65,7 +71,7 @@ export async function GET(request: Request) {
     const readablePaperIds = new Set(
       await listReadableLibraryPaperIds(user.id, user.workspaceId)
     );
-    const activities = page.activities.filter((activity) => {
+    const paperFiltered = page.activities.filter((activity) => {
       if (!activity || typeof activity !== "object") return true;
       const row = activity as {
         resourceType?: unknown;
@@ -85,6 +91,11 @@ export async function GET(request: Request) {
         paperId = row.resourceId;
       }
       return typeof paperId !== "string" || readablePaperIds.has(paperId);
+    });
+    const activities = await filterVisibleJourneyActivities({
+      workspaceId: user.workspaceId,
+      viewerId: user.id,
+      activities: paperFiltered
     });
     return Response.json({ ...page, activities });
   } catch (error) {
