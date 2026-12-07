@@ -1,13 +1,13 @@
 # Project Manager Readiness and Architecture Assessment
 
-**Document type:** Product, architecture, and implementation-readiness assessment (assessment only; no implementation)
-**Date:** 2026-12-07
+**Document type:** Product, architecture, and implementation-readiness assessment; implementation recorded separately, independent acceptance pending
+**Date:** 2026-12-07 (implementation record added 2026-12-08)
 **Repository:** `/home/mehd/Researcher_Lab/paper-viewer`
 **Branch:** `feat/t3-3-chunk-persistence`
-**Assessed HEAD / upstream:** `e1e4e3ba0b8dbbeb89f1e138527e9f7ba29d36f2` / equal (extended 2026-12-08 at `860a3db`)
+**Assessed HEAD / upstream:** `e1e4e3ba0b8dbbeb89f1e138527e9f7ba29d36f2` / equal (extended 2026-12-08 at `860a3db`; implementation recorded after `5ed4cfe`)
 **WF-3A status:** Accepted (independent acceptance verdict `PASS`, published at `e1e4e3b`)
 **Readiness verdict:** **READY** (updated 2026-12-07 after all six Project Manager blocking decisions were approved; extended 2026-12-08 for Project Leadership)
-**Implementation status:** **NOT IMPLEMENTED** — this remains an assessment and contract, not a delivery.
+**Implementation status:** **IMPLEMENTED (2026-12-08), NOT INDEPENDENTLY ACCEPTED** — the evidence is recorded in `PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md` §17. Readiness and acceptance remain separate verdicts.
 
 > **Amendment (2026-12-07).** The Product Owner explicitly approved all six
 > Project Manager recommendations in the decision package: `PD-PM-01`–`PD-PM-06`
@@ -23,7 +23,13 @@
 > They add an optional per-Project Lead responsibility, not a Workspace role, not
 > a permission bundle, and not a `ProjectMember` system. The V1 contract now
 > includes the lead schema, API, activity, lifecycle, and tests. Readiness remains
-> `READY`; implementation remains **not authorized** and **not complete**.
+> `READY`.
+
+> **Implementation record (2026-12-08).** The separately authorized Project
+> Manager V1 implementation mission delivered the schema, migration, services,
+> APIs, UI and tests described in `PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md`
+> §17. This assessment's readiness verdict is unchanged. Implementation is
+> **not** independent acceptance; a separate audit still owns that verdict.
 
 ---
 
@@ -1334,8 +1340,7 @@ must reuse.
 first, then T3-4a with its scope preserved.
 
 "READY" is a decision-and-contract verdict, not an implementation claim. The
-first release still requires a separate implementation authorization and must
-deliver:
+first release required a separate implementation authorization and delivered:
 
 1. one optional `ResearchTask.projectId` association with a composite Workspace
    FK and indexes (PD-PM-01);
@@ -1354,13 +1359,14 @@ deliver:
     and D-11 historical attribution (PD-PM-10).
 
 The known technical gaps, risks, exclusions, and test requirements in §§10–17
-remain in force. This assessment does not authorize implementation and does not
-claim that Project Manager or Project Lead has been built.
+remain in force. Implementation evidence is recorded in
+`PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md` §17. This assessment does not
+independently accept the implementation and does not replace the separate
+acceptance audit.
 
-Do not implement Project Manager or add `ProjectMember`, project-specific roles,
-Project Journey nodes, direct report/finding project FKs, project time fields, a
-multi-lead model, a lead permission bundle, or a duplicate task model without the
-separate implementation mission.
+Do not add `ProjectMember`, project-specific roles, Project Journey nodes,
+direct report/finding project FKs, project time fields, a multi-lead model, a
+lead permission bundle, or a duplicate task model.
 
 ---
 

@@ -2475,6 +2475,13 @@ No application source code, Prisma schema, migration, API route, test, or UI com
 
 No application source code, Prisma schema, migration, API route, test, or UI component was modified. No implementation is authorized by the amendment.
 
+> **Implementation record (2026-12-08).** A separate implementation mission later
+> delivered the approved Project Manager V1 contract (schema, migration,
+> services, APIs, UI and tests). Its evidence is recorded in
+> `PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md` §17. This register still records
+> product decisions, not implementation acceptance; independent acceptance is a
+> separate mission.
+
 ---
 
 ## 16. Traceability matrix

@@ -1,18 +1,19 @@
 # Project Manager V1 — Implementation Scope and Contract
 
-**Document type:** Implementation contract for a future, separately authorized mission
-**Status:** `APPROVED CONTRACT` — **implementation is NOT authorized by this document**
-**Date:** 2026-12-07 (extended 2026-12-08 for Project Leadership)
+**Document type:** Implementation contract and implementation record
+**Status:** `APPROVED CONTRACT`, `IMPLEMENTED (NOT INDEPENDENTLY ACCEPTED)` — independent acceptance is a separate mission
+**Date:** 2026-12-07 (extended 2026-12-08 for Project Leadership; implementation recorded 2026-12-08)
 **Repository:** `/home/mehd/Researcher_Lab/paper-viewer`
-**Baseline branch / HEAD:** `feat/t3-3-chunk-persistence` / `860a3db63d8eb8682600e000fa788803ea4ea16a` (Project Manager contract; WF-3A accepted)
+**Baseline branch / HEAD:** `feat/t3-3-chunk-persistence` / `5ed4cfe5561743d3bd87b0040abbc7c04b02ce05` (contract); implementation committed separately
 **Authority:** `docs/architecture/WF-0-PRODUCT-DECISION-REGISTER.md` §5A (`PD-PM-01`–`PD-PM-06`) and §5B (`PD-PM-07`–`PD-PM-10`) plus the existing canonical architecture in `PD-05`, `PD-08`, `PD-11`, `ADR-004`, `ADR-005`, `D-11`, `D-20`, and the accepted WF-3A Task Manager.
 **Readiness basis:** `docs/architecture/PROJECT-MANAGER-READINESS-AND-ARCHITECTURE-ASSESSMENT.md` (verdict `READY`, extended 2026-12-08).
 
 > **Authorization rule.** This contract defines what a future Project Manager V1
-> implementation must build, and what it must not build. It authorizes no source,
+> implementation must build, and what it must not build. It authorized no source,
 > schema, migration, API, route, component, test, commit, or push in the mission
-> that produced it. A separate implementation mission must explicitly cite this
-> document and the ten `PD-PM` decisions before writing code.
+> that produced it. A separate implementation mission explicitly cited this
+> document and the ten `PD-PM` decisions; its evidence is recorded in §17.
+> **Implementation complete does not mean independently accepted.**
 
 ## 0. Terminology
 
@@ -48,12 +49,13 @@ management surface.
 |---|---|
 | Product decisions `PD-PM-01`–`PD-PM-10` | `APPROVED` |
 | V1 implementation contract (this document) | `APPROVED` |
-| `ResearchTask.projectId` schema | **NOT IMPLEMENTED** |
-| Project Lead schema (`leadMembershipId`, `leadNameSnapshot`) | **NOT IMPLEMENTED** |
-| Project list/detail routes | **NOT IMPLEMENTED** |
-| Project activity events | **NOT IMPLEMENTED** |
-| Task Manager project filter/badge | **NOT IMPLEMENTED** |
-| Project Manager implementation authorization | **PENDING — separate mission** |
+| `ResearchTask.projectId` schema | **IMPLEMENTED** |
+| Project Lead schema (`leadMembershipId`, `leadNameSnapshot`) | **IMPLEMENTED** |
+| Project list/detail routes | **IMPLEMENTED** |
+| Project activity events | **IMPLEMENTED** |
+| Task Manager project filter/badge/selector | **IMPLEMENTED** |
+| Project Manager implementation authorization | **COMPLETED IN THE IMPLEMENTATION MISSION** |
+| Independent acceptance | **PENDING — separate mission** |
 
 ---
 
@@ -1796,3 +1798,118 @@ Project Manager V1 is done only when:
 
 **Implementation of Project Manager is not authorized until a separate mission
 explicitly starts it from this contract.**
+
+---
+
+## 17. Implementation record (2026-12-08)
+
+This section records what the implementation mission built. It is evidence, not
+an independent acceptance verdict. **Implementation complete does not mean
+independently accepted.**
+
+### 17.1 Schema and migration
+
+Migration `packages/db/prisma/migrations/20261208120000_project_manager_v1` is
+forward-only and additive except for the approved `LibraryResourceProject`
+cascade hardening:
+
+- `ResearchTask.projectId TEXT NULL`.
+- Composite FK `(workspaceId, projectId) -> Project(workspaceId, id)`
+  `ON DELETE RESTRICT`.
+- Indexes `(workspaceId, projectId, createdAt)` and
+  `(workspaceId, projectId, archivedAt, status)`.
+- `Project.leadMembershipId TEXT NULL` and `Project.leadNameSnapshot TEXT NULL`.
+- `Project_leadMembershipId_fkey -> WorkspaceMembership(id) ON DELETE SET NULL`.
+- `Project` index `(workspaceId, leadMembershipId)`.
+- `Project_lead_snapshot_check`: a live lead requires a non-blank snapshot.
+- `Project_lead_membership_guard` BEFORE INSERT/UPDATE trigger enforces
+  same-Workspace, ACTIVE membership.
+- `WorkspaceMembership_clear_project_lead_on_delete` and
+  `..._on_disable` clear the live reference and retain the snapshot. The
+  disable trigger returns `NEW` so the status transition is not cancelled.
+- `LibraryResourceProject.workspaceId_projectId_fkey` changed
+  `CASCADE -> RESTRICT`.
+- Eleven `PROJECT_*` `ActivityType` values added.
+
+No backfill. Existing Tasks have `projectId = NULL`; existing Projects have no
+lead. Fresh migration, upgrade from the previous migration head, and schema
+parity were verified on disposable PostgreSQL databases.
+
+### 17.2 Services and APIs
+
+Implemented in `apps/web/lib/projects.ts`, `apps/web/lib/research-tasks.ts`,
+`apps/web/lib/project-activity.ts`, and `packages/core/src/projects.ts`:
+
+- Bounded Project list with search, archived filter, keyset cursor, derived Task
+  counts and a Project Lead summary.
+- Project overview DTO with derived counts and permission flags.
+- Create, edit, archive, restore and empty-only delete.
+- Assign/reassign/remove Project Lead inside the Project update transaction.
+- Project Activity read with an explicit metadata allowlist.
+- Task create with optional Project, move, unfile, Project filter and Task DTO
+  `projectId`/`project` summary.
+- Lock order: `pg_advisory_xact_lock(hashtext(workspaceId))` → Project Lead
+  target membership `FOR SHARE` → Project `FOR UPDATE`; Task association locks
+  the Project then the Task. Paper filing locks the workspace and Project before
+  re-checking `archived`.
+- Activity events: `PROJECT_CREATED`, `PROJECT_UPDATED`, `PROJECT_ARCHIVED`,
+  `PROJECT_RESTORED`, `PROJECT_DELETED`, `PROJECT_TASK_ASSOCIATED`,
+  `PROJECT_TASK_MOVED`, `PROJECT_TASK_REMOVED`, `PROJECT_LEAD_ASSIGNED`,
+  `PROJECT_LEAD_REASSIGNED`, `PROJECT_LEAD_REMOVED`. Metadata contains ids and
+  field names only.
+
+Routes:
+
+- `GET/POST /api/w/[workspaceId]/projects`
+- `GET/PATCH/DELETE /api/w/[workspaceId]/projects/[projectId]`
+- `GET /api/w/[workspaceId]/projects/[projectId]/activity`
+- Existing Task routes gained optional `projectId` on create/update/list.
+
+### 17.3 UI
+
+- `/w/[workspaceId]/projects` table-first list with search, archived filter,
+  pagination, derived counts, Project Lead column and OWNER/ADMIN controls.
+- `/w/[workspaceId]/projects/[projectId]` detail with overview, derived
+  progress, canonical Task links, visible Papers, Project Lead control and
+  Project Activity.
+- Legacy `/projects` redirects to the Workspace-authoritative route.
+- Task Manager gained a Project filter, Project column/badge, create-form
+  Project selector and detail Project selector.
+- Workspace navigation points to the canonical Project route.
+- Empty/loading/error states and a 390 px-safe scrolling table are present.
+
+### 17.4 Tests and verification
+
+- `packages/core/tests/projects.test.ts` — pure authorization/lifecycle rules.
+- `packages/db/tests/project-manager-migration.test.ts` — static migration guard
+  plus gated live column/FK/trigger/CHECK/enum checks.
+- `apps/web/lib/projects.db.test.ts` — Project list/counts, tenant isolation,
+  lead assignment/reassignment/removal, departed lead snapshot, archived
+  Project rules, deletion hardening and privacy-safe Activity.
+- `apps/web/lib/research-tasks-project.db.test.ts` — Task association, move,
+  unfile, cross-Workspace/archived rejection, concurrent moves and Activity.
+- Route tests for Project list/detail/activity and the extended Task routes.
+- Existing WF-3A Task, Journey, Library and membership suites remain part of the
+  regression gate.
+
+Runtime verification performed for this record:
+
+- `prisma validate` and `prisma generate`.
+- Fresh migration apply on a disposable database.
+- Upgrade apply on a database containing the previous migration head plus
+  existing Project/Task rows.
+- `prisma migrate diff --exit-code` parity check.
+- Core, DB, web unit and gated Project/Task database suites.
+- Production `next build`.
+- `git diff --check`.
+
+### 17.5 Deferred / not claimed
+
+- Independent acceptance is **not** performed; a separate audit is required.
+- No `ProjectMember`, project roles, multi-lead model, duplicate progress,
+  Project Journey node, time tracking, notification workflow or lead-specific
+  Task authority exists.
+- A MEMBER Project Lead still cannot assign Tasks. That remains a documented V1
+  limitation, not a bug.
+- Playwright browser coverage for the new Project surfaces is added as a
+  regression spec, but independent acceptance still owns the final verdict.

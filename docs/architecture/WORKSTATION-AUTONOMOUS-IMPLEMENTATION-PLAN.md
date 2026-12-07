@@ -12,8 +12,9 @@ approved product direction in `docs/product/`.
 > Project Manager before T3-4a. On 2026-12-08, `PD-PM-07`–`PD-PM-10` in §5B added
 > the optional per-Project Lead responsibility to the same V1 contract. The
 > original Journey implementation log below is preserved. The current approved
-> implementation order is recorded in §16. Project Manager and Project Lead have
-> **not** been implemented; this plan authorizes no code.
+> implementation order is recorded in §16. Project Manager V1 and Project Lead
+> were implemented on 2026-12-08 and are **awaiting independent acceptance**; the
+> evidence is recorded in `PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md` §17.
 
 ---
 
@@ -398,14 +399,17 @@ Recommended order:
 
 1. **Project Manager V1** — nullable `ResearchTask.projectId`, Workspace Project
    list/detail routes, project task composition, derived progress, project
-   activity, and server-enforced archive/delete policy. See §16.
-2. **T3-4a** — the page-aware `unpdf` extraction worker, unchanged in scope.
+   activity, and server-enforced archive/delete policy. Implemented 2026-12-08;
+   independent acceptance is the next gate. See §16 and
+   `PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md` §17.
+2. **Independent acceptance of Project Manager V1** — a separate audit mission.
+3. **T3-4a** — the page-aware `unpdf` extraction worker, unchanged in scope.
    It resumes as the next **document-intelligence** task after Project Manager
    V1 is accepted.
-3. **WF-2.1 Journey strengthening** remains a separate proposed track. It is not
+4. **WF-2.1 Journey strengthening** remains a separate proposed track. It is not
    a prerequisite for Project Manager and is not authorized ahead of it by
    `PD-PM-06`.
-4. After those, continue the Phase 3 sequence (T3-4b, T3-5, T3-5a, T3-6, …).
+5. After those, continue the Phase 3 sequence (T3-4b, T3-5, T3-5a, T3-6, …).
 
 The existing Journey limitations in §14 remain accurate and are not resolved by
 the Project Manager decision package.
@@ -421,7 +425,7 @@ the Project Manager decision package.
 | Position | Workstream | Status | Dependency rationale |
 |---:|---|---|---|
 | 0 | WF-3A Task Manager | **Accepted** at `e1e4e3b` | Provides the canonical task service, detail surface, progress, activity, and tenant-isolation pattern Project Manager reuses. |
-| 1 | Project Manager V1 | **Approved for a separate implementation mission; not implemented** | Depends only on the accepted Task Manager and the existing flat Project model. The task association is additive and Workspace-scoped. |
+| 1 | Project Manager V1 | **Implemented 2026-12-08; independent acceptance pending** | Depends only on the accepted Task Manager and the existing flat Project model. The task association is additive and Workspace-scoped. |
 | 2 | T3-4a page-aware `unpdf` extraction worker | **Approved scope preserved; not implemented** | Independent document-intelligence workstream; it does not depend on Project Manager and Project Manager does not depend on it. |
 | 3+ | T3-4b, T3-5, T3-5a, T3-6, … | Unchanged roadmap | Resume the Phase 3 sequence after T3-4a. |
 
@@ -443,16 +447,17 @@ not add a `ProjectMember` system.
 - Reordering does not change T3-4a's technical scope: no new worker process, no
   second queue, no schema migration, and no entity extraction.
 
-### 16.3 What is not authorized
+### 16.3 Authorization boundary
 
-- No Project Manager source, schema, migration, API, or UI work is authorized by
-  this plan. A separate implementation mission must cite
-  `PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md` and the six `PD-PM` decisions.
+- Project Manager V1 source, schema, migration, API and UI were authorized by the
+  separate implementation mission that recorded its evidence in
+  `PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md` §17. That mission is complete; its
+  independent acceptance is still pending.
 - T3-4a is not deleted, deferred indefinitely, or reduced in scope.
 - WF-2.1 Journey strengthening is not promoted ahead of Project Manager.
 - No `ProjectMember`, project role, Project Journey node, direct
   report/finding project FK, project time field, or duplicate task/project model
-  is authorized.
+  was authorized or implemented.
 
 ---
 
