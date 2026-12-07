@@ -54,8 +54,13 @@ const deliverableSchema = z
     }
   });
 
-/** P4-T04 — read the bounded deliverable list for a task. */
-export async function GET(_request: Request, { params }: Params) {
+const pageQuerySchema = z.object({
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional()
+});
+
+/** P4-T04/WF-3A — read one bounded deliverable page for a task. */
+export async function GET(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -65,9 +70,23 @@ export async function GET(_request: Request, { params }: Params) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const url = new URL(request.url);
+  const parsed = pageQuerySchema.safeParse({
+    cursor: url.searchParams.get("cursor") ?? undefined,
+    limit: url.searchParams.get("limit") ?? undefined
+  });
+  if (!parsed.success) {
+    return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
+  }
+
   try {
-    const items = await listResearchTaskDeliverables({ workspaceId, taskId });
-    return Response.json(items);
+    const page = await listResearchTaskDeliverables({
+      workspaceId,
+      taskId,
+      ...(parsed.data.cursor === undefined ? {} : { cursor: parsed.data.cursor }),
+      ...(parsed.data.limit === undefined ? {} : { limit: parsed.data.limit })
+    });
+    return Response.json(page);
   } catch (error) {
     return researchTaskErrorResponse(error);
   }

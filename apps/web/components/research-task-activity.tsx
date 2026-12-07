@@ -4,19 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { TimeStamp } from "@/components/time-stamp";
 import { subscribeResearchTasksChanged } from "@/lib/research-task-events";
-
-type TaskActivityRow = {
-  id: string;
-  type: string;
-  actorId: string | null;
-  actorNameSnapshot: string | null;
-  resourceId: string | null;
-  metadata: Record<string, unknown> | null;
-  createdAt: string;
-};
+import {
+  normalizeResearchTaskActivity,
+  type RawResearchTaskActivityRow,
+  type ResearchTaskActivityItem
+} from "@/lib/research-task-activity-contract";
 
 type ActivityPage = {
-  activities: TaskActivityRow[];
+  activities: RawResearchTaskActivityRow[];
   nextCursor: string | null;
 };
 
@@ -37,7 +32,7 @@ export function ResearchTaskActivity({
   title?: string;
 }) {
   const t = useTranslations("researchTaskActivity");
-  const [items, setItems] = useState<TaskActivityRow[]>([]);
+  const [items, setItems] = useState<ResearchTaskActivityItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadingMore, setLoadingMore] = useState(false);
@@ -61,7 +56,8 @@ export function ResearchTaskActivity({
       const response = await fetch(`${endpoint}?${params.toString()}`);
       if (!response.ok) throw new Error("activity load failed");
       const page = (await response.json()) as ActivityPage;
-      setItems((previous) => (mode === "reset" ? page.activities : [...previous, ...page.activities]));
+      const normalized = page.activities.map(normalizeResearchTaskActivity);
+      setItems((previous) => (mode === "reset" ? normalized : [...previous, ...normalized]));
       setCursor(page.nextCursor);
       setStatus("ready");
     } catch {
@@ -81,7 +77,7 @@ export function ResearchTaskActivity({
     });
   }, [load]);
 
-  function labelFor(activity: TaskActivityRow): string {
+  function labelFor(activity: ResearchTaskActivityItem): string {
     if (activity.type === "RESEARCH_TASK_ASSIGNED") {
       return activity.metadata?.assigneeId === currentUserId
         ? t("assignedToYou")
@@ -119,9 +115,9 @@ export function ResearchTaskActivity({
           {items.map((activity) => (
             <li key={activity.id} className="flex flex-wrap items-baseline gap-1.5 text-xs text-ink">
               <span className="font-medium">
-                {activity.actorNameSnapshot ?? activity.actorId ?? t("unknownActor")}
+                {activity.actor.name || t("unknownActor")}
               </span>
-              {activity.actorId === null && activity.actorNameSnapshot ? (
+              {activity.actor.formerMember ? (
                 <span className="text-muted">({t("formerMember")})</span>
               ) : null}
               <span className="text-muted">{labelFor(activity)}</span>

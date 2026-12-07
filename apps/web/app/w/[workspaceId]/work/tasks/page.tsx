@@ -3,9 +3,14 @@ import { getTranslations } from "next-intl/server";
 import { canAssignTasks } from "@paper-viewer/core/permissions";
 import { ResearchTaskPanel } from "@/components/research-task-panel";
 import { TaskDetail } from "@/components/task-detail";
+import { TaskDetailLive } from "@/components/task-detail-live";
 import {
   getResearchTask,
+  listResearchTaskDeliverables,
+  listResearchTaskDependencyPage,
   ResearchTaskError,
+  type ResearchTaskDeliverablePage,
+  type ResearchTaskDependencyPage,
   type ResearchTaskDto
 } from "@/lib/research-tasks";
 import {
@@ -57,6 +62,9 @@ export default async function WorkspaceTasksPage({
 
   let selectedTask: ResearchTaskDto | null = null;
   let selectedMissing = false;
+  let deliverablePage: ResearchTaskDeliverablePage | null = null;
+  let blockedByPage: ResearchTaskDependencyPage | null = null;
+  let blocksPage: ResearchTaskDependencyPage | null = null;
   if (state.taskId) {
     try {
       selectedTask = await getResearchTask({
@@ -71,6 +79,28 @@ export default async function WorkspaceTasksPage({
         throw error;
       }
     }
+  }
+
+  if (selectedTask) {
+    [deliverablePage, blockedByPage, blocksPage] = await Promise.all([
+      listResearchTaskDeliverables({
+        workspaceId,
+        taskId: selectedTask.id,
+        limit: 20
+      }),
+      listResearchTaskDependencyPage({
+        workspaceId,
+        taskId: selectedTask.id,
+        direction: "blockedBy",
+        limit: 20
+      }),
+      listResearchTaskDependencyPage({
+        workspaceId,
+        taskId: selectedTask.id,
+        direction: "blocks",
+        limit: 20
+      })
+    ]);
   }
 
   const t = await getTranslations("researchTasks");
@@ -100,17 +130,22 @@ export default async function WorkspaceTasksPage({
         </div>
 
         <div className="min-w-0">
-          {selectedTask ? (
-            <TaskDetail
-              workspaceId={workspaceId}
-              viewerId={context.user.id}
-              role={context.role}
-              workspaceActive={context.writable}
-              task={selectedTask}
-              anchors={anchorOptions}
-              members={members}
-              taskBasePath={taskBasePath}
-            />
+          {selectedTask && deliverablePage && blockedByPage && blocksPage ? (
+            <TaskDetailLive>
+              <TaskDetail
+                workspaceId={workspaceId}
+                viewerId={context.user.id}
+                role={context.role}
+                workspaceActive={context.writable}
+                task={selectedTask}
+                deliverablePage={deliverablePage}
+                blockedByPage={blockedByPage}
+                blocksPage={blocksPage}
+                anchors={anchorOptions}
+                members={members}
+                taskBasePath={taskBasePath}
+              />
+            </TaskDetailLive>
           ) : (
             <aside className="rounded border border-dashed border-border bg-white p-4 text-sm text-muted">
               <h2 className="text-sm font-semibold text-ink">

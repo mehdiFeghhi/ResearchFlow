@@ -1,6 +1,6 @@
 import { prisma } from "@paper-viewer/db";
 import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
-import { libraryResourceReadScopeWhere } from "./library-access";
+import type { PrismaClient } from "@prisma/client";
 import type { DeliverableAnchorOptions } from "./research-task-ui";
 
 /**
@@ -10,35 +10,38 @@ import type { DeliverableAnchorOptions } from "./research-task-ui";
  * the Workspace Task surface. A client is never trusted to supply paper,
  * topic, or annotation ids; the submit route re-authorizes each anchor again.
  */
-export async function loadResearchTaskAnchorOptions(input: {
-  workspaceId: string;
-  viewerId: string;
-  limit?: number;
-}): Promise<DeliverableAnchorOptions> {
+export async function loadResearchTaskAnchorOptions(
+  input: {
+    workspaceId: string;
+    viewerId: string;
+    limit?: number;
+  },
+  db: PrismaClient = prisma
+): Promise<DeliverableAnchorOptions> {
   const limit = Math.min(Math.max(input.limit ?? 200, 1), 500);
   const [papers, topics, annotations] = await Promise.all([
-    prisma.workspacePaper.findMany({
+    db.workspacePaper.findMany({
       where: {
         workspaceId: input.workspaceId,
         state: "visible",
-        libraryResource: { is: libraryResourceReadScopeWhere(input.viewerId) }
+        libraryResource: { is: { accessScope: "WORKSPACE" } }
       },
       select: { paperId: true, paper: { select: { title: true } } },
       orderBy: { createdAt: "desc" },
       take: limit
     }),
-    prisma.topic.findMany({
+    db.topic.findMany({
       where: { workspaceId: input.workspaceId, archivedAt: null },
       select: { id: true, name: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: limit
     }),
-    prisma.annotation.findMany({
+    db.annotation.findMany({
       where: {
         workspaceId: input.workspaceId,
         ...visibleAnnotationWhere(input.viewerId),
         workspacePaper: {
-          libraryResource: { is: libraryResourceReadScopeWhere(input.viewerId) }
+          libraryResource: { is: { accessScope: "WORKSPACE" } }
         }
       },
       select: {

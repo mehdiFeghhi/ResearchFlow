@@ -990,7 +990,12 @@
     "dependencySearchPlaceholder": "搜索要阻塞此任务的任务",
     "dependencyNoResults": "没有匹配的任务。",
     "loadErrorTitle": "无法加载任务",
-    "loadErrorDescription": "工作区任务页面加载失败，请重试。"
+    "loadErrorDescription": "工作区任务页面加载失败，请重试。",
+    "showingCount": "显示 {shown} / {total}",
+    "draftSwitchNote": "切换任务时，未保存的草稿会被丢弃。",
+    "draftDiscardedOnSwitch": "上一个任务中未保存的草稿已丢弃。",
+    "archivedDiscussionUnavailable": "已归档任务的讨论历史不可用。",
+    "tableLabel": "研究任务"
   },
   "researchTaskStatus": {
     "TODO": "待办",

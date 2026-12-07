@@ -53,6 +53,9 @@ export type ResearchTaskItem = {
   blockedBy: ResearchTaskDependencySummary[];
   blocks: ResearchTaskDependencySummary[];
   deliverables: TaskDeliverableItem[];
+  blockedByTotal: number;
+  blocksTotal: number;
+  deliverableTotal: number;
   completedAt: string | null;
   archivedAt: string | null;
   overdue: boolean;
@@ -75,6 +78,23 @@ export type ResearchTaskPage = {
   items: ResearchTaskItem[];
   nextCursor: string | null;
   limit: number;
+};
+
+export type ResearchTaskDeliverablePage = {
+  items: TaskDeliverableItem[];
+  nextCursor: string | null;
+  limit: number;
+  total: number;
+};
+
+export type ResearchTaskDependencyDirection = "blockedBy" | "blocks";
+
+export type ResearchTaskDependencyPage = {
+  direction: ResearchTaskDependencyDirection;
+  items: ResearchTaskDependencySummary[];
+  nextCursor: string | null;
+  limit: number;
+  total: number;
 };
 
 export type ResearchTaskListFilters = {

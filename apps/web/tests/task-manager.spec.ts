@@ -180,6 +180,8 @@ test.describe.serial("WF-3A Workspace Task surface", () => {
     await expect(detail).toContainText("更改了任务状态");
     await expect(detail).toContainText("分配了任务");
     await expect(detail).toContainText("更新了任务");
+    await expect(detail.getByTestId("task-activity")).toContainText(ownerName);
+    await expect(detail.getByTestId("task-activity")).not.toContainText("已离开的成员");
 
     const stored = await prisma.researchTask.findUniqueOrThrow({ where: { id: ownerTaskId } });
     expect(stored.status).toBe("IN_PROGRESS");
@@ -198,6 +200,8 @@ test.describe.serial("WF-3A Workspace Task surface", () => {
     await expect(detail).toContainText("已归档");
     await expect(detail.getByRole("button", { name: "编辑详情" })).toHaveCount(0);
     await expect(detail.getByRole("button", { name: "归档" })).toHaveCount(0);
+    await expect(detail).toContainText("已归档任务的讨论历史不可用。");
+    await expect(detail).not.toContainText("无法加载讨论。");
   });
 
   test("a plain member can open the detail without owner controls", async ({ page }) => {

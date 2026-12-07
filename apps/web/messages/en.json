@@ -990,7 +990,12 @@
     "dependencySearchPlaceholder": "Search tasks to block this one",
     "dependencyNoResults": "No matching tasks.",
     "loadErrorTitle": "Could not load tasks",
-    "loadErrorDescription": "The Workspace task surface could not be loaded. Try again."
+    "loadErrorDescription": "The Workspace task surface could not be loaded. Try again.",
+    "showingCount": "Showing {shown} of {total}",
+    "draftSwitchNote": "Drafts are discarded when you switch tasks.",
+    "draftDiscardedOnSwitch": "Your unsaved draft from the previous task was discarded.",
+    "archivedDiscussionUnavailable": "Discussion history is unavailable for archived tasks.",
+    "tableLabel": "Research tasks"
   },
   "researchTaskStatus": {
     "TODO": "To do",

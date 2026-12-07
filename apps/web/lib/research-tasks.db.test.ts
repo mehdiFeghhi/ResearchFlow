@@ -8,11 +8,14 @@ import {
   getResearchTask,
   getResearchTaskProgress,
   listResearchTaskActivity,
+  listResearchTaskDeliverables,
+  listResearchTaskDependencyPage,
   listResearchTasks,
   transitionResearchTask,
   unassignResearchTask,
   updateResearchTask
 } from "./research-tasks";
+import { loadResearchTaskAnchorOptions } from "./research-task-anchors";
 
 /**
  * P4-T01/T02 — real-PostgreSQL rehearsal for the ResearchTask foundation.
@@ -89,6 +92,7 @@ describeDb("P4-T01/T02 ResearchTask database constraints", () => {
     if (!prisma) return;
     await prisma.workspace.deleteMany({ where: { id: { in: [WS1, WS2] } } });
     await prisma.user.deleteMany({ where: { id: { in: [USER1, USER2, USER3, USER4] } } });
+    await prisma.paper.deleteMany({ where: { source: "wf3a-anchor-audit" } });
     await prisma.$disconnect();
   });
 
@@ -630,6 +634,156 @@ describeDb("P4-T01/T02 ResearchTask database constraints", () => {
       prisma
     );
     expect(crossTenant.items).toHaveLength(0);
+  });
+
+  it("paginates deliverables and dependencies beyond the legacy embedded limits", async () => {
+    const task = await createResearchTask(
+      {
+        workspaceId: WS1,
+        actor: { id: USER3, name: "Carol" },
+        title: "Pagination source"
+      },
+      prisma
+    );
+    await prisma.taskDeliverable.createMany({
+      data: Array.from({ length: 25 }, (_, index) => ({
+        workspaceId: WS1,
+        taskId: task.id,
+        kind: "TEXT" as const,
+        text: `Pagination deliverable ${index}`,
+        submittedById: USER3,
+        submittedByNameSnapshot: "Carol"
+      }))
+    });
+
+    const dependencyTasks = await Promise.all(
+      Array.from({ length: 13 }, (_, index) =>
+        prisma.researchTask.create({
+          data: {
+            workspaceId: WS1,
+            title: `Pagination prerequisite ${index}`,
+            createdById: USER3,
+            createdByNameSnapshot: "Carol"
+          }
+        })
+      )
+    );
+    await prisma.taskDependency.createMany({
+      data: dependencyTasks.map((row) => ({
+        workspaceId: WS1,
+        taskId: task.id,
+        dependsOnTaskId: row.id,
+        createdById: USER3,
+        createdByNameSnapshot: "Carol"
+      }))
+    });
+
+    const deliverableFirst = await listResearchTaskDeliverables(
+      { workspaceId: WS1, taskId: task.id, limit: 20 },
+      prisma
+    );
+    expect(deliverableFirst.items).toHaveLength(20);
+    expect(deliverableFirst.total).toBe(25);
+    expect(deliverableFirst.nextCursor).not.toBeNull();
+    const deliverableSecond = await listResearchTaskDeliverables(
+      {
+        workspaceId: WS1,
+        taskId: task.id,
+        limit: 20,
+        cursor: deliverableFirst.nextCursor!
+      },
+      prisma
+    );
+    expect(deliverableSecond.items).toHaveLength(5);
+    expect(deliverableSecond.nextCursor).toBeNull();
+    expect(
+      new Set([
+        ...deliverableFirst.items.map((row) => row.id),
+        ...deliverableSecond.items.map((row) => row.id)
+      ]).size
+    ).toBe(25);
+
+    const blockedFirst = await listResearchTaskDependencyPage(
+      {
+        workspaceId: WS1,
+        taskId: task.id,
+        direction: "blockedBy",
+        limit: 10
+      },
+      prisma
+    );
+    expect(blockedFirst.items).toHaveLength(10);
+    expect(blockedFirst.total).toBe(13);
+    expect(blockedFirst.nextCursor).not.toBeNull();
+    const blockedSecond = await listResearchTaskDependencyPage(
+      {
+        workspaceId: WS1,
+        taskId: task.id,
+        direction: "blockedBy",
+        limit: 10,
+        cursor: blockedFirst.nextCursor!
+      },
+      prisma
+    );
+    expect(blockedSecond.items).toHaveLength(3);
+    expect(blockedSecond.nextCursor).toBeNull();
+
+    const detail = await getResearchTask(
+      { workspaceId: WS1, taskId: task.id },
+      prisma
+    );
+    expect(detail.deliverableTotal).toBe(25);
+    expect(detail.blockedByTotal).toBe(13);
+    expect(detail.deliverables).toHaveLength(20);
+    expect(detail.blockedBy).toHaveLength(10);
+  });
+
+  it("offers only WORKSPACE resources as deliverable anchors", async () => {
+    const marker = `wf3a-anchor-${Date.now()}`;
+    const workspacePaper = await prisma.paper.create({
+      data: {
+        title: `${marker} workspace paper`,
+        authors: [],
+        source: "wf3a-anchor-audit",
+        sourceId: `${marker}-workspace`
+      }
+    });
+    const privatePaper = await prisma.paper.create({
+      data: {
+        title: `${marker} private paper`,
+        authors: [],
+        source: "wf3a-anchor-audit",
+        sourceId: `${marker}-private`
+      }
+    });
+    for (const [paper, scope] of [
+      [workspacePaper, "WORKSPACE"],
+      [privatePaper, "PRIVATE"]
+    ] as const) {
+      await prisma.workspacePaper.create({
+        data: { workspaceId: WS1, paperId: paper.id, importedById: USER3 }
+      });
+      await prisma.libraryResource.create({
+        data: {
+          workspaceId: WS1,
+          paperId: paper.id,
+          category: "PAPER",
+          title: paper.title,
+          ownerId: USER3,
+          ownerNameSnapshot: "Carol",
+          accessScope: scope
+        }
+      });
+    }
+
+    const anchors = await loadResearchTaskAnchorOptions(
+      { workspaceId: WS1, viewerId: USER3, limit: 500 },
+      prisma
+    );
+    const titles = anchors.papers.map((row) => row.title);
+    expect(titles).toContain(workspacePaper.title);
+    expect(titles).not.toContain(privatePaper.title);
+    expect(titles).not.toContain(`${marker} private paper`);
   });
 
   it("returns bounded, ordered, workspace-scoped task activity and rejects foreign tasks", async () => {

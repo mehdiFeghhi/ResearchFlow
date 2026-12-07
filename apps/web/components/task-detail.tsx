@@ -1,17 +1,19 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import {
   canEditResearchTask,
   canManageTaskDependencies,
-  canSubmitTaskDeliverable,
-  canWithdrawTaskDeliverable
+  canSubmitTaskDeliverable
 } from "@paper-viewer/core/research-tasks";
 import { canAssignTasks, type WorkspaceRole } from "@paper-viewer/core/permissions";
-import type { ResearchTaskDto } from "@/lib/research-tasks";
+import type {
+  ResearchTaskDeliverablePage,
+  ResearchTaskDependencyPage,
+  ResearchTaskDto
+} from "@/lib/research-tasks";
 import type { DeliverableAnchorOptions } from "@/lib/research-task-ui";
 import { DiscussionThread } from "./discussion-thread";
 import { ResearchTaskActivity } from "./research-task-activity";
-import { TaskDeliverableForm, WithdrawDeliverableButton } from "./task-deliverable-controls";
+import { TaskDeliverables } from "./task-deliverables";
 import { TaskDependencyEditor } from "./task-dependency-editor";
 import { TaskDetailActions } from "./task-detail-actions";
 
@@ -28,6 +30,9 @@ export async function TaskDetail({
   role,
   workspaceActive,
   task,
+  deliverablePage,
+  blockedByPage,
+  blocksPage,
   anchors,
   members,
   taskBasePath
@@ -37,6 +42,9 @@ export async function TaskDetail({
   role: WorkspaceRole;
   workspaceActive: boolean;
   task: ResearchTaskDto;
+  deliverablePage: ResearchTaskDeliverablePage;
+  blockedByPage: ResearchTaskDependencyPage;
+  blocksPage: ResearchTaskDependencyPage;
   anchors: DeliverableAnchorOptions;
   members: Array<{ userId: string; name: string }>;
   taskBasePath: string;
@@ -44,7 +52,6 @@ export async function TaskDetail({
   const t = await getTranslations("researchTasks");
   const tStatus = await getTranslations("researchTaskStatus");
   const tPriority = await getTranslations("researchTaskPriority");
-  const tKind = await getTranslations("deliverableKind");
   const tActivity = await getTranslations("researchTaskActivity");
 
   const isCreator = task.createdBy.id === viewerId;
@@ -110,9 +117,12 @@ export async function TaskDetail({
           {t("detailDependencies")}
         </h3>
         <TaskDependencyEditor
+          key={`dependencies-${task.id}`}
           workspaceId={workspaceId}
           task={task}
           taskBasePath={taskBasePath}
+          blockedByPage={blockedByPage}
+          blocksPage={blocksPage}
           canManage={canManageDependencies}
           workspaceActive={workspaceActive}
         />
@@ -122,91 +132,41 @@ export async function TaskDetail({
         <h3 id="task-detail-evidence" className="text-xs font-semibold text-ink">
           {t("detailEvidence")}
         </h3>
-        {task.deliverables.length === 0 ? (
-          <p className="text-xs text-muted">{t("noDeliverables")}</p>
-        ) : (
-          <ul className="space-y-1.5">
-            {task.deliverables.map((deliverable) => {
-              const canWithdraw =
-                deliverable.status === "ACTIVE" &&
-                !readOnly &&
-                canWithdrawTaskDeliverable(
-                  role,
-                  deliverable.submittedBy.id === viewerId,
-                  isCreator
-                );
-              return (
-                <li
-                  className={`rounded border border-border p-2 text-xs ${
-                    deliverable.status === "WITHDRAWN" ? "bg-surface text-muted" : ""
-                  }`}
-                  key={deliverable.id}
-                >
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-sm bg-surface px-1 py-0.5 text-[10px] font-medium text-muted">
-                      {tKind(deliverable.kind)}
-                    </span>
-                    {deliverable.status === "WITHDRAWN" ? (
-                      <span className="text-[10px] text-muted">{t("withdrawn")}</span>
-                    ) : null}
-                    {canWithdraw ? (
-                      <WithdrawDeliverableButton
-                        workspaceId={workspaceId}
-                        taskId={task.id}
-                        deliverableId={deliverable.id}
-                      />
-                    ) : null}
-                  </div>
-                  {deliverable.text ? (
-                    <p className="mt-1 whitespace-pre-line">{deliverable.text}</p>
-                  ) : null}
-                  {deliverable.paper ? (
-                    <Link
-                      className="mt-1 inline-block text-accent underline underline-offset-2"
-                      href={`/papers/${encodeURIComponent(deliverable.paper.id)}?workspaceId=${encodeURIComponent(workspaceId)}`}
-                    >
-                      {deliverable.paper.title}
-                    </Link>
-                  ) : null}
-                  {deliverable.annotation ? (
-                    <p className="mt-1 text-muted">
-                      {deliverable.annotation.paperTitle}
-                      {deliverable.annotation.quotedText
-                        ? ` · “${deliverable.annotation.quotedText.slice(0, 120)}”`
-                        : ""}
-                    </p>
-                  ) : null}
-                  {deliverable.topic ? (
-                    <p className="mt-1 text-muted">{deliverable.topic.name}</p>
-                  ) : null}
-                  <p className="mt-1 text-[10px] text-muted">
-                    {t("submittedBy", { name: deliverable.submittedBy.name })} ·{" "}
-                    {deliverable.submittedAt.slice(0, 10)}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {canSubmit && !readOnly ? (
-          <TaskDeliverableForm workspaceId={workspaceId} task={task} anchors={anchors} />
-        ) : null}
+        <TaskDeliverables
+          key={`deliverables-${task.id}`}
+          workspaceId={workspaceId}
+          task={task}
+          viewerId={viewerId}
+          role={role}
+          anchors={anchors}
+          initialPage={deliverablePage}
+          canSubmit={canSubmit}
+          readOnly={readOnly}
+          isCreator={isCreator}
+        />
       </section>
 
       <section className="space-y-2 border-t border-border pt-3" aria-labelledby="task-detail-discussion">
         <h3 id="task-detail-discussion" className="text-xs font-semibold text-ink">
           {t("detailDiscussion")}
         </h3>
-        <DiscussionThread
-          workspaceId={workspaceId}
-          anchorType="TASK"
-          anchorId={task.id}
-          currentUserId={viewerId}
-          role={role}
-          parentVisibility="WORKSPACE"
-          parentAuthorId={null}
-          workspaceActive={workspaceActive && !archived}
-        />
+        {archived ? (
+          <p className="rounded border border-border bg-surface px-2.5 py-2 text-xs text-muted">
+            {t("archivedDiscussionUnavailable")}
+          </p>
+        ) : (
+          <DiscussionThread
+            key={`discussion-${task.id}`}
+            workspaceId={workspaceId}
+            anchorType="TASK"
+            anchorId={task.id}
+            currentUserId={viewerId}
+            role={role}
+            parentVisibility="WORKSPACE"
+            parentAuthorId={null}
+            workspaceActive={workspaceActive}
+          />
+        )}
       </section>
 
       <section className="space-y-2 border-t border-border pt-3" aria-labelledby="task-detail-activity">
@@ -214,6 +174,7 @@ export async function TaskDetail({
           {t("detailActivity")}
         </h3>
         <ResearchTaskActivity
+          key={`activity-${task.id}`}
           currentUserId={viewerId}
           workspaceId={workspaceId}
           taskId={task.id}

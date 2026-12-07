@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   TASK_DELIVERABLE_KINDS,
@@ -36,6 +36,10 @@ export function ResearchTaskDeliverableForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const draftTaskIdRef = useRef(taskId);
+  const currentTaskIdRef = useRef(taskId);
+  const operationIdRef = useRef(0);
+  currentTaskIdRef.current = taskId;
 
   function resetAnchor() {
     setPaperId("");
@@ -44,9 +48,30 @@ export function ResearchTaskDeliverableForm({
     setText("");
   }
 
+  // The draft belongs to the task it started on. A selection change aborts
+  // pending work and clears the form instead of retargeting it.
+  useEffect(() => {
+    if (draftTaskIdRef.current === taskId) return;
+    draftTaskIdRef.current = taskId;
+    operationIdRef.current += 1;
+    resetAnchor();
+    setKind("TEXT");
+    setSubmitting(false);
+    setError(null);
+    setSubmitted(false);
+  }, [taskId]);
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
+    const targetTaskId = draftTaskIdRef.current;
+    if (targetTaskId !== currentTaskIdRef.current) {
+      resetAnchor();
+      setError(null);
+      setSubmitted(false);
+      return;
+    }
+    const operationId = ++operationIdRef.current;
     setSubmitting(true);
     setError(null);
     setSubmitted(false);
@@ -86,13 +111,14 @@ export function ResearchTaskDeliverableForm({
 
     try {
       const response = await fetch(
-        `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(taskId)}/deliverables`,
+        `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(targetTaskId)}/deliverables`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body)
         }
       );
+      if (operationId !== operationIdRef.current) return;
       const data = (await response.json().catch(() => ({}))) as {
         task?: ResearchTaskItem;
         code?: string;
@@ -104,18 +130,20 @@ export function ResearchTaskDeliverableForm({
         return;
       }
       if (!data.task) throw new Error("deliverable response missing task");
+      if (targetTaskId !== currentTaskIdRef.current) return;
       onTaskUpdated(data.task);
       resetAnchor();
       setSubmitted(true);
     } catch {
-      setError(t("deliverableSubmitError"));
+      if (operationId === operationIdRef.current) setError(t("deliverableSubmitError"));
     } finally {
-      setSubmitting(false);
+      if (operationId === operationIdRef.current) setSubmitting(false);
     }
   }
 
   return (
     <form onSubmit={submit} data-testid="deliverable-form" className="mt-2 space-y-2">
+      <p className="text-[10px] text-muted">{t("draftSwitchNote")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <label className="inline-flex items-center gap-1.5 text-[11px] text-muted">
           {t("deliverableKind")}

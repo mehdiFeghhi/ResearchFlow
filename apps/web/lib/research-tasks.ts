@@ -17,6 +17,10 @@ import { Prisma, type PrismaClient, type ResearchTask } from "@prisma/client";
 import { z } from "zod";
 import { recordResearchTaskActivity } from "./research-task-activity";
 import { decodeActivityCursor, encodeActivityCursor } from "./background/activities";
+import type {
+  ResearchTaskActivityItem,
+  ResearchTaskActivityPage
+} from "./research-task-activity-contract";
 import { libraryResourceReadScopeWhere } from "./library-access";
 
 /**
@@ -30,6 +34,10 @@ import { libraryResourceReadScopeWhere } from "./library-access";
 
 export const DEFAULT_RESEARCH_TASK_LIMIT = 50;
 export const MAX_RESEARCH_TASK_LIMIT = 100;
+export const DEFAULT_RESEARCH_TASK_DELIVERABLE_LIMIT = 20;
+export const MAX_RESEARCH_TASK_DELIVERABLE_LIMIT = 100;
+export const DEFAULT_RESEARCH_TASK_DEPENDENCY_LIMIT = 20;
+export const MAX_RESEARCH_TASK_DEPENDENCY_LIMIT = 100;
 
 export type ResearchTaskDependencySummary = {
   dependencyId: string;
@@ -72,6 +80,10 @@ export type ResearchTaskDto = {
   blockedBy: ResearchTaskDependencySummary[];
   blocks: ResearchTaskDependencySummary[];
   deliverables: TaskDeliverableDto[];
+  /** Accurate totals independent of the bounded summaries above. */
+  blockedByTotal: number;
+  blocksTotal: number;
+  deliverableTotal: number;
   completedAt: string | null;
   archivedAt: string | null;
   /** P4-T08: server-computed at response time; never a client-only status. */
@@ -141,7 +153,12 @@ export type ResearchTaskProgressDto = {
  */
 export type ResearchTaskDb = Pick<
   Prisma.TransactionClient,
-  "activity" | "researchTask" | "taskAssignment" | "taskDeliverable" | "workspaceMembership"
+  | "activity"
+  | "researchTask"
+  | "taskAssignment"
+  | "taskDeliverable"
+  | "taskDependency"
+  | "workspaceMembership"
 >;
 
 export class ResearchTaskError extends Error {
@@ -243,6 +260,13 @@ const taskSelect = {
     orderBy: { createdAt: "desc" },
     take: TASK_DELIVERABLE_SUMMARY_LIMIT,
     select: deliverableSelect
+  },
+  _count: {
+    select: {
+      dependencies: true,
+      dependents: true,
+      deliverables: true
+    }
   }
 } satisfies Prisma.ResearchTaskSelect;
 
@@ -360,6 +384,9 @@ export function serializeResearchTask(
     blockedBy: serializeDependencyLinks(task.dependencies),
     blocks: serializeDependentLinks(task.dependents),
     deliverables: task.deliverables.map(serializeDeliverable),
+    blockedByTotal: task._count.dependencies,
+    blocksTotal: task._count.dependents,
+    deliverableTotal: task._count.deliverables,
     completedAt: toIso(task.completedAt),
     archivedAt: toIso(task.archivedAt),
     overdue: isResearchTaskOverdue(status, task.dueAt, now),
@@ -1368,15 +1395,191 @@ export async function removeTaskDependency(
 }
 
 /** Read the bounded deliverable list for one task, including withdrawn rows. */
+export type ResearchTaskDeliverablePage = {
+  items: TaskDeliverableDto[];
+  nextCursor: string | null;
+  limit: number;
+  total: number;
+};
+
+/**
+ * WF-3A remediation — bounded, explicit deliverable pagination.
+ *
+ * The embedded task DTO still carries a small first-page summary for list
+ * surfaces, but the detail page uses this cursor page so records beyond the old
+ * 20-row limit remain discoverable. The task is re-verified in the Workspace
+ * before any row is read.
+ */
 export async function listResearchTaskDeliverables(
-  params: { workspaceId: string; taskId: string },
+  params: { workspaceId: string; taskId: string; cursor?: string; limit?: number },
   db: ResearchTaskDb = prisma
-): Promise<{ items: TaskDeliverableDto[] }> {
-  const task = await getResearchTask(
-    { workspaceId: params.workspaceId, taskId: params.taskId, includeArchived: true },
-    db
+): Promise<ResearchTaskDeliverablePage> {
+  const task = await db.researchTask.findFirst({
+    where: { id: params.taskId, workspaceId: params.workspaceId },
+    select: { id: true }
+  });
+  if (!task) {
+    throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+  }
+
+  const limit = Math.min(
+    Math.max(params.limit ?? DEFAULT_RESEARCH_TASK_DELIVERABLE_LIMIT, 1),
+    MAX_RESEARCH_TASK_DELIVERABLE_LIMIT
   );
-  return { items: task.deliverables };
+  const cursor = params.cursor ? decodeResearchTaskCursor(params.cursor) : undefined;
+  const cursorWhere: Prisma.TaskDeliverableWhereInput = cursor
+    ? {
+        OR: [
+          { createdAt: { lt: new Date(cursor.createdAt) } },
+          { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } }
+        ]
+      }
+    : {};
+
+  const where: Prisma.TaskDeliverableWhereInput = {
+    workspaceId: params.workspaceId,
+    taskId: params.taskId,
+    ...cursorWhere
+  };
+  const [rows, total] = await Promise.all([
+    db.taskDeliverable.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      select: deliverableSelect
+    }),
+    db.taskDeliverable.count({
+      where: { workspaceId: params.workspaceId, taskId: params.taskId }
+    })
+  ]);
+
+  const page = rows.length > limit ? rows.slice(0, limit) : rows;
+  const last = page.at(-1);
+  return {
+    items: page.map(serializeDeliverable),
+    nextCursor:
+      rows.length > limit && last
+        ? encodeResearchTaskCursor({
+            v: 1,
+            createdAt: last.createdAt.toISOString(),
+            id: last.id
+          })
+        : null,
+    limit,
+    total
+  };
+}
+
+export type ResearchTaskDependencyDirection = "blockedBy" | "blocks";
+
+type DependencyPageTaskRow = {
+  id: string;
+  title: string;
+  status: string;
+  archivedAt: Date | null;
+};
+
+export type ResearchTaskDependencyPage = {
+  direction: ResearchTaskDependencyDirection;
+  items: ResearchTaskDependencySummary[];
+  nextCursor: string | null;
+  limit: number;
+  total: number;
+};
+
+/**
+ * WF-3A remediation — bounded dependency pagination for both directions.
+ * The embedded task DTO keeps its small summary; the detail editor uses this
+ * page so blockers beyond the old 10-row limit remain discoverable.
+ */
+export async function listResearchTaskDependencyPage(
+  params: {
+    workspaceId: string;
+    taskId: string;
+    direction: ResearchTaskDependencyDirection;
+    cursor?: string;
+    limit?: number;
+  },
+  db: ResearchTaskDb = prisma
+): Promise<ResearchTaskDependencyPage> {
+  const task = await db.researchTask.findFirst({
+    where: { id: params.taskId, workspaceId: params.workspaceId },
+    select: { id: true }
+  });
+  if (!task) {
+    throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+  }
+
+  const limit = Math.min(
+    Math.max(params.limit ?? DEFAULT_RESEARCH_TASK_DEPENDENCY_LIMIT, 1),
+    MAX_RESEARCH_TASK_DEPENDENCY_LIMIT
+  );
+  const cursor = params.cursor ? decodeResearchTaskCursor(params.cursor) : undefined;
+  const cursorWhere = cursor
+    ? {
+        OR: [
+          { createdAt: { lt: new Date(cursor.createdAt) } },
+          { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } }
+        ]
+      }
+    : {};
+  const baseWhere: Prisma.TaskDependencyWhereInput =
+    params.direction === "blockedBy"
+      ? { workspaceId: params.workspaceId, taskId: params.taskId }
+      : { workspaceId: params.workspaceId, dependsOnTaskId: params.taskId };
+
+  const [rows, total] = await Promise.all([
+    params.direction === "blockedBy"
+      ? db.taskDependency.findMany({
+          where: { ...baseWhere, ...cursorWhere },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: limit + 1,
+          select: {
+            id: true,
+            createdAt: true,
+            dependsOnTask: { select: dependencyTaskSelect }
+          }
+        })
+      : db.taskDependency.findMany({
+          where: { ...baseWhere, ...cursorWhere },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: limit + 1,
+          select: {
+            id: true,
+            createdAt: true,
+            task: { select: dependencyTaskSelect }
+          }
+        }),
+    db.taskDependency.count({ where: baseWhere })
+  ]);
+
+  const page = rows.length > limit ? rows.slice(0, limit) : rows;
+  const last = page.at(-1);
+  const items =
+    params.direction === "blockedBy"
+      ? (page as Array<{ id: string; dependsOnTask: DependencyPageTaskRow }>).map((row) => ({
+          dependencyId: row.id,
+          task: dependencyTaskSummary(row.dependsOnTask)
+        }))
+      : (page as Array<{ id: string; task: DependencyPageTaskRow }>).map((row) => ({
+          dependencyId: row.id,
+          task: dependencyTaskSummary(row.task)
+        }));
+
+  return {
+    direction: params.direction,
+    items,
+    nextCursor:
+      rows.length > limit && last
+        ? encodeResearchTaskCursor({
+            v: 1,
+            createdAt: last.createdAt.toISOString(),
+            id: last.id
+          })
+        : null,
+    limit,
+    total
+  };
 }
 
 export async function findTaskDeliverableForWrite(
@@ -1638,19 +1841,7 @@ export async function withdrawTaskDeliverable(
   });
 }
 
-export type ResearchTaskActivityDto = {
-  id: string;
-  type: string;
-  actor: { id: string | null; name: string; formerMember: boolean };
-  metadata: Record<string, string | number | boolean | null> | null;
-  createdAt: string;
-};
-
-export type ResearchTaskActivityPage = {
-  activities: ResearchTaskActivityDto[];
-  nextCursor: string | null;
-  limit: number;
-};
+export type { ResearchTaskActivityItem, ResearchTaskActivityPage };
 
 export const DEFAULT_RESEARCH_TASK_ACTIVITY_LIMIT = 20;
 export const MAX_RESEARCH_TASK_ACTIVITY_LIMIT = 100;
@@ -1734,7 +1925,7 @@ export async function listResearchTaskActivity(
         type: row.type,
         actor: {
           id: row.actorId,
-          name: row.actorNameSnapshot?.trim() || row.actorId || "Former member",
+          name: row.actorNameSnapshot?.trim() || row.actorId || "",
           formerMember: row.actorId === null
         },
         metadata,

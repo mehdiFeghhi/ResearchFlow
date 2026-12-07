@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -51,15 +51,36 @@ export function TaskDetailActions({
   const [description, setDescription] = useState(task.description ?? "");
   const [priority, setPriority] = useState<ResearchTaskPriorityValue>(task.priority);
   const [dueDate, setDueDate] = useState(isoToDueDateInput(task.dueAt));
+  const [draftTaskId, setDraftTaskId] = useState(task.id);
+  const [draftDiscarded, setDraftDiscarded] = useState(false);
+  const currentTaskIdRef = useRef(task.id);
+  const previousTaskIdRef = useRef(task.id);
+  const operationIdRef = useRef(0);
+
+  // Update synchronously for async callbacks; the effect handles draft reset.
+  currentTaskIdRef.current = task.id;
 
   const archived = task.archivedAt !== null;
   const readOnly = archived || !workspaceActive;
   const transitions = researchTaskTransitionsFrom(task.status);
 
-  // The inspector is a server component refreshed in place. Keep the edit form
-  // in sync when the selected task changes or a refresh brings new values.
+  // Draft ownership is explicit: a task-id change aborts pending operations and
+  // discards the old draft. A same-task server refresh only syncs fields when
+  // the user is not editing.
   useEffect(() => {
-    if (editing) return;
+    const taskChanged = previousTaskIdRef.current !== task.id;
+    if (taskChanged) {
+      const hadDraft = editing;
+      previousTaskIdRef.current = task.id;
+      operationIdRef.current += 1;
+      setEditing(false);
+      setBusy(false);
+      setError(null);
+      setDraftTaskId(task.id);
+      setDraftDiscarded(hadDraft);
+    } else if (editing) {
+      return;
+    }
     setTitle(task.title);
     setDescription(task.description ?? "");
     setPriority(task.priority);
@@ -74,44 +95,49 @@ export function TaskDetailActions({
       ? [...members, { userId: task.assignee.id ?? "", name: task.assignee.name }]
       : members;
 
-  function refreshed() {
-    emitResearchTasksChanged();
-    router.refresh();
+  function refreshed(targetTaskId: string) {
+    emitResearchTasksChanged({ source: "detail", taskId: targetTaskId });
+    if (targetTaskId === currentTaskIdRef.current) router.refresh();
   }
 
   async function mutate(path: "transition" | "archive", body?: unknown) {
     if (busy || readOnly) return;
+    const targetTaskId = task.id;
+    const operationId = ++operationIdRef.current;
     setBusy(true);
     setError(null);
     try {
       const response = await fetch(
-        `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(task.id)}/${path}`,
+        `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(targetTaskId)}/${path}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body ?? {})
         }
       );
+      if (operationId !== operationIdRef.current) return;
       if (!response.ok) {
         setError(t("taskError"));
         return;
       }
-      refreshed();
+      refreshed(targetTaskId);
     } catch {
-      setError(t("taskError"));
+      if (operationId === operationIdRef.current) setError(t("taskError"));
     } finally {
-      setBusy(false);
+      if (operationId === operationIdRef.current) setBusy(false);
     }
   }
 
   async function assign(assigneeId: string) {
     if (busy || readOnly) return;
+    const targetTaskId = task.id;
+    const operationId = ++operationIdRef.current;
     setBusy(true);
     setError(null);
     try {
       const response = assigneeId
         ? await fetch(
-            `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(task.id)}/assignment`,
+            `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(targetTaskId)}/assignment`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -119,29 +145,37 @@ export function TaskDetailActions({
             }
           )
         : await fetch(
-            `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(task.id)}/assignment`,
+            `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(targetTaskId)}/assignment`,
             { method: "DELETE" }
           );
+      if (operationId !== operationIdRef.current) return;
       if (!response.ok) {
         setError(t("taskError"));
         return;
       }
-      refreshed();
+      refreshed(targetTaskId);
     } catch {
-      setError(t("taskError"));
+      if (operationId === operationIdRef.current) setError(t("taskError"));
     } finally {
-      setBusy(false);
+      if (operationId === operationIdRef.current) setBusy(false);
     }
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || readOnly || title.trim() === "") return;
+    const targetTaskId = draftTaskId;
+    if (targetTaskId !== currentTaskIdRef.current) {
+      setEditing(false);
+      setDraftDiscarded(true);
+      return;
+    }
+    const operationId = ++operationIdRef.current;
     setBusy(true);
     setError(null);
     try {
       const response = await fetch(
-        `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(task.id)}`,
+        `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(targetTaskId)}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -153,16 +187,17 @@ export function TaskDetailActions({
           })
         }
       );
+      if (operationId !== operationIdRef.current) return;
       if (!response.ok) {
         setError(t("editError"));
         return;
       }
       setEditing(false);
-      refreshed();
+      refreshed(targetTaskId);
     } catch {
-      setError(t("editError"));
+      if (operationId === operationIdRef.current) setError(t("editError"));
     } finally {
-      setBusy(false);
+      if (operationId === operationIdRef.current) setBusy(false);
     }
   }
 
@@ -171,6 +206,12 @@ export function TaskDetailActions({
       {readOnly ? (
         <p className="rounded border border-border bg-surface px-2.5 py-2 text-xs text-muted">
           {archived ? t("archivedTask") : t("workspaceReadOnly")}
+        </p>
+      ) : null}
+
+      {draftDiscarded ? (
+        <p role="status" className="rounded border border-border bg-surface px-2.5 py-2 text-xs text-muted">
+          {t("draftDiscardedOnSwitch")}
         </p>
       ) : null}
 
@@ -235,7 +276,11 @@ export function TaskDetailActions({
         {canEdit && !readOnly ? (
           <button
             type="button"
-            onClick={() => setEditing((value) => !value)}
+            onClick={() => {
+              setDraftDiscarded(false);
+              if (!editing) setDraftTaskId(task.id);
+              setEditing((value) => !value);
+            }}
             className="text-[11px] font-medium text-accent underline underline-offset-2"
           >
             {editing ? t("cancelEdit") : t("editTask")}
@@ -245,6 +290,7 @@ export function TaskDetailActions({
 
       {editing && canEdit && !readOnly ? (
         <form onSubmit={save} className="space-y-2 rounded border border-border p-2.5">
+          <p className="text-[10px] text-muted">{t("draftSwitchNote")}</p>
           <label className="block text-[11px] text-muted">
             {t("taskTitle")}
             <input

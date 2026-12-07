@@ -20,7 +20,7 @@ export function TaskDeliverableForm({
   const router = useRouter();
 
   function refreshed() {
-    emitResearchTasksChanged();
+    emitResearchTasksChanged({ source: "detail", taskId: task.id });
     router.refresh();
   }
 
@@ -38,11 +38,13 @@ export function TaskDeliverableForm({
 export function WithdrawDeliverableButton({
   workspaceId,
   taskId,
-  deliverableId
+  deliverableId,
+  onWithdrawn
 }: {
   workspaceId: string;
   taskId: string;
   deliverableId: string;
+  onWithdrawn?: () => void;
 }) {
   const t = useTranslations("researchTasks");
   const router = useRouter();
@@ -66,8 +68,12 @@ export function WithdrawDeliverableButton({
         setError(true);
         return;
       }
-      emitResearchTasksChanged();
-      router.refresh();
+      if (onWithdrawn) {
+        onWithdrawn();
+      } else {
+        emitResearchTasksChanged({ source: "detail", taskId });
+        router.refresh();
+      }
     } catch {
       setError(true);
     } finally {

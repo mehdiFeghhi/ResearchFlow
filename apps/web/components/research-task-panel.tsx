@@ -203,7 +203,10 @@ export function ResearchTaskPanel({
 
   useEffect(() => {
     if (!hydrated) return;
-    return subscribeResearchTasksChanged(() => {
+    return subscribeResearchTasksChanged((detail) => {
+      // A panel mutation already reloaded this panel; only external/detail
+      // mutations need a refresh here.
+      if (detail.source === "panel") return;
       void load(filters, null, "reset");
       void loadProgress(filters);
     });
@@ -264,7 +267,7 @@ export function ResearchTaskPanel({
       setPriority("MEDIUM");
       setDueDate("");
       await Promise.all([load(filters, null, "reset"), loadProgress(filters)]);
-      emitResearchTasksChanged();
+      emitResearchTasksChanged({ source: "panel" });
     } catch {
       setFormError(true);
     } finally {
@@ -297,7 +300,7 @@ export function ResearchTaskPanel({
         setItems((previous) => previous.map((row) => (row.id === data.task!.id ? data.task! : row)));
       }
       await loadProgress(filters);
-      emitResearchTasksChanged();
+      emitResearchTasksChanged({ source: "panel", taskId: data.task.id });
     } catch {
       setActionError(true);
     } finally {
@@ -345,7 +348,7 @@ export function ResearchTaskPanel({
       // Both endpoints' summaries change (blockedBy and blocks), so refresh the
       // visible page rather than updating only the dependent row.
       await load(filters, null, "reset");
-      emitResearchTasksChanged();
+      emitResearchTasksChanged({ source: "panel", taskId: data.task.id });
     } catch {
       setDependencyError(t("dependencyError"));
     } finally {
@@ -372,7 +375,7 @@ export function ResearchTaskPanel({
       }
       if (!data.task) throw new Error("dependency mutation failed");
       await load(filters, null, "reset");
-      emitResearchTasksChanged();
+      emitResearchTasksChanged({ source: "panel", taskId: data.task.id });
     } catch {
       setDependencyError(t("dependencyError"));
     } finally {
@@ -403,7 +406,7 @@ export function ResearchTaskPanel({
       }
       if (!data.task) throw new Error("deliverable response missing task");
       setItems((previous) => previous.map((row) => (row.id === data.task!.id ? data.task! : row)));
-      emitResearchTasksChanged();
+      emitResearchTasksChanged({ source: "panel", taskId: data.task.id });
     } catch {
       setDeliverableError(t("deliverableError"));
     } finally {
@@ -435,7 +438,7 @@ export function ResearchTaskPanel({
         setItems((previous) => previous.map((row) => (row.id === data.task!.id ? data.task! : row)));
       }
       await loadProgress(filters);
-      emitResearchTasksChanged();
+      emitResearchTasksChanged({ source: "panel", taskId: data.task.id });
     } catch {
       setActionError(true);
     } finally {
@@ -942,7 +945,10 @@ export function ResearchTaskPanel({
           data-testid="research-task-table"
           className="overflow-x-auto rounded border border-border bg-white shadow-card"
         >
-          <table className="w-full min-w-[56rem] border-collapse text-left text-xs">
+          <table
+            aria-label={t("tableLabel")}
+            className="w-full min-w-[56rem] border-collapse text-left text-xs"
+          >
             <thead className="bg-surface text-muted">
               <tr>
                 <th className="px-3 py-2 font-medium">{t("tableTask")}</th>
@@ -953,7 +959,9 @@ export function ResearchTaskPanel({
                 <th className="px-3 py-2 font-medium">{t("tableDependencies")}</th>
                 <th className="px-3 py-2 font-medium">{t("tableDeliverables")}</th>
                 <th className="px-3 py-2 font-medium">{t("tableUpdated")}</th>
-                <th className="px-3 py-2 font-medium">{t("tableActions")}</th>
+                {taskBasePath ? (
+                  <th className="px-3 py-2 font-medium">{t("tableActions")}</th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -1005,26 +1013,28 @@ export function ResearchTaskPanel({
                     </td>
                     <td className="px-3 py-2 align-top text-muted">
                       {t("tableDependencyCounts", {
-                        blocked: task.blockedBy.length,
-                        blocking: task.blocks.length
+                        blocked: task.blockedByTotal,
+                        blocking: task.blocksTotal
                       })}
                     </td>
                     <td className="px-3 py-2 align-top text-muted">
-                      {task.deliverables.filter((item) => item.status === "ACTIVE").length}
+                      {task.deliverableTotal}
                     </td>
                     <td className="px-3 py-2 align-top text-muted">
                       {task.updatedAt.slice(0, 10)}
                     </td>
-                    <td className="px-3 py-2 align-top">
-                      {openHref ? (
-                        <Link
-                          className="font-medium text-accent underline underline-offset-2"
-                          href={openHref}
-                        >
-                          {t("openTask")}
-                        </Link>
-                      ) : null}
-                    </td>
+                    {taskBasePath ? (
+                      <td className="px-3 py-2 align-top">
+                        {openHref ? (
+                          <Link
+                            className="font-medium text-accent underline underline-offset-2"
+                            href={openHref}
+                          >
+                            {t("openTask")}
+                          </Link>
+                        ) : null}
+                      </td>
+                    ) : null}
                   </tr>
                 );
               })}

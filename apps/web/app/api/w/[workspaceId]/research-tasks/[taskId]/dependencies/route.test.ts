@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   resolveApiWorkspace: vi.fn(),
   findResearchTaskForWrite: vi.fn(),
   listResearchTaskDependencies: vi.fn(),
+  listResearchTaskDependencyPage: vi.fn(),
   addTaskDependency: vi.fn(),
   researchTaskErrorResponse: vi.fn()
 }));
@@ -12,6 +13,7 @@ vi.mock("@/lib/api-workspace", () => ({ resolveApiWorkspace: mocks.resolveApiWor
 vi.mock("@/lib/research-tasks", () => ({
   findResearchTaskForWrite: mocks.findResearchTaskForWrite,
   listResearchTaskDependencies: mocks.listResearchTaskDependencies,
+  listResearchTaskDependencyPage: mocks.listResearchTaskDependencyPage,
   addTaskDependency: mocks.addTaskDependency,
   researchTaskErrorResponse: mocks.researchTaskErrorResponse
 }));
@@ -57,6 +59,13 @@ describe("GET/POST /api/w/[workspaceId]/research-tasks/[taskId]/dependencies", (
     mocks.resolveApiWorkspace.mockResolvedValue(context("member"));
     mocks.findResearchTaskForWrite.mockResolvedValue(task());
     mocks.listResearchTaskDependencies.mockResolvedValue({ blockedBy: [], blocks: [] });
+    mocks.listResearchTaskDependencyPage.mockResolvedValue({
+      direction: "blockedBy",
+      items: [],
+      nextCursor: null,
+      limit: 20,
+      total: 0
+    });
     mocks.addTaskDependency.mockResolvedValue({ id: "task-1", blockedBy: [], blocks: [] });
     mocks.researchTaskErrorResponse.mockReturnValue(
       Response.json({ error: "cycle", code: "TASK_DEPENDENCY_CYCLE" }, { status: 409 })
@@ -81,6 +90,42 @@ describe("GET/POST /api/w/[workspaceId]/research-tasks/[taskId]/dependencies", (
       workspaceId: "ws-1",
       taskId: "task-1"
     });
+  });
+
+  it("returns an explicit dependency page when direction is requested", async () => {
+    mocks.listResearchTaskDependencyPage.mockResolvedValue({
+      direction: "blockedBy",
+      items: [],
+      nextCursor: "cursor-1",
+      limit: 20,
+      total: 25
+    });
+    const response = await GET(
+      new Request(
+        "https://example.test/x?direction=blockedBy&limit=20&cursor=cursor-0"
+      ),
+      PARAMS
+    );
+    expect(response.status).toBe(200);
+    expect(mocks.listResearchTaskDependencyPage).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      taskId: "task-1",
+      direction: "blockedBy",
+      limit: 20,
+      cursor: "cursor-0"
+    });
+    expect(mocks.listResearchTaskDependencies).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "direction=sideways",
+    "direction=blockedBy&limit=0",
+    "direction=blockedBy&limit=101",
+    "direction=blockedBy&cursor="
+  ])("rejects malformed dependency page query %s", async (query) => {
+    const response = await GET(new Request(`https://example.test/x?${query}`), PARAMS);
+    expect(response.status).toBe(400);
+    expect(mocks.listResearchTaskDependencyPage).not.toHaveBeenCalled();
   });
 
   it("propagates non-member and unauthenticated resolver responses", async () => {
