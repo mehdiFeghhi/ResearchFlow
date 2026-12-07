@@ -2,17 +2,32 @@
 
 **Document type:** Implementation contract for a future, separately authorized mission
 **Status:** `APPROVED CONTRACT` — **implementation is NOT authorized by this document**
-**Date:** 2026-12-07
+**Date:** 2026-12-07 (extended 2026-12-08 for Project Leadership)
 **Repository:** `/home/mehd/Researcher_Lab/paper-viewer`
-**Baseline branch / HEAD:** `feat/t3-3-chunk-persistence` / `e1e4e3ba0b8dbbeb89f1e138527e9f7ba29d36f2` (WF-3A accepted)
-**Authority:** `docs/architecture/WF-0-PRODUCT-DECISION-REGISTER.md` §5A (`PD-PM-01`–`PD-PM-06`) plus the existing canonical architecture in `PD-05`, `PD-08`, `PD-11`, `ADR-004`, `ADR-005`, `D-20`, and the accepted WF-3A Task Manager.
-**Readiness basis:** `docs/architecture/PROJECT-MANAGER-READINESS-AND-ARCHITECTURE-ASSESSMENT.md` (verdict `READY`, 2026-12-07).
+**Baseline branch / HEAD:** `feat/t3-3-chunk-persistence` / `860a3db63d8eb8682600e000fa788803ea4ea16a` (Project Manager contract; WF-3A accepted)
+**Authority:** `docs/architecture/WF-0-PRODUCT-DECISION-REGISTER.md` §5A (`PD-PM-01`–`PD-PM-06`) and §5B (`PD-PM-07`–`PD-PM-10`) plus the existing canonical architecture in `PD-05`, `PD-08`, `PD-11`, `ADR-004`, `ADR-005`, `D-11`, `D-20`, and the accepted WF-3A Task Manager.
+**Readiness basis:** `docs/architecture/PROJECT-MANAGER-READINESS-AND-ARCHITECTURE-ASSESSMENT.md` (verdict `READY`, extended 2026-12-08).
 
 > **Authorization rule.** This contract defines what a future Project Manager V1
 > implementation must build, and what it must not build. It authorizes no source,
 > schema, migration, API, route, component, test, commit, or push in the mission
 > that produced it. A separate implementation mission must explicitly cite this
-> document and the six `PD-PM` decisions before writing code.
+> document and the ten `PD-PM` decisions before writing code.
+
+## 0. Terminology
+
+| Term | Meaning | Not to be confused with |
+|---|---|---|
+| **Project Manager** | The product surface and this implementation contract. | A person, a Workspace role, or a permission bundle. |
+| **Project Lead** | The optional person assigned to coordinate and monitor one Project. | Workspace OWNER/ADMIN, Task creator, or Task assignee. |
+| **Workspace Role** | `OWNER`, `ADMIN`, or `MEMBER`, the Workspace authorization model. | Project Lead responsibility. |
+| **Task Creator** | The user who created a Task and holds existing creator permissions. | Project Lead. |
+| **Task Assignee** | The user responsible for executing a Task. | Project Lead. |
+| **Project Owner** | Not a V1 term. "Owner" remains the Workspace OWNER role or canonical resource ownership. | Project Lead. |
+
+A user may be a Project Lead of Project A, a regular contributor in Project B,
+and lead several Projects. None of those positions changes the user's Workspace
+role.
 
 ---
 
@@ -21,8 +36,9 @@
 Project Manager V1 turns the existing flat, Workspace-owned `Project` into a
 structured management surface that composes canonical `Project`,
 `WorkspacePaper`, `LibraryResourceProject`, `ResearchTask`, and `Activity`
-records. It adds one optional Task-to-Project association and a
-Workspace-authoritative Project list/detail experience.
+records. It adds one optional Task-to-Project association, one optional Project
+Lead responsibility, and a Workspace-authoritative Project list/detail
+experience.
 
 It does **not** create a new project model, a new task model, a ProjectMember
 system, a project Journey node, project-specific time tracking, or a second task
@@ -30,9 +46,10 @@ management surface.
 
 | Item | Status |
 |---|---|
-| Product decisions `PD-PM-01`–`PD-PM-06` | `APPROVED` |
+| Product decisions `PD-PM-01`–`PD-PM-10` | `APPROVED` |
 | V1 implementation contract (this document) | `APPROVED` |
 | `ResearchTask.projectId` schema | **NOT IMPLEMENTED** |
+| Project Lead schema (`leadMembershipId`, `leadNameSnapshot`) | **NOT IMPLEMENTED** |
 | Project list/detail routes | **NOT IMPLEMENTED** |
 | Project activity events | **NOT IMPLEMENTED** |
 | Task Manager project filter/badge | **NOT IMPLEMENTED** |
@@ -50,6 +67,10 @@ management surface.
 | `PD-PM-04` | Archived Projects remain readable/retrievable, leave active selectors, reject new associations, preserve history. |
 | `PD-PM-05` | Hard delete only for a completely empty, unreferenced Project; otherwise archive; database and service enforcement. |
 | `PD-PM-06` | Project Manager V1 precedes T3-4a; T3-4a scope is preserved and follows. |
+| `PD-PM-07` | Optional zero-or-one Project Lead per Project, referencing an existing Workspace member; a user may lead multiple Projects; no role change, no ProjectMember, no duplicate ownership. |
+| `PD-PM-08` | Project leadership is a responsibility, not a Workspace authorization grant; no role, Task-predicate, private-resource, tenant, archive, or destructive-operation bypass. |
+| `PD-PM-09` | Project Lead coordinates and monitors the Project; progress stays derived from canonical Tasks; existing Task predicates remain authoritative; unsupported operations are documented limitations. |
+| `PD-PM-10` | Lead assignment requires an existing same-Workspace member; non-member/cross-Workspace assignment is prohibited; removal does not delete Project/Tasks; archived Projects freeze new assignments and retain history. |
 
 ---
 
@@ -67,11 +88,14 @@ management surface.
 5. Task Manager project filter, project badge/column, and project selector.
 6. Project lifecycle and task-association Activity events with privacy-safe
    metadata.
-7. Workspace-authoritative Project list/detail UI at the approved routes.
-8. Server-side authorization, tenant isolation, archive, delete, and
+7. Optional Project Lead assignment: same-Workspace membership validation,
+   assignment/reassignment/removal by OWNER/ADMIN, visible lead, historical
+   snapshot, and leadership Activity events.
+8. Workspace-authoritative Project list/detail UI at the approved routes.
+9. Server-side authorization, tenant isolation, archive, delete, and
    concurrency enforcement.
-9. Tests: unit, DB integration, API authorization, concurrency, pagination,
-   Playwright, and WF-3A regression.
+10. Tests: unit, DB integration, API authorization, concurrency, pagination,
+    Playwright, and WF-3A regression.
 
 ### 3.2 Out of scope
 
@@ -105,20 +129,25 @@ management controls.
   characters.
 - Pagination is bounded and cursor-based; no unbounded query.
 - The list must not issue an N+1 query per Project for paper or task counts.
+- Each row shows the Project Lead when assigned, and an explicit "Unassigned"
+  state when not. A disabled/removed lead is shown as a former lead with the
+  retained name snapshot, never as an active authority.
 
 #### Required columns
 
 | Column | Source | Notes |
 |---|---|---|
 | Project | `Project.name` + link to detail | Stable project ID in the link. |
+| Project Lead | `leadMembershipId` + `leadNameSnapshot` | Name or "Unassigned"; former state labeled. |
 | Status | `archived` | `Active` or `Archived`; no invented completed status. |
 | Tasks | derived task counts | Total/active/completed; see §6.5. |
 | Papers | visibility-filtered `WorkspacePaper` count | Uses the viewer's Library read scope. |
 | Updated | `Project.updatedAt` | UTC instant rendered locally. |
-| Actions | permission-derived | Open, Edit, Archive/Restore, Delete when eligible. |
+| Actions | permission-derived | Open, Edit, Archive/Restore, Delete when eligible; lead assignment is an OWNER/ADMIN detail action. |
 
-No "owner/responsible researcher" column in V1; no durable Project owner field
-exists and `createdById` is not a product owner concept.
+No separate "owner/responsible researcher" field exists. `createdById` is not a
+product owner concept. The Project Lead is the only responsible-person identity
+in V1.
 
 #### Required states
 
@@ -134,11 +163,12 @@ exists and `createdById` is not a product owner concept.
 
 - Create Project: OWNER/ADMIN.
 - Edit Project metadata: OWNER/ADMIN.
+- Assign/reassign/remove Project Lead: OWNER/ADMIN on an active Project.
 - Archive/Restore: OWNER/ADMIN.
 - Delete: OWNER/ADMIN and only when the Project is completely empty and
   unreferenced; the UI must treat `canDelete` as advisory and the server as
   authoritative.
-- MEMBER sees no management controls.
+- MEMBER sees no management controls, including lead assignment.
 
 ### 4.2 Project Detail
 
@@ -152,6 +182,9 @@ records.
 
 1. **Overview**
    - Project name, description, archived badge, created/updated metadata.
+   - **Project Lead**: current lead name, active/former state, and an
+     explicit "Unassigned" state. OWNER/ADMIN see the assign/reassign/remove
+     control; MEMBER sees a read-only lead identity.
    - Derived task progress and task counts.
    - Visibility-filtered paper count and a link to the Library project scope.
    - Management actions permitted by role.
@@ -206,6 +239,32 @@ Every surface must define:
 - responsive behavior at 390, 640, 768, 1024, 1280, and 1440 px; the 390 px
   table uses contained horizontal scrolling rather than page-level overflow;
 - English and Chinese message catalogs where the existing surface is localized.
+
+### 4.4 Project Lead presentation
+
+**Purpose:** Make the responsible lead visible without implying a permission
+bundle.
+
+- The Project list shows a Project Lead column with the lead name or
+  "Unassigned".
+- The Project detail Overview shows the lead identity and state.
+- The lead is labeled **Project Lead**, never "Project Owner" and never
+  "Project Manager".
+- The lead's Workspace role may be shown as context, but it must not be implied
+  that leadership changes the role.
+- An active lead is displayed with an active member identity.
+- A disabled membership is displayed as a former lead and marked unavailable;
+  no active authority is implied.
+- A deleted membership is displayed through the retained `leadNameSnapshot` as
+  a historical/former lead with no active profile link.
+- A Project with no lead displays "Unassigned"; this is a normal state, not an
+  error.
+- Archived Projects retain the lead identity or historical snapshot and do not
+  show assignment controls.
+- The Project Lead is also visible in the Project Activity feed through
+  assignment/reassignment/removal events.
+- The UI does not show a lead-only management action that the server would
+  reject. The server remains authoritative.
 
 ---
 
@@ -375,6 +434,9 @@ Project counts and the Project Task table must use the same filtered Task set, s
 the Project Manager cannot disagree with the Task Manager for the same filters.
 Use one aggregate/`groupBy` query per page, not N+1 queries.
 
+Project Lead assignment does not alter progress definitions, counts, or the Task
+set. A lead is a responsibility label, not a progress input.
+
 ### 6.6 Deletion constraints and the existing cascade gap
 
 `WorkspacePaper.project` already uses `onDelete: Restrict`.
@@ -407,6 +469,13 @@ lock the Project row before checking state or counting dependents. Paper filing
 adds the Project row lock before checking `archived` and updating
 `WorkspacePaper.projectId`, closing the existing paper-filing TOCTOU window.
 
+Project Lead assignment takes the same Workspace advisory lock, then locks the
+target `WorkspaceMembership` row `FOR SHARE`, then locks the Project row
+`FOR UPDATE`. Membership disable/delete holds the membership row and its trigger
+updates led Projects, preserving the membership → Project order. The Workspace
+advisory lock serializes Project writes, so task association, archive/delete,
+paper filing, and lead assignment cannot interleave per Workspace.
+
 Under this lock order:
 
 - two moves serialize; the second observes the first result and records an
@@ -417,7 +486,123 @@ Under this lock order:
 - delete versus association serializes; if the association wins, delete sees a
   dependent and returns `409 PROJECT_NOT_EMPTY`; if delete wins, the association
   sees a missing Project and returns `404 PROJECT_NOT_FOUND`;
+- lead assignment versus membership disable/delete serializes; a disabled
+  membership cannot remain a live lead;
+- lead assignment versus archive serializes; no lead is assigned to an archived
+  Project;
 - the same-target no-op is idempotent and emits no duplicate event.
+
+### 6.8 Project Lead representation
+
+#### Schema
+
+```prisma
+model Project {
+  // ...existing fields...
+  /// Optional per-Project leadership. Null means no current lead.
+  leadMembershipId String?
+  /// D-11 durable attribution. Retained when the membership is disabled/deleted.
+  leadNameSnapshot String?
+
+  leadMembership WorkspaceMembership? @relation(
+    "ProjectLead",
+    fields: [leadMembershipId],
+    references: [id],
+    onDelete: SetNull
+  )
+
+  @@index([workspaceId, leadMembershipId])
+}
+
+model WorkspaceMembership {
+  // ...existing fields...
+  ledProjects Project[] @relation("ProjectLead")
+}
+```
+
+#### Why this shape
+
+- A Project has zero or one current lead, so one nullable reference is the
+  smallest correct representation. No join table and no `ProjectMember`.
+- The reference is a `WorkspaceMembership`, not an arbitrary `User` ID, because
+  leadership is a Workspace-scoped responsibility. A user who is not a member
+  cannot be assigned.
+- `leadNameSnapshot` follows the D-11 attribution pattern used by Tasks and
+  project-created-by references. It preserves a human-readable identity after a
+  user or membership leaves.
+- A **simple scalar FK plus a same-Workspace ACTIVE guard trigger** is used
+  rather than a composite FK. A composite FK with `ON DELETE SET NULL` would
+  attempt to null the non-null `workspaceId` column, which is invalid. The
+  existing `TaskAssignment.assigneeMembershipId` model uses the same convention:
+  simple membership FK, `SET NULL`, and a database trigger enforcing the same
+  Workspace and `ACTIVE` status. A scalar FK alone is **not** sufficient.
+- No `leadUserId` is stored. The membership reference is the canonical identity;
+  the service resolves the user ID for DTOs. After membership deletion, the
+  snapshot remains and the live user reference is intentionally absent.
+
+#### Required database rules
+
+1. `Project.leadMembershipId` is nullable; `NULL` means no current lead.
+2. `Project.leadMembershipId -> WorkspaceMembership(id) ON DELETE SET NULL`.
+3. A `BEFORE INSERT OR UPDATE OF "workspaceId", "leadMembershipId"` trigger on
+   `Project`:
+   - returns `NEW` when `leadMembershipId` is `NULL`;
+   - resolves the membership row;
+   - rejects a missing membership with a foreign-key-style error;
+   - rejects a membership from another Workspace;
+   - rejects a non-`ACTIVE` membership;
+   - otherwise allows the write.
+4. A `BEFORE DELETE` and `BEFORE UPDATE OF "status"` trigger on
+   `WorkspaceMembership` (when the new status is `DISABLED`) that:
+   - sets `leadMembershipId = NULL` on every Project currently led by that
+     membership;
+   - **retains** `leadNameSnapshot` as the historical attribution;
+   - does not delete the Project, its Tasks, or its Activity.
+5. A CHECK constraint:
+   `leadMembershipId IS NULL OR (leadNameSnapshot IS NOT NULL AND char_length(btrim(leadNameSnapshot)) > 0)`.
+   This guarantees a live lead always has a durable name snapshot.
+6. No unique constraint on `leadMembershipId`: a user may lead multiple Projects.
+7. No `ProjectMember` table, project role enum, or membership row is created.
+
+#### Snapshot semantics
+
+| State | `leadMembershipId` | `leadNameSnapshot` | UI |
+|---|---|---|---|
+| Never assigned | `NULL` | `NULL` | "Unassigned" |
+| Active lead | membership ID | lead name at assignment | Lead name + active identity |
+| Lead membership disabled | `NULL` after trigger | retained | "Former lead" / unavailable |
+| Lead membership deleted | `NULL` after `SET NULL`/trigger | retained | Historical lead name |
+| Explicitly removed | `NULL` | `NULL` | "Unassigned"; Activity retains history |
+| Archived Project with active lead | membership ID | retained | Lead name, no assignment control |
+| Archived Project with departed lead | `NULL` | retained | Historical lead, read-only |
+
+The service sets both fields on assignment/reassignment. An explicit removal
+clears both and emits `PROJECT_LEAD_REMOVED`. A membership disable/delete clears
+only the live reference and preserves the snapshot, because the Project did not
+choose to remove the person; the person left or was disabled. The Project DTO
+therefore reports `ACTIVE` for a live membership and `FORMER` for a retained
+snapshot with no live reference; the distinction between "disabled" and
+"deleted" is a membership-lifecycle detail, not a Project Lead state.
+
+#### Index
+
+`@@index([workspaceId, leadMembershipId])` supports:
+
+- the Project list/detail join to the membership;
+- "Projects led by this membership" lookups for the future, without committing
+  to a lead filter in V1;
+- the membership-cleanup trigger's `WHERE leadMembershipId = OLD.id` update.
+
+No additional unique index is required.
+
+#### Migration behavior
+
+- One additive migration adds the two nullable columns, the FK, the index, the
+  CHECK, and the two triggers.
+- No backfill: existing Projects have `leadMembershipId = NULL` and
+  `leadNameSnapshot = NULL`.
+- No existing Project, Task, Paper, or Activity row is rewritten.
+- The migration must be verified on a disposable PostgreSQL database.
 
 ---
 
@@ -470,6 +655,59 @@ cancellation.
 - Project archive does not change Library visibility or canonical resource
   ownership.
 
+### 7.5 Project Lead assignment and lifecycle
+
+| Operation | Actor | Rules |
+|---|---|---|
+| Assign lead | OWNER/ADMIN | Active Project; target is an `ACTIVE` member of the same Workspace; set `leadMembershipId` + `leadNameSnapshot`; emit `PROJECT_LEAD_ASSIGNED`. |
+| Reassign lead | OWNER/ADMIN | Active Project; target is an `ACTIVE` member of the same Workspace; replace both fields; emit `PROJECT_LEAD_REASSIGNED` with from/to. |
+| Remove lead | OWNER/ADMIN | Active Project; clear both fields; emit `PROJECT_LEAD_REMOVED`; do not touch Tasks or the Project. |
+| Read lead | Any active member | Active and archived Projects. |
+| Assign/reassign/remove on archived Project | — | **Rejected**; the lead is frozen while archived. |
+| Membership disabled | Membership lifecycle | Trigger clears `leadMembershipId`, retains `leadNameSnapshot`; no new lead is selected automatically. |
+| Membership deleted | Membership lifecycle | FK/trigger clears `leadMembershipId`, retains `leadNameSnapshot`. |
+| Project restored | OWNER/ADMIN | Lead assignment becomes editable again; an active stored lead remains, a snapshot-only lead requires a new assignment. |
+| Project deleted | OWNER/ADMIN | Only an empty, unreferenced Project; lead assignment does not change deletion eligibility. |
+
+#### Assignment validation
+
+1. Resolve the authoritative route Workspace and require a writable Workspace.
+2. Require `canManageProjects(role)`; a Project Lead who is a MEMBER cannot
+   assign or reassign leadership.
+3. Lock the Project row and the target `WorkspaceMembership` row (see §6.7 and
+   §9.11).
+4. The target membership must exist, belong to the route Workspace, and have
+   `status = ACTIVE`.
+5. A missing, foreign, disabled, or non-member target returns
+   `404 LEAD_MEMBERSHIP_NOT_FOUND` (uniform not-found semantics).
+6. The Project must be active; archived Projects return `409 PROJECT_ARCHIVED`.
+7. The target may be the current lead (idempotent no-op) or a different active
+   member (reassignment).
+8. Set `leadMembershipId` and `leadNameSnapshot` atomically; never write one
+   without the other when assigning.
+9. Emit exactly one leadership Activity event when the value actually changes.
+10. Return the updated Project DTO with the lead representation.
+
+#### Documented V1 limitation: coordination without assignment authority
+
+A MEMBER Project Lead can coordinate and monitor, but cannot assign Tasks,
+reassign another member's Tasks, edit another member's Task details, archive or
+delete the Project, or perform other OWNER/ADMIN operations. Those operations
+remain governed by `canAssignTasks`, `canEditResearchTask`,
+`canArchiveResearchTask`, and `canManageProjects`. This is an intentional V1
+boundary, not a bug and not a reason to add a permission bypass. If the product
+later wants Project Leads to assign Tasks, that requires a separate authorization
+decision and tests; it is **not** part of `PD-PM-07`–`PD-PM-10`.
+
+#### Archived Project behavior
+
+- No assign, reassign, or remove while archived.
+- The current lead reference or historical `leadNameSnapshot` remains readable.
+- The lead's membership may still be disabled/deleted by the membership
+  lifecycle; the trigger preserves the snapshot.
+- Restore re-enables OWNER/ADMIN assignment.
+- Project archive never changes the lead's Workspace role or Task identities.
+
 ---
 
 ## 8. Activity and audit
@@ -501,6 +739,9 @@ Add these enum values in the V1 migration:
 - `PROJECT_TASK_ASSOCIATED`
 - `PROJECT_TASK_MOVED`
 - `PROJECT_TASK_REMOVED`
+- `PROJECT_LEAD_ASSIGNED`
+- `PROJECT_LEAD_REASSIGNED`
+- `PROJECT_LEAD_REMOVED`
 
 No new table is required.
 
@@ -516,10 +757,13 @@ No new table is required.
 | `PROJECT_TASK_ASSOCIATED` | `project` | destination project ID | `taskId`, `toProjectId` | Task moves from no Project to a Project. |
 | `PROJECT_TASK_MOVED` | `project` | destination project ID | `taskId`, `fromProjectId`, `toProjectId` | Task moves between Projects. |
 | `PROJECT_TASK_REMOVED` | `project` | source project ID | `taskId`, `fromProjectId` | Task is unfiled. |
+| `PROJECT_LEAD_ASSIGNED` | `project` | project ID | `toMembershipId` | Project gains a lead. |
+| `PROJECT_LEAD_REASSIGNED` | `project` | project ID | `fromMembershipId`, `toMembershipId` | Lead changes from one member to another. |
+| `PROJECT_LEAD_REMOVED` | `project` | project ID | `fromMembershipId` | Lead is explicitly removed. |
 
 Metadata values are IDs or booleans only. Project names, descriptions, Task
-titles, Paper titles, and user content are never copied into metadata. Actor
-attribution uses the existing actor snapshot behavior.
+titles, Paper titles, lead names, and user content are never copied into
+metadata. Actor attribution uses the existing actor snapshot behavior.
 
 ### 8.4 AuditEvent
 
@@ -536,6 +780,22 @@ silently duplicate every Activity event into AuditEvent.
 - Activity is Workspace-scoped; a foreign Workspace sees nothing.
 - The feed must not reveal an inaccessible Project or Task through metadata.
 - Counts and pagination are computed from the already-authorized set.
+
+### 8.6 Project Lead activity
+
+- Assigning a lead emits `PROJECT_LEAD_ASSIGNED` with `toMembershipId`.
+- Reassigning emits `PROJECT_LEAD_REASSIGNED` with
+  `fromMembershipId`/`toMembershipId`.
+- Explicit removal emits `PROJECT_LEAD_REMOVED` with `fromMembershipId`.
+- Metadata never includes the lead's name, email, avatar, Task title, or Project
+  description. The Project DTO carries the current/historical display name.
+- Membership disable/delete does not manufacture a user-attributed leadership
+  Activity event in V1. The membership lifecycle and the retained
+  `leadNameSnapshot` preserve the historical state. If policy later requires an
+  explicit departure event, it must be added deliberately with an actor or
+  system-actor convention.
+- The Activity feed ordering, pagination, and Workspace filtering are the same as
+  the other Project events.
 
 ---
 
@@ -560,7 +820,8 @@ silently duplicate every Activity event into AuditEvent.
 | `PROJECT_NOT_FOUND` | 404 | Missing or foreign Project. |
 | `TASK_NOT_FOUND` | 404 | Missing or foreign Task. |
 | `PAPER_NOT_FOUND` | 404 | Missing or foreign Paper. |
-| `PROJECT_ARCHIVED` | 409 | New association into an archived Project. |
+| `LEAD_MEMBERSHIP_NOT_FOUND` | 404 | Missing, foreign, non-member, or disabled lead membership. |
+| `PROJECT_ARCHIVED` | 409 | New association or lead change on an archived Project. |
 | `TASK_ARCHIVED` | 409 | Mutation of an archived Task. |
 | `PROJECT_NOT_EMPTY` | 409 | Hard delete blocked by dependents. |
 
@@ -571,7 +832,7 @@ silently duplicate every Activity event into AuditEvent.
 | `GET` | `/api/w/[workspaceId]/projects` | `canViewProjects` | Bounded Project list with search, archived filter, cursor, counts. |
 | `POST` | `/api/w/[workspaceId]/projects` | `canManageProjects` | Create Project. |
 | `GET` | `/api/w/[workspaceId]/projects/[projectId]` | `canViewProjects` | Project overview DTO with derived counts and permissions. |
-| `PATCH` | `/api/w/[workspaceId]/projects/[projectId]` | `canManageProjects` | Edit metadata, archive, restore. |
+| `PATCH` | `/api/w/[workspaceId]/projects/[projectId]` | `canManageProjects` | Edit metadata, archive, restore, and assign/reassign/remove the Project Lead. |
 | `DELETE` | `/api/w/[workspaceId]/projects/[projectId]` | `canManageProjects` | Delete only an empty, unreferenced Project. |
 | `GET` | `/api/w/[workspaceId]/projects/[projectId]/activity` | `canViewProjects` | Bounded Project Activity feed. |
 | `GET` | `/api/w/[workspaceId]/research-tasks?projectId=…` | `canReadResearchTasks` | Canonical Task list filtered by Project. |
@@ -603,6 +864,13 @@ type ProjectListResponse = {
   limit: number;
 };
 
+type ProjectLeadSummary = {
+  membershipId: string | null; // null when the membership was disabled/deleted
+  userId: string | null;       // null when the membership was disabled/deleted
+  name: string;                // current name or leadNameSnapshot
+  state: "ACTIVE" | "FORMER";  // FORMER = historical snapshot, no live authority
+} | null;                      // null = never assigned or explicitly removed
+
 type ProjectListRow = {
   id: string;
   name: string;
@@ -611,6 +879,7 @@ type ProjectListRow = {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
+  lead: ProjectLeadSummary;
   paperCount: number;
   taskCounts: {
     total: number;
@@ -631,10 +900,12 @@ Rules:
 - Search and archived filter apply before pagination.
 - `paperCount` uses `libraryResourceReadScopeWhere(viewerId)`.
 - Task counts are one aggregate/groupBy for the page, not N+1.
+- `lead` is resolved in the same bounded query/join; no per-row lead query.
 - `canDelete` is advisory and derived from the same bounded aggregate (Tasks,
   Papers, Library references); it must not introduce a per-row query. DELETE
   re-checks under lock.
-- No Project description is copied into Activity metadata by this endpoint.
+- No Project description or lead name is copied into Activity metadata by this
+  endpoint.
 
 ### 9.4 `POST /api/w/[workspaceId]/projects`
 
@@ -650,7 +921,10 @@ type CreateProjectBody = {
 
 Response `201`: `{ project: ProjectOverviewDto }`.
 
-Rules: OWNER/ADMIN; writable Workspace; emits `PROJECT_CREATED`.
+Rules: OWNER/ADMIN; writable Workspace; emits `PROJECT_CREATED`. Project Lead is
+assigned after creation through the `PATCH` endpoint; `POST` does not accept
+`leadMembershipId` in V1. This keeps creation and leadership assignment separate
+and lets the Project start in the valid "Unassigned" state.
 
 ### 9.5 `GET /api/w/[workspaceId]/projects/[projectId]`
 
@@ -666,6 +940,7 @@ type ProjectOverviewDto = {
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
+  lead: ProjectLeadSummary;
   paperCount: number;
   taskCounts: {
     total: number;
@@ -679,6 +954,7 @@ type ProjectOverviewDto = {
     canManage: boolean;
     canDelete: boolean;
     canAssociateTask: boolean;
+    canAssignLead: boolean;
   };
 };
 ```
@@ -687,6 +963,8 @@ Rules: any active member; archived Projects are readable; foreign/missing →
 `404 PROJECT_NOT_FOUND`; no unbounded relation include. `canAssociateTask` is
 advisory: true for an active Project when the viewer has an active membership,
 false for an archived Project; the Task endpoint remains authoritative.
+`canAssignLead` is advisory: true only for OWNER/ADMIN on an active Project; the
+`PATCH` endpoint remains authoritative.
 
 ### 9.6 `PATCH /api/w/[workspaceId]/projects/[projectId]`
 
@@ -698,6 +976,7 @@ type UpdateProjectBody = {
   description?: string | null;
   archived?: boolean;
   sortOrder?: number;
+  leadMembershipId?: string | null;
 };
 ```
 
@@ -711,8 +990,31 @@ Rules:
 - Repeating the current archived value is idempotent and emits no duplicate
   lifecycle event.
 - Metadata edits emit `PROJECT_UPDATED` with field names only.
-- Archive/restore lock the Project row before checking/applying state.
-- Archived Projects may be renamed/described/reordered and restored.
+- `leadMembershipId` is an optional assignment field:
+  - omitted: no lead change;
+  - string: assign/reassign to that membership;
+  - `null`: explicitly remove the current lead.
+- `leadMembershipId` is only valid on an active Project. If the request also
+  archives the Project (`archived: true`), the lead field is rejected with
+  `400 INVALID_INPUT`; archive and lead assignment are separate operations.
+- Restore and lead assignment are also separate operations: restore first, then
+  assign. This avoids a request that both unarchives and assigns in one step.
+- `leadMembershipId` must reference an `ACTIVE` membership in the route
+  Workspace. A missing, foreign, non-member, or disabled membership returns
+  `404 LEAD_MEMBERSHIP_NOT_FOUND`.
+- Assigning the same membership is an idempotent no-op and emits no duplicate
+  event.
+- Explicit removal clears `leadMembershipId` and `leadNameSnapshot` and emits
+  `PROJECT_LEAD_REMOVED`.
+- Assignment/reassignment writes both `leadMembershipId` and
+  `leadNameSnapshot` atomically and emits `PROJECT_LEAD_ASSIGNED` or
+  `PROJECT_LEAD_REASSIGNED`.
+- Archive/restore and lead assignment lock the Project row and target membership
+  row in the documented order (§6.7, §9.11).
+- Archived Projects may be renamed/described/reordered and restored, but the
+  lead cannot be assigned, reassigned, or removed until restored.
+- A Project Lead who is a MEMBER cannot use this field; `canManageProjects`
+  remains OWNER/ADMIN.
 
 ### 9.7 `DELETE /api/w/[workspaceId]/projects/[projectId]`
 
@@ -774,6 +1076,71 @@ contract and permission. The implementation must add the Project row lock before
 the `archived` check, matching the association lock order. No new filing model
 is introduced.
 
+### 9.11 Project Lead API and concurrency
+
+Project Lead assignment uses the existing Project `PATCH` endpoint. No separate
+Project Lead route is introduced in V1; this avoids endpoint proliferation and
+keeps the Project update transaction in one place. The Project list/detail DTOs
+expose the lead summary.
+
+Request body:
+
+```ts
+{ "leadMembershipId": "membership-id" } // assign or reassign
+{ "leadMembershipId": null }            // remove current lead
+```
+
+Response: the updated `ProjectOverviewDto` with `lead`.
+
+Authorization:
+
+- `canManageProjects` (OWNER/ADMIN) only.
+- A MEMBER Project Lead cannot assign/reassign/remove leadership.
+- Archived Project → `409 PROJECT_ARCHIVED`.
+- Archived Workspace → rejected by `resolveApiWorkspace(..., { writable: true })`.
+- Foreign/missing/disabled membership → `404 LEAD_MEMBERSHIP_NOT_FOUND`.
+
+Validation:
+
+- `leadMembershipId` must be a non-empty string or `null`.
+- The membership must be in the route Workspace and `status = ACTIVE`.
+- A non-member user ID is not accepted; the API takes a membership ID, not a
+  user ID. A caller that supplies a user ID receives `404
+  LEAD_MEMBERSHIP_NOT_FOUND` (or `400 INVALID_INPUT` if it is not a string).
+- The target may be the current lead (no-op) or a different active member.
+
+Transaction and lock order:
+
+1. Resolve the route Workspace and require writable access.
+2. Acquire the per-Workspace transaction advisory lock
+   (`pg_advisory_xact_lock(hashtext(workspaceId))`).
+3. Lock the target `WorkspaceMembership` row `FOR SHARE` and require
+   `workspaceId = routeWorkspaceId` and `status = ACTIVE`.
+4. Lock the Project row `FOR UPDATE` and require `archived = false`.
+5. Read the current lead, set/clear the lead fields, and write one Activity event
+   in the same transaction.
+6. Commit.
+
+The membership-first order matches the membership-disable trigger, which holds
+the membership row and then updates led Projects. The workspace advisory lock
+serializes Project writes, so archive, delete, task association, and lead
+assignment cannot interleave. The database guard trigger is the final defence if
+the service check is bypassed.
+
+Concurrency expectations:
+
+- Two assignments serialize; the second observes the first lead and emits the
+  correct reassignment event.
+- Membership disable/delete concurrent with assignment:
+  - if assignment commits first, the disable trigger clears the live reference
+    and retains the snapshot;
+  - if disable commits first, the assignment sees a non-ACTIVE membership and
+    returns `404 LEAD_MEMBERSHIP_NOT_FOUND`.
+- Archive concurrent with lead assignment: archive and assignment take the same
+  workspace advisory lock; the later operation sees the archived state and
+  rejects the lead change with `409 PROJECT_ARCHIVED`.
+- Same-target assignment is idempotent and emits no duplicate event.
+
 ---
 
 ## 10. UX and integration
@@ -829,6 +1196,26 @@ is introduced.
 - No second Task table, status machine, assignment logic, dependency logic, or
   deliverable model.
 
+### 10.6 Project Lead integration
+
+- Project list/detail shows the lead using the shared Project DTO; no separate
+  lead store or client cache.
+- The lead assignment control is part of the Project detail edit/manage surface,
+  available only to OWNER/ADMIN on an active Project.
+- The control lists active Workspace memberships; disabled/removed members are
+  not selectable.
+- The current lead remains visible for context when editing, even if the viewer
+  is a MEMBER.
+- Task Manager, Journey, and Library do not gain a "lead" permission or a lead
+  filter in V1. The lead is a Project responsibility, not a task-assignment
+  switch.
+- Project Tasks continue to use the canonical Task Manager; a lead who lacks
+  task-edit authority sees the same read/transition boundaries as any member.
+- The Project Activity section shows leadership events; the Task activity feed is
+  unchanged.
+- No lead-specific notification, digest, or assignment workflow is introduced in
+  V1.
+
 ---
 
 ## 11. Security and data integrity contract
@@ -856,7 +1243,14 @@ is introduced.
 | Move own Task between Projects | Yes | Yes | Yes |
 | Move another member's Task | Yes | Yes | No |
 | View Project Activity | Yes | Yes | Yes |
+| Assign/reassign/remove Project Lead | Yes | Yes | No |
+| Act as Project Lead (coordinate/monitor) | Yes, if assigned | Yes, if assigned | Yes, if assigned |
+| Gain Task assignment via lead | No new grant | No new grant | No new grant |
 | Project membership / roles | — | — | — (no ProjectMember in V1) |
+
+Project Lead is not a column in this role matrix because it is not a Workspace
+role. A MEMBER who is assigned as lead has exactly the MEMBER row plus the
+visible responsibility; the lead does not gain OWNER/ADMIN actions.
 
 ### 11.3 Archived Workspace
 
@@ -870,6 +1264,8 @@ is introduced.
 - Readable; excluded from active selectors.
 - New Task association → `409 PROJECT_ARCHIVED`.
 - New Project-scoped work → rejected.
+- Lead assignment/reassignment/removal → rejected while archived.
+- The existing lead reference or historical `leadNameSnapshot` remains readable.
 - Existing Tasks stay readable; their canonical lifecycle continues.
 - Move out/unfile is allowed.
 - Metadata edit/restore is OWNER/ADMIN only.
@@ -884,6 +1280,8 @@ Negative tests must cover:
 - foreign Project ID in Task create/update;
 - foreign Task ID in a Project filter;
 - foreign Paper ID in the Project Paper section;
+- foreign or non-member `leadMembershipId` in Project update;
+- a disabled membership as `leadMembershipId`;
 - direct API calls that bypass UI hiding;
 - archived Workspace mutations;
 - former/disabled member sessions.
@@ -910,8 +1308,8 @@ Negative tests must cover:
 ### 11.8 Activity metadata
 
 - IDs, statuses, booleans, and field names only.
-- No Project name, description, Task title, Paper title, quote, body, URL, path,
-  credential, or personal content.
+- No Project name, description, Task title, Paper title, lead name, quote, body,
+  URL, path, credential, or personal content.
 - Actor snapshot follows the existing D-11 behavior.
 - Foreign Workspace Activity is never returned.
 
@@ -937,6 +1335,24 @@ WF-3A Task Manager:
 - activity metadata allowlists;
 - archived-task/workspace write rejection.
 
+### 11.11 Project Lead authorization boundary
+
+- Project Lead is a responsibility assignment, not a role and not a permission
+  bundle.
+- Assignment/reassignment/removal requires `canManageProjects` (OWNER/ADMIN).
+- A MEMBER Project Lead cannot assign Tasks, edit another member's Task, archive
+  or delete the Project, or perform OWNER/ADMIN operations.
+- A Project Lead does not gain access to private Papers, personal annotations,
+  reports, findings, discussions, or other D-02 content.
+- A Project Lead is subject to the same archived Workspace and archived Project
+  restrictions as any member.
+- The existing `canAssignTasks`, `canEditResearchTask`,
+  `canTransitionResearchTaskAsActor`, `canArchiveResearchTask`, and
+  `canManageProjects` predicates remain authoritative.
+- No `lead` check is inserted into Task authorization. If a future product
+  decision wants lead-specific task authority, it must be an explicit,
+  separately approved authorization change with tests; it is not part of V1.
+
 ---
 
 ## 12. Implementation phases
@@ -952,12 +1368,18 @@ behavior.
 **Scope:**
 - Add nullable `ResearchTask.projectId`, `Project.tasks`, composite FK,
   `onDelete: Restrict`, and the two indexes.
+- Add nullable `Project.leadMembershipId` and `leadNameSnapshot`; the membership
+  FK with `SET NULL`; the `(workspaceId, leadMembershipId)` index; the CHECK; and
+  the same-Workspace/ACTIVE guard and membership-cleanup triggers.
 - Change `LibraryResourceProject.project` from `Cascade` to `Restrict`.
-- Add the eight `PROJECT_*` `ActivityType` values.
+- Add the eleven `PROJECT_*` `ActivityType` values, including the three
+  leadership events.
 - Add pure helpers in `packages/core`:
   - project list/search validation;
   - task-project association permission wrapper;
   - archived-project association rule;
+  - Project Lead assignment/removal permission wrapper;
+  - lead name snapshot normalization;
   - progress bucket reuse;
   - Activity metadata allowlist.
 - No backfill.
@@ -965,10 +1387,14 @@ behavior.
 **Dependencies:** approved V1 contract; WF-3A accepted.
 **Likely files/domains:** `packages/db/prisma/schema.prisma`, a new additive
 migration, `packages/core/src/projects.ts` (or equivalent), core tests.
-**Schema/API/UI:** schema and enums only; no API/UI.
-**Security:** composite Workspace FK; `RESTRICT`; no cross-Workspace data.
-**Tests:** migration on disposable DB; existing Tasks `projectId = NULL`; FK
-rejects cross-Workspace; delete with Tasks/references rejected; enum validation.
+**Schema/API/UI:** schema, enums, and triggers only; no API/UI.
+**Security:** composite Workspace FK for Tasks; same-Workspace/ACTIVE membership
+guard for leads; `RESTRICT`; no cross-Workspace data.
+**Tests:** migration on disposable DB; existing Tasks `projectId = NULL`; existing
+Projects have no lead; FK rejects cross-Workspace task association; lead guard
+rejects foreign/non-member/disabled membership; membership disable/delete clears
+the live lead and retains the snapshot; delete with Tasks/references rejected;
+enum validation.
 **Acceptance:** `prisma validate`; migration applies cleanly; schema parity check;
 existing tests still pass.
 **Complexity:** MEDIUM.
@@ -980,23 +1406,29 @@ existing tests still pass.
 
 **Scope:**
 - Cursor list with `q`, archived filter, bounded limit, stable order.
-- Visible paper count and derived task counts without N+1.
-- Project overview DTO and permissions.
+- Visible paper count, derived task counts, and Project Lead summary without
+  N+1.
+- Project overview DTO, permissions, and lead state.
 - Create/edit/archive/restore.
+- Assign/reassign/remove Project Lead in the update transaction with membership
+  validation and leadership Activity emission.
 - Empty-only delete with lock and dependent counts.
 - Project Activity read API and metadata normalizer.
-- Project lifecycle Activity emission.
+- Project lifecycle and leadership Activity emission.
 
 **Dependencies:** Stage 1.
 **Likely files/domains:** `apps/web/lib/projects.ts`,
 `apps/web/lib/project-api.ts`, project route handlers, activity helper, tests.
 **Schema/API/UI:** no schema; new/extended Project APIs.
 **Security:** OWNER/ADMIN writes; workspace-wide reads; uniform 404; archived
-Workspace write rejection; lock order.
-**Tests:** permissions matrix; foreign IDs; search/pagination; counts; archive
-idempotency; delete refusal; activity metadata; concurrency archive/delete.
-**Acceptance:** API contract in §9 passes; no unbounded query; no content in
-metadata.
+Workspace write rejection; same-Workspace ACTIVE lead membership; lead grants no
+extra authorization; lock order.
+**Tests:** permissions matrix; foreign IDs; foreign/disabled lead membership;
+search/pagination; counts; archive idempotency; lead assignment/reassignment/
+removal; lead no-op; delete refusal; activity metadata; concurrency
+archive/delete/lead-assignment.
+**Acceptance:** API contract in §9 passes; no unbounded query; no content or lead
+name in metadata.
 **Complexity:** HIGH.
 **Exit:** Project APIs accepted independently of UI.
 
@@ -1035,6 +1467,7 @@ regression.
 - `/w/[workspaceId]/projects` page and components.
 - Table, search, archived filter, pagination, counts, row actions.
 - Create/edit/archive/restore/delete flows.
+- Project Lead column with assigned/unassigned/former states.
 - Empty/loading/error/archived/no-access states.
 - Localization and 390 px behavior.
 
@@ -1043,7 +1476,8 @@ regression.
 Project Manager components, message catalogs, UI tests.
 **Schema/API/UI:** UI only.
 **Security:** no client-trusted authorization; actions hidden only as a courtesy.
-**Tests:** component/UI tests; Playwright list flows; accessibility basics.
+**Tests:** component/UI tests; Playwright list flows; lead column states;
+accessibility basics.
 **Acceptance:** list contract and states pass at desktop and mobile widths.
 **Complexity:** MEDIUM.
 **Exit:** list accepted; detail route not required yet.
@@ -1056,19 +1490,23 @@ Manager.
 **Scope:**
 - `/w/[workspaceId]/projects/[projectId]` page.
 - Overview, Tasks, Papers, Activity sections.
+- Project Lead identity, unassigned/former states, and OWNER/ADMIN
+  assign/reassign/remove control.
 - Project Task table links to the accepted Task Manager.
 - Create Task from Project; move/unfile from the canonical selector.
 - Task Manager Project filter/column/selector.
-- Archived read-only/association-restricted states.
+- Archived read-only/association-restricted states, including frozen lead
+  assignment.
 
 **Dependencies:** Stages 2–4.
 **Likely files/domains:** project detail route/components, Task Manager
 components, message catalogs, Playwright tests.
 **Schema/API/UI:** UI only.
-**Security:** re-check server responses; do not infer permission from UI.
-**Tests:** detail sections; task create/move; archived Project; paper visibility;
-activity; mobile.
-**Acceptance:** §4.2, §5, and §10 pass; no duplicate task detail.
+**Security:** re-check server responses; do not infer permission from UI; lead is
+a responsibility, not a permission bundle.
+**Tests:** detail sections; lead assign/reassign/remove; unassigned/former
+states; task create/move; archived Project; paper visibility; activity; mobile.
+**Acceptance:** §4.2, §4.4, §5, and §10 pass; no duplicate task detail.
 **Complexity:** MEDIUM/HIGH.
 **Exit:** end-to-end Project Manager V1 usable.
 
@@ -1079,9 +1517,9 @@ activity; mobile.
 **Scope:**
 - Full authorization matrix and negative tests.
 - Concurrency races: archive vs association, delete vs association, paper filing
-  vs archive.
+  vs archive, lead assignment vs membership disable, lead assignment vs archive.
 - Pagination/search bounds and count parity.
-- Activity metadata audit.
+- Activity metadata audit, including leadership events.
 - WF-3A regression suite.
 - Playwright desktop/mobile acceptance.
 - Documentation and final change audit.
@@ -1089,7 +1527,7 @@ activity; mobile.
 **Dependencies:** Stages 1–5.
 **Likely files/domains:** test suites, docs, no new product surface.
 **Schema/API/UI:** none expected; fix-only.
-**Security:** no P0/P1 security or integrity finding.
+**Security:** no P0/P1 security or integrity finding; no lead permission bypass.
 **Tests:** all suites green; disposable DB migration; build; typecheck.
 **Acceptance:** §13 acceptance criteria all pass.
 **Complexity:** MEDIUM.
@@ -1223,6 +1661,48 @@ true.
 59. Journey Task navigation and visibility remain intact.
 60. No second Task detail surface or duplicate task-management logic exists.
 
+### 13.9 Project Leadership
+
+61. A Project may have zero or one Project Lead; zero leads is a valid state.
+62. A Workspace MEMBER can be assigned as Project Lead without any change to
+    their Workspace role.
+63. A user can lead multiple Projects and remain a regular contributor in other
+    Projects.
+64. Assigning a lead requires an `ACTIVE` member of the same Workspace; a
+    non-member, foreign membership, or disabled membership is rejected with
+    `404 LEAD_MEMBERSHIP_NOT_FOUND`.
+65. Cross-Workspace lead assignment is impossible at the database boundary and
+    is rejected by the API even with manipulated IDs.
+66. Only OWNER/ADMIN can assign, reassign, or remove a Project Lead; a MEMBER
+    lead cannot self-assign or reassign leadership.
+67. A Project Lead receives no implicit Workspace OWNER/ADMIN privileges.
+68. A Project Lead receives no implicit Task assignment, Task edit, Task archive,
+    or transition authority beyond the existing creator/assignee rules.
+69. A Project Lead receives no access to private resources, personal annotations,
+    reports, findings, discussions, or other D-02 content.
+70. A Project Lead is subject to Workspace tenant isolation and archived
+    Workspace/Project restrictions with no exception.
+71. Removing a lead does not delete the Project, its Tasks, or its history.
+72. Changing a lead does not rewrite historical Task creator or assignee
+    identities.
+73. An archived Project cannot receive a new lead assignment, reassignment, or
+    removal; its lead reference or historical snapshot remains readable.
+74. Membership disable/delete clears the live lead reference and retains
+    `leadNameSnapshot`; the Project can be reassigned by OWNER/ADMIN.
+75. The Project list and detail show an active, disabled/former, removed, or
+    unassigned lead state truthfully.
+76. Lead assignment/reassignment/removal emit the correct Activity event with
+    `fromMembershipId`/`toMembershipId` only; no lead name, email, or Project
+    content is copied into metadata.
+77. Concurrent lead assignment and membership disable serialize safely; the lead
+    cannot remain live after the membership is disabled.
+78. Concurrent lead assignment and Project archive serialize safely; no lead is
+    assigned to an archived Project.
+79. No `ProjectMember`, project role, project invitation, or duplicate
+    Project/Task ownership model exists.
+80. No editable duplicate Project progress or Task ownership is introduced for
+    the lead.
+
 ---
 
 ## 14. Explicit exclusions
@@ -1231,6 +1711,13 @@ Project Manager V1 must **not** introduce:
 
 - `ProjectMember`, project roles, project invitations, or project-specific
   privacy.
+- More than one Project Lead per Project.
+- Project Lead as a Workspace role, a permission bundle, or an implicit
+  OWNER/ADMIN grant.
+- Lead-specific Task assignment, Task edit, Task archive, or destructive
+  authority.
+- An automatic lead-change notification, digest, escalation, or approval
+  workflow.
 - A duplicate Task model, `ProjectTask` join model, or second project model.
 - Direct Project ownership of Papers, Reports, Findings, Topics, Documents, or
   Library resources. Project composes canonical records; it does not own them.
@@ -1245,12 +1732,12 @@ Project Manager V1 must **not** introduce:
 - Project-level deliverable submission/withdrawal or aggregation.
 - Bulk actions, saved views, exports, notifications, or public links.
 - AI project summaries or project-level AI context assembly.
-- Cross-Workspace Projects or cross-Workspace Task association.
+- Cross-Workspace Projects or cross-Workspace Task/Lead association.
 - Changes to Workspace membership, roles, `TASK_PARTICIPANTS`, or the L1b Task
   Manager principal.
 - Changes to the accepted WF-3A Task lifecycle, assignment, dependency,
   deliverable, activity, or draft-safety behavior beyond the additive Project
-  field and filter.
+  field, filter, and lead responsibility.
 
 ---
 
@@ -1262,6 +1749,9 @@ Project Manager V1 must **not** introduce:
 | `UQ-10` formal definition of "open" | `PROPOSED` | V1 uses `archived = false` for open Projects and existing active Task statuses; no new persisted semantics. |
 | `UQ-13` graph library | `DEFERRED` | No graph in V1. |
 | `UQ-14` ProjectMember | `DEFERRED` | Excluded from V1 by `PD-PM-02`. |
+| `UQ-22` lead permissions | `RESOLVED` | Project Lead grants no additional Task authority; existing predicates remain. |
+| `UQ-23` departed lead | `RESOLVED` | Membership disable/delete clears the live reference and retains the snapshot. |
+| `UQ-24` archived lead | `RESOLVED` | Archived Projects freeze assignment and retain history. |
 | `UQ-01`/`UQ-07` Journey membership/private paths | unresolved/deferred | No effect on Project Manager V1. |
 | `UQ-08`/`UQ-09` Journey projection/Project graph edges | `PROPOSED` | No effect on V1; Project graph is a follow-up. |
 | Time decisions (`UD1`–`UD13`) | `BLOCKED` | No effect on V1; time is excluded. |
@@ -1277,8 +1767,11 @@ Project Manager V1 must **not** introduce:
 | Deletion | `PD-PM-05`; existing `RESTRICT` FKs; `LibraryResourceProject` hardening. |
 | Sequencing | `PD-PM-06`; `T3-4A-SCOPE-AND-READINESS-REPORT.md` scope preserved. |
 | Progress | `PD-PM-04`; `RESEARCH_TASK_ACTIVE_STATUSES`; `isResearchTaskOverdue`. |
-| Activity | `PD-PM-04`; existing `Activity`/`recordActivity` and task-activity allowlist. |
-| Security | `PD-PM-02`; WF-3A tenant-isolation and route patterns. |
+| Project Lead | `PD-PM-07`–`PD-PM-10`; `WorkspaceMembership`; D-11 snapshot; `TaskAssignment` same-Workspace guard precedent. |
+| Lead authorization boundary | `PD-PM-08`; `PD-PM-09`; `canManageProjects`, `canAssignTasks`, `canEditResearchTask` unchanged. |
+| Lead lifecycle | `PD-PM-10`; `PD-PM-04` archive; `D-20`; membership disable/delete conventions. |
+| Activity | `PD-PM-04`; `PD-PM-07`–`PD-PM-10`; existing `Activity`/`recordActivity` and task-activity allowlist. |
+| Security | `PD-PM-02`; `PD-PM-08`; WF-3A tenant-isolation and route patterns. |
 
 ---
 
@@ -1286,12 +1779,15 @@ Project Manager V1 must **not** introduce:
 
 Project Manager V1 is done only when:
 
-1. The additive schema, composite FK, indexes, event enums, and
-   `LibraryResourceProject` restriction are applied and verified on a disposable
-   database.
-2. Project list/detail/activity APIs and the extended Task APIs implement §9.
-3. The Workspace-authoritative list and detail UI implement §4 and §10.
-4. Every acceptance criterion in §13 passes.
+1. The additive schema, composite FK, Project Lead columns/FK/index/CHECK/
+   triggers, indexes, event enums, and `LibraryResourceProject` restriction are
+   applied and verified on a disposable database.
+2. Project list/detail/activity APIs, lead assignment through `PATCH`, and the
+   extended Task APIs implement §9.
+3. The Workspace-authoritative list and detail UI implement §4 and §10,
+   including assigned/unassigned/former lead states and OWNER/ADMIN assignment
+   controls.
+4. Every acceptance criterion in §13 passes, including §13.9 Project Leadership.
 5. WF-3A and Journey regression suites remain green.
 6. No excluded item from §14 exists.
 7. An independent acceptance report records the result.

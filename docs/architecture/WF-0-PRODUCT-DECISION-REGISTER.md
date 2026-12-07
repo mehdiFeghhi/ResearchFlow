@@ -2,11 +2,12 @@
 
 **Document type:** Canonical product decision register and architecture reconciliation
 **Workflow:** WF-0 — Product Decision Consolidation
-**Status:** `APPROVED` for the twelve WF-0 confirmed product-owner decisions in §5 and the six Project Manager decisions `PD-PM-01`–`PD-PM-06` in §5A. Every implementation recommendation remains `PROPOSED`, `DEFERRED`, or `BLOCKED` unless it is explicitly listed as approved.
-**Date:** 2026-12-06 (original); amended 2026-12-07
+**Status:** `APPROVED` for the twelve WF-0 confirmed product-owner decisions in §5, the six Project Manager decisions `PD-PM-01`–`PD-PM-06` in §5A, and the four Project Leadership decisions `PD-PM-07`–`PD-PM-10` in §5B. Every implementation recommendation remains `PROPOSED`, `DEFERRED`, or `BLOCKED` unless it is explicitly listed as approved.
+**Date:** 2026-12-06 (original); amended 2026-12-07 and 2026-12-08
 **Repository:** `/home/mehd/Researcher_Lab/paper-viewer`
 **Branch / HEAD at inspection:** `feat/t3-3-chunk-persistence` / `5b4416bc46972828f3e1cbf204572734ed4a7b39`
 **Branch / HEAD at Project Manager amendment:** `feat/t3-3-chunk-persistence` / `e1e4e3ba0b8dbbeb89f1e138527e9f7ba29d36f2`
+**Branch / HEAD at Project Leadership amendment:** `feat/t3-3-chunk-persistence` / `860a3db63d8eb8682600e000fa788803ea4ea16a`
 **Scope:** Documentation only. This register authorizes no source code, schema, migration, API, route, component, production UI, commit, or push.
 
 **Reconciled documents:**
@@ -19,6 +20,8 @@
 > **Authority note.** This register is canonical only for the decisions it records. It does not silently promote a `PROPOSED` item from the four source documents, and it does not reopen an approved decision from `P0-product-decisions.md`, `ARCHITECTURAL_DECISIONS.md`, `DATA_MODEL.md`, or the current schema. Where the source documents conflict, §9 records the conflict instead of choosing a winner by implication.
 
 > **Amendment note (2026-12-07).** The Product Owner explicitly approved six additional Project Manager decisions, `PD-PM-01`–`PD-PM-06`, recorded in §5A. They resolve the Project Manager blocking questions that were previously `BLOCKED` in §13 (`UQ-02`, `UQ-04`, `UQ-05`) and the sequencing conflict `PM-Q25`. The original WF-0 record, its statuses, its contradictions, and its unresolved questions are preserved; resolved rows are marked `RESOLVED` with a pointer to §5A and §13.1 rather than being deleted or rewritten. These six approvals authorize the Project Manager V1 implementation contract in `docs/architecture/PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md`. They do **not** authorize implementation, schema, API, or UI work in this documentation mission.
+
+> **Amendment note (2026-12-08).** The Product Owner explicitly approved four additional Project Leadership decisions, `PD-PM-07`–`PD-PM-10`, recorded in §5B. They add an optional per-Project Lead responsibility without changing Workspace roles, Task authorization predicates, or the accepted `PD-PM-02` rules. They do not introduce `ProjectMember`, a project role system, or a permission bundle. The Project Manager V1 contract now includes the Project Lead data, API, activity, lifecycle, and acceptance requirements. These four approvals still authorize **no implementation**; a separate implementation mission is required.
 
 ---
 
@@ -161,7 +164,7 @@ The twelve decisions below are the confirmed product-owner decisions for WF-0. E
 
 > The summary statuses above apply to the decision statements, not to every clause in the detailed sections. Each detailed decision contains a "decision boundary" table that marks the implementation-level sub-items as `PROPOSED`, `DEFERRED`, or `BLOCKED`.
 
-> **Amendment note.** This table is the 2026-12-06 WF-0 summary. The 2026-12-07 Project Manager amendment in §5A resolves the `PD-05` task-project gate and the `PD-06` manager-scope gate. Those rows remain historically accurate only for the earlier date.
+> **Amendment note.** This table is the 2026-12-06 WF-0 summary. The 2026-12-07 Project Manager amendment in §5A resolves the `PD-05` task-project gate and the `PD-06` manager-scope gate. The 2026-12-08 Project Leadership amendment in §5B adds `PD-PM-07`–`PD-PM-10`; it does not alter the twelve WF-0 decisions or `PD-PM-01`–`PD-PM-06`. Those rows remain historically accurate only for the earlier date.
 
 ---
 
@@ -1377,7 +1380,9 @@ This section records six Product Owner decisions that were explicitly approved o
 | `PD-PM-05` | Projects with Tasks or other dependents cannot be hard-deleted; archive instead. | `APPROVED` | Product-owner decision | `PM-Q13`; `D-20` extension |
 | `PD-PM-06` | Project Manager precedes T3-4a in the implementation sequence. | `APPROVED` | Product-owner decision | `PM-Q25`; roadmap sequencing |
 
-These approvals define product behavior and implementation boundaries. They do **not** mark any Project Manager capability as implemented. The current schema still has no `ResearchTask.projectId`, no `PROJECT_*` activity types, and no Workspace-authoritative Project page.
+These approvals define product behavior and implementation boundaries. They do **not** mark any Project Manager capability as implemented. The current schema still has no `ResearchTask.projectId`, no Project Lead field, no `PROJECT_*` activity types, and no Workspace-authoritative Project page.
+
+> The separate Project Leadership decisions `PD-PM-07`–`PD-PM-10` are recorded in §5B. They extend the Project Manager contract without changing `PD-PM-01`–`PD-PM-06`.
 
 ---
 
@@ -1657,9 +1662,292 @@ Project Manager depends on the already-accepted WF-3A task foundation and the ex
 
 ---
 
+## 5B. Approved Project Leadership decisions (2026-12-08)
+
+This section records four Product Owner decisions that add a flexible, per-Project
+leadership responsibility. They are appended without altering the twelve WF-0
+decisions, `PD-PM-01`–`PD-PM-06`, or any historical record.
+
+### 5B.0 Summary
+
+| ID | Decision | Status | Classification | Relates to |
+|---|---|---|---|---|
+| `PD-PM-07` | Optional zero-or-one Project Lead per Project, referencing an existing Workspace member. | `APPROVED` | Product-owner decision | `PD-PM-01`, `PD-PM-02`, `PD-11` |
+| `PD-PM-08` | Project leadership is a responsibility, not a Workspace authorization grant. | `APPROVED` | Product-owner decision | `PD-PM-02`, `PD-06`, `UQ-02` |
+| `PD-PM-09` | Project Lead coordinates and monitors the Project; existing Task predicates remain authoritative. | `APPROVED` | Product-owner decision | `PD-PM-02`, `PD-PM-04`, `PD-PM-07` |
+| `PD-PM-10` | Project Lead assignment/lifecycle: same-Workspace member, zero-or-one, archived freeze, history preserved. | `APPROVED` | Product-owner decision | `PD-PM-04`, `PD-PM-05`, `D-11`, `D-20` |
+
+**Terminology.** In this register, **Project Lead** is the assigned person and
+responsibility. **Project Manager** is the product management surface and its
+contract. **Project Owner** is not a synonym for Project Lead; "owner" remains
+reserved for the Workspace OWNER role and canonical resource ownership.
+
+These decisions define a responsibility assignment, not a permission bundle and
+not a new membership system.
+
+---
+
+### 5B.1 PD-PM-07 — Flexible Project Leadership
+
+| Field | Value |
+|---|---|
+| **Decision ID** | `PD-PM-07` |
+| **Decision title** | Flexible Project Leadership |
+| **Status** | `APPROVED` |
+| **Classification** | Confirmed product-owner decision |
+| **Authority** | Project Leadership decision package, 2026-12-08 |
+| **Related decisions** | `PD-PM-01`, `PD-PM-02`, `PD-11`, `ADR-004`, `ADR-005` |
+
+#### Decision
+
+Approve an optional Project Lead assignment for each Project.
+
+- Each Project has zero or one Project Lead.
+- The Project Lead references an existing Workspace member.
+- A user may lead multiple Projects.
+- Project leadership is scoped to one Project at a time.
+- Project leadership does not alter Workspace membership or Workspace roles.
+- No separate `ProjectMember` entity is introduced.
+- No duplicate Project or Task ownership model is introduced.
+
+#### Rationale
+
+Projects need a visible responsible coordinator without turning Workspace roles
+into per-Project roles or introducing a second membership system. A single
+optional lead reference is the smallest model that supports a MEMBER leading
+Project A while remaining a contributor in Project B, and a user leading several
+Projects. It preserves the flat `Project` model (`ADR-004`) and the no-ProjectMember
+constraint (`ADR-005`).
+
+#### Consequences
+
+- `Project` gains one optional lead reference to an existing Workspace member.
+- The lead is visible in the Project list and Project detail.
+- A Project may be unassigned; unassigned is a normal state.
+- The lead is a responsibility assignment, not a Workspace role and not a
+  permission grant.
+- Assignment and reassignment are OWNER/ADMIN actions under `PD-PM-02`.
+- No `ProjectMember`, project role, project invitation, or duplicate ownership
+  model is introduced.
+- The V1 contract defines the exact schema, validation, API, activity, and
+  concurrency rules.
+
+#### Decision boundary
+
+| Component | Status | Note |
+|---|---|---|
+| Zero-or-one Project Lead | `APPROVED` | Optional; unassigned is valid. |
+| Lead references an existing Workspace member | `APPROVED` | Same Workspace; no non-member. |
+| User may lead multiple Projects | `APPROVED` | No global uniqueness. |
+| Lead scoped to one Project | `APPROVED` | No cross-Project lead role. |
+| Workspace role changes | **Rejected** | Leadership never changes OWNER/ADMIN/MEMBER. |
+| `ProjectMember` / project roles | **Rejected for V1** | `ADR-005`; `PD-PM-02`. |
+| Duplicate Project/Task ownership | **Rejected** | `PD-11`; canonical entities remain. |
+
+---
+
+### 5B.2 PD-PM-08 — Project Leadership Is Not Workspace Authorization
+
+| Field | Value |
+|---|---|
+| **Decision ID** | `PD-PM-08` |
+| **Decision title** | Project Leadership Is Not Workspace Authorization |
+| **Status** | `APPROVED` |
+| **Classification** | Confirmed product-owner decision |
+| **Authority** | Project Leadership decision package, 2026-12-08 |
+| **Related decisions** | `PD-PM-02`, `PD-PM-06`, `UQ-02`, `PD-06`, `PD-11` |
+
+#### Decision
+
+Explicitly separate leadership responsibility from Workspace authorization.
+
+Project Lead assignment must not automatically grant:
+
+- Workspace OWNER or ADMIN privileges;
+- access to private resources the user could not otherwise access;
+- permission to bypass existing Task authorization predicates;
+- permission to bypass Workspace tenant isolation;
+- permission to bypass archived Project restrictions;
+- permission to perform destructive operations reserved for OWNER/ADMIN.
+
+Existing Workspace authorization and canonical Task-level authorization remain
+authoritative.
+
+#### Rationale
+
+A responsibility label is not a permission system. Granting implicit authority
+would silently change `PD-PM-02`, create a second RBAC path, and undermine the
+existing Task creator/assignee/OWNER/ADMIN model. The lead must be able to
+coordinate without becoming an authorization bypass.
+
+#### Consequences
+
+- `canManageProjects` remains OWNER/ADMIN.
+- `canAssignTasks` remains OWNER/ADMIN.
+- `canEditResearchTask` remains creator or OWNER/ADMIN.
+- `canTransitionResearchTaskAsActor` is unchanged.
+- Library, annotation, report, finding, discussion, and Journey visibility rules
+  are unchanged.
+- Archived Workspace and archived Project restrictions apply to the lead exactly
+  as they apply to any other member.
+- A MEMBER Project Lead does not gain task assignment or destructive authority.
+- The V1 contract documents operations the existing model does not permit rather
+  than inventing a bypass.
+
+#### Decision boundary
+
+| Component | Status | Note |
+|---|---|---|
+| Lead as responsibility only | `APPROVED` | Not a role, not a permission bundle. |
+| Implicit OWNER/ADMIN grant | **Rejected** | `PD-PM-02` remains authoritative. |
+| Implicit Task-predicate bypass | **Rejected** | Existing predicates remain. |
+| Private-resource access | **Rejected** | D-02 and Library rules remain. |
+| Cross-Workspace access | **Rejected** | Workspace is the security boundary. |
+| Archived-restriction bypass | **Rejected** | No lead exception. |
+| Destructive operations | **Rejected** | OWNER/ADMIN only. |
+
+---
+
+### 5B.3 PD-PM-09 — Project Lead Operational Responsibilities
+
+| Field | Value |
+|---|---|
+| **Decision ID** | `PD-PM-09` |
+| **Decision title** | Project Lead Operational Responsibilities |
+| **Status** | `APPROVED` |
+| **Classification** | Confirmed product-owner decision |
+| **Authority** | Project Leadership decision package, 2026-12-08 |
+| **Related decisions** | `PD-PM-02`, `PD-PM-04`, `PD-PM-07`, `PD-PM-08` |
+
+#### Decision
+
+Define Project Lead as the person responsible for coordinating and monitoring the
+Project. The V1 product contract covers:
+
+- Project coordination;
+- monitoring Task progress and outstanding work;
+- reviewing Project-level progress derived from canonical Tasks;
+- helping coordinate assignments and execution;
+- being visibly identified as the Project's responsible lead;
+- updating leadership assignment subject to the approved authorization policy.
+
+Do not create editable duplicate progress values or duplicate Task ownership.
+
+For Task operations, preserve the existing canonical Task authorization
+predicates. Do not silently grant a MEMBER Project Lead unrestricted Task
+management permissions. If the existing authorization model does not support an
+operation, document that limitation explicitly rather than creating an
+authorization bypass.
+
+#### Rationale
+
+The lead needs a clear, visible responsibility and a truthful progress view. The
+Project Manager already derives progress from canonical Tasks and must not
+introduce a second progress store. Operational coordination is valuable even when
+the lead cannot perform every management action; the product should state the
+boundary instead of hiding it.
+
+#### Consequences
+
+- Project progress remains derived from `ResearchTask`; no editable Project
+  percentage or duplicate Task ownership.
+- The lead is visible in Project list/detail and is linked to the Project
+  activity.
+- The lead can read Project Tasks and Activity under existing member read rules.
+- The lead may create their own Tasks and exercise existing creator/assignee
+  rights, exactly like any member.
+- Task assignment remains OWNER/ADMIN. A MEMBER lead who needs an assignment
+  change must coordinate with an OWNER/ADMIN.
+- Archiving, deleting, or editing Project metadata remains OWNER/ADMIN.
+- No new Task predicate is created for the lead.
+- The V1 contract records "coordination without assignment authority" as a
+  documented limitation, not a silent bypass.
+
+#### Decision boundary
+
+| Component | Status | Note |
+|---|---|---|
+| Coordinate and monitor the Project | `APPROVED` | Responsibility and visibility. |
+| Review derived Project progress | `APPROVED` | Canonical Task-derived counts only. |
+| Visible responsible lead | `APPROVED` | List/detail/activity identification. |
+| Update lead assignment | `APPROVED` subject to `PD-PM-02` | OWNER/ADMIN only in V1. |
+| Editable duplicate progress | **Rejected** | No persisted Project progress. |
+| Duplicate Task ownership | **Rejected** | `ResearchTask` remains canonical. |
+| Implicit Task assignment authority | **Rejected** | `canAssignTasks` stays OWNER/ADMIN. |
+| Implicit Task edit authority over others | **Rejected** | `canEditResearchTask` unchanged. |
+
+---
+
+### 5B.4 PD-PM-10 — Project Lead Assignment and Lifecycle
+
+| Field | Value |
+|---|---|
+| **Decision ID** | `PD-PM-10` |
+| **Decision title** | Project Lead Assignment and Lifecycle |
+| **Status** | `APPROVED` |
+| **Classification** | Confirmed product-owner decision |
+| **Authority** | Project Leadership decision package, 2026-12-08 |
+| **Related decisions** | `PD-PM-04`, `PD-PM-05`, `D-11`, `D-20`, `ADR-005` |
+
+#### Decision
+
+Define the assignment lifecycle:
+
+- A Project may have no lead.
+- Assigning a lead requires an existing member of the same Workspace.
+- A non-member cannot be assigned.
+- Cross-Workspace assignment is prohibited.
+- Removing a lead does not delete the Project or its Tasks.
+- Changing a lead does not rewrite historical Task creator or assignee identities.
+- Archived Projects retain their historical Project Lead reference or an
+  appropriate historical representation, according to the existing lifecycle
+  model.
+- Archived Projects cannot receive new assignments or new Project-scoped work.
+
+Inspect existing membership, Project archive, and authorization conventions
+before defining implementation details.
+
+#### Rationale
+
+The lifecycle must reuse the Workspace membership model and D-11 attribution
+discipline. A lead is a member reference with a durable name snapshot, not a new
+membership row. Archive must preserve history, and a departing or disabled member
+must not erase Project history or leave an unusable authorization path.
+
+#### Consequences
+
+- New assignments require an `ACTIVE` `WorkspaceMembership` in the same
+  Workspace.
+- The schema stores a nullable membership reference plus an immutable lead name
+  snapshot for D-11 attribution.
+- Membership disable/delete clears the live reference while preserving the name
+  snapshot; the Project can then be reassigned by OWNER/ADMIN.
+- Explicit lead removal clears the current lead and records an Activity event;
+  it does not touch Tasks or the Project.
+- Archived Projects freeze the lead assignment: no assign/reassign/remove.
+- Archived Projects retain the lead reference or the historical snapshot.
+- Cross-Workspace assignment is rejected by the service and the database guard.
+- Historical Task creator/assignee snapshots are never rewritten.
+- No `ProjectMember` row is created.
+
+#### Decision boundary
+
+| Component | Status | Note |
+|---|---|---|
+| Zero lead | `APPROVED` | Unassigned is valid. |
+| Assign/reassign/remove | `APPROVED` for OWNER/ADMIN | `PD-PM-02` applies. |
+| Same-Workspace active member | `APPROVED` | Non-member and cross-Workspace rejected. |
+| Removing lead deletes Project/Tasks | **Rejected** | No cascade. |
+| Rewrite Task creator/assignee | **Rejected** | D-11 snapshots remain. |
+| Archived Project new assignment | **Rejected** | `PD-PM-04` applies. |
+| Archived Project historical lead | `APPROVED` preserved | Reference or snapshot. |
+| `ProjectMember` row | **Rejected for V1** | No duplicate membership. |
+
+---
+
 ## 6. Decision status ledger
 
-This ledger makes the approved/recommended boundary explicit at a glance. It is not a second decision list; it decomposes the twelve WF-0 decisions and the six Project Manager decisions.
+This ledger makes the approved/recommended boundary explicit at a glance. It is not a second decision list; it decomposes the twelve WF-0 decisions and the ten Project Manager/Project Leadership decisions.
 
 | Item | Parent | Status | Note |
 |---|---|---|---|
@@ -1717,6 +2005,10 @@ This ledger makes the approved/recommended boundary explicit at a glance. It is 
 | Archived Project behavior | `PD-PM-04` | `APPROVED` | Readable, no new associations, history preserved. |
 | Project deletion policy | `PD-PM-05` | `APPROVED` | Empty-only delete; archive otherwise. |
 | Project Manager before T3-4a | `PD-PM-06` | `APPROVED` | T3-4a scope preserved. |
+| Optional Project Lead | `PD-PM-07` | `APPROVED` | Zero-or-one; same-Workspace member; no ProjectMember. |
+| Leadership is not authorization | `PD-PM-08` | `APPROVED` | No implicit role, Task-predicate, tenant, or archive bypass. |
+| Lead responsibilities | `PD-PM-09` | `APPROVED` | Coordinate/monitor; derived progress; existing Task predicates. |
+| Lead assignment lifecycle | `PD-PM-10` | `APPROVED` | Same-Workspace active member; archived freeze; history preserved. |
 
 ---
 
@@ -1734,8 +2026,9 @@ These are not new product decisions. They are the current architecture that the 
 | Task reads are structural and workspace-wide for active members. | `canReadResearchTasks`. | "Relevant" should be a filter unless a new access model is approved. |
 | Task editing is creator/OWNER/ADMIN; assignment is OWNER/ADMIN; the assignee may transition. | `permissions.ts`, `research-tasks.ts`. | "Manager" cannot be implemented as a new role without a decision. |
 | Single active assignee; multi-assignee and reviewer/approval are deferred. | `TaskAssignment` partial unique index; D-05b. | Do not imply multi-assignee or review in Task Manager or Journey. |
-| Project is flat; no `ProjectMember`. | `Project`; ADR-004/ADR-005; `DATA_MODEL.md`. | Project Manager is a management interface, not a membership boundary. `PD-PM-02` preserves this for V1. |
-| Project reads are workspace-wide; project management is OWNER/ADMIN. | `canViewProjects`, `canManageProjects`. | A manager view must not imply a new project role. |
+| Project is flat; no `ProjectMember`. | `Project`; ADR-004/ADR-005; `DATA_MODEL.md`. | Project Manager is a management interface, not a membership boundary. `PD-PM-02` preserves this for V1; `PD-PM-07` adds only an optional Project Lead reference, not a membership model. |
+| Project reads are workspace-wide; project management is OWNER/ADMIN. | `canViewProjects`, `canManageProjects`. | A manager view must not imply a new project role. `PD-PM-08` keeps Project Lead outside authorization. |
+| Project Lead is a per-Project responsibility, not a Workspace role. | `WorkspaceMembership`; `PD-PM-07`–`PD-PM-10`. | No lead-specific permission bundle; no role mutation; no `ProjectMember`. |
 | There is no direct task-project link in the schema, but the association is now approved for V1. | `ResearchTask` has no `projectId`; `PD-PM-01` approves one nullable association. | Project composition of tasks is `APPROVED`/not implemented; no `ProjectTask` model. |
 | Topic graph is topic-only; `FindingRelation` is schema-only. | `TopicRelation`; no `KnowledgeRelation`. | The management graph and Journey are not the Topic graph. |
 | No `JourneyPath`/`JourneyNode`/`JourneyPathNode`/`JourneyStep`. | `schema.prisma` has no journey models. | The central Journey layer is new and `PROPOSED`. |
@@ -1804,6 +2097,7 @@ This section records conflicts rather than resolving them silently. "Nature" dis
 | `C-15` | Vision §8.2 ("one shared journey graph per Workspace") vs `PD-02` ("members of a Journey") and UX §7.3 (a user may have multiple paths) | Ambiguity | It is unclear whether there is one Workspace Journey with many paths, or multiple Journeys with their own membership. | Recommended v1: one Workspace-scoped Journey environment with many paths. Multiple Journey containers require a membership model and are not approved. `UQ-01`. | `PROPOSED` |
 | `C-16` | Vision §7.2 (Projects are not journey nodes) vs `PD-05`/`PD-08` (Project Manager graph) | Scope tension | A project graph could be mistaken for a project journey node. | Keep Project as a management/scope object, not a Journey node. The Project Manager graph is a management relationship view, not a research trajectory. | `PROPOSED` |
 | `C-17` | Roadmap §3/§4 (WF-0–WF-8) vs current branch docs/product untracked state and current WF-0 documentation-only task | Process inconsistency | The roadmap is `PROPOSED` and untracked; the current task uses the same `WF-0` label for a narrower documentation gate. | Record the label collision and do not treat the roadmap as the authoritative current workflow. Re-label or amend the roadmap in a later documentation change. | `BLOCKED` |
+| `C-18` | "Project Lead" responsibility vs Workspace OWNER/ADMIN/MEMBER authorization | Conceptual collision risk | A responsibility label could be mistaken for a permission bundle, silently changing `PD-PM-02` and Task predicates. | `PD-PM-08` explicitly separates responsibility from authorization. Lead assignment grants no role, Task-predicate, tenant, archive, or destructive-operation bypass. | `APPROVED` |
 
 ### 9.1 Contradiction handling rule
 
@@ -1846,15 +2140,16 @@ The Workstation and management interfaces must evaluate five layers in order. A 
 
 This matrix records current behavior and proposed management semantics. "Proposed" cells are not approved.
 
-| Actor | See own path | See others' paths | Read Paper | Read personal annotation | Edit Task | Assign Task | Manage Project |
-|---|---|---|---|---|---|---|---|
-| Active member / researcher | Yes | Yes, within the Journey (`PD-02`) | Per Library access | Only own (`D-02`) | If creator/OWNER/ADMIN | No | No |
-| Task creator | Yes | Yes | Per Library access | Only own | Yes | No | No |
-| Current assignee | Yes | Yes | Per Library access | Only own | Transition only | No | No |
-| Workspace OWNER/ADMIN | Yes | Yes | Per Library access | Only own, unless author | Yes, per predicate | Yes | Yes |
-| Future Task Manager principal | Yes | Yes | Per task/Library policy | Only own | Proposed; not implemented | No | No |
-| Project manager (future) | Yes | Yes | Per Library access | Only own | Not implied | Not implied | Proposed; `ProjectMember` deferred |
-| Non-member | No | No | No | No | No | No | No |
+| Actor | See own path | See others' paths | Read Paper | Read personal annotation | Edit Task | Assign Task | Manage Project | Assign Project Lead |
+|---|---|---|---|---|---|---|---|---|
+| Active member / researcher | Yes | Yes, within the Journey (`PD-02`) | Per Library access | Only own (`D-02`) | If creator/OWNER/ADMIN | No | No | No |
+| Project Lead (any Workspace role) | Yes | Yes | Per Library access | Only own | If creator/OWNER/ADMIN | No | No (unless OWNER/ADMIN) | No (unless OWNER/ADMIN) |
+| Task creator | Yes | Yes | Per Library access | Only own | Yes | No | No | No |
+| Current assignee | Yes | Yes | Per Library access | Only own | Transition only | No | No | No |
+| Workspace OWNER/ADMIN | Yes | Yes | Per Library access | Only own, unless author | Yes, per predicate | Yes | Yes | Yes |
+| Future Task Manager principal | Yes | Yes | Per task/Library policy | Only own | Proposed; not implemented | No | No | No |
+| Project manager (future) | Yes | Yes | Per Library access | Only own | Not implied | Not implied | Proposed; `ProjectMember` deferred | Not implied |
+| Non-member | No | No | No | No | No | No | No | No |
 
 ### 10.4 Shared-paper scenario
 
@@ -1878,6 +2173,23 @@ A manager opens the Task Manager.
 - The manager cannot open a personal annotation merely because it is attached to a managed task.
 - A researcher opening the same task may see the task but not the manager's private notes or another member's personal content.
 - A bulk action is authorized per row, not just at the page level.
+
+### 10.6 Project Lead scenario
+
+A Workspace MEMBER leads Project A and is a regular contributor in Project B.
+
+- The user's Workspace role remains `member` in both Projects.
+- In Project A, the user is shown as Project Lead and can coordinate and monitor
+  progress under normal member read rules.
+- In Project B, the user has no special responsibility.
+- The user may create their own Tasks and transition Tasks assigned to them, as
+  before.
+- The user cannot assign Tasks, edit another member's Task, archive/delete the
+  Project, read another member's personal content, or bypass an archived Project
+  or Workspace restriction merely because they lead Project A.
+- An OWNER/ADMIN can reassign or remove the leadership. The user cannot
+  self-assign or reassign leadership.
+- Removing the lead does not delete Project A, its Tasks, or its history.
 
 ---
 
@@ -1920,6 +2232,7 @@ This register creates no table, column, enum, index, migration, API, or UI. It r
 | `TimeEntry` | `PROPOSED`/`BLOCKED` | UD1–UD13; privacy review | Native time; no activity-derived time. |
 | `TaskExternalReference` | `PROPOSED` | `WV-07`; `INT-07` | URLs/IDs only; no credentials. |
 | Task-project association | `APPROVED` | `PD-PM-01` | One nullable `ResearchTask.projectId`; no duplicate `ProjectTask` model. Not implemented. |
+| Project Lead reference | `APPROVED` | `PD-PM-07`–`PD-PM-10` | Optional `Project.leadMembershipId` + `leadNameSnapshot`; same-Workspace guard; no `ProjectMember`. Not implemented. |
 | `TaskManager` principal | `PROPOSED`/`BLOCKED` | L1b | Distinct from the Task Manager interface. |
 | `ProjectMember` / project manager role | `DEFERRED` | `ADR-005`; `UQ-14` | Not approved. |
 
@@ -1930,6 +2243,7 @@ This register creates no table, column, enum, index, migration, API, or UI. It r
 | No task-project link | Project Manager cannot authoritatively compose tasks under a project. | `APPROVED` by `PD-PM-01`; not implemented. |
 | No `TaskManager` principal | L1b `TASK_PARTICIPANTS` cannot be implemented; the term collides with the UI. | `BLOCKED`; do not conflate. |
 | No project membership | Project access is workspace-wide; no restricted project. | `DEFERRED`; `ADR-005`. |
+| No Project Lead field | Projects have no responsible lead identity. | `APPROVED` by `PD-PM-07`–`PD-PM-10`; not implemented. |
 | No journey layer | No shared paths, nodes, or trajectory. | `PROPOSED`; central investment. |
 | No path visibility field | Sharing semantics are not enforceable in schema yet. | `PROPOSED`; `UQ-07`. |
 | No `ResearchQuestion` | Questions are encoded as topics/tasks or free text. | `PROPOSED`; `WV-05`. |
@@ -1987,11 +2301,27 @@ Every new surface must design:
 - The mobile behavior.
 - Any production UI implementation.
 
+### 12.6 Project Lead terminology
+
+- **Project Manager** is the product surface and implementation contract. It is
+  not a person and not a Workspace role.
+- **Project Lead** is the optional assigned person responsible for coordinating
+  and monitoring one Project.
+- **Workspace Role** is `OWNER`, `ADMIN`, or `MEMBER` and remains the
+  authorization model.
+- **Task Creator** and **Task Assignee** remain Task-level identities and
+  permissions.
+- **Project Owner** is not used as a synonym for Project Lead in V1. "Owner"
+  remains reserved for the Workspace OWNER role and canonical resource
+  ownership.
+- The UI must not label a Project Lead as "Project Owner" or imply that the lead
+  has OWNER/ADMIN authority.
+
 ---
 
 ## 13. Unresolved questions
 
-These questions block or shape implementation. They are not implicitly answered by the twelve WF-0 decisions or the six Project Manager decisions, except where §13.1 records an explicit resolution.
+These questions block or shape implementation. They are not implicitly answered by the twelve WF-0 decisions or the ten Project Manager/Project Leadership decisions, except where §13.1 records an explicit resolution.
 
 | ID | Question | Affects | Why unresolved | Options / recommendation | Status |
 |---|---|---|---|---|---|
@@ -2016,10 +2346,13 @@ These questions block or shape implementation. They are not implicitly answered 
 | `UQ-19` | Does the roadmap's full WF-0 decision gate need to close before any implementation? | `PD-01`–`PD-12`, roadmap | The roadmap requires all `WV`/`INT`/`UX` decisions; this register closes only the 12. | Resolve the decisions needed for the next phase; record the rest as deferred. Do not claim full WF-0 closure. | `BLOCKED` |
 | `UQ-20` | What does "advance their research" mean operationally in the Journey? | `PD-09` | The phrase is directional, not a workflow specification. | Define a small action set: add resource, record question, plan work, record result, change path status, link evidence. | `PROPOSED` |
 | `UQ-21` | Is one Workspace Journey graph compatible with multiple researcher paths and multiple projects? | `PD-02`, `PD-10` | Vision says one shared graph per Workspace; UX allows multiple paths per user; project scope is a filter. | Recommended: one Workspace journey graph; paths and projects are lenses/scopes, not separate graphs. | `PROPOSED` |
+| `UQ-22` | Does a Project Lead receive additional Task assignment or management authority? | `PD-PM-08`, `PD-PM-09` | The responsibility could be mistaken for a permission bundle. | `PD-PM-08`/`PD-PM-09`: no. Existing `canAssignTasks`, `canEditResearchTask`, and transition predicates remain authoritative. Coordination is a responsibility, not a permission grant. | `RESOLVED` |
+| `UQ-23` | How is the Project Lead represented when the member is disabled or deleted? | `PD-PM-10`, `D-11` | A live membership reference can become unusable after departure. | New assignments require an ACTIVE member. Disable/delete clears the live reference through the membership guard while retaining the immutable `leadNameSnapshot`; Activity preserves assignment history. | `RESOLVED` (implementation rule) |
+| `UQ-24` | Can an archived Project's lead be assigned, reassigned, or removed? | `PD-PM-04`, `PD-PM-10` | Archive must preserve history but also prevent new work. | No new assignment, reassignment, or removal while archived. Keep the reference or historical snapshot; restore re-enables OWNER/ADMIN assignment. | `RESOLVED` |
 
 ### 13.1 Resolution of previously blocked Project Manager questions
 
-The following resolutions are effective as of 2026-12-07 and are recorded in §5A. The original question text and recommendations remain above for history.
+The following resolutions are effective as of 2026-12-07 and 2026-12-08 and are recorded in §5A and §5B. The original question text and recommendations remain above for history.
 
 | Question | Resolution | Authority | Residual note |
 |---|---|---|---|
@@ -2029,8 +2362,11 @@ The following resolutions are effective as of 2026-12-07 and are recorded in §5
 | `UQ-06` Task Manager naming | Not resolved by the six Project Manager decisions. | — | UI copy question, not a Project Manager technical blocker. |
 | `UQ-10` definition of "open" | Not a new product approval. V1 uses `archived = false` for an open Project and the existing `RESEARCH_TASK_ACTIVE_STATUSES` (`TODO`, `IN_PROGRESS`, `BLOCKED`) for active work. | Existing canonical semantics | Implementation convention; no persisted project progress. |
 | `UQ-14` ProjectMember | Remains `DEFERRED`; `PD-PM-02` explicitly excludes ProjectMember and project roles in V1. | `ADR-005`, `PD-PM-02` | No change. |
+| `UQ-22` lead permissions | Project Lead grants no additional Task assignment or management authority. | `PD-PM-08`, `PD-PM-09` | Documented V1 coordination limitation. |
+| `UQ-23` departed lead | New assignments require an ACTIVE member; disable/delete clears the live reference and retains the name snapshot. | `PD-PM-10`, `D-11` | Implementation rule; no ProjectMember. |
+| `UQ-24` archived lead | No assign/reassign/remove while archived; retain history. | `PD-PM-04`, `PD-PM-10` | Restore re-enables OWNER/ADMIN assignment. |
 
-The following previously open items remain unresolved and are **not** required for Project Manager V1: `UQ-01`, `UQ-03`, `UQ-06`, `UQ-07`, `UQ-08`, `UQ-09`, `UQ-11`–`UQ-13`, `UQ-15`–`UQ-21`. They must not be treated as approved by implication.
+The following previously open items remain unresolved and are **not** required for Project Manager V1: `UQ-01`, `UQ-03`, `UQ-06`, `UQ-07`, `UQ-08`, `UQ-09`, `UQ-11`–`UQ-13`, `UQ-15`–`UQ-21`. `UQ-22`–`UQ-24` are resolved above. They must not be treated as approved by implication.
 
 ---
 
@@ -2041,6 +2377,7 @@ The following previously open items remain unresolved and are **not** required f
 This document is complete for the consolidation task when:
 
 - [x] All twelve supplied product decisions are recorded with the required fields.
+- [x] The six Project Manager decisions and four Project Leadership decisions are recorded with explicit statuses and boundaries.
 - [x] Each decision has an explicit status from the approved vocabulary.
 - [x] Confirmed decisions are separated from architectural constraints, recommendations, and unresolved questions.
 - [x] No architectural recommendation is marked `APPROVED` without product-owner authorization.
@@ -2079,8 +2416,8 @@ No implementation should start from this register until:
 
 Checks performed after writing this document:
 
-- Required fields present for all twelve decisions.
-- Unique `PD-01`–`PD-12` identifiers.
+- Required fields present for all twelve WF-0 decisions and all ten Project Manager/Leadership decisions.
+- Unique `PD-01`–`PD-12` and `PD-PM-01`–`PD-PM-10` identifiers.
 - Status values restricted to `APPROVED`, `PROPOSED`, `DEFERRED`, and `BLOCKED`.
 - No `APPROVED` label applied to an `AR` recommendation.
 - Contradiction records reference source sections.
@@ -2100,7 +2437,7 @@ Checks performed after writing this document:
 - 12 unique `PD-01`–`PD-12` identifiers in sequence.
 - 17 contradiction rows (`C-01`–`C-17`).
 - 22 recommendation rows (`AR-01`–`AR-22`), with 0 marked `APPROVED`.
-- 21 unresolved-question rows (`UQ-01`–`UQ-21`); the source-precedence rule is stated in §1.4 rather than listed as an open question.
+- 24 unresolved-question rows (`UQ-01`–`UQ-24`); `UQ-22`–`UQ-24` record the Project Leadership limitations and are marked resolved. The source-precedence rule is stated in §1.4 rather than listed as an open question.
 - Status vocabulary restricted to `APPROVED`, `PROPOSED`, `DEFERRED`, and `BLOCKED`.
 - All Markdown tables passed pipe-count consistency checks.
 - The critical authorization rule is present.
@@ -2127,6 +2464,17 @@ No application source code, Prisma schema, migration, API route, or UI component
 
 No application source code, Prisma schema, migration, API route, test, or UI component was modified in the amendment. No implementation is authorized by the amendment.
 
+### 15.7 Project Leadership amendment (2026-12-08)
+
+| Path | Change |
+|---|---|
+| `docs/architecture/WF-0-PRODUCT-DECISION-REGISTER.md` | Amended: §5B records `PD-PM-07`–`PD-PM-10`; §5A.0, §6, §7, §9, §10, §11, §12, §13, and §17 updated with leadership boundaries. |
+| `docs/architecture/PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md` | Extended with the Project Lead schema, API, activity, lifecycle, authorization, and acceptance contract. |
+| `docs/architecture/PROJECT-MANAGER-READINESS-AND-ARCHITECTURE-ASSESSMENT.md` | Reassessed with the four leadership decisions; readiness remains `READY`, implementation remains pending. |
+| `docs/architecture/WORKSTATION-AUTONOMOUS-IMPLEMENTATION-PLAN.md` | Cross-reference added only; no sequencing or dependency change. |
+
+No application source code, Prisma schema, migration, API route, test, or UI component was modified. No implementation is authorized by the amendment.
+
 ---
 
 ## 16. Traceability matrix
@@ -2145,6 +2493,10 @@ No application source code, Prisma schema, migration, API route, test, or UI com
 | `PD-10` | Vision §9.6; UX §6.2; integration §4.11; roadmap WF-2 | `TaskDependency`; `WV-08`; `INT-12` |
 | `PD-11` | Vision §5.6; UX §2.4; integration §10; roadmap §16 | `DATA_MODEL.md`; integration must-not-duplicate table |
 | `PD-12` | Vision §9.6; UX §9.13; integration §4.11; roadmap WF-7 | P0 §0V.12; `ADR-016`/`ADR-017`; `FindingRelation` |
+| `PD-PM-07` | Project Leadership decision package; `PD-PM-02`; `ADR-004`/`ADR-005` | `Project`; `WorkspaceMembership`; `PD-11` |
+| `PD-PM-08` | Project Leadership decision package; `PD-PM-02`; `PD-06` | `permissions.ts`; `canManageProjects`; `canAssignTasks`; `canEditResearchTask` |
+| `PD-PM-09` | Project Leadership decision package; `PD-PM-04`; `PD-PM-07` | `ResearchTask`; derived progress; existing Task predicates |
+| `PD-PM-10` | Project Leadership decision package; `PD-PM-04`; `PD-PM-05` | D-11 attribution; D-20 archive; `WorkspaceMembership`; Project lifecycle |
 
 ---
 
@@ -2152,11 +2504,11 @@ No application source code, Prisma schema, migration, API route, test, or UI com
 
 ### 17.1 What the Product Owner has approved
 
-The twelve decisions in §5 are approved for the scope stated in each "Confirmed" clause. The six Project Manager decisions `PD-PM-01`–`PD-PM-06` in §5A are approved for the scope stated in each decision boundary. That approval covers product behavior and the Project Manager V1 contract, not implementation.
+The twelve decisions in §5 are approved for the scope stated in each "Confirmed" clause. The six Project Manager decisions `PD-PM-01`–`PD-PM-06` in §5A are approved for the scope stated in each decision boundary. The four Project Leadership decisions `PD-PM-07`–`PD-PM-10` in §5B are approved for the scope stated in each decision boundary. That approval covers product behavior and the Project Manager V1 contract, not implementation.
 
 ### 17.2 What still needs a decision
 
-The Product Owner must explicitly approve, reject, or defer the remaining `PROPOSED` items in §8 and the unresolved questions in §13. The highest-priority Product Manager items (`UQ-02`, `UQ-04`, `UQ-05`) are resolved by §5A and §13.1. The remaining items are not Project Manager V1 blockers, except where a later feature explicitly depends on them:
+The Product Owner must explicitly approve, reject, or defer the remaining `PROPOSED` items in §8 and the unresolved questions in §13. The highest-priority Product Manager items (`UQ-02`, `UQ-04`, `UQ-05`) are resolved by §5A and §13.1; the leadership items (`UQ-22`–`UQ-24`) are resolved by §5B and §13.1. The remaining items are not Project Manager V1 blockers, except where a later feature explicitly depends on them:
 
 1. `UQ-01` — Journey membership and multiplicity.
 2. `UQ-03` — relevance as filter versus access restriction.
@@ -2174,6 +2526,9 @@ The Product Owner must explicitly approve, reject, or defer the remaining `PROPO
 - Do not treat a visible Journey path as resource access.
 - Do not invent a Manager role, `ProjectMember`, or a duplicate `ProjectTask` model.
 - Do not add `ProjectMember`, project roles, Project Journey nodes, direct report/finding project FKs, or project time fields in Project Manager V1.
+- Do not treat Project Lead as a Workspace role or a permission bundle.
+- Do not grant a Project Lead implicit Task assignment/edit rights, private-resource access, tenant bypass, archived-restriction bypass, or destructive authority.
+- Do not claim Project Lead is implemented.
 - Do not claim T3-4a is deleted or that its scope changed.
 - Do not claim the roadmap's full WF-0 gate is complete.
 - Do not commit or push as part of this documentation task unless the documentation-only verification in the mission succeeds.

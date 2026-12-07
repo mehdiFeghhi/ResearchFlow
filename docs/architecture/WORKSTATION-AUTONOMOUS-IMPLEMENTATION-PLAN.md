@@ -1,17 +1,19 @@
 # Workstation — Autonomous Implementation Plan
 
 **Status:** `ACTIVE` — implementation plan and progress log
-**Date:** 2026-12-06 (amended 2026-12-07 for approved Project Manager resequencing)
+**Date:** 2026-12-06 (amended 2026-12-07 for Project Manager resequencing and 2026-12-08 for Project Leadership)
 **Repository:** `/home/mehd/Researcher_Lab/paper-viewer`
-**Baseline branch / HEAD:** `feat/t3-3-chunk-persistence` / `5b4416b` (original plan); current accepted baseline `e1e4e3b` after WF-3A
+**Baseline branch / HEAD:** `feat/t3-3-chunk-persistence` / `5b4416b` (original plan); current accepted baseline `860a3db` after the Project Manager contract
 **Authority:** `docs/architecture/WF-0-PRODUCT-DECISION-REGISTER.md` plus the
 approved product direction in `docs/product/`.
 
-> **Amendment note (2026-12-07).** The Product Owner approved `PD-PM-01`–`PD-PM-06` in
-> `WF-0-PRODUCT-DECISION-REGISTER.md` §5A and resequenced Project Manager before
-> T3-4a. The original Journey implementation log below is preserved. The current
-> approved implementation order is recorded in §16. Project Manager has **not**
-> been implemented; this plan authorizes no code.
+> **Amendment note (2026-12-07, extended 2026-12-08).** The Product Owner approved
+> `PD-PM-01`–`PD-PM-06` in `WF-0-PRODUCT-DECISION-REGISTER.md` §5A and resequenced
+> Project Manager before T3-4a. On 2026-12-08, `PD-PM-07`–`PD-PM-10` in §5B added
+> the optional per-Project Lead responsibility to the same V1 contract. The
+> original Journey implementation log below is preserved. The current approved
+> implementation order is recorded in §16. Project Manager and Project Lead have
+> **not** been implemented; this plan authorizes no code.
 
 ---
 
@@ -422,6 +424,12 @@ the Project Manager decision package.
 | 1 | Project Manager V1 | **Approved for a separate implementation mission; not implemented** | Depends only on the accepted Task Manager and the existing flat Project model. The task association is additive and Workspace-scoped. |
 | 2 | T3-4a page-aware `unpdf` extraction worker | **Approved scope preserved; not implemented** | Independent document-intelligence workstream; it does not depend on Project Manager and Project Manager does not depend on it. |
 | 3+ | T3-4b, T3-5, T3-5a, T3-6, … | Unchanged roadmap | Resume the Phase 3 sequence after T3-4a. |
+
+**Project Lead note (2026-12-08):** `PD-PM-07`–`PD-PM-10` add the optional
+per-Project Lead responsibility to Project Manager V1. This does not change the
+sequence, dependencies, or T3-4a scope; it is part of the same V1 contract in
+`PROJECT-MANAGER-V1-IMPLEMENTATION-SCOPE.md`. It is not a Workspace role and does
+not add a `ProjectMember` system.
 
 ### 16.2 Why this order is safe
 
