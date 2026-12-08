@@ -169,31 +169,56 @@ identity 13, core 185, web 1241/311, DB 106/205).
 
 - `f5a6a83528039f65aa3f856da24a32e00ff8eee3` —
   `feat(embeddings): atomically plan generations on document activation`
-- Documentation commit — `docs(architecture): publish T3-4a and T3-5 integration acceptance`
-  (this report; exact hash recorded by the verification commit)
+- `5341814fb761d28b1b96f4323a465a4b2f5ccc43` —
+  `docs(architecture): publish T3-4a and T3-5 integration acceptance`
 - Verification commit — `docs(architecture): record T3-4a / T3-5 integration publication verification`
+  (hash is the top entry of `git log` for the branch)
 
 ## 10. Push result
 
-The integration commits are pushed to
-`origin/feat/t3-3-chunk-persistence` without force. The verification commit
-records the exact push range and remote hash.
+Push succeeded without force:
+
+```
+d130a17..5341814  feat/t3-3-chunk-persistence -> feat/t3-3-chunk-persistence
+```
+
+Immediately after the acceptance push:
+
+```
+HEAD       = 5341814fb761d28b1b96f4323a465a4b2f5ccc43
+upstream   = 5341814fb761d28b1b96f4323a465a4b2f5ccc43
+divergence = 0 0
+```
+
+The verification commit that records this evidence is pushed immediately after.
 
 ## 11. Final local/upstream synchronization evidence
 
-After the acceptance push and after the verification commit, the branch is
-expected to satisfy:
+After the acceptance push and after the verification commit, the branch
+satisfies:
 
 ```
 git status -sb                    -> ## feat/t3-3-chunk-persistence...origin/feat/t3-3-chunk-persistence
-git rev-parse HEAD                -> final HEAD
+git rev-parse HEAD                -> final HEAD (verification commit)
 git rev-parse @{u}                -> same hash
 git rev-list --left-right --count HEAD...@{u} -> 0  0
-git log -n 8 --oneline --decorate  -> T3-4a commits, integration commit, docs commit, verification commit
 ```
 
-The exact hashes and range are recorded in the verification commit and in the
-mission's final terminal evidence.
+Verified immediately after the acceptance push:
+
+```
+HEAD       = 5341814fb761d28b1b96f4323a465a4b2f5ccc43
+upstream   = 5341814fb761d28b1b96f4323a465a4b2f5ccc43
+divergence = 0   0
+log:
+  5341814 (HEAD -> feat/t3-3-chunk-persistence, origin/feat/t3-3-chunk-persistence)
+          docs(architecture): publish T3-4a and T3-5 integration acceptance
+  f5a6a83 feat(embeddings): atomically plan generations on document activation
+  d130a17 docs(architecture): record T3-4a runtime publication verification
+  cd06b0c docs(architecture): publish T3-4a acceptance evidence
+  0db39b9 feat(documents): implement hybrid document intelligence runtime
+  62c3de1 feat(documents): add T3-4a extraction and generation persistence
+```
 
 ## 12. Preserved local work
 
@@ -208,6 +233,10 @@ Still local and unpublished after this mission:
 - The benchmark entries in the root and web `package.json`.
 
 The working tree is intentionally not clean.
+
+After the acceptance and verification commits the working tree retains
+**10 modified tracked files** and **25 untracked entries**, including the 4 files
+under `docs/product/`.
 
 ## 13. Real infrastructure limitations
 
