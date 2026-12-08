@@ -16,8 +16,11 @@ function config(overrides: Partial<EmbeddingRuntimeConfig> = {}): EmbeddingRunti
     provider: "openai-compatible",
     baseUrl: BASE_URL,
     model: "text-embedding-test",
+    modelRevision: "rev-1",
     apiKey: API_KEY,
     dimensions: 3,
+    distanceMetric: "Cosine",
+    normalization: "provider",
     batchSize: 2,
     timeoutMs: 5_000,
     ...overrides
@@ -214,7 +217,10 @@ describe("embedding client", () => {
     expect(info).toEqual({
       provider: "openai-compatible",
       model: "text-embedding-test",
+      modelRevision: "rev-1",
       dimensions: 3,
+      distanceMetric: "Cosine",
+      normalization: "provider",
       batchSize: 2,
       timeoutMs: 5_000
     });

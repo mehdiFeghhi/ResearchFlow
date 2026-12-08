@@ -41,7 +41,10 @@ type EmbeddingConfigView = {
   provider: string;
   baseUrl: string;
   model: string;
+  modelRevision: string;
   dimensions: number;
+  distanceMetric: string;
+  normalization: string;
   batchSize: number;
   timeoutMs: number;
   apiKeyMasked: string;
@@ -51,7 +54,10 @@ const putSchema = z.object({
   provider: z.enum(EMBEDDING_PROVIDERS).optional(),
   baseUrl: z.string().url().max(500),
   model: z.string().min(1).max(200),
+  modelRevision: z.string().min(1).max(200).optional(),
   dimensions: z.number().int().min(1).max(MAX_EMBEDDING_DIMENSIONS),
+  distanceMetric: z.enum(["Cosine", "Dot", "Euclid", "Manhattan"]).optional(),
+  normalization: z.enum(["provider", "l2", "none"]).optional(),
   apiKey: z.string().max(500).optional(),
   batchSize: z.number().int().min(1).max(MAX_EMBEDDING_BATCH_SIZE).optional(),
   timeoutMs: z.number().int().min(MIN_EMBEDDING_TIMEOUT_MS).max(MAX_EMBEDDING_TIMEOUT_MS).optional()
@@ -102,7 +108,10 @@ function view(row: EmbeddingConfigRow | null, apiKeyMasked: string): EmbeddingCo
       provider: EMBEDDING_PROVIDERS[0],
       baseUrl: "",
       model: "",
+      modelRevision: "unpinned",
       dimensions: 0,
+      distanceMetric: "Cosine",
+      normalization: "provider",
       batchSize: 32,
       timeoutMs: 30_000,
       apiKeyMasked: ""
@@ -113,7 +122,10 @@ function view(row: EmbeddingConfigRow | null, apiKeyMasked: string): EmbeddingCo
     provider: row.provider,
     baseUrl: row.baseUrl,
     model: row.model,
+    modelRevision: row.modelRevision,
     dimensions: row.dimensions,
+    distanceMetric: row.distanceMetric,
+    normalization: row.normalization,
     batchSize: row.batchSize,
     timeoutMs: row.timeoutMs,
     apiKeyMasked
@@ -184,6 +196,10 @@ export async function PUT(request: Request) {
   const provider = input.provider ?? EMBEDDING_PROVIDERS[0];
   const batchSize = input.batchSize ?? 32;
   const timeoutMs = input.timeoutMs ?? 30_000;
+  // Preserve the stored compatibility values when an existing client omits them.
+  const modelRevision = input.modelRevision ?? existing?.modelRevision ?? "unpinned";
+  const distanceMetric = input.distanceMetric ?? existing?.distanceMetric ?? "Cosine";
+  const normalization = input.normalization ?? existing?.normalization ?? "provider";
 
   let row: EmbeddingConfigRow;
   if (apiKey) {
@@ -197,7 +213,10 @@ export async function PUT(request: Request) {
         provider,
         baseUrl,
         model: input.model.trim(),
+        modelRevision,
         dimensions: input.dimensions,
+        distanceMetric,
+        normalization,
         apiKeyEnvelope,
         apiKeyDestination,
         batchSize,
@@ -208,7 +227,10 @@ export async function PUT(request: Request) {
         provider,
         baseUrl,
         model: input.model.trim(),
+        modelRevision,
         dimensions: input.dimensions,
+        distanceMetric,
+        normalization,
         apiKeyEnvelope,
         apiKeyDestination,
         batchSize,
@@ -236,7 +258,10 @@ export async function PUT(request: Request) {
         provider,
         baseUrl,
         model: input.model.trim(),
+        modelRevision,
         dimensions: input.dimensions,
+        distanceMetric,
+        normalization,
         batchSize,
         timeoutMs
       }
@@ -249,7 +274,15 @@ export async function PUT(request: Request) {
     type: "USER_SETTINGS_CHANGED",
     resourceType: "embedding_config",
     // No base URL, key or envelope: only non-sensitive configuration shape.
-    metadata: { provider, model: row.model, dimensions: row.dimensions, keyChanged: Boolean(apiKey) }
+    metadata: {
+      provider,
+      model: row.model,
+      modelRevision: row.modelRevision,
+      dimensions: row.dimensions,
+      distanceMetric: row.distanceMetric,
+      normalization: row.normalization,
+      keyChanged: Boolean(apiKey)
+    }
   });
 
   return Response.json(view(row, apiKey ? maskApiKey(apiKey) : maskStoredKey(row)));

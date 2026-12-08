@@ -13,6 +13,8 @@
  */
 
 import { prisma } from "@paper-viewer/db";
+import { canonicalize } from "@paper-viewer/db/embedding-identity";
+import { createHash } from "node:crypto";
 import { decryptApiKey, normalizeLlmDestination } from "../llm-key-store";
 import {
   EMBEDDING_PROVIDERS,
@@ -26,7 +28,10 @@ export type EmbeddingConfigRow = {
   provider: string;
   baseUrl: string;
   model: string;
+  modelRevision: string;
   dimensions: number;
+  distanceMetric: string;
+  normalization: string;
   batchSize: number;
   timeoutMs: number;
   apiKeyEnvelope: string;
@@ -107,8 +112,101 @@ export async function resolveEmbeddingConfig(
     provider: toProvider(row.provider),
     baseUrl: row.baseUrl,
     model: row.model,
+    modelRevision: row.modelRevision,
     apiKey,
     dimensions: row.dimensions,
+    distanceMetric: row.distanceMetric,
+    normalization: row.normalization,
+    batchSize: row.batchSize,
+    timeoutMs: row.timeoutMs
+  };
+}
+
+/** Non-secret compatibility contract used to plan and validate generations. */
+export type EmbeddingContract = {
+  readonly provider: EmbeddingProvider;
+  readonly model: string;
+  readonly modelRevision: string;
+  readonly dimensions: number;
+  readonly distanceMetric: string;
+  readonly normalization: string;
+  readonly representationType: "chunk";
+};
+
+/**
+ * Resolve the Workspace compatibility contract without decrypting the key. This
+ * is used to plan generations on activation and to verify, inside the worker,
+ * that the active configuration still matches the generation's fingerprint.
+ */
+export async function resolveEmbeddingContract(
+  workspaceId: string,
+  db: EmbeddingConfigDb = prisma as unknown as EmbeddingConfigDb
+): Promise<EmbeddingContract | null> {
+  const row = await db.embeddingConfig.findUnique({ where: { workspaceId } });
+  if (!row) return null;
+  return {
+    provider: toProvider(row.provider),
+    model: row.model,
+    modelRevision: row.modelRevision,
+    dimensions: row.dimensions,
+    distanceMetric: row.distanceMetric,
+    normalization: row.normalization,
+    representationType: "chunk"
+  };
+}
+
+/**
+ * Full runtime configuration digest (endpoint, batch, timeouts) for audit. It is
+ * intentionally NOT part of the compatibility fingerprint or collection name.
+ */
+export function computeEmbeddingConfigHash(
+  contract: EmbeddingContract,
+  runtime: Pick<EmbeddingRuntimeConfig, "baseUrl" | "batchSize" | "timeoutMs">
+): string {
+  return (
+    "sha256:" +
+    createHash("sha256")
+      .update(
+        canonicalize({
+          ...contract,
+          baseUrl: runtime.baseUrl,
+          batchSize: runtime.batchSize,
+          timeoutMs: runtime.timeoutMs
+        }),
+        "utf8"
+      )
+      .digest("hex")
+  );
+}
+
+export type EmbeddingConfigMetadata = {
+  readonly contract: EmbeddingContract;
+  readonly baseUrl: string;
+  readonly batchSize: number;
+  readonly timeoutMs: number;
+};
+
+/**
+ * Non-secret configuration metadata for planning and audit. The API key is never
+ * decrypted here; it is only decrypted at the destination of use.
+ */
+export async function resolveEmbeddingConfigMetadata(
+  workspaceId: string,
+  db: EmbeddingConfigDb = prisma as unknown as EmbeddingConfigDb
+): Promise<EmbeddingConfigMetadata | null> {
+  const row = await db.embeddingConfig.findUnique({ where: { workspaceId } });
+  if (!row) return null;
+  return {
+    contract: {
+      provider: toProvider(row.provider),
+      model: row.model,
+      modelRevision: row.modelRevision,
+      dimensions: row.dimensions,
+      distanceMetric: row.distanceMetric,
+      normalization: row.normalization,
+      representationType: "chunk"
+    },
+    baseUrl: row.baseUrl,
     batchSize: row.batchSize,
     timeoutMs: row.timeoutMs
   };

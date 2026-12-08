@@ -146,6 +146,30 @@ enum ChunkSetStatus {
   FAILED
 }
 
+/// T3-5/D-38 — embedding-generation lifecycle. A generation is a workspace- and
+/// chunk-set-scoped unit of embedding work for one immutable compatibility
+/// fingerprint. It is not a second activation pointer: currentness is derived
+/// from `DocumentVersion.activeChunkSetId` plus the active Workspace config.
+enum EmbeddingGenerationStatus {
+  PENDING
+  EMBEDDING
+  SYNC_PENDING
+  SYNCING
+  READY
+  FAILED
+  SUPERSEDED
+}
+
+/// T3-5/D-38 — per-chunk Qdrant delivery state. These rows are the durable
+/// transactional outbox; a `BackgroundTask` only triggers delivery.
+enum EmbeddingSyncStatus {
+  PENDING
+  UPSERTED
+  FAILED
+  DELETED
+}
+
+
 /// L1a-01 — fixed resource-type taxonomy. L1 permits only PAPER at the database
 /// level; the remaining values reserve the approved L2 direction without
 /// enabling non-paper content.
@@ -477,6 +501,8 @@ model Workspace {
   extractionBlocks ExtractionBlock[]
   chunkSets       ChunkSet[]
   documentChunks  DocumentChunk[]
+  embeddingGenerations EmbeddingGeneration[]
+  embeddings      Embedding[]
   labels          Label[]
   paperDirections PaperDirection[]
   researcherDigests ResearcherDigest[]
@@ -986,6 +1012,7 @@ model Document {
   workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   workspacePaper WorkspacePaper @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
   versions    DocumentVersion[] @relation("DocumentVersions")
+  embeddingGenerations EmbeddingGeneration[] @relation("EmbeddingGenerationDocument")
   /// T3-2 — same-Workspace and same-Document proof for the active version.
   currentVersion DocumentVersion? @relation("DocumentCurrentVersion", fields: [workspaceId, id, currentVersionId], references: [workspaceId, documentId, id], onDelete: NoAction, onUpdate: Cascade)
 
@@ -1045,6 +1072,7 @@ model DocumentVersion {
   currentForDocuments Document[] @relation("DocumentCurrentVersion")
   extractionRuns ExtractionRun[] @relation("ExtractionRunDocumentVersion")
   chunkSets ChunkSet[] @relation("ChunkSetDocumentVersion")
+  embeddingGenerations EmbeddingGeneration[] @relation("EmbeddingGenerationDocumentVersion")
 
   @@unique([documentId, version])
   @@unique([workspaceId, id])
@@ -1214,6 +1242,7 @@ model ChunkSet {
   extractionRun             ExtractionRun     @relation("ChunkSetExtractionRun", fields: [workspaceId, documentVersionId, extractionRunId], references: [workspaceId, documentVersionId, id], onDelete: Cascade)
   chunks                    DocumentChunk[]   @relation("DocumentChunkChunkSet")
   activeForDocumentVersions DocumentVersion[] @relation("DocumentVersionActiveChunkSet")
+  embeddingGenerations      EmbeddingGeneration[] @relation("EmbeddingGenerationChunkSet")
 
   @@unique([workspaceId, id])
   /// Composite target for `DocumentVersion.activeChunkSetId`.
@@ -1267,13 +1296,135 @@ model DocumentChunk {
   chunkSet  ChunkSet      @relation("DocumentChunkChunkSet", fields: [workspaceId, chunkSetId, documentVersionId, extractionRunId], references: [workspaceId, id, documentVersionId, extractionRunId], onDelete: Cascade)
   /// Proves the page belongs to the same run and that `pageNumber` matches it.
   page      ExtractedPage @relation("DocumentChunkPage", fields: [workspaceId, extractionRunId, pageId, pageNumber], references: [workspaceId, extractionRunId, id, pageNumber], onDelete: Cascade)
+  embeddings Embedding[] @relation("EmbeddingDocumentChunk")
 
   @@unique([workspaceId, id])
   @@unique([workspaceId, chunkSetId, ord])
   @@unique([workspaceId, chunkSetId, chunkKey])
+  /// T3-5 — composite target so an Embedding row proves the chunk, chunk set
+  /// and DocumentVersion all belong to the same Workspace and generation.
+  @@unique([workspaceId, chunkSetId, documentVersionId, id])
   @@index([workspaceId, documentVersionId])
   @@index([workspaceId, chunkSetId, pageNumber])
   @@index([searchVector], type: Gin)
+}
+
+/**
+ * T3-5/D-38 — one embedding generation for a Workspace DocumentVersion's
+ * immutable ChunkSet under one compatibility fingerprint.
+ *
+ * A generation is not an activation pointer. It becomes *current* for retrieval
+ * only when all of the following hold: it is `READY`, its `chunkSetId` equals
+ * `DocumentVersion.activeChunkSetId`, its `configFingerprint` equals the active
+ * Workspace embedding config, and every `Embedding` row is `UPSERTED`.
+ *
+ * `configFingerprint` covers only vector-space compatibility (provider, model,
+ * immutable revision, dimensions, distance metric, normalization, representation
+ * and schema version). Endpoint or batch-size changes do not create a new
+ * fingerprint. Incompatible spaces can therefore never share a collection.
+ *
+ * Supersession is safe: a previous `READY` generation is retained and marked
+ * `SUPERSEDED` only after the replacement is fully synchronized.
+ */
+model EmbeddingGeneration {
+  id                 String                     @id @default(cuid())
+  workspaceId        String
+  documentId         String
+  documentVersionId  String
+  extractionRunId    String
+  chunkSetId         String
+  /// Vector-space compatibility.
+  provider           String
+  model              String
+  modelRevision      String
+  dimensions         Int
+  distanceMetric     String
+  normalization      String
+  representationType String                     @default("chunk")
+  configFingerprint  String
+  /// Full runtime configuration digest (endpoint/batch/timeouts) for audit.
+  /// Deliberately NOT part of collection identity or compatibility.
+  configHash         String?
+  collectionName     String
+  status             EmbeddingGenerationStatus  @default(PENDING)
+  expectedChunkCount Int                        @default(0)
+  embeddedChunkCount Int                        @default(0)
+  syncedChunkCount   Int                        @default(0)
+  /// Sanitized diagnostic; never document text, vectors or credentials.
+  error              String?
+  qdrantSyncedAt     DateTime?
+  supersededAt       DateTime?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document        Document        @relation("EmbeddingGenerationDocument", fields: [workspaceId, documentId], references: [workspaceId, id], onDelete: Cascade)
+  documentVersion DocumentVersion @relation("EmbeddingGenerationDocumentVersion", fields: [workspaceId, documentVersionId], references: [workspaceId, id], onDelete: Cascade)
+  /// Proves the source ChunkSet belongs to this exact Workspace and version.
+  chunkSet        ChunkSet        @relation("EmbeddingGenerationChunkSet", fields: [workspaceId, documentVersionId, chunkSetId], references: [workspaceId, documentVersionId, id], onDelete: Cascade)
+  embeddings      Embedding[]     @relation("EmbeddingGenerationEmbeddings")
+
+  @@unique([workspaceId, id])
+  /// One generation per source chunk set and compatibility fingerprint.
+  @@unique([workspaceId, chunkSetId, configFingerprint])
+  /// Composite target so an Embedding row proves its generation's set/fingerprint.
+  @@unique([workspaceId, id, chunkSetId, configFingerprint])
+  @@index([workspaceId, documentVersionId, status])
+  @@index([workspaceId, chunkSetId])
+  @@index([workspaceId, configFingerprint, status])
+}
+
+/**
+ * T3-5/D-38 — one canonical embedding record for one DocumentChunk within one
+ * generation. This row is the durable transactional-outbox entry: its
+ * `syncStatus` is the delivery state, and `BackgroundTask` only triggers the
+ * worker. No vector value is stored in PostgreSQL; vectors exist only in Qdrant.
+ *
+ * `inputFingerprint` records the exact canonical input (representation, chunker
+ * version and chunk text) for reproducibility and drift detection. It is not a
+ * uniqueness key: identical text may legitimately occur in two chunks.
+ */
+model Embedding {
+  id                    String              @id @default(cuid())
+  workspaceId           String
+  embeddingGenerationId String
+  documentId            String
+  documentVersionId     String
+  extractionRunId       String
+  chunkSetId            String
+  documentChunkId       String
+  representationType    String              @default("chunk")
+  /// Hash of representation + chunker version + canonical chunk text.
+  inputFingerprint      String
+  provider              String
+  model                 String
+  modelRevision         String
+  dimensions            Int
+  distanceMetric        String
+  normalization         String
+  configFingerprint     String
+  collectionName        String
+  /// Deterministic UUIDv5 point identity; stable across retries.
+  qdrantPointId         String
+  syncStatus            EmbeddingSyncStatus @default(PENDING)
+  embeddedAt            DateTime?
+  syncedAt              DateTime?
+  supersededAt          DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  workspace  Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  generation EmbeddingGeneration @relation("EmbeddingGenerationEmbeddings", fields: [workspaceId, embeddingGenerationId, chunkSetId, configFingerprint], references: [workspaceId, id, chunkSetId, configFingerprint], onDelete: Cascade)
+  /// Composite FK proves the chunk belongs to the same Workspace, ChunkSet and
+  /// DocumentVersion as this embedding record.
+  documentChunk DocumentChunk @relation("EmbeddingDocumentChunk", fields: [workspaceId, chunkSetId, documentVersionId, documentChunkId], references: [workspaceId, chunkSetId, documentVersionId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, embeddingGenerationId, documentChunkId])
+  @@unique([workspaceId, qdrantPointId])
+  @@index([workspaceId, embeddingGenerationId, syncStatus])
+  @@index([workspaceId, documentChunkId])
+  @@index([workspaceId, configFingerprint])
 }
 
 /**
@@ -2044,6 +2195,12 @@ model EmbeddingConfig {
   provider          String   @default("openai-compatible")
   baseUrl           String
   model             String
+  /// T3-5/D-38 — immutable model identity and vector-space compatibility.
+  /// `modelRevision` must never be a mutable `latest` label; `unpinned` is an
+  /// explicit, auditable placeholder until the operator supplies a revision.
+  modelRevision     String   @default("unpinned")
+  distanceMetric    String   @default("Cosine")
+  normalization     String   @default("provider")
   dimensions        Int
   apiKeyEnvelope    String
   /** Normalized destination (scheme + host[:port] + base path) approved with the key. */

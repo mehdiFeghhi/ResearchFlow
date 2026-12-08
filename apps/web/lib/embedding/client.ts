@@ -282,7 +282,10 @@ export function createEmbeddingClient(
       return {
         provider: config.provider,
         model: config.model,
+        modelRevision: config.modelRevision,
         dimensions: config.dimensions,
+        distanceMetric: config.distanceMetric,
+        normalization: config.normalization,
         batchSize: config.batchSize,
         timeoutMs: config.timeoutMs
       };
@@ -307,8 +310,11 @@ export async function probeEmbeddingProvider(config: {
       provider: "openai-compatible",
       baseUrl: config.baseUrl,
       model: config.model,
+      modelRevision: "probe",
       apiKey: config.apiKey,
       dimensions: 1,
+      distanceMetric: "Cosine",
+      normalization: "provider",
       batchSize: 1,
       timeoutMs: config.timeoutMs
     },

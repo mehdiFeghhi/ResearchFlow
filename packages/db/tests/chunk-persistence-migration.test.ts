@@ -123,6 +123,9 @@ describe("T3-3 chunk persistence migration", () => {
     expect(schema).toMatch(/@@unique\(\[workspaceId, id, documentVersionId, extractionRunId\]\)/);
     expect(schema).toMatch(/searchVector\s+Unsupported\("tsvector"\)\?/);
     expect(schema).toMatch(/@@index\(\[searchVector\], type: Gin\)/);
-    expect(schema).not.toMatch(/model Embedding\b/);
+    // T3-3's own migration introduced no embedding model (asserted above on the
+    // migration SQL). T3-5 later adds `EmbeddingGeneration`/`Embedding` in a
+    // separate additive migration, so the global schema is no longer expected to
+    // be embedding-free.
   });
 });

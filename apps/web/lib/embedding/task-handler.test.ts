@@ -12,8 +12,11 @@ const CONFIG: EmbeddingRuntimeConfig = {
   provider: "openai-compatible",
   baseUrl: "https://embed.example/v1",
   model: "text-embedding-test",
+  modelRevision: "rev-1",
   apiKey: "sk-secret-value",
   dimensions: 3,
+  distanceMetric: "Cosine",
+  normalization: "provider",
   batchSize: 8,
   timeoutMs: 5_000
 };
@@ -36,7 +39,10 @@ function setup(overrides: {
       (): EmbeddingModelInfo => ({
         provider: "openai-compatible",
         model: "text-embedding-test",
+        modelRevision: "rev-1",
         dimensions: 3,
+        distanceMetric: "Cosine",
+        normalization: "provider",
         batchSize: 8,
         timeoutMs: 5_000
       })
