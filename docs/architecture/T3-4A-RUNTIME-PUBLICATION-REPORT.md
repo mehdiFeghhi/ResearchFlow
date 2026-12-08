@@ -45,12 +45,13 @@ commits added: 3
 |---|---|---|
 | 1 | `62c3de1` | `feat(documents): add T3-4a extraction and generation persistence` |
 | 2 | `0db39b9` | `feat(documents): implement hybrid document intelligence runtime` |
-| 3 | this commit | `docs(architecture): publish T3-4a acceptance evidence` |
+| 3 | `cd06b0c` | `docs(architecture): publish T3-4a acceptance evidence` |
+| 4 | verification update | `docs(architecture): record T3-4a runtime publication verification` |
 
-After the documentation commit the branch is pushed to
-`origin/feat/t3-3-chunk-persistence`. The exact final HEAD, upstream hash and
-`0 0` divergence are captured in the mission's terminal evidence
-(`git rev-parse HEAD`, `git rev-parse @{u}`, `git status -sb`).
+After commit 3 the branch was pushed to `origin/feat/t3-3-chunk-persistence`
+(`b71bf36..cd06b0c`, no force). HEAD and upstream were verified equal at
+`cd06b0c` with `0 0` divergence. This verification update is pushed as a
+follow-up documentation commit; the final HEAD is the top entry of `git log`.
 
 ## 4. Complete T3-4a dependency manifest
 
@@ -230,14 +231,19 @@ The actual results above are for the exact published TypeScript/DB closure.
 
 - `62c3de1` — `feat(documents): add T3-4a extraction and generation persistence`
 - `0db39b9` — `feat(documents): implement hybrid document intelligence runtime`
-- Documentation commit — `docs(architecture): publish T3-4a acceptance evidence`
-  (this report). The hash is the third entry in `git log` for the branch.
+- `cd06b0c` — `docs(architecture): publish T3-4a acceptance evidence`
+- verification update — `docs(architecture): record T3-4a runtime publication verification`
 
 ## 11. Push result
 
-The three commits are pushed to `origin/feat/t3-3-chunk-persistence` without
-force. The push is the terminal step of this mission; the exact result is
-captured in the mission's final command evidence.
+Push succeeded without force:
+
+```
+b71bf36..cd06b0c  feat/t3-3-chunk-persistence -> feat/t3-3-chunk-persistence
+```
+
+A follow-up documentation verification commit is pushed immediately after this
+report update.
 
 ## 12. Remote synchronization evidence
 
@@ -252,8 +258,19 @@ git rev-list --left-right --count HEAD...@{u}
 git log -n 6 --oneline --decorate
 ```
 
-Expected and verified: local HEAD equals upstream, `0 0` divergence, and the
-three published commits are present on the remote.
+Expected and verified after the acceptance push:
+
+```
+HEAD      = cd06b0cc4643a538ede786261a405a005397ac1e
+upstream  = cd06b0cc4643a538ede786261a405a005397ac1e
+divergence = 0   0
+log:
+  cd06b0c (HEAD -> feat/t3-3-chunk-persistence, origin/feat/t3-3-chunk-persistence)
+          docs(architecture): publish T3-4a acceptance evidence
+  0db39b9 feat(documents): implement hybrid document intelligence runtime
+  62c3de1 feat(documents): add T3-4a extraction and generation persistence
+  b71bf36 docs(architecture): record controlled D-38 publication
+```
 
 ## 13. Preserved local work
 
@@ -271,7 +288,9 @@ the mission (subject only to the new HEAD raising the comparison base):
 - Shared decision-register edits and the D-38 delivery-report note.
 - All other untracked files.
 
-The working tree is intentionally not clean.
+After this documentation verification commit the working tree retains
+**17 modified tracked files** and **30 untracked entries**, including the 4 files
+under `docs/product/`. The working tree is intentionally not clean.
 
 ## 14. Infrastructure limitations
 
