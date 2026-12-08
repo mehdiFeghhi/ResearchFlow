@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ProjectOverviewDto } from "@/lib/projects";
+import { emitProjectChanged } from "@/lib/project-events";
 import { ConfirmDialog } from "./confirm-dialog";
 
 export type ProjectLeadCandidate = {
@@ -64,6 +65,10 @@ export function ProjectDetailActions({
         setError(payload.error ?? t("saveFailed"));
         return false;
       }
+      // The server has committed the mutation (and any Activity event). Let
+      // the separately mounted Project Activity island re-read the feed. No
+      // optimistic entry is created here.
+      emitProjectChanged({ workspaceId, projectId: project.id });
       router.refresh();
       return true;
     } catch {

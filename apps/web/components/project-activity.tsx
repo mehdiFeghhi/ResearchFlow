@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { TimeStamp } from "@/components/time-stamp";
+import { subscribeProjectChanged } from "@/lib/project-events";
 
 type ProjectActivityItem = {
   id: string;
@@ -38,9 +39,11 @@ export function ProjectActivity({
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadingMore, setLoadingMore] = useState(false);
+  const requestSeq = useRef(0);
 
   const load = useCallback(
     async (nextCursor: string | null, mode: "reset" | "more") => {
+      const seq = ++requestSeq.current;
       if (mode === "reset") {
         setStatus("loading");
         setItems([]);
@@ -56,13 +59,14 @@ export function ProjectActivity({
         );
         if (!response.ok) throw new Error("activity failed");
         const page = (await response.json()) as ProjectActivityPage;
+        if (seq !== requestSeq.current) return;
         setItems((previous) => (mode === "reset" ? page.activities : [...previous, ...page.activities]));
         setCursor(page.nextCursor);
         setStatus("ready");
       } catch {
-        setStatus("error");
+        if (seq === requestSeq.current) setStatus("error");
       } finally {
-        setLoadingMore(false);
+        if (seq === requestSeq.current) setLoadingMore(false);
       }
     },
     [projectId, workspaceId]
@@ -71,6 +75,15 @@ export function ProjectActivity({
   useEffect(() => {
     void load(null, "reset");
   }, [load]);
+
+  useEffect(() => {
+    return subscribeProjectChanged((detail) => {
+      if (detail.workspaceId !== workspaceId || detail.projectId !== projectId) return;
+      // Re-read the server feed after a successful mutation. Activity remains
+      // server-authored, ordered and paginated; nothing is fabricated locally.
+      void load(null, "reset");
+    });
+  }, [load, projectId, workspaceId]);
 
   function labelFor(item: ProjectActivityItem): string {
     const key = item.type as Parameters<typeof t>[0];

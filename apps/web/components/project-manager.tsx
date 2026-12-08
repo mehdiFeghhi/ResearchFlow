@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { canManageProjects, type WorkspaceRole } from "@paper-viewer/core/permissions";
 import type { ProjectListPage, ProjectListRowDto } from "@/lib/projects";
+import { emitProjectChanged } from "@/lib/project-events";
 import { ConfirmDialog } from "./confirm-dialog";
 
 /**
@@ -122,6 +123,7 @@ export function ProjectManager({
     });
     if (!body?.project) return;
     setPage((current) => ({ ...current, projects: [...current.projects, body.project!] }));
+    emitProjectChanged({ workspaceId, projectId: body.project.id });
     setName("");
     setDescription("");
   }
@@ -141,6 +143,7 @@ export function ProjectManager({
       ...current,
       projects: current.projects.map((row) => (row.id === project.id ? body.project! : row))
     }));
+    emitProjectChanged({ workspaceId, projectId: project.id });
     setEditingId(null);
   }
 
@@ -152,10 +155,23 @@ export function ProjectManager({
       body: JSON.stringify({ archived })
     });
     if (!body?.project) return;
-    setPage((current) => ({
-      ...current,
-      projects: current.projects.map((row) => (row.id === project.id ? body.project! : row))
-    }));
+    setPage((current) => {
+      // The default list is the active list. Archiving a Project must remove
+      // the row immediately; mutating it in place would leave an archived card
+      // visible until a reload. When archived Projects are explicitly included,
+      // keep the row and let the canonical response update its badge/lead data.
+      if (!includeArchived && body.project!.archived) {
+        return {
+          ...current,
+          projects: current.projects.filter((row) => row.id !== project.id)
+        };
+      }
+      return {
+        ...current,
+        projects: current.projects.map((row) => (row.id === project.id ? body.project! : row))
+      };
+    });
+    emitProjectChanged({ workspaceId, projectId: project.id });
   }
 
   async function remove(project: ProjectListRowDto) {
@@ -166,6 +182,7 @@ export function ProjectManager({
       ...current,
       projects: current.projects.filter((row) => row.id !== project.id)
     }));
+    emitProjectChanged({ workspaceId, projectId: project.id });
     setDeleteTarget(null);
   }
 

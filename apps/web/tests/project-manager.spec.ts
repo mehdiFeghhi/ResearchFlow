@@ -41,6 +41,16 @@ async function api(page: Page, method: string, path: string, data?: unknown) {
   });
 }
 
+function projectRow(page: Page, name: string) {
+  return page.getByRole("row").filter({ hasText: name });
+}
+
+async function createProject(name: string) {
+  return prisma.project.create({
+    data: { workspaceId: ws1, name, createdById: ownerId }
+  });
+}
+
 test.beforeAll(async () => {
   const hash = await bcrypt.hash(password, 10);
   const prefix = `PM ${run}`;
@@ -188,4 +198,126 @@ test("Task Manager links every task back to its Project", async ({ page }) => {
   await expect(page.getByText(/project task/)).toBeVisible();
   // The Project filter select is present and selected.
   await expect(page.getByLabel("按项目筛选")).toHaveValue(projectId);
+});
+
+test("archiving a Project removes it from the default list without reloading", async ({ page }) => {
+  const target = await createProject(`Archive ${run}`);
+  await signIn(page, ownerEmail);
+  await page.goto(`/w/${ws1}/projects`);
+
+  const link = page.getByRole("link", { name: target.name });
+  await expect(link).toBeVisible();
+
+  const patch = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/w/${ws1}/projects/${target.id}`) &&
+      response.request().method() === "PATCH"
+  );
+  await projectRow(page, target.name).getByRole("button", { name: "归档" }).click();
+  expect((await patch).status()).toBe(200);
+
+  // The default active list must drop the row immediately, without navigation.
+  await expect(link).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/w/${ws1}/projects$`));
+
+  const defaultList = (await (
+    await api(page, "GET", `/api/w/${ws1}/projects`)
+  ).json()) as { projects: Array<{ id: string }> };
+  expect(defaultList.projects.some((project) => project.id === target.id)).toBe(false);
+
+  // Archived Projects remain retrievable through the explicit archived filter.
+  await page.getByLabel("包含已归档").check();
+  await expect(page.getByRole("link", { name: target.name })).toBeVisible();
+  await expect(projectRow(page, target.name).getByText("已归档")).toBeVisible();
+});
+
+test("Project Activity refreshes after Lead and metadata mutations without reloading", async ({
+  page
+}) => {
+  const target = await createProject(`Activity ${run}`);
+  await signIn(page, ownerEmail);
+  await page.goto(`/w/${ws1}/projects/${target.id}`);
+
+  const feed = page.getByTestId("project-activity");
+  await expect(feed.getByText("还没有动态。")).toBeVisible();
+
+  const assign = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/w/${ws1}/projects/${target.id}`) &&
+      response.request().method() === "PATCH"
+  );
+  await page.getByLabel("指定项目负责人").selectOption(memberMembershipId);
+  expect((await assign).status()).toBe(200);
+  await expect(feed.getByText("指定了项目负责人")).toBeVisible();
+
+  // The same refresh path applies to other Project mutations, not only Lead.
+  await page.getByRole("button", { name: "编辑" }).click();
+  const updatedName = `Activity ${run} updated`;
+  await page.getByLabel("名称").fill(updatedName);
+  const update = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/w/${ws1}/projects/${target.id}`) &&
+      response.request().method() === "PATCH"
+  );
+  await page.getByRole("button", { name: "保存" }).click();
+  expect((await update).status()).toBe(200);
+  await expect(feed.getByText("更新了项目")).toBeVisible();
+  await expect(page.getByRole("heading", { name: updatedName })).toBeVisible();
+});
+
+test("failed Project mutations leave the visible list and Activity feed unchanged", async ({
+  page
+}) => {
+  const target = await createProject(`Failure ${run}`);
+  await signIn(page, ownerEmail);
+  await page.goto(`/w/${ws1}/projects`);
+
+  const link = page.getByRole("link", { name: target.name });
+  await expect(link).toBeVisible();
+
+  const apiPath = `**/api/w/${ws1}/projects/${target.id}`;
+  await page.route(apiPath, async (route) => {
+    if (route.request().method() === "PATCH") {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "forced failure" })
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await projectRow(page, target.name).getByRole("button", { name: "归档" }).click();
+  await expect(page.getByText("forced failure")).toBeVisible();
+  // A rejected archive must not remove or corrupt the active row.
+  await expect(link).toBeVisible();
+  await expect(projectRow(page, target.name).getByText("活跃")).toBeVisible();
+  await page.unroute(apiPath);
+
+  await page.goto(`/w/${ws1}/projects/${target.id}`);
+  const feed = page.getByTestId("project-activity");
+  await expect(feed.getByText("还没有动态。")).toBeVisible();
+
+  await page.route(apiPath, async (route) => {
+    if (route.request().method() === "PATCH") {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "forced failure" })
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.getByLabel("指定项目负责人").selectOption(memberMembershipId);
+  await expect(page.getByText("forced failure")).toBeVisible();
+  // A rejected mutation must not fabricate or refresh an Activity entry.
+  await expect(feed.getByText("还没有动态。")).toBeVisible();
+  await expect(feed.getByText("指定了项目负责人")).toHaveCount(0);
+  expect(
+    (await prisma.project.findUniqueOrThrow({ where: { id: target.id } })).leadMembershipId
+  ).toBeNull();
+  await page.unroute(apiPath);
 });
