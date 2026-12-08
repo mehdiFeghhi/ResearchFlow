@@ -1,4 +1,4 @@
-import type { DocumentVersion, ExtractionRun, ChunkSet, PrismaClient } from "@prisma/client";
+import type { DocumentVersion, ExtractionRun, ChunkSet, Prisma, PrismaClient } from "@prisma/client";
 
 /**
  * T3-4a — transactional generation activation.
@@ -107,6 +107,20 @@ export type ActivateGenerationResult = {
   previousActiveChunkSetId: string | null;
 };
 
+export type ActivateGenerationOptions = {
+  /**
+   * Runs inside the same activation transaction, after the active pointer flip
+   * and before commit. It is intended for short, PostgreSQL-only dependent
+   * metadata (for example durable embedding-generation planning). It must not
+   * call external infrastructure. A thrown error rolls the whole activation
+   * back, so the pointer and dependent work cannot diverge.
+   */
+  afterActivation?: (
+    tx: Prisma.TransactionClient,
+    result: ActivateGenerationResult
+  ) => Promise<void>;
+};
+
 /**
  * Atomically activate a SUCCEEDED extraction run together with a READY chunk
  * set that was built from exactly that run.
@@ -119,9 +133,11 @@ export type ActivateGenerationResult = {
 export async function activateGeneration(
   db: Database,
   params: ActivateGenerationInput,
-  observer?: GenerationLifecycleObserver
+  observer?: GenerationLifecycleObserver,
+  options: ActivateGenerationOptions = {}
 ): Promise<ActivateGenerationResult> {
-  const result = await db.$transaction(async (tx) => {
+  const result = await db.$transaction(
+    async (tx) => {
     const versionRows = await tx.$queryRaw<
       Array<{
         id: string;
@@ -262,8 +278,18 @@ export async function activateGeneration(
       previousActiveChunkSetId: lockedVersion.activeChunkSetId
     } satisfies ActivateGenerationResult;
 
+    if (options.afterActivation) {
+      // PostgreSQL-only dependent work. A failure must abort the pointer flip so
+      // canonical activation and its durable scheduling cannot diverge.
+      await options.afterActivation(tx, result);
+    }
+
     return result;
-  });
+    },
+    // Activation now also materializes bounded PostgreSQL-only embedding outbox
+    // rows. External provider/Qdrant work remains outside this transaction.
+    { maxWait: 10_000, timeout: 30_000 }
+  );
 
   emit(observer, {
     action: "ACTIVATED",

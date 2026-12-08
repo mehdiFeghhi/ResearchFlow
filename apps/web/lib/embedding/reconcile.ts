@@ -20,6 +20,7 @@ import {
   ensureEmbeddingDeliveryTask,
   listGenerationOutboxRows,
   listGenerationsForReconciliation,
+  materializeMissingEmbeddingRows,
   planEmbeddingGeneration,
   resetEmbeddingsForRedelivery,
   setEmbeddingGenerationSyncPending
@@ -84,6 +85,10 @@ export type ReconcileDependencies = {
     createdById: string;
     compatibility: EmbeddingContract;
   }): Promise<{ created: boolean }>;
+  ensureRows(input: {
+    workspaceId: string;
+    generationId: string;
+  }): Promise<{ expectedChunkCount: number; rowCount: number; created: number }>;
 };
 
 function safeMessage(error: unknown): string {
@@ -168,6 +173,7 @@ export async function reconcileWorkspace(
     },
     resolveContract: (workspaceId) => resolveEmbeddingContract(workspaceId),
     planGeneration: (plan) => planEmbeddingGeneration(prisma, plan),
+    ensureRows: (input) => materializeMissingEmbeddingRows(prisma, input),
     ...overrides
   };
   const dryRun = input.dryRun ?? false;
@@ -256,33 +262,48 @@ export async function reconcileWorkspace(
 
   for (const [generationId, generation] of generationById) {
     try {
-      const rows: Array<{
+      type OutboxRow = {
         id: string;
         qdrantPointId: string;
         inputFingerprint: string;
         syncStatus: string;
         documentChunkId: string;
-      }> = [];
-      let rowAfterId: string | undefined;
-      for (;;) {
-        const page = await listGenerationOutboxRows(deps.db, {
-          workspaceId: input.workspaceId,
-          generationId,
-          take: deps.batchSize,
-          ...(rowAfterId ? { afterId: rowAfterId } : {})
-        });
-        for (const row of page) {
-          allCanonicalPointIds.add(row.qdrantPointId);
-          rows.push({
-            id: row.id,
-            qdrantPointId: row.qdrantPointId,
-            inputFingerprint: row.inputFingerprint,
-            syncStatus: row.syncStatus,
-            documentChunkId: row.documentChunkId
+      };
+      const loadRows = async (): Promise<OutboxRow[]> => {
+        const loaded: OutboxRow[] = [];
+        let rowAfterId: string | undefined;
+        for (;;) {
+          const page = await listGenerationOutboxRows(deps.db, {
+            workspaceId: input.workspaceId,
+            generationId,
+            take: deps.batchSize,
+            ...(rowAfterId ? { afterId: rowAfterId } : {})
           });
+          for (const row of page) {
+            allCanonicalPointIds.add(row.qdrantPointId);
+            loaded.push({
+              id: row.id,
+              qdrantPointId: row.qdrantPointId,
+              inputFingerprint: row.inputFingerprint,
+              syncStatus: row.syncStatus,
+              documentChunkId: row.documentChunkId
+            });
+          }
+          if (page.length < deps.batchSize) break;
+          rowAfterId = page[page.length - 1]!.id;
         }
-        if (page.length < deps.batchSize) break;
-        rowAfterId = page[page.length - 1]!.id;
+        return loaded;
+      };
+
+      let rows = await loadRows();
+      // Repair external drift where canonical outbox rows were lost. The new
+      // rows are PENDING, so the point comparison below requeues them and the
+      // existing worker materializes the missing vectors.
+      if (!dryRun && generation.status !== "SUPERSEDED" && rows.length < generation.expectedChunkCount) {
+        const repaired = await deps.ensureRows({ workspaceId: input.workspaceId, generationId });
+        if (repaired.created > 0) {
+          rows = await loadRows();
+        }
       }
 
       const qdrantPoints = await collectQdrantPoints(deps.sink, {

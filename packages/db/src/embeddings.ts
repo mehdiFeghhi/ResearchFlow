@@ -41,7 +41,8 @@ const DEFAULT_PLAN_BATCH_SIZE = 500;
 const MAX_ERROR_CHARS = 300;
 
 export type EmbeddingDatabase = PrismaClient;
-type Tx = Prisma.TransactionClient;
+export type EmbeddingTransaction = Prisma.TransactionClient;
+type Tx = EmbeddingTransaction;
 
 export type EmbeddingPlanningErrorCode =
   | "CHUNK_SET_NOT_FOUND"
@@ -209,7 +210,7 @@ async function insertEmbeddingRows(
       syncStatus: "PENDING"
     }));
 
-    await tx.embedding.createMany({ data });
+    await tx.embedding.createMany({ data, skipDuplicates: true });
     lastOrd = chunks[chunks.length - 1]!.ord;
   }
 }
@@ -219,21 +220,51 @@ async function insertEmbeddingRows(
  * fingerprint. The generation, all outbox rows and the delivery task commit in a
  * single PostgreSQL transaction: a crash cannot lose synchronization work.
  */
-export async function planEmbeddingGeneration(
-  db: EmbeddingDatabase,
-  input: PlanEmbeddingGenerationInput
-): Promise<PlanEmbeddingGenerationResult> {
+type PreparedPlan = {
+  now: Date;
+  compatibility: EmbeddingCompatibility;
+  configFingerprint: string;
+  collectionName: string;
+  batchSize: number;
+};
+
+function preparePlan(input: PlanEmbeddingGenerationInput): PreparedPlan {
   const now = input.now ?? new Date();
   const compatibility = normalizeCompatibility({
     ...input.compatibility,
     representationType: input.compatibility.representationType ?? EMBEDDING_REPRESENTATION_TYPE
   });
   const configFingerprint = computeConfigFingerprint(compatibility);
-  const collectionName = collectionNameForFingerprint(configFingerprint);
-  const batchSize = Math.max(1, Math.min(input.batchSize ?? DEFAULT_PLAN_BATCH_SIZE, 5_000));
+  return {
+    now,
+    compatibility,
+    configFingerprint,
+    collectionName: collectionNameForFingerprint(configFingerprint),
+    batchSize: Math.max(1, Math.min(input.batchSize ?? DEFAULT_PLAN_BATCH_SIZE, 5_000))
+  };
+}
 
-  return db.$transaction(async (tx) => {
-    const chunkSet = await tx.chunkSet.findFirst({
+/**
+ * Core planning body. It never opens a transaction: the caller supplies one so
+ * canonical activation and durable embedding work can share the same atomic
+ * PostgreSQL commit.
+ */
+async function planEmbeddingGenerationTx(
+  tx: Tx,
+  input: PlanEmbeddingGenerationInput,
+  prepared: PreparedPlan
+): Promise<PlanEmbeddingGenerationResult> {
+  const { now, compatibility, configFingerprint, collectionName, batchSize } = prepared;
+
+  // Serialize planning for one (Workspace, ChunkSet, fingerprint) inside the
+  // caller's transaction. Without this, two concurrent transactions can both
+  // miss the existing row and one aborts on the unique constraint — which would
+  // roll back a caller such as canonical activation. The lock is transaction
+  // scoped and released on commit/rollback; hash collisions only over-serialize.
+  const planLockKey = `${input.workspaceId}:${input.chunkSetId}:${configFingerprint}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${planLockKey}))`;
+
+  const chunkSet = await tx.chunkSet.findFirst({
       where: {
         workspaceId: input.workspaceId,
         documentVersionId: input.documentVersionId,
@@ -297,7 +328,9 @@ export async function planEmbeddingGeneration(
         generationId: existing.id,
         createdById: input.createdById,
         now,
-        resetTerminal: existing.status === "FAILED"
+        // A non-ready generation needs a runnable wake-up task. This also
+        // repairs a terminal task left behind by a cancelled/exhausted attempt.
+        resetTerminal: existing.status !== "READY" && existing.status !== "SUPERSEDED"
       });
       return { generation, created: false, taskId: task.id };
     }
@@ -346,7 +379,137 @@ export async function planEmbeddingGeneration(
     });
 
     return { generation, created: true, taskId: task.id };
+}
+
+/**
+ * Transaction-aware planning. Callers that already own a PostgreSQL transaction
+ * (for example canonical generation activation) can include generation, outbox
+ * rows and the delivery task atomically without opening a nested transaction.
+ */
+export async function planEmbeddingGenerationInTransaction(
+  tx: EmbeddingTransaction,
+  input: PlanEmbeddingGenerationInput
+): Promise<PlanEmbeddingGenerationResult> {
+  return planEmbeddingGenerationTx(tx, input, preparePlan(input));
+}
+
+/**
+ * Idempotently plan a generation for a READY chunk set and one compatibility
+ * fingerprint in its own transaction. Used by reconciliation and direct callers
+ * that do not already own a transaction.
+ */
+export async function planEmbeddingGeneration(
+  db: EmbeddingDatabase,
+  input: PlanEmbeddingGenerationInput
+): Promise<PlanEmbeddingGenerationResult> {
+  return db.$transaction((tx) => planEmbeddingGenerationInTransaction(tx, input), {
+    maxWait: 10_000,
+    timeout: 30_000
   });
+}
+
+/**
+ * Materialize any canonical outbox rows that are missing for an existing
+ * generation. The initial planning transaction already creates every row, so
+ * this is a repair path for external drift (for example an accidentally removed
+ * row). It never invents rows for a superseded generation and relies on the
+ * per-row unique key, so it is safe to run repeatedly or concurrently.
+ */
+export async function materializeMissingEmbeddingRows(
+  db: EmbeddingDatabase,
+  input: { workspaceId: string; generationId: string }
+): Promise<{ expectedChunkCount: number; rowCount: number; created: number }> {
+  return db.$transaction(
+    async (tx) => {
+      const generation = await tx.embeddingGeneration.findFirst({
+        where: { workspaceId: input.workspaceId, id: input.generationId },
+        select: {
+          id: true,
+          documentId: true,
+          documentVersionId: true,
+          extractionRunId: true,
+          chunkSetId: true,
+          configFingerprint: true,
+          collectionName: true,
+          expectedChunkCount: true,
+          status: true,
+          provider: true,
+          model: true,
+          modelRevision: true,
+          dimensions: true,
+          distanceMetric: true,
+          normalization: true,
+          representationType: true
+        }
+      });
+      if (!generation) {
+        throw new EmbeddingPlanningError(
+          "GENERATION_NOT_FOUND",
+          "Embedding generation was not found in this Workspace."
+        );
+      }
+      if (generation.status === "SUPERSEDED") {
+        const rowCount = await tx.embedding.count({
+          where: { workspaceId: input.workspaceId, embeddingGenerationId: generation.id }
+        });
+        return { expectedChunkCount: generation.expectedChunkCount, rowCount, created: 0 };
+      }
+
+      const chunkSet = await tx.chunkSet.findFirst({
+        where: {
+          workspaceId: input.workspaceId,
+          documentVersionId: generation.documentVersionId,
+          id: generation.chunkSetId
+        },
+        select: { chunkerVersion: true }
+      });
+      if (!chunkSet) {
+        throw new EmbeddingPlanningError(
+          "CHUNK_SET_NOT_FOUND",
+          "Chunk set was not found in this Workspace."
+        );
+      }
+
+      const before = await tx.embedding.count({
+        where: { workspaceId: input.workspaceId, embeddingGenerationId: generation.id }
+      });
+      if (before >= generation.expectedChunkCount) {
+        return { expectedChunkCount: generation.expectedChunkCount, rowCount: before, created: 0 };
+      }
+
+      await insertEmbeddingRows(tx, {
+        workspaceId: input.workspaceId,
+        generationId: generation.id,
+        documentId: generation.documentId,
+        documentVersionId: generation.documentVersionId,
+        extractionRunId: generation.extractionRunId,
+        chunkSetId: generation.chunkSetId,
+        chunkerVersion: chunkSet.chunkerVersion,
+        compatibility: {
+          provider: generation.provider,
+          model: generation.model,
+          modelRevision: generation.modelRevision,
+          dimensions: generation.dimensions,
+          distanceMetric: generation.distanceMetric,
+          normalization: generation.normalization,
+          representationType: generation.representationType
+        } as EmbeddingCompatibility,
+        configFingerprint: generation.configFingerprint,
+        collectionName: generation.collectionName,
+        batchSize: DEFAULT_PLAN_BATCH_SIZE
+      });
+
+      const rowCount = await tx.embedding.count({
+        where: { workspaceId: input.workspaceId, embeddingGenerationId: generation.id }
+      });
+      return {
+        expectedChunkCount: generation.expectedChunkCount,
+        rowCount,
+        created: rowCount - before
+      };
+    },
+    { maxWait: 10_000, timeout: 30_000 }
+  );
 }
 
 export function getEmbeddingGeneration(

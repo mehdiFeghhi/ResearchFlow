@@ -16,8 +16,15 @@ import {
   succeedExtractionRun
 } from "@paper-viewer/db/extraction";
 import { isUsablePageText } from "@paper-viewer/core/page-extraction";
+import { planEmbeddingGenerationInTransaction } from "@paper-viewer/db/embeddings";
+import { normalizeCompatibility } from "@paper-viewer/db/embedding-identity";
 import type { TaskHandler, TaskHandlerContext } from "@/lib/background/handlers";
 import { createTask } from "@/lib/background/store";
+import {
+  computeEmbeddingConfigHash,
+  resolveEmbeddingConfigMetadata,
+  type EmbeddingConfigDb
+} from "@/lib/embedding/config";
 import { chunkingRuntime } from "@/lib/documents/chunking-runtime";
 import { generationRuntime } from "@/lib/documents/generation-runtime";
 import {
@@ -177,6 +184,11 @@ export type DocumentTaskDependencies = {
   ): Promise<BackgroundTask>;
   buildChunkSet: typeof chunkingRuntime.buildChunkSetFromExtractionRun;
   activateGeneration: typeof generationRuntime.activateGeneration;
+  planEmbeddingGenerationInTransaction: typeof planEmbeddingGenerationInTransaction;
+  resolveEmbeddingConfigMetadata(
+    workspaceId: string,
+    db: EmbeddingConfigDb
+  ): Promise<Awaited<ReturnType<typeof resolveEmbeddingConfigMetadata>>>;
   activateExtractionRun: typeof activateExtractionRun;
   resolvePipeline(): ResolvedExtractionPipeline;
   convertWithDocling(input: DoclingConvertInput, config: DoclingRuntimeConfig): Promise<DoclingResponse>;
@@ -189,7 +201,10 @@ const defaultDependencies: DocumentTaskDependencies = {
   extract: (bytes, context) => extractPageAwarePdf(bytes, context),
   enqueueTask: (db, input) => createTask(db, input),
   buildChunkSet: (db, input) => chunkingRuntime.buildChunkSetFromExtractionRun(db, input),
-  activateGeneration: (db, input) => generationRuntime.activateGeneration(db, input),
+  activateGeneration: (db, input, options) => generationRuntime.activateGeneration(db, input, options),
+  planEmbeddingGenerationInTransaction: (tx, input) =>
+    planEmbeddingGenerationInTransaction(tx, input),
+  resolveEmbeddingConfigMetadata: (workspaceId, db) => resolveEmbeddingConfigMetadata(workspaceId, db),
   activateExtractionRun: (db, input) => activateExtractionRun(db, input),
   resolvePipeline: () => resolveExtractionPipeline(),
   convertWithDocling: (input, config) => createDoclingProvider(config).provider.convert(input),
@@ -680,6 +695,140 @@ function pageStats(pages: PageAwareExtraction["pages"]): DoclingNormalizationSta
   };
 }
 
+type EmbeddingPlanOutcome =
+  | {
+      state: "planned";
+      generationId: string;
+      taskId: string;
+      created: boolean;
+      configFingerprint: string;
+    }
+  | { state: "not-configured" }
+  | { state: "invalid-config" };
+
+/**
+ * Runs inside the canonical activation transaction. It performs only local
+ * PostgreSQL writes (generation, outbox rows, BackgroundTask); it never calls an
+ * embedding provider or Qdrant. Configuration resolution failures are treated as
+ * "no usable configuration" so a bad Workspace setting cannot block document
+ * activation. A planning write failure is allowed to abort the activation so the
+ * active pointer and durable embedding work cannot diverge.
+ */
+async function planEmbeddingInActivation(
+  deps: DocumentTaskDependencies,
+  tx: Prisma.TransactionClient,
+  input: {
+    workspaceId: string;
+    createdById: string;
+    documentVersionId: string;
+    chunkSetId: string;
+  }
+): Promise<EmbeddingPlanOutcome> {
+  let metadata: Awaited<ReturnType<typeof resolveEmbeddingConfigMetadata>>;
+  try {
+    metadata = await deps.resolveEmbeddingConfigMetadata(input.workspaceId, tx);
+  } catch {
+    return { state: "invalid-config" };
+  }
+  if (!metadata) return { state: "not-configured" };
+
+  // Validate the stored contract before any write. A corrupt/legacy setting is
+  // treated as "no usable configuration" rather than blocking activation.
+  try {
+    normalizeCompatibility({
+      ...metadata.contract,
+      representationType: metadata.contract.representationType
+    });
+  } catch {
+    return { state: "invalid-config" };
+  }
+
+  const configHash = (() => {
+    try {
+      return computeEmbeddingConfigHash(metadata.contract, {
+        baseUrl: metadata.baseUrl,
+        batchSize: metadata.batchSize,
+        timeoutMs: metadata.timeoutMs
+      });
+    } catch {
+      return null;
+    }
+  })();
+  if (configHash === null) return { state: "invalid-config" };
+
+  const planned = await deps.planEmbeddingGenerationInTransaction(tx, {
+    workspaceId: input.workspaceId,
+    documentVersionId: input.documentVersionId,
+    chunkSetId: input.chunkSetId,
+    createdById: input.createdById,
+    compatibility: metadata.contract,
+    configHash
+  });
+  return {
+    state: "planned",
+    generationId: planned.generation.id,
+    taskId: planned.taskId,
+    created: planned.created,
+    configFingerprint: planned.generation.configFingerprint
+  };
+}
+
+function embeddingPlanResult(outcome: EmbeddingPlanOutcome): {
+  embeddingGenerationId: string | null;
+  embeddingTaskId: string | null;
+  embeddingPlanningState: EmbeddingPlanOutcome["state"];
+} {
+  return {
+    embeddingGenerationId: outcome.state === "planned" ? outcome.generationId : null,
+    embeddingTaskId: outcome.state === "planned" ? outcome.taskId : null,
+    embeddingPlanningState: outcome.state
+  };
+}
+
+async function logEmbeddingPlanOutcome(
+  workspaceId: string,
+  documentId: string,
+  documentVersionId: string,
+  chunkSetId: string,
+  outcome: EmbeddingPlanOutcome
+): Promise<void> {
+  if (outcome.state === "planned") {
+    log.info(LOG_EVENTS.EMBEDDING_GENERATION_PLANNED, {
+      workspaceId,
+      resourceType: "EmbeddingGeneration",
+      resourceId: outcome.generationId,
+      operation: "document.chunk",
+      metadata: {
+        documentId,
+        documentVersionId,
+        chunkSetId,
+        created: outcome.created,
+        backgroundTaskId: outcome.taskId,
+        configFingerprint: outcome.configFingerprint
+      }
+    });
+    return;
+  }
+  if (outcome.state === "not-configured") {
+    log.info(LOG_EVENTS.EMBEDDING_GENERATION_NOT_CONFIGURED, {
+      workspaceId,
+      resourceType: "DocumentVersion",
+      resourceId: documentVersionId,
+      operation: "document.chunk",
+      metadata: { documentId, chunkSetId, state: "not-configured" }
+    });
+    return;
+  }
+  log.warn(LOG_EVENTS.EMBEDDING_GENERATION_PLAN_FAILED, {
+    workspaceId,
+    resourceType: "DocumentVersion",
+    resourceId: documentVersionId,
+    operation: "document.chunk",
+    outcome: "FAILURE",
+    metadata: { documentId, chunkSetId, state: "invalid-config" }
+  });
+}
+
 async function enqueueChunkTask(
   deps: DocumentTaskDependencies,
   db: PrismaClient,
@@ -796,12 +945,35 @@ export function createDocumentChunkTaskHandler(
         extractionRunId: run.id,
         activate: false
       });
-      const activation = await deps.activateGeneration(db, {
+      let embeddingOutcome: EmbeddingPlanOutcome = { state: "not-configured" };
+      const activation = await deps.activateGeneration(
+        db,
+        {
+          workspaceId,
+          documentVersionId: chain.version.id,
+          extractionRunId: run.id,
+          chunkSetId: built.chunkSet.id
+        },
+        {
+          afterActivation: async (tx, activated) => {
+            embeddingOutcome = await planEmbeddingInActivation(deps, tx, {
+              workspaceId,
+              createdById: task.createdById,
+              documentVersionId: activated.version.id,
+              chunkSetId: activated.chunkSet.id
+            });
+          }
+        }
+      );
+      // Log only after the activation transaction commits: a rolled-back
+      // transaction must never be reported as successfully planned.
+      await logEmbeddingPlanOutcome(
         workspaceId,
-        documentVersionId: chain.version.id,
-        extractionRunId: run.id,
-        chunkSetId: built.chunkSet.id
-      });
+        chain.document.id,
+        chain.version.id,
+        built.chunkSet.id,
+        embeddingOutcome
+      );
       await safeProgress(context, 100, "generation activated");
 
       log.info(LOG_EVENTS.CHUNK_SET_READY, {
@@ -827,6 +999,7 @@ export function createDocumentChunkTaskHandler(
         pages: activation.pageCount,
         chunks: activation.chunkCount,
         reused: built.reused,
+        ...embeddingPlanResult(embeddingOutcome),
         durationMs: Date.now() - startedAt
       };
     } catch (error) {

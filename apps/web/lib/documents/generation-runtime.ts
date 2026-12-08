@@ -1,7 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
 import {
   activateGeneration as activateGenerationRepo,
-  type ActivateGenerationInput
+  type ActivateGenerationInput,
+  type ActivateGenerationOptions
 } from "@paper-viewer/db/generation";
 import { createGenerationLifecycleObserver } from "./generation-observer";
 
@@ -14,7 +15,11 @@ import { createGenerationLifecycleObserver } from "./generation-observer";
 const lifecycleObserver = createGenerationLifecycleObserver({ service: "researchflow-worker" });
 
 export const generationRuntime = {
-  activateGeneration(db: PrismaClient, input: ActivateGenerationInput) {
-    return activateGenerationRepo(db, input, lifecycleObserver);
+  activateGeneration(
+    db: PrismaClient,
+    input: ActivateGenerationInput,
+    options?: ActivateGenerationOptions
+  ) {
+    return activateGenerationRepo(db, input, lifecycleObserver, options);
   }
 };
