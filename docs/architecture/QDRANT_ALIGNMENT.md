@@ -1,10 +1,10 @@
 # Qdrant Alignment — Vector Infrastructure Direction
 
-**Status:** `APPROVED ARCHITECTURAL DIRECTION` (D-37, 2026-11-30) with **`DECISION REQUIRED`** infrastructure details (D-38).
+**Status:** `APPROVED ARCHITECTURAL DIRECTION` (D-37, 2026-11-30). **`D-38` technical architecture is `RESOLVED` and implemented model-independently (2026-12-08); the concrete production embedding model remains `PENDING USER DECISION`.**
 **Scope:** Vector-store direction and its relationship to the canonical relational model, the approved embedding/retrieval decisions, and the Phase 3 task plan.
 **Decision register:** P0 §0E.2 and §2.
 **Architecture records:** `ARCHITECTURAL_DECISIONS.md` ADR-010 (historical), ADR-024 (store clause superseded in direction), ADR-031 (Qdrant direction), ADR-032 (structure-aware representations/embedding compatibility), `D-27` (historical), `D-37` (approved direction), `D-38` (open infrastructure decision).
-**Implementation status:** **None.** This document authorizes no runtime, schema, migration, API, UI, worker, embedding generation, Qdrant collection, Qdrant index or integration.
+**Implementation status:** **T3-5 (canonical embedding metadata + provider + durable outbox) and T3-5a (Qdrant client/collection/delivery/reconciliation) are implemented model-independently.** Canonical models, the compatibility fingerprint, deterministic point ids, the transactional outbox, the `embedding.index`/`embedding.reconcile` handlers, the Qdrant client/sink and reconciliation exist in the repository. Real Qdrant and real-model verification remain infrastructure-dependent and are explicitly reported as unverified. See `D-38-T3-5-T3-5A-END-TO-END-DELIVERY-REPORT.md`.
 
 > **Historical note.** Earlier Phase 3 material selected PostgreSQL/pgvector (`D-27`, ADR-010). That proposal was never approved and was never implemented. It is retained as history and is **superseded in direction** by the approved Qdrant direction. Do not implement pgvector as the target store.
 
@@ -35,11 +35,11 @@ This direction preserves the approved meaning of `D-10b` (hybrid embedding persi
 | Record | Status | Meaning |
 |---|---|---|
 | **D-37** | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30) | Qdrant is the intended vector store; PostgreSQL is canonical; Qdrant is derived/rebuildable. |
-| **D-38** | `DECISION REQUIRED` (technical/infrastructure) | Deployment/collection topology, named-vector strategy, payload schema, indexing/re-indexing, backup/recovery, PostgreSQL/Qdrant synchronization, migration/ops and formal retirement of `D-27`/ADR-010. |
-| **D-27** | `SUPERSEDED IN DIRECTION` by D-37 | Historical pgvector proposal; never approved, never implemented. Formal retirement is part of D-38. |
+| **D-38** | `RESOLVED — TECHNICAL ARCHITECTURE` (2026-12-08); implemented model-independently; production model `PENDING USER DECISION` | Decided: native single-node Qdrant, one collection per compatibility fingerprint, logical Workspace isolation, work-row outbox + BackgroundTask, derived currentness, retain-then-supersede, reconciliation, backup/rebuild. |
+| **D-27** | `SUPERSEDED` by D-38 (formal, 2026-12-08); previously `SUPERSEDED IN DIRECTION` by D-37 | Historical pgvector proposal; never approved, never implemented. Formal retirement completed by D-38. |
 | **ADR-010** | `Accepted` historical record; store-choice clause superseded in direction | Its tenant-filter and exact-search principles remain historical input; pgvector is not the intended store. |
 | **ADR-024** | Product/retrieval scope `APPROVED` (D-10b); pgvector store clause superseded in direction | Persistence, independent dense/lexical retrieval, RRF, fingerprint and fallback remain approved. |
-| **ADR-031** | `APPROVED ARCHITECTURAL DIRECTION`; infrastructure `DECISION REQUIRED` | Records the Qdrant direction and the D-38 boundary. |
+| **ADR-031** | `APPROVED ARCHITECTURAL DIRECTION`; infrastructure resolved/implemented model-independently (2026-12-08) | Records the Qdrant direction and the D-38 boundary. |
 
 ---
 
@@ -77,20 +77,20 @@ Rules (PROPOSED): canonical commit precedes derived indexing; indexing jobs are 
 
 ---
 
-## 4. Open infrastructure decisions (D-38)
+## 4. Resolved infrastructure decisions (D-38)
 
-The following remain **open** and require engineering/ops assessment. No option is selected by this document:
+The following were resolved by D-38 on 2026-12-08 and implemented model-independently (see the D-38 proposal and delivery report):
 
-1. Qdrant deployment topology (managed/self-hosted, single node/cluster, network and security boundary).
-2. Collection topology (per Workspace, per model/fingerprint, per representation/element type, or shared collections with payload filters).
-3. Named-vector versus separate-collection strategy.
-4. Payload schema and mandatory filter fields (`workspaceId`, document/version IDs, chunk/element IDs, model, dimensions, `configFingerprint`).
-5. Indexing and re-indexing lifecycle, including rebuild-from-PostgreSQL and model migration.
-6. Backup and recovery expectations for a derived index.
-7. PostgreSQL/Qdrant synchronization, failure/degradation behaviour and reconciliation.
-8. Migration and operational procedures, including formal retirement of `D-27`/ADR-010's store choice.
+1. **Deployment topology:** native single-node Qdrant v1.20.x on the same host, loopback-bound, API-key-protected; a dedicated host or cluster is the documented future scale-out path.
+2. **Collection topology:** one collection per vector-space **compatibility fingerprint** (not per Workspace in V1).
+3. **Vector strategy:** a single unnamed dense vector of fixed dimension/metric per collection; lexical stays in PostgreSQL `tsvector`. Named vectors are reserved for a future same-model dense+sparse hybrid.
+4. **Payload schema:** identifiers plus compatibility metadata only; never chunk text. Mandatory `workspaceId` tenant filter on every operation.
+5. **Indexing/re-indexing:** a new `ChunkSet` or model fingerprint creates a new `EmbeddingGeneration`; the previous READY generation is retained until the replacement is READY, then superseded. Rebuild is always possible from PostgreSQL.
+6. **Backup/recovery:** PostgreSQL is authoritative; Qdrant snapshots are a convenience and a full rebuild from canonical chunks is the primary recovery path.
+7. **Synchronization:** a transactional work-row outbox (`Embedding.syncStatus`) committed with an `embedding.index` BackgroundTask; at-least-once, idempotent UUIDv5 points, bounded retry, periodic reconciliation.
+8. **Migration/ops:** additive migration `20261208160000_t3_5_embedding_metadata`; formal retirement of `D-27` completed.
 
-These are **not Product Owner product-policy decisions**. They are technical/infrastructure decisions. Until D-38 is finalized, the safe default is: PostgreSQL canonical, Qdrant derived, no Qdrant implementation.
+The **concrete production embedding model contract** (provider/model/revision/dimensions/metric/normalization) remains a user decision; the architecture is parameterized so no model parameters were invented.
 
 ---
 
@@ -135,26 +135,16 @@ Separate from T3-1. Assess Qdrant deployment/ops readiness and the D-38 decision
 
 ### T3-5 — Embedding persistence implementation
 
-Depends on T3-3, T3-4a, approved `D-10b`, **finalized D-38 design** and Qdrant infrastructure readiness. It writes canonical embedding metadata to PostgreSQL and the derived vectors to Qdrant. It must apply Workspace/version/model/dimension/fingerprint filters before similarity results are exposed, and must preserve lexical fallback.
+**Implemented model-independently (2026-12-08).** It writes canonical embedding metadata to PostgreSQL (`EmbeddingGeneration`, `Embedding`), computes compatibility and input fingerprints, materializes the durable outbox and owns the provider contract and generation lifecycle. It writes derived vectors through a sink abstraction; T3-5a supplies the Qdrant sink. It applies Workspace/version/model/dimension/fingerprint filters before similarity results are exposed and preserves lexical fallback.
 
 ### T3-5a — Qdrant integration
 
-Depends on T3-5 and D-38. Covers collection/index creation, synchronization, rebuild/re-index and reconciliation. No Qdrant integration is implemented by this document.
+**Implemented model-independently (2026-12-08).** Covers the server-side Qdrant client, collection/index lifecycle, deterministic point delivery, reconciliation and the operational contracts. Real Qdrant verification remains infrastructure-dependent. No Qdrant collection is created by documentation alone.
 
 ---
 
 ## 6. Explicit non-authorization
 
-This document does **not** authorize:
-
-- Qdrant deployment or configuration;
-- collection or index creation;
-- payload/schema implementation;
-- synchronization jobs;
-- embedding generation or persistence;
-- database schema or migration changes;
-- runtime, API, UI or worker changes;
-- any change to the approved status of D-22, D-10b, D-23, D-25, D-26 or D-32;
-- reopening T3-0.
+This document does **not** authorize pgvector, a second queue, or a second generation pointer. It also does not select a concrete production embedding model; that remains a user decision, and no model parameters are invented here.
 
 See P0 §0E.2 for the authoritative approved direction and open decision, and `D-38` for the infrastructure decision.
