@@ -35,7 +35,13 @@ export const TASK_WORKSPACE_POLICY: Readonly<Record<string, TaskWorkspacePolicy>
   /** Harmless smoke handler: still workspace-scoped, still requires a live creator. */
   "infrastructure.noop": REQUIRED_USER,
   /** Spends workspace quota and reads workspace-owned bytes: strictest policy. */
-  "embedding.generate": REQUIRED_USER
+  "embedding.generate": REQUIRED_USER,
+  /** T3-5/D-38 — deliver canonical embeddings for one generation to Qdrant.
+   *  System-owned: index consistency must not depend on the creator remaining a
+   *  member. The Workspace itself is still revalidated at execution time. */
+  "embedding.index": { workspaceContext: "REQUIRED", ownership: "SYSTEM" },
+  /** T3-5a/D-38 — reconcile PostgreSQL metadata against Qdrant. */
+  "embedding.reconcile": { workspaceContext: "REQUIRED", ownership: "SYSTEM" }
 };
 
 /** Fail closed: unknown/unregistered types get the strictest policy. */
