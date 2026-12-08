@@ -108,6 +108,9 @@ enum DocumentVersionStatus {
   PROCESSING
   READY
   FAILED
+  /// T3-4a OCR extension — terminal outcome when direct extraction and the
+  /// optional OCR stage produced no usable text anywhere. No chunk set exists.
+  NO_EXTRACTABLE_TEXT
 }
 
 /// T3-2 — lifecycle of one domain extraction attempt.
@@ -132,6 +135,15 @@ enum BlockKind {
   FIGURE
   LIST
   CODE
+}
+
+/// T3-4a OCR extension — origin of a page's text. A block inherits its page's
+/// source; no separate block-level OCR architecture exists.
+enum PageTextSource {
+  DIRECT_TEXT
+  OCR
+  NO_TEXT
+  OCR_FAILED
 }
 
 /// T3-3 — lifecycle of one chunking generation.
@@ -168,7 +180,6 @@ enum EmbeddingSyncStatus {
   FAILED
   DELETED
 }
-
 
 /// L1a-01 — fixed resource-type taxonomy. L1 permits only PAPER at the database
 /// level; the remaining values reserve the approved L2 direction without
@@ -1160,6 +1171,21 @@ model ExtractedPage {
   /// Verbatim extracted text snapshot (NUL removed); never rewritten.
   text            String
   textSha256      String
+  /// T3-4a OCR extension — how this page's text was acquired. Blocks inherit
+  /// this page-level provenance; there is no separate OCR block architecture.
+  textSource      PageTextSource @default(DIRECT_TEXT)
+  /// T3-4a — provider-reported OCR confidence in [0,1], or NULL when absent.
+  ocrConfidence   Float?
+  /// T3-4a — OCR provider identifier and version when supplied by the provider.
+  ocrProvider     String?
+  ocrProviderVersion String?
+  /// T3-4a — sanitized per-page OCR failure code; never provider response text.
+  ocrError        String?
+  /// T3-4a Docling extension — OCR model identity and version when the page
+  /// text was produced by an OCR/VLM backend. Separate from the parser identity
+  /// recorded on ExtractionRun.engine/engineVersion.
+  ocrModel        String?
+  ocrModelVersion String?
   /// Printed label for display only; never used for resolution.
   pageLabel       String?
   createdAt       DateTime @default(now())
@@ -1176,6 +1202,7 @@ model ExtractedPage {
   /// Composite target so a chunk's denormalized pageNumber must match the page.
   @@unique([workspaceId, extractionRunId, id, pageNumber])
   @@index([workspaceId, extractionRunId])
+  @@index([workspaceId, extractionRunId, textSource])
 }
 
 /**
@@ -1199,6 +1226,9 @@ model ExtractionBlock {
   bbox            Json?
   /// Display breadcrumb, e.g. `3 Related Work > 3.1 ...`.
   sectionPath     String?
+  /// T3-4a Docling extension — heading depth (1-6) for HEADING blocks; NULL
+  /// for every other block kind and for the unpdf page-block fallback.
+  headingLevel    Int?
   /// Unicode code-point offsets within the pinned page snapshot.
   charStart       Int?
   charEnd         Int?
