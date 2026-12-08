@@ -36,6 +36,10 @@ export const TASK_WORKSPACE_POLICY: Readonly<Record<string, TaskWorkspacePolicy>
   "infrastructure.noop": REQUIRED_USER,
   /** Spends workspace quota and reads workspace-owned bytes: strictest policy. */
   "embedding.generate": REQUIRED_USER,
+  /** T3-4a — page-aware extraction over Workspace-owned pinned bytes. */
+  "document.extract": REQUIRED_USER,
+  /** T3-4a — chunk generation from a Workspace-owned extraction run. */
+  "document.chunk": REQUIRED_USER,
   /** T3-5/D-38 — deliver canonical embeddings for one generation to Qdrant.
    *  System-owned: index consistency must not depend on the creator remaining a
    *  member. The Workspace itself is still revalidated at execution time. */

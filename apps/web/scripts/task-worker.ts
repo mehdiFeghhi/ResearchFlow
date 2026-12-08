@@ -16,6 +16,7 @@ import { verifyTaskWorkspace } from "../lib/background/workspace-guard";
 import { EMBEDDING_HANDLERS } from "../lib/embedding/task-handler";
 import { EMBEDDING_INDEX_HANDLERS } from "../lib/embedding/index-task-handler";
 import { EMBEDDING_RECONCILE_HANDLERS } from "../lib/embedding/reconcile";
+import { DOCUMENT_HANDLERS } from "../lib/documents/document-task-handlers";
 
 async function main(): Promise<void> {
   // Feature handlers are registered explicitly here (P1-T05 convention). The
@@ -23,7 +24,7 @@ async function main(): Promise<void> {
   const worker = createWorker({
     db: prisma,
     config: readWorkerConfig(),
-    handlers: { ...EMBEDDING_HANDLERS, ...EMBEDDING_INDEX_HANDLERS, ...EMBEDDING_RECONCILE_HANDLERS },
+    handlers: { ...EMBEDDING_HANDLERS, ...EMBEDDING_INDEX_HANDLERS, ...EMBEDDING_RECONCILE_HANDLERS, ...DOCUMENT_HANDLERS },
     validateWorkspace: verifyTaskWorkspace
   });
   let stopping = false;
