@@ -256,6 +256,8 @@ It means the pipeline preserves page identity and page-level text/geometry. It d
 | New external service or model download | **Out** | No need; deterministic local extraction. |
 | Prisma schema/migration changes | **Out** | Authoritative `Schema: none`. |
 
+> **Scope extension (2026-12-08, final mission authorization):** the mission explicitly extended T3-4a to add Docling structured parsing and optional self-hosted OCR/VLM inference behind Docling. This supersedes the “Out” rows for the Docling sidecar, OCR, a new external service/model download and additive schema changes. The extension is optional and strategy-gated; `FAST_TEXT`/`unpdf` remains the default and existing behavior is preserved. See ADR-043, `OCR-INTEGRATION.md` and `T3-4A-OCR-DOCLING-INTEGRATION-IMPLEMENTATION-REPORT.md`.
+
 ### 6.3 Entity-operation taxonomy (do not conflate)
 
 | Operation | Definition | In T3-4a? | Closest future home |
@@ -572,6 +574,16 @@ Options:
 3. introduce a later page-only citation path that does not require a chunk.
 
 **Recommendation:** do not fabricate an empty or synthetic chunk. Record the page-only degradation explicitly and defer the activation policy decision to T3-4b/T3-8. This must be decided before T3-4a acceptance because the authoritative roadmap mentions page-only citations.
+
+**Decision resolution (2026-12-08; T3-4a OCR + Docling extension, ADR-042/ADR-043):** OD-04 is resolved as follows:
+
+- OCR is **optional and external**. Without a configured OCR provider, direct extraction continues; if no usable text exists anywhere (including whitespace-only pages), the version ends in the deterministic `NO_EXTRACTABLE_TEXT` status and no chunk set is activated. `PROCESSING` is not left behind.
+- With a configured Docling + self-hosted OCR/VLM backend, structured parsing and OCR are performed by Docling. `unpdf` remains an independent FAST_TEXT strategy. The parser is recorded on `ExtractionRun`; page acquisition and OCR model provenance are recorded per page.
+- A mixed document with at least one usable text page (direct or OCR) continues through normal chunking. Pages that remain without text are explicit `NO_TEXT` / `OCR_FAILED` sources; `READY` means an active chunk set exists for the usable text, not full page coverage.
+- Zero-block and whitespace-only pages follow the same usable-text policy. No empty/fake chunk is ever created.
+- OCR connection/timeout/5xx/429 failures use bounded adapter/sidecar retries. If no usable text exists and OCR failed, the run/version fails so the existing `BackgroundTask` retry can create a new run. If usable direct text exists and Docling reports a partial page failure, the returned direct pages remain active.
+
+This supersedes the “open decision” status above for implementation purposes. Evidence: `T3-4A-OCR-INTEGRATION-IMPLEMENTATION-REPORT.md` and ADR-042.
 
 ### 11.7 Version creation and status ownership `[OPEN DECISION]`
 
