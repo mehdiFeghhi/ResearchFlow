@@ -6,6 +6,8 @@
 **Verdict:** `CONDITIONAL PASS — IMPLEMENTATION ACCEPTED WITH EXPLICIT INFRASTRUCTURE LIMITATIONS`
 
 > **Publication note (2026-12-08).** This report describes the full local working tree. The controlled publication to `origin/feat/t3-3-chunk-persistence` intentionally excludes pre-existing T3-4a code and the shared decision-register files that also contain T3-4a documentation amendments (`P0-product-decisions.md`, `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`, `DATA_MODEL.md`, `ARCHITECTURAL_DECISIONS.md`), plus the post-activation hook inside the T3-4a `document-task-handlers.ts`. The published T3-5/T3-5a subset is self-contained: reconciliation plans generations for activated chunk sets. See `D-38-T3-5-T3-5A-PUBLICATION-REPORT.md` for the exact manifest and limitations.
+>
+> **Local follow-up (2026-12-08).** The working tree now integrates activation and embedding planning in one PostgreSQL transaction, removing the post-commit scheduling window. See `T3-4A-T3-5-INTEGRATION-IMPLEMENTATION-REPORT.md`.
 
 ---
 
