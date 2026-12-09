@@ -2,6 +2,10 @@ import { prisma } from "@paper-viewer/db";
 import type { PrismaClient } from "@prisma/client";
 import { taskWorkspacePolicy } from "./task-types";
 import type { WorkspaceAuthorizationCheck } from "./worker";
+import {
+  DOCUMENT_CHUNK_TASK_TYPE,
+  DOCUMENT_EXTRACT_TASK_TYPE
+} from "../documents/document-task-types";
 
 /**
  * P1/D-09b + P1-T10-B + L1a-09 — execution-time authorization.
@@ -55,7 +59,7 @@ export function createTaskWorkspaceVerifier(
         where: { workspaceId_paperId: { workspaceId, paperId } },
         select: {
           state: true,
-          libraryResource: { select: { accessScope: true, state: true } }
+          libraryResource: { select: { accessScope: true, state: true, ownerId: true } }
         }
       });
       if (!link) {
@@ -64,11 +68,27 @@ export function createTaskWorkspaceVerifier(
       if (link.state !== "visible") {
         return { ok: false, reason: "resource archived in workspace" };
       }
-      if (
-        !link.libraryResource ||
-        link.libraryResource.accessScope !== "WORKSPACE" ||
-        link.libraryResource.state !== "ACTIVE"
-      ) {
+
+      const workspaceReadable =
+        link.libraryResource !== null &&
+        link.libraryResource.accessScope === "WORKSPACE" &&
+        link.libraryResource.state === "ACTIVE";
+
+      // T3-6/D-T36-06 — Document Intelligence may process a PRIVATE resource
+      // only for that resource's owner. The task creator is the server-resolved
+      // actor; a payload field can never grant this. WORKSPACE behavior above
+      // is unchanged.
+      const isDocumentProcessingTask =
+        task.type === DOCUMENT_EXTRACT_TASK_TYPE || task.type === DOCUMENT_CHUNK_TASK_TYPE;
+      const privateOwnerReadable =
+        isDocumentProcessingTask &&
+        link.libraryResource !== null &&
+        link.libraryResource.accessScope === "PRIVATE" &&
+        link.libraryResource.state === "ACTIVE" &&
+        link.libraryResource.ownerId !== null &&
+        link.libraryResource.ownerId === task.createdById;
+
+      if (!workspaceReadable && !privateOwnerReadable) {
         return { ok: false, reason: "resource no longer readable under the current scope" };
       }
     }

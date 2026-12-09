@@ -40,6 +40,10 @@ export const TASK_WORKSPACE_POLICY: Readonly<Record<string, TaskWorkspacePolicy>
   "document.extract": REQUIRED_USER,
   /** T3-4a — chunk generation from a Workspace-owned extraction run. */
   "document.chunk": REQUIRED_USER,
+  /** T3-6 — bounded, scheduled, Workspace-scoped lazy backfill. System-owned:
+   *  discovering already-authorized resources must not depend on one member
+   *  remaining active. The Workspace itself is still revalidated at execution. */
+  "document.backfill": { workspaceContext: "REQUIRED", ownership: "SYSTEM" },
   /** T3-5/D-38 — deliver canonical embeddings for one generation to Qdrant.
    *  System-owned: index consistency must not depend on the creator remaining a
    *  member. The Workspace itself is still revalidated at execution time. */

@@ -16,6 +16,7 @@ import { AnnotationSidebar } from "./annotation-sidebar";
 import { PaperLabelPicker } from "./paper-label-picker";
 import { ProjectPicker, type ProjectOption } from "./project-picker";
 import { RemovePaperButton } from "./remove-paper-button";
+import { PaperProcessingStatus } from "./paper-processing-status";
 import { ScholarIcon } from "./scholar-icon";
 import { TopicChip } from "./topic-chip";
 import type { CreateAnnotationInput } from "./pdf-annotator";
@@ -81,6 +82,8 @@ type PaperData = {
   currentUserRole: WorkspaceRole;
   /** L1a-07 — resolved archive permission; lifecycle mutations re-check server-side. */
   canArchive: boolean;
+  /** T3-6 — permission-aware reprocess action for the processing badge. */
+  canReprocessProcessing: boolean;
   /** Neighbours in the library ordering; null at either end of the list. */
   prevPaperId: string | null;
   nextPaperId: string | null;
@@ -418,6 +421,11 @@ export function PaperWorkspace({
               it and competed with the title for attention. */}
           <h1 className="text-lg font-semibold leading-snug">{paper.title}</h1>
           <p className="mt-1 text-xs text-muted">{paper.authors.join(", ")}</p>
+          <PaperProcessingStatus
+            paperId={paper.id}
+            workspaceId={paper.workspaceId}
+            canReprocess={paper.canReprocessProcessing}
+          />
           {/* The links get their own line. A long author list would otherwise
               wrap them one at a time, leaving a lone icon on a line of its own. */}
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

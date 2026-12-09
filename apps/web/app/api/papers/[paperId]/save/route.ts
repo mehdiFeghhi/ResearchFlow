@@ -141,7 +141,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
       // P1-T10-B: re-verify at execution time; the workspace may have been
       // archived/deleted or the paper removed after the response was sent.
       if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId, user.id))) return;
-      await ensurePdfSnapshot(paperId, user.workspaceId);
+      await ensurePdfSnapshot(paperId, user.workspaceId, user.id);
     } catch (error) {
       log.warn(LOG_EVENTS.STORAGE_UPLOAD_FAILED, {
         message: "PDF snapshot failed after saving a paper",

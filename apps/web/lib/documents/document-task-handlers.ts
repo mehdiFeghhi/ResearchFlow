@@ -53,6 +53,14 @@ import {
 import { readPinnedPaperFileBytes } from "@/lib/private-storage";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
+import { extractionConfigHash } from "@/lib/documents/extraction-config";
+import { documentLifecycle } from "@/lib/documents/document-lifecycle";
+import {
+  DOCUMENT_CHUNK_TASK_TYPE,
+  DOCUMENT_EXTRACT_TASK_TYPE
+} from "@/lib/documents/document-task-types";
+
+export { DOCUMENT_CHUNK_TASK_TYPE, DOCUMENT_EXTRACT_TASK_TYPE };
 
 /**
  * T3-4a — `document.extract` and `document.chunk` worker handlers.
@@ -69,35 +77,6 @@ import { LOG_EVENTS } from "@/lib/logging/types";
  * Privacy: only identifiers, states, counts and durations are logged or
  * returned. Page, block and chunk text never leaves the persistence layer.
  */
-
-export const DOCUMENT_EXTRACT_TASK_TYPE = "document.extract";
-export const DOCUMENT_CHUNK_TASK_TYPE = "document.chunk";
-
-export const DOCUMENT_EXTRACTION_CONFIG = {
-  mergePages: false,
-  blockGranularity: "page-or-structure",
-  bboxPolicy: "validated-or-null",
-  offsetPolicy: "exact-slice-or-null",
-  readingOrder: "parser-order"
-} as const;
-
-function extractionConfigHash(params: {
-  strategy: string;
-  doclingFingerprint: string | null;
-  ocrFingerprint: string | null;
-}): string {
-  return createHash("sha256")
-    .update(
-      JSON.stringify({
-        ...DOCUMENT_EXTRACTION_CONFIG,
-        strategy: params.strategy,
-        docling: params.doclingFingerprint,
-        ocr: params.ocrFingerprint
-      }),
-      "utf8"
-    )
-    .digest("hex");
-}
 
 const log = createLogger({ category: "DOCUMENT_EXTRACTION", subsystem: "EXTRACTION" });
 
@@ -184,6 +163,7 @@ export type DocumentTaskDependencies = {
   ): Promise<BackgroundTask>;
   buildChunkSet: typeof chunkingRuntime.buildChunkSetFromExtractionRun;
   activateGeneration: typeof generationRuntime.activateGeneration;
+  settleVersion: typeof documentLifecycle.settleDocumentVersion;
   planEmbeddingGenerationInTransaction: typeof planEmbeddingGenerationInTransaction;
   resolveEmbeddingConfigMetadata(
     workspaceId: string,
@@ -202,6 +182,7 @@ const defaultDependencies: DocumentTaskDependencies = {
   enqueueTask: (db, input) => createTask(db, input),
   buildChunkSet: (db, input) => chunkingRuntime.buildChunkSetFromExtractionRun(db, input),
   activateGeneration: (db, input, options) => generationRuntime.activateGeneration(db, input, options),
+  settleVersion: (db, input) => documentLifecycle.settleDocumentVersion(db, input),
   planEmbeddingGenerationInTransaction: (tx, input) =>
     planEmbeddingGenerationInTransaction(tx, input),
   resolveEmbeddingConfigMetadata: (workspaceId, db) => resolveEmbeddingConfigMetadata(workspaceId, db),
@@ -321,6 +302,17 @@ export function createDocumentExtractTaskHandler(
     const task = await readTask(db, context.taskId, workspaceId);
 
     const chain = await verifyDocumentChain(db, workspaceId, payload);
+    log.info(LOG_EVENTS.DOCUMENT_PROCESSING_STARTED, {
+      workspaceId,
+      resourceType: "DocumentVersion",
+      resourceId: chain.version.id,
+      operation: "document.extract",
+      metadata: {
+        documentId: chain.document.id,
+        documentVersionId: chain.version.id,
+        taskId: context.taskId
+      }
+    });
     await markDocumentVersionProcessing(db, {
       workspaceId,
       documentVersionId: chain.version.id
@@ -581,6 +573,20 @@ export function createDocumentExtractTaskHandler(
             previousGenerationRetained
           }
         });
+        log.info(LOG_EVENTS.DOCUMENT_PROCESSING_COMPLETED, {
+          workspaceId,
+          resourceType: "DocumentVersion",
+          resourceId: chain.version.id,
+          operation: "document.extract",
+          outcome: "PARTIAL",
+          durationMs: Date.now() - startedAt,
+          metadata: {
+            documentId: chain.document.id,
+            documentVersionId: chain.version.id,
+            state: "NO_EXTRACTABLE_TEXT",
+            extractionRunId: run.id
+          }
+        });
         return {
           outcome: previousGenerationRetained
             ? "NO_EXTRACTABLE_TEXT_PREVIOUS_GENERATION_RETAINED"
@@ -681,6 +687,19 @@ export function createDocumentExtractTaskHandler(
         workspaceId,
         documentVersionId: chain.version.id
       }).catch(() => undefined);
+      log.error(LOG_EVENTS.DOCUMENT_PROCESSING_FAILED, {
+        workspaceId,
+        resourceType: "DocumentVersion",
+        resourceId: chain.version.id,
+        operation: "document.extract",
+        durationMs: Date.now() - startedAt,
+        error,
+        metadata: {
+          documentId: chain.document.id,
+          documentVersionId: chain.version.id,
+          extractionRunId: run.id
+        }
+      });
       throw error;
     }
   };
@@ -925,6 +944,20 @@ export function createDocumentChunkTaskHandler(
           previousGenerationRetained: chain.version.activeChunkSetId !== null
         }
       });
+      log.info(LOG_EVENTS.DOCUMENT_PROCESSING_COMPLETED, {
+        workspaceId,
+        resourceType: "DocumentVersion",
+        resourceId: chain.version.id,
+        operation: "document.chunk",
+        outcome: "PARTIAL",
+        durationMs: Date.now() - startedAt,
+        metadata: {
+          documentId: chain.document.id,
+          documentVersionId: chain.version.id,
+          extractionRunId: run.id,
+          state: "NO_EXTRACTABLE_TEXT"
+        }
+      });
       return {
         outcome:
           chain.version.activeChunkSetId === null
@@ -974,6 +1007,16 @@ export function createDocumentChunkTaskHandler(
         built.chunkSet.id,
         embeddingOutcome
       );
+      // T3-6 — the current-version pointer is a separate, monotonic operation.
+      // It runs after the generation transaction commits, so the Document lock
+      // can never invert against the activation lock order. A not-yet-newer or
+      // not-yet-eligible version is a normal skip; the previous usable current
+      // version stays selected.
+      const settlement = await deps.settleVersion(db, {
+        workspaceId,
+        documentId: chain.document.id,
+        documentVersionId: chain.version.id
+      });
       await safeProgress(context, 100, "generation activated");
 
       log.info(LOG_EVENTS.CHUNK_SET_READY, {
@@ -991,6 +1034,21 @@ export function createDocumentChunkTaskHandler(
           reused: built.reused
         }
       });
+      log.info(LOG_EVENTS.DOCUMENT_PROCESSING_COMPLETED, {
+        workspaceId,
+        resourceType: "DocumentVersion",
+        resourceId: chain.version.id,
+        operation: "document.chunk",
+        durationMs: Date.now() - startedAt,
+        metadata: {
+          documentId: chain.document.id,
+          documentVersionId: chain.version.id,
+          extractionRunId: run.id,
+          chunkSetId: built.chunkSet.id,
+          state: "READY",
+          currentVersionActivated: settlement.activated
+        }
+      });
 
       return {
         outcome: "CHUNKS_ACTIVATED",
@@ -999,6 +1057,7 @@ export function createDocumentChunkTaskHandler(
         pages: activation.pageCount,
         chunks: activation.chunkCount,
         reused: built.reused,
+        currentVersionActivated: settlement.activated,
         ...embeddingPlanResult(embeddingOutcome),
         durationMs: Date.now() - startedAt
       };
@@ -1007,6 +1066,19 @@ export function createDocumentChunkTaskHandler(
         workspaceId,
         documentVersionId: chain.version.id
       }).catch(() => undefined);
+      log.error(LOG_EVENTS.DOCUMENT_PROCESSING_FAILED, {
+        workspaceId,
+        resourceType: "DocumentVersion",
+        resourceId: chain.version.id,
+        operation: "document.chunk",
+        durationMs: Date.now() - startedAt,
+        error,
+        metadata: {
+          documentId: chain.document.id,
+          documentVersionId: chain.version.id,
+          extractionRunId: run.id
+        }
+      });
       throw error;
     }
   };

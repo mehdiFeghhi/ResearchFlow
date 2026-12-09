@@ -7,6 +7,7 @@
     ".": "./src/client.ts",
     "./observability": "./src/observability.ts",
     "./extraction": "./src/extraction.ts",
+    "./document-lifecycle": "./src/document-lifecycle.ts",
     "./generation": "./src/generation.ts",
     "./chunking": "./src/chunking.ts",
     "./embedding-identity": "./src/embedding-identity.ts",

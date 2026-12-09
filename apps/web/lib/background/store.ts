@@ -39,6 +39,13 @@ export type CreateTaskInput = {
   idempotencyKey?: string;
   runAfter?: Date;
   maxAttempts?: number;
+  /**
+   * When true, a duplicate `(workspaceId, idempotencyKey)` is rethrown instead
+   * of read back. Callers that create the task inside a transaction (where a
+   * failed statement aborts the transaction) use this so they can retry the
+   * whole transaction and observe the committed row on the next pass.
+   */
+  throwOnConflict?: boolean;
 };
 
 function isUniqueViolation(error: unknown): boolean {
@@ -63,6 +70,7 @@ export async function createTask(db: TaskDb, input: CreateTaskInput): Promise<Ba
     // Idempotent creation: the unique (workspaceId, idempotencyKey) constraint
     // is the de-duplication key; return the original row on a racing retry.
     if (isUniqueViolation(error) && input.idempotencyKey) {
+      if (input.throwOnConflict) throw error;
       const existing = await db.backgroundTask.findUnique({
         where: { workspaceId_idempotencyKey: { workspaceId: input.workspaceId, idempotencyKey: input.idempotencyKey } }
       });

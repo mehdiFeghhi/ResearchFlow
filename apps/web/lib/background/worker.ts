@@ -173,6 +173,7 @@ export function createWorker(options: WorkerOptions) {
         workspaceId: current.workspaceId,
         type: current.type,
         payload: (current.payload ?? {}) as Record<string, unknown>,
+        createdById: current.createdById,
         reportProgress: async (progress, message) => {
           await reportProgress(options.db, current.id, progress, message);
         }

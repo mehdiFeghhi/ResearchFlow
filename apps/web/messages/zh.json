@@ -878,6 +878,24 @@
     "workspace": "团队共享",
     "aria": "可见性：{value}"
   },
+  "processing": {
+    "badgeNONE": "Not processed",
+    "badgeQUEUED": "Queued",
+    "badgePROCESSING": "Processing",
+    "badgeREADY": "Ready",
+    "badgeNO_EXTRACTABLE_TEXT": "No text",
+    "badgeFAILED": "Failed",
+    "badgeREPROCESSING": "Reprocessing",
+    "currentVersion": "Current v{version}",
+    "latestVersion": "Latest v{version}",
+    "failedHint": "Latest attempt failed. The previous version remains usable.",
+    "noTextHint": "No extractable text. You can reprocess after changing OCR or extraction settings.",
+    "reprocess": "Reprocess",
+    "reprocessing": "Reprocessing…",
+    "reprocessInProgress": "A processing attempt is already running.",
+    "reprocessFailed": "Could not start reprocessing. Please try again.",
+    "storageUnsupported": "Reprocessing requires an S3-compatible document source."
+  },
   "share": {
     "action": "分享到团队",
     "sharing": "分享中…",

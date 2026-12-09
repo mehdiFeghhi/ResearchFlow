@@ -17,6 +17,7 @@ const {
   ensureLibraryResourceForWorkspacePaper,
   syncPaperTopicsInTransaction,
   recordAuditSafe,
+  enqueuePaperFileProcessing,
   SafeFetchError
 } = vi.hoisted(() => {
   const prismaMock = {
@@ -27,7 +28,7 @@ const {
       findUnique: vi.fn(),
       findFirst: vi.fn()
     },
-    paperFile: { create: vi.fn() },
+    paperFile: { create: vi.fn(), findFirst: vi.fn() },
     workspacePaper: {
       create: vi.fn(),
       update: vi.fn(),
@@ -64,6 +65,7 @@ const {
     ensureLibraryResourceForWorkspacePaper: vi.fn(),
     syncPaperTopicsInTransaction: vi.fn(),
     recordAuditSafe: vi.fn(),
+    enqueuePaperFileProcessing: vi.fn(),
     SafeFetchError
   };
 });
@@ -85,6 +87,7 @@ vi.mock("@/lib/arxiv", () => ({ fetchArxivMetadata }));
 vi.mock("@/lib/pdf-extract", () => ({ extractPdfText }));
 vi.mock("@/lib/safe-fetch-url", () => ({ SafeFetchError, safeFetchUrl }));
 vi.mock("@/lib/audit", () => ({ recordAuditSafe }));
+vi.mock("@/lib/documents/document-lifecycle", () => ({ enqueuePaperFileProcessing }));
 
 const { POST } = await import("./route");
 const callPost = (request: Request) => POST(request, undefined);
@@ -148,6 +151,17 @@ beforeEach(() => {
   });
   deletePrivatePdf.mockResolvedValue(undefined);
   recordAuditSafe.mockResolvedValue(undefined);
+  enqueuePaperFileProcessing.mockResolvedValue({
+    state: "QUEUED",
+    documentId: "d1",
+    documentVersionId: "v1",
+    paperFileId: "f1",
+    sha256: "sha",
+    taskId: "t1",
+    taskStatus: "PENDING",
+    versionCreated: true,
+    deduplicated: false
+  });
   findLibraryDuplicate.mockResolvedValue(null);
   fetchArxivMetadata.mockResolvedValue(null);
   extractPdfText.mockResolvedValue("text");
@@ -162,6 +176,7 @@ beforeEach(() => {
   prismaMock.paper.findUnique.mockResolvedValue(null);
   prismaMock.paper.findFirst.mockResolvedValue(null);
   prismaMock.paperFile.create.mockResolvedValue({ id: "f1" });
+  prismaMock.paperFile.findFirst.mockResolvedValue(null);
   prismaMock.workspacePaper.create.mockResolvedValue({ id: "wp1" });
   prismaMock.workspacePaper.update.mockResolvedValue({});
   prismaMock.workspacePaper.findUnique.mockResolvedValue(null);
@@ -207,7 +222,11 @@ describe("POST /api/papers — local multipart upload", () => {
         status: "ready"
       })
     });
-    expect(await json(response)).toEqual({ ok: true, paperId: stored.paperId });
+    expect(await json(response)).toEqual({
+      ok: true,
+      paperId: stored.paperId,
+      documentProcessing: expect.objectContaining({ state: "QUEUED" })
+    });
   });
 
   it("stores the Blob reference on WorkspacePaper inside the same transaction", async () => {
@@ -379,7 +398,8 @@ describe("POST /api/papers — duplicate handling", () => {
     expect(await json(response)).toEqual({
       ok: true,
       paperId: "p-existing",
-      duplicate: true
+      duplicate: true,
+      documentProcessing: expect.objectContaining({ state: "QUEUED" })
     });
     expect(storePrivatePdf).not.toHaveBeenCalled();
   });

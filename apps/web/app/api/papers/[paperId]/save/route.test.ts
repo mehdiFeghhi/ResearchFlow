@@ -61,7 +61,7 @@ describe("saving a paper", () => {
     expect(ensurePdfSnapshot).not.toHaveBeenCalled();
 
     await Promise.all(scheduled.map((task) => task()));
-    expect(ensurePdfSnapshot).toHaveBeenCalledWith("p-1", "ws-1");
+    expect(ensurePdfSnapshot).toHaveBeenCalledWith("p-1", "ws-1", "u-1");
   });
 
   it("does not revive an archived resource through save", async () => {
