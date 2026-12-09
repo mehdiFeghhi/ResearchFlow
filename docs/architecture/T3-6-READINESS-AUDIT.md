@@ -9,6 +9,31 @@
 
 ---
 
+## Finalized decisions (addendum, 2026-12-09)
+
+> **Status update — this audit's §11 recommendations are now decided.** The ten
+> T3-6 decisions were approved/accepted on **2026-12-09** and are recorded in the
+> canonical decision record
+> `T3-6-PRODUCT-AND-ARCHITECTURE-DECISION-PROPOSAL.md` (now an approved record)
+> with publication evidence in
+> `T3-6-FINAL-DECISION-AND-PUBLICATION-REPORT.md`. The readiness analysis below is
+> preserved unchanged as historical evidence; its "recommended" column is now the
+> approved decision, with two clarifications:
+>
+> - **Storage (D-T36-04):** Option A approved — **S3/MinIO is required for T3-6**;
+>   Vercel Blob document processing is deferred to a separate storage mission.
+>   No schema change is required under Option A.
+> - **D-31 (D-T36-03):** the legacy `PaperFileExtract` retrieval bridge is
+>   **deferred to T3-7** and is not part of T3-6.
+>
+> Approved product/architecture decisions: `D-T36-01`, `-02`, `-03`, `-04`,
+> `-06`, `-07`, `-08`. Accepted engineering designs: `D-T36-05`, `-09`, `-10`.
+> No decision remains blocked. Runtime implementation has **not** started; the
+> implementation sequence in §14 remains the recommended order beginning with the
+> read-only status model (M1).
+
+---
+
 ## 1. Executive summary
 
 The authoritative T3-6 scope is **upload/reprocess/status integration plus lazy

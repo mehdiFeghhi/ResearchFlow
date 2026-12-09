@@ -13,6 +13,8 @@
 
 > **Evidence convention.** “Verified” means the statement was checked in the working tree during this audit. “Reported” means a prior report claims it and this audit did not re-execute the full suite. Targeted T4-1 unit/route tests were re-run: `apps/web/lib/retrieval.test.ts` and `apps/web/app/api/w/[workspaceId]/retrieval/route.test.ts` — **8 passed, 0 failed**. The database-backed T4-1 suite was not re-run. No code was changed to make any test pass.
 
+> **Historical numbering notice (2026-12-09):** This document predates the 2026-11-30 Phase 3 decision gate and uses an older task numbering. In this document **"T3-6" means the embedding/vector-persistence job**. That numbering is **superseded/historical**: under the authoritative `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §10, the delivered embedding work is **T3-5/T3-5a**, and **T3-6 = upload/reprocess/status integration + lazy backfill**. "T3-6" references below retain the old meaning and are preserved only as historical evidence; they do not describe current scope. See `T3-6-PRODUCT-AND-ARCHITECTURE-DECISION-PROPOSAL.md`.
+
 ---
 
 ## 1. Executive summary
