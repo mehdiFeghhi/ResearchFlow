@@ -5,6 +5,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { storePrivatePdf } from "@/lib/private-storage";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { enqueuePaperFileProcessing } from "@/lib/documents/document-lifecycle";
 
 const downloadSchema = z.object({ arxivId: z.string().min(1) });
 
@@ -38,7 +39,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     })
   ]);
   if (existingFile || existingReference?.blobUrl) {
-    return Response.json({ ok: true, message: "PDF already downloaded" });
+    const documentProcessing = existingFile
+      ? await enqueuePaperFileProcessing(prisma, {
+          workspaceId: user.workspaceId,
+          paperId,
+          paperFileId: existingFile.id,
+          createdById: user.id
+        }).catch(() => ({ state: "ENQUEUE_FAILED" as const }))
+      : { state: "STORAGE_UNSUPPORTED" as const };
+    return Response.json({ ok: true, message: "PDF already downloaded", documentProcessing });
   }
 
   const pdfResponse = await safeFetchUrl(
@@ -59,8 +68,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     bytes
   });
 
+  let documentProcessing: { state: string } = { state: "STORAGE_UNSUPPORTED" };
   if (stored.backend === "s3") {
-    await prisma.paperFile.create({
+    const createdFile = await prisma.paperFile.create({
       data: {
         paperId,
         ownerWorkspaceId: user.workspaceId,
@@ -72,6 +82,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
         status: "ready"
       }
     });
+    documentProcessing = await enqueuePaperFileProcessing(prisma, {
+      workspaceId: user.workspaceId,
+      paperId,
+      paperFileId: createdFile.id,
+      createdById: user.id
+    }).catch(() => ({ state: "ENQUEUE_FAILED" }));
   } else {
     await prisma.workspacePaper.update({
       where: { workspaceId_paperId: { workspaceId: user.workspaceId, paperId } },
@@ -79,5 +95,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     });
   }
 
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, documentProcessing });
 }

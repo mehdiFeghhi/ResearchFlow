@@ -14,6 +14,10 @@
     "test:library-resource-lifecycle-db": "vitest run lib/library-resource-lifecycle.db.test.ts",
     "test:library-references-db": "vitest run lib/library-references.db.test.ts",
     "test:chunking-runtime-db": "vitest run lib/documents/chunking-runtime.db.test.ts",
+    "test:document-handlers-db": "vitest run lib/documents/document-task-handlers.db.test.ts",
+    "test:t3-6-lifecycle-db": "vitest run lib/documents/t3-6-lifecycle.db.test.ts",
+    "test:t3-6-unit": "vitest run lib/documents/document-processing-status.test.ts components/paper-processing-status.test.tsx app/api/papers/[paperId]/reprocess/route.test.ts app/api/w/[workspaceId]/papers/[paperId]/processing/route.test.ts app/api/cron/document-backfill/route.test.ts",
+    "test:embedding-index-db": "vitest run lib/embedding/index-task-handler.db.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

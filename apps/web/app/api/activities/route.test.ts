@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, getCurrentUser } = vi.hoisted(() => ({
+const { prismaMock, getCurrentUser, filterVisibleJourneyActivities } = vi.hoisted(() => ({
   prismaMock: { activity: { findMany: vi.fn() }, libraryResource: { findMany: vi.fn() } },
-  getCurrentUser: vi.fn()
+  getCurrentUser: vi.fn(),
+  filterVisibleJourneyActivities: vi.fn()
 }));
 vi.mock("@paper-viewer/db", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser }));
+vi.mock("@/lib/journey", () => ({ filterVisibleJourneyActivities }));
 
 const { GET } = await import("./route");
 
@@ -18,6 +20,7 @@ describe("GET /api/activities", () => {
       id: "a1", type: "TASK_CREATED", resourceType: "task", resourceId: "t1",
       metadata: { type: "infrastructure.noop" }, createdAt: new Date(0)
     }]);
+    filterVisibleJourneyActivities.mockImplementation(async ({ activities }) => activities);
   });
 
   it("requires authentication", async () => {
@@ -88,6 +91,32 @@ describe("GET /api/activities", () => {
     expect(response.status).toBe(200);
     const page = (await response.json()) as { activities: Array<{ id: string }> };
     expect(page.activities.map((row) => row.id)).toEqual(["visible"]);
+  });
+
+  it("accepts explicit Journey activity type filters", async () => {
+    await GET(new Request("http://localhost/api/activities?type=JOURNEY_NODE_ADDED&limit=5"));
+    expect(prismaMock.activity.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ workspaceId: "ws-1", type: "JOURNEY_NODE_ADDED" })
+      })
+    );
+  });
+
+  it("applies the Journey visibility helper after paper filtering", async () => {
+    prismaMock.activity.findMany.mockResolvedValue([
+      { id: "j1", type: "JOURNEY_NODE_ADDED", resourceType: "journey_path_node", resourceId: "n1", metadata: {}, createdAt: new Date(0) }
+    ]);
+    filterVisibleJourneyActivities.mockResolvedValue([]);
+    const response = await GET(new Request("http://localhost/api/activities"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ activities: [] });
+    expect(filterVisibleJourneyActivities).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      viewerId: "u1",
+      activities: expect.arrayContaining([
+        expect.objectContaining({ type: "JOURNEY_NODE_ADDED", resourceId: "n1" })
+      ])
+    });
   });
 
   it("rejects invalid filters", async () => {

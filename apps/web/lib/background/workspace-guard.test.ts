@@ -121,6 +121,26 @@ describe("verifyTaskWorkspace", () => {
     });
   });
 
+  it("allows a document task for a PRIVATE resource only when the creator is the owner", async () => {
+    const documentTask = { ...task, type: "document.extract" };
+    prismaMock.workspacePaper.findUnique.mockResolvedValue({
+      state: "visible",
+      libraryResource: { accessScope: "PRIVATE", state: "ACTIVE", ownerId: "u1" }
+    });
+    await expect(verifyTaskWorkspace({ workspaceId: "w1", task: documentTask })).resolves.toEqual({
+      ok: true
+    });
+
+    prismaMock.workspacePaper.findUnique.mockResolvedValue({
+      state: "visible",
+      libraryResource: { accessScope: "PRIVATE", state: "ACTIVE", ownerId: "u2" }
+    });
+    await expect(verifyTaskWorkspace({ workspaceId: "w1", task: documentTask })).resolves.toEqual({
+      ok: false,
+      reason: "resource no longer readable under the current scope"
+    });
+  });
+
   it("fails closed for an unregistered task type (treated as USER-owned)", async () => {
     prismaMock.workspaceMembership.findUnique.mockResolvedValue(null);
     await expect(

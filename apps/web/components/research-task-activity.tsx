@@ -3,19 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { TimeStamp } from "@/components/time-stamp";
-
-type TaskActivityRow = {
-  id: string;
-  type: string;
-  actorId: string | null;
-  actorNameSnapshot: string | null;
-  resourceId: string | null;
-  metadata: Record<string, unknown> | null;
-  createdAt: string;
-};
+import { subscribeResearchTasksChanged } from "@/lib/research-task-events";
+import {
+  normalizeResearchTaskActivity,
+  type RawResearchTaskActivityRow,
+  type ResearchTaskActivityItem
+} from "@/lib/research-task-activity-contract";
 
 type ActivityPage = {
-  activities: TaskActivityRow[];
+  activities: RawResearchTaskActivityRow[];
   nextCursor: string | null;
 };
 
@@ -23,9 +19,20 @@ type ActivityPage = {
  * P4-T05 — recent human ResearchTask activity. This is the in-app assignment
  * notification surface; external email/push was not approved for this task.
  */
-export function ResearchTaskActivity({ currentUserId }: { currentUserId: string }) {
+export function ResearchTaskActivity({
+  currentUserId,
+  workspaceId,
+  taskId,
+  title
+}: {
+  currentUserId: string;
+  /** WF-3A: when both are present, read the Workspace-scoped task history. */
+  workspaceId?: string;
+  taskId?: string;
+  title?: string;
+}) {
   const t = useTranslations("researchTaskActivity");
-  const [items, setItems] = useState<TaskActivityRow[]>([]);
+  const [items, setItems] = useState<ResearchTaskActivityItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [loadingMore, setLoadingMore] = useState(false);
@@ -39,12 +46,18 @@ export function ResearchTaskActivity({ currentUserId }: { currentUserId: string 
       setLoadingMore(true);
     }
     try {
-      const params = new URLSearchParams({ resourceType: "research_task", limit: "20" });
+      const params = new URLSearchParams({ limit: "20" });
+      if (!(workspaceId && taskId)) params.set("resourceType", "research_task");
       if (nextCursor) params.set("cursor", nextCursor);
-      const response = await fetch(`/api/activities?${params.toString()}`);
+      const endpoint =
+        workspaceId && taskId
+          ? `/api/w/${encodeURIComponent(workspaceId)}/research-tasks/${encodeURIComponent(taskId)}/activity`
+          : "/api/activities";
+      const response = await fetch(`${endpoint}?${params.toString()}`);
       if (!response.ok) throw new Error("activity load failed");
       const page = (await response.json()) as ActivityPage;
-      setItems((previous) => (mode === "reset" ? page.activities : [...previous, ...page.activities]));
+      const normalized = page.activities.map(normalizeResearchTaskActivity);
+      setItems((previous) => (mode === "reset" ? normalized : [...previous, ...normalized]));
       setCursor(page.nextCursor);
       setStatus("ready");
     } catch {
@@ -52,13 +65,19 @@ export function ResearchTaskActivity({ currentUserId }: { currentUserId: string 
     } finally {
       setLoadingMore(false);
     }
-  }, []);
+  }, [taskId, workspaceId]);
 
   useEffect(() => {
     void load(null, "reset");
   }, [load]);
 
-  function labelFor(activity: TaskActivityRow): string {
+  useEffect(() => {
+    return subscribeResearchTasksChanged(() => {
+      void load(null, "reset");
+    });
+  }, [load]);
+
+  function labelFor(activity: ResearchTaskActivityItem): string {
     if (activity.type === "RESEARCH_TASK_ASSIGNED") {
       return activity.metadata?.assigneeId === currentUserId
         ? t("assignedToYou")
@@ -70,7 +89,7 @@ export function ResearchTaskActivity({ currentUserId }: { currentUserId: string 
   return (
     <section className="rounded border border-border bg-white p-3 shadow-card" data-testid="task-activity">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">{t("title")}</h2>
+        <h2 className="text-sm font-semibold text-ink">{title ?? t("title")}</h2>
         <span className="text-[11px] text-muted">{t("description")}</span>
       </div>
 
@@ -96,9 +115,9 @@ export function ResearchTaskActivity({ currentUserId }: { currentUserId: string 
           {items.map((activity) => (
             <li key={activity.id} className="flex flex-wrap items-baseline gap-1.5 text-xs text-ink">
               <span className="font-medium">
-                {activity.actorNameSnapshot ?? activity.actorId ?? t("unknownActor")}
+                {activity.actor.name || t("unknownActor")}
               </span>
-              {activity.actorId === null && activity.actorNameSnapshot ? (
+              {activity.actor.formerMember ? (
                 <span className="text-muted">({t("formerMember")})</span>
               ) : null}
               <span className="text-muted">{labelFor(activity)}</span>

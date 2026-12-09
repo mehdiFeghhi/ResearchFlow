@@ -16,6 +16,12 @@ import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { Prisma, type PrismaClient, type ResearchTask } from "@prisma/client";
 import { z } from "zod";
 import { recordResearchTaskActivity } from "./research-task-activity";
+import { recordProjectActivity } from "./project-activity";
+import { decodeActivityCursor, encodeActivityCursor } from "./background/activities";
+import type {
+  ResearchTaskActivityItem,
+  ResearchTaskActivityPage
+} from "./research-task-activity-contract";
 import { libraryResourceReadScopeWhere } from "./library-access";
 
 /**
@@ -29,6 +35,10 @@ import { libraryResourceReadScopeWhere } from "./library-access";
 
 export const DEFAULT_RESEARCH_TASK_LIMIT = 50;
 export const MAX_RESEARCH_TASK_LIMIT = 100;
+export const DEFAULT_RESEARCH_TASK_DELIVERABLE_LIMIT = 20;
+export const MAX_RESEARCH_TASK_DELIVERABLE_LIMIT = 100;
+export const DEFAULT_RESEARCH_TASK_DEPENDENCY_LIMIT = 20;
+export const MAX_RESEARCH_TASK_DEPENDENCY_LIMIT = 100;
 
 export type ResearchTaskDependencySummary = {
   dependencyId: string;
@@ -66,11 +76,18 @@ export type ResearchTaskDto = {
   status: ResearchTaskStatusValue;
   priority: ResearchTaskPriorityValue;
   dueAt: string | null;
+  /** Project Manager V1 — zero-or-one Project. Null is standalone. */
+  projectId: string | null;
+  project: { id: string; name: string; archived: boolean } | null;
   createdBy: { id: string | null; name: string; formerMember: boolean };
   assignee: { id: string | null; name: string; formerMember: boolean } | null;
   blockedBy: ResearchTaskDependencySummary[];
   blocks: ResearchTaskDependencySummary[];
   deliverables: TaskDeliverableDto[];
+  /** Accurate totals independent of the bounded summaries above. */
+  blockedByTotal: number;
+  blocksTotal: number;
+  deliverableTotal: number;
   completedAt: string | null;
   archivedAt: string | null;
   /** P4-T08: server-computed at response time; never a client-only status. */
@@ -86,10 +103,14 @@ export type ResearchTaskPage = {
 };
 
 export type ResearchTaskFilters = {
+  /** Bounded case-insensitive title/description search. */
+  q?: string;
   status?: ResearchTaskStatusValue;
   priority?: ResearchTaskPriorityValue;
   /** `me`, `unassigned`, or a Workspace user id. */
   assigneeId?: string;
+  /** Project Manager V1 — restrict to one Project in the route Workspace. */
+  projectId?: string;
   /** Inclusive upper bound on the stored due instant. */
   dueBefore?: Date;
   /** Active (TODO/IN_PROGRESS/BLOCKED) tasks whose due instant has passed. */
@@ -138,7 +159,13 @@ export type ResearchTaskProgressDto = {
  */
 export type ResearchTaskDb = Pick<
   Prisma.TransactionClient,
-  "activity" | "researchTask" | "taskAssignment" | "taskDeliverable" | "workspaceMembership"
+  | "activity"
+  | "researchTask"
+  | "project"
+  | "taskAssignment"
+  | "taskDeliverable"
+  | "taskDependency"
+  | "workspaceMembership"
 >;
 
 export class ResearchTaskError extends Error {
@@ -149,6 +176,25 @@ export class ResearchTaskError extends Error {
   ) {
     super(message);
     this.name = "ResearchTaskError";
+  }
+}
+
+/**
+ * Project Manager V1 — a Project filter must resolve in the route Workspace.
+ * Archived Projects remain filterable so their historical Tasks stay readable.
+ */
+async function assertProjectFilter(
+  db: ResearchTaskDb,
+  workspaceId: string,
+  projectId: string | undefined
+): Promise<void> {
+  if (projectId === undefined) return;
+  const project = await db.project.findFirst({
+    where: { id: projectId, workspaceId },
+    select: { id: true }
+  });
+  if (!project) {
+    throw new ResearchTaskError("Project not found", 404, "PROJECT_NOT_FOUND");
   }
 }
 
@@ -208,6 +254,8 @@ const taskSelect = {
   status: true,
   priority: true,
   dueAt: true,
+  projectId: true,
+  project: { select: { id: true, name: true, archived: true } },
   createdById: true,
   createdByNameSnapshot: true,
   completedAt: true,
@@ -240,6 +288,13 @@ const taskSelect = {
     orderBy: { createdAt: "desc" },
     take: TASK_DELIVERABLE_SUMMARY_LIMIT,
     select: deliverableSelect
+  },
+  _count: {
+    select: {
+      dependencies: true,
+      dependents: true,
+      deliverables: true
+    }
   }
 } satisfies Prisma.ResearchTaskSelect;
 
@@ -347,6 +402,10 @@ export function serializeResearchTask(
     status,
     priority: task.priority as ResearchTaskPriorityValue,
     dueAt: toIso(task.dueAt),
+    projectId: task.projectId,
+    project: task.project
+      ? { id: task.project.id, name: task.project.name, archived: task.project.archived }
+      : null,
     createdBy: {
       id: task.createdById,
       // D-11: the immutable snapshot, not the mutable current user name.
@@ -357,6 +416,9 @@ export function serializeResearchTask(
     blockedBy: serializeDependencyLinks(task.dependencies),
     blocks: serializeDependentLinks(task.dependents),
     deliverables: task.deliverables.map(serializeDeliverable),
+    blockedByTotal: task._count.dependencies,
+    blocksTotal: task._count.dependents,
+    deliverableTotal: task._count.deliverables,
     completedAt: toIso(task.completedAt),
     archivedAt: toIso(task.archivedAt),
     overdue: isResearchTaskOverdue(status, task.dueAt, now),
@@ -392,9 +454,11 @@ export function decodeResearchTaskCursor(raw: string): ResearchTaskCursor {
 }
 
 const querySchema = z.object({
+  q: z.string().trim().min(1).max(200).optional(),
   status: z.enum(RESEARCH_TASK_STATUSES).optional(),
   priority: z.enum(RESEARCH_TASK_PRIORITIES).optional(),
   assigneeId: z.string().min(1).max(200).optional(),
+  projectId: z.string().min(1).max(200).optional(),
   includeArchived: z.enum(["true", "false", "1", "0"]).optional(),
   overdue: z.enum(["true", "false", "1", "0"]).optional(),
   dueBefore: z.string().datetime().optional(),
@@ -404,9 +468,11 @@ const querySchema = z.object({
 /** Parse the list contract; unknown enum values and malformed cursors are 400. */
 export function parseResearchTaskQuery(url: URL): ResearchTaskFilters {
   const parsed = querySchema.safeParse({
+    q: url.searchParams.get("q")?.trim() || undefined,
     status: url.searchParams.get("status") ?? undefined,
     priority: url.searchParams.get("priority") ?? undefined,
     assigneeId: url.searchParams.get("assigneeId") ?? undefined,
+    projectId: url.searchParams.get("projectId") ?? undefined,
     includeArchived: url.searchParams.get("includeArchived") ?? undefined,
     overdue: url.searchParams.get("overdue") ?? undefined,
     dueBefore: url.searchParams.get("dueBefore") ?? undefined,
@@ -428,9 +494,11 @@ export function parseResearchTaskQuery(url: URL): ResearchTaskFilters {
 
   const cursor = parsed.data.cursor ? decodeResearchTaskCursor(parsed.data.cursor) : undefined;
   return {
+    ...(parsed.data.q === undefined ? {} : { q: parsed.data.q }),
     ...(parsed.data.status === undefined ? {} : { status: parsed.data.status }),
     ...(parsed.data.priority === undefined ? {} : { priority: parsed.data.priority }),
     ...(parsed.data.assigneeId === undefined ? {} : { assigneeId: parsed.data.assigneeId }),
+    ...(parsed.data.projectId === undefined ? {} : { projectId: parsed.data.projectId }),
     ...(parsed.data.dueBefore === undefined
       ? {}
       : { dueBefore: new Date(parsed.data.dueBefore) }),
@@ -496,6 +564,16 @@ export function buildResearchTaskWhere(
   const now = options.now ?? new Date();
   const and: Prisma.ResearchTaskWhereInput[] = [];
 
+  if (filters.q) {
+    // Search is intentionally kept inside AND: the cursor predicate also uses
+    // OR at the top level, and spreading it must not overwrite the search.
+    and.push({
+      OR: [
+        { title: { contains: filters.q, mode: "insensitive" } },
+        { description: { contains: filters.q, mode: "insensitive" } }
+      ]
+    });
+  }
   if (filters.overdue) {
     and.push({
       status: { in: [...RESEARCH_TASK_ACTIVE_STATUSES] },
@@ -511,6 +589,7 @@ export function buildResearchTaskWhere(
     ...(includeArchived ? {} : { archivedAt: null }),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
+    ...(filters.projectId ? { projectId: filters.projectId } : {}),
     ...assignmentWhere(filters.assigneeId, viewerId),
     ...(and.length > 0 ? { AND: and } : {})
   };
@@ -520,6 +599,7 @@ export async function listResearchTasks(
   filters: ResearchTaskFilters & { workspaceId: string; viewerId?: string; now?: Date },
   db: ResearchTaskDb = prisma
 ): Promise<ResearchTaskPage> {
+  await assertProjectFilter(db, filters.workspaceId, filters.projectId);
   const now = filters.now ?? new Date();
   const rows = await db.researchTask.findMany({
     where: {
@@ -581,6 +661,7 @@ export async function getResearchTaskProgress(
   },
   db: PrismaClient = prisma
 ): Promise<ResearchTaskProgressDto> {
+  await assertProjectFilter(db, filters.workspaceId, filters.projectId);
   const now = filters.now ?? new Date();
   // Progress always describes current work: archived rows are never active,
   // completed, blocked or overdue, even when the list includes them.
@@ -606,11 +687,20 @@ export async function getResearchTaskProgress(
     Prisma.sql`t."workspaceId" = ${filters.workspaceId}`,
     Prisma.sql`t."archivedAt" IS NULL`
   ];
+  if (filters.q) {
+    const pattern = `%${filters.q}%`;
+    conditions.push(
+      Prisma.sql`(t."title" ILIKE ${pattern} OR t."description" ILIKE ${pattern})`
+    );
+  }
   if (filters.status) {
     conditions.push(Prisma.sql`t."status" = ${filters.status}::"ResearchTaskStatus"`);
   }
   if (filters.priority) {
     conditions.push(Prisma.sql`t."priority" = ${filters.priority}::"ResearchTaskPriority"`);
+  }
+  if (filters.projectId) {
+    conditions.push(Prisma.sql`t."projectId" = ${filters.projectId}`);
   }
   if (filters.assigneeId) {
     if (filters.assigneeId === "unassigned") {
@@ -796,6 +886,25 @@ export async function findResearchTaskForWrite(
   });
 }
 
+async function lockTaskWorkspace(
+  tx: Prisma.TransactionClient,
+  workspaceId: string
+): Promise<void> {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))::text AS "lock"`;
+}
+
+async function lockTaskProject(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  projectId: string
+): Promise<{ id: string; archived: boolean } | null> {
+  const rows = await tx.$queryRaw<Array<{ id: string; archived: boolean }>>`
+    SELECT "id", "archived" FROM "Project"
+     WHERE "id" = ${projectId} AND "workspaceId" = ${workspaceId}
+     FOR UPDATE`;
+  return rows[0] ?? null;
+}
+
 export type CreateResearchTaskInput = {
   workspaceId: string;
   actor: { id: string; name: string | null };
@@ -803,6 +912,8 @@ export type CreateResearchTaskInput = {
   description?: string | null;
   priority?: ResearchTaskPriorityValue;
   dueAt?: Date | null;
+  /** Project Manager V1 — optional Project in the same Workspace. */
+  projectId?: string | null;
 };
 
 export async function createResearchTask(
@@ -814,6 +925,21 @@ export async function createResearchTask(
     throw new ResearchTaskError("Title is required", 400, "INVALID_INPUT");
   }
   return db.$transaction(async (tx) => {
+    if (input.projectId !== undefined && input.projectId !== null) {
+      await lockTaskWorkspace(tx, input.workspaceId);
+      const project = await lockTaskProject(tx, input.workspaceId, input.projectId);
+      if (!project) {
+        throw new ResearchTaskError("Project not found", 404, "PROJECT_NOT_FOUND");
+      }
+      if (project.archived) {
+        throw new ResearchTaskError(
+          "Cannot add a task to an archived project",
+          409,
+          "PROJECT_ARCHIVED"
+        );
+      }
+    }
+
     const task = await tx.researchTask.create({
       data: {
         workspaceId: input.workspaceId,
@@ -821,6 +947,9 @@ export async function createResearchTask(
         description: input.description?.trim() || null,
         ...(input.priority ? { priority: input.priority } : {}),
         ...(input.dueAt === undefined ? {} : { dueAt: input.dueAt }),
+        ...(input.projectId === undefined || input.projectId === null
+          ? {}
+          : { projectId: input.projectId }),
         createdById: input.actor.id,
         createdByNameSnapshot: (input.actor.name?.trim() || input.actor.id).slice(0, 200)
       },
@@ -833,6 +962,15 @@ export async function createResearchTask(
       taskId: task.id,
       metadata: { status: task.status }
     });
+    if (task.projectId !== null) {
+      await recordProjectActivity(tx, {
+        workspaceId: input.workspaceId,
+        actor: input.actor,
+        type: "PROJECT_TASK_ASSOCIATED",
+        projectId: task.projectId,
+        metadata: { taskId: task.id, toProjectId: task.projectId }
+      });
+    }
     return serializeResearchTask(task);
   });
 }
@@ -845,49 +983,153 @@ export type UpdateResearchTaskInput = {
   description?: string | null;
   priority?: ResearchTaskPriorityValue;
   dueAt?: Date | null;
+  /** Project Manager V1 — set, move, or clear (`null`) the Project. */
+  projectId?: string | null;
 };
 
 export async function updateResearchTask(
   input: UpdateResearchTaskInput,
   db: PrismaClient = prisma
 ): Promise<ResearchTaskDto> {
-  const data: Prisma.ResearchTaskUpdateManyMutationInput = {};
+  const data: Prisma.ResearchTaskUncheckedUpdateManyInput = {};
+  const changedFields: string[] = [];
   if (input.title !== undefined) {
     const title = input.title.trim();
     if (title === "") {
       throw new ResearchTaskError("Title is required", 400, "INVALID_INPUT");
     }
     data.title = title.slice(0, 300);
+    changedFields.push("title");
   }
   if (input.description !== undefined) {
     data.description = input.description?.trim() || null;
+    changedFields.push("description");
   }
   if (input.priority !== undefined) {
     data.priority = input.priority;
+    changedFields.push("priority");
   }
   if (input.dueAt !== undefined) {
     data.dueAt = input.dueAt;
+    changedFields.push("dueAt");
   }
-  if (Object.keys(data).length === 0) {
-    throw new ResearchTaskError("No changes supplied", 400, "INVALID_INPUT");
-  }
-  const changedFields = Object.keys(data).sort().join(",");
 
   return db.$transaction(async (tx) => {
+    await lockTaskWorkspace(tx, input.workspaceId);
+
+    // Readable pre-check keeps the task-first not-found semantics used by the
+    // route. The authoritative read/lock happens below in Project→Task order.
+    const preExisting = await tx.researchTask.findFirst({
+      where: { id: input.taskId, workspaceId: input.workspaceId },
+      select: { id: true, archivedAt: true }
+    });
+    if (!preExisting) {
+      throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+    }
+    if (preExisting.archivedAt !== null) {
+      throw new ResearchTaskError("Task is archived", 409, "TASK_ARCHIVED");
+    }
+
+    // Lock the destination Project before the Task, matching the documented
+    // lock order. A null target (unfile) needs no Project lock.
+    let destination: { id: string; archived: boolean } | null = null;
+    if (input.projectId !== undefined && input.projectId !== null) {
+      destination = await lockTaskProject(tx, input.workspaceId, input.projectId);
+      if (!destination) {
+        throw new ResearchTaskError("Project not found", 404, "PROJECT_NOT_FOUND");
+      }
+    }
+
+    const lockedRows = await tx.$queryRaw<
+      Array<{ id: string; projectId: string | null; archivedAt: Date | null }>
+    >`SELECT "id", "projectId", "archivedAt" FROM "ResearchTask"
+       WHERE "id" = ${input.taskId} AND "workspaceId" = ${input.workspaceId}
+       FOR UPDATE`;
+    const current = lockedRows[0];
+    if (!current) {
+      throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+    }
+    if (current.archivedAt !== null) {
+      throw new ResearchTaskError("Task is archived", 409, "TASK_ARCHIVED");
+    }
+
+    const fromProjectId = current.projectId;
+    let projectChanged = false;
+    if (input.projectId !== undefined && input.projectId !== fromProjectId) {
+      if (input.projectId !== null) {
+        if (destination?.archived) {
+          throw new ResearchTaskError(
+            "Cannot move a task into an archived project",
+            409,
+            "PROJECT_ARCHIVED"
+          );
+        }
+      }
+      data.projectId = input.projectId;
+      projectChanged = true;
+    }
+
+    if (Object.keys(data).length === 0) {
+      // Repeating the current Project id is an idempotent no-op, not an error.
+      if (input.projectId !== undefined) {
+        return getResearchTask(
+          { workspaceId: input.workspaceId, taskId: input.taskId },
+          tx
+        );
+      }
+      throw new ResearchTaskError("No changes supplied", 400, "INVALID_INPUT");
+    }
+
     const updated = await tx.researchTask.updateMany({
       where: { id: input.taskId, workspaceId: input.workspaceId, archivedAt: null },
       data
     });
     if (updated.count !== 1) {
-      throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+      throw new ResearchTaskError("Task changed concurrently", 409, "TASK_CONFLICT");
     }
-    await recordResearchTaskActivity(tx, {
-      workspaceId: input.workspaceId,
-      actor: input.actor,
-      type: "RESEARCH_TASK_UPDATED",
-      taskId: input.taskId,
-      metadata: { fields: changedFields }
-    });
+
+    if (changedFields.length > 0) {
+      await recordResearchTaskActivity(tx, {
+        workspaceId: input.workspaceId,
+        actor: input.actor,
+        type: "RESEARCH_TASK_UPDATED",
+        taskId: input.taskId,
+        metadata: { fields: changedFields.sort().join(",") }
+      });
+    }
+
+    if (projectChanged && input.projectId !== undefined) {
+      if (fromProjectId === null && input.projectId !== null) {
+        await recordProjectActivity(tx, {
+          workspaceId: input.workspaceId,
+          actor: input.actor,
+          type: "PROJECT_TASK_ASSOCIATED",
+          projectId: input.projectId,
+          metadata: { taskId: input.taskId, toProjectId: input.projectId }
+        });
+      } else if (input.projectId === null && fromProjectId !== null) {
+        await recordProjectActivity(tx, {
+          workspaceId: input.workspaceId,
+          actor: input.actor,
+          type: "PROJECT_TASK_REMOVED",
+          projectId: fromProjectId,
+          metadata: { taskId: input.taskId, fromProjectId }
+        });
+      } else if (fromProjectId !== null && input.projectId !== null) {
+        await recordProjectActivity(tx, {
+          workspaceId: input.workspaceId,
+          actor: input.actor,
+          type: "PROJECT_TASK_MOVED",
+          projectId: input.projectId,
+          metadata: {
+            taskId: input.taskId,
+            fromProjectId,
+            toProjectId: input.projectId
+          }
+        });
+      }
+    }
+
     return getResearchTask({ workspaceId: input.workspaceId, taskId: input.taskId }, tx);
   });
 }
@@ -1346,15 +1588,191 @@ export async function removeTaskDependency(
 }
 
 /** Read the bounded deliverable list for one task, including withdrawn rows. */
+export type ResearchTaskDeliverablePage = {
+  items: TaskDeliverableDto[];
+  nextCursor: string | null;
+  limit: number;
+  total: number;
+};
+
+/**
+ * WF-3A remediation — bounded, explicit deliverable pagination.
+ *
+ * The embedded task DTO still carries a small first-page summary for list
+ * surfaces, but the detail page uses this cursor page so records beyond the old
+ * 20-row limit remain discoverable. The task is re-verified in the Workspace
+ * before any row is read.
+ */
 export async function listResearchTaskDeliverables(
-  params: { workspaceId: string; taskId: string },
+  params: { workspaceId: string; taskId: string; cursor?: string; limit?: number },
   db: ResearchTaskDb = prisma
-): Promise<{ items: TaskDeliverableDto[] }> {
-  const task = await getResearchTask(
-    { workspaceId: params.workspaceId, taskId: params.taskId, includeArchived: true },
-    db
+): Promise<ResearchTaskDeliverablePage> {
+  const task = await db.researchTask.findFirst({
+    where: { id: params.taskId, workspaceId: params.workspaceId },
+    select: { id: true }
+  });
+  if (!task) {
+    throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+  }
+
+  const limit = Math.min(
+    Math.max(params.limit ?? DEFAULT_RESEARCH_TASK_DELIVERABLE_LIMIT, 1),
+    MAX_RESEARCH_TASK_DELIVERABLE_LIMIT
   );
-  return { items: task.deliverables };
+  const cursor = params.cursor ? decodeResearchTaskCursor(params.cursor) : undefined;
+  const cursorWhere: Prisma.TaskDeliverableWhereInput = cursor
+    ? {
+        OR: [
+          { createdAt: { lt: new Date(cursor.createdAt) } },
+          { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } }
+        ]
+      }
+    : {};
+
+  const where: Prisma.TaskDeliverableWhereInput = {
+    workspaceId: params.workspaceId,
+    taskId: params.taskId,
+    ...cursorWhere
+  };
+  const [rows, total] = await Promise.all([
+    db.taskDeliverable.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      select: deliverableSelect
+    }),
+    db.taskDeliverable.count({
+      where: { workspaceId: params.workspaceId, taskId: params.taskId }
+    })
+  ]);
+
+  const page = rows.length > limit ? rows.slice(0, limit) : rows;
+  const last = page.at(-1);
+  return {
+    items: page.map(serializeDeliverable),
+    nextCursor:
+      rows.length > limit && last
+        ? encodeResearchTaskCursor({
+            v: 1,
+            createdAt: last.createdAt.toISOString(),
+            id: last.id
+          })
+        : null,
+    limit,
+    total
+  };
+}
+
+export type ResearchTaskDependencyDirection = "blockedBy" | "blocks";
+
+type DependencyPageTaskRow = {
+  id: string;
+  title: string;
+  status: string;
+  archivedAt: Date | null;
+};
+
+export type ResearchTaskDependencyPage = {
+  direction: ResearchTaskDependencyDirection;
+  items: ResearchTaskDependencySummary[];
+  nextCursor: string | null;
+  limit: number;
+  total: number;
+};
+
+/**
+ * WF-3A remediation — bounded dependency pagination for both directions.
+ * The embedded task DTO keeps its small summary; the detail editor uses this
+ * page so blockers beyond the old 10-row limit remain discoverable.
+ */
+export async function listResearchTaskDependencyPage(
+  params: {
+    workspaceId: string;
+    taskId: string;
+    direction: ResearchTaskDependencyDirection;
+    cursor?: string;
+    limit?: number;
+  },
+  db: ResearchTaskDb = prisma
+): Promise<ResearchTaskDependencyPage> {
+  const task = await db.researchTask.findFirst({
+    where: { id: params.taskId, workspaceId: params.workspaceId },
+    select: { id: true }
+  });
+  if (!task) {
+    throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+  }
+
+  const limit = Math.min(
+    Math.max(params.limit ?? DEFAULT_RESEARCH_TASK_DEPENDENCY_LIMIT, 1),
+    MAX_RESEARCH_TASK_DEPENDENCY_LIMIT
+  );
+  const cursor = params.cursor ? decodeResearchTaskCursor(params.cursor) : undefined;
+  const cursorWhere = cursor
+    ? {
+        OR: [
+          { createdAt: { lt: new Date(cursor.createdAt) } },
+          { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } }
+        ]
+      }
+    : {};
+  const baseWhere: Prisma.TaskDependencyWhereInput =
+    params.direction === "blockedBy"
+      ? { workspaceId: params.workspaceId, taskId: params.taskId }
+      : { workspaceId: params.workspaceId, dependsOnTaskId: params.taskId };
+
+  const [rows, total] = await Promise.all([
+    params.direction === "blockedBy"
+      ? db.taskDependency.findMany({
+          where: { ...baseWhere, ...cursorWhere },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: limit + 1,
+          select: {
+            id: true,
+            createdAt: true,
+            dependsOnTask: { select: dependencyTaskSelect }
+          }
+        })
+      : db.taskDependency.findMany({
+          where: { ...baseWhere, ...cursorWhere },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: limit + 1,
+          select: {
+            id: true,
+            createdAt: true,
+            task: { select: dependencyTaskSelect }
+          }
+        }),
+    db.taskDependency.count({ where: baseWhere })
+  ]);
+
+  const page = rows.length > limit ? rows.slice(0, limit) : rows;
+  const last = page.at(-1);
+  const items =
+    params.direction === "blockedBy"
+      ? (page as Array<{ id: string; dependsOnTask: DependencyPageTaskRow }>).map((row) => ({
+          dependencyId: row.id,
+          task: dependencyTaskSummary(row.dependsOnTask)
+        }))
+      : (page as Array<{ id: string; task: DependencyPageTaskRow }>).map((row) => ({
+          dependencyId: row.id,
+          task: dependencyTaskSummary(row.task)
+        }));
+
+  return {
+    direction: params.direction,
+    items,
+    nextCursor:
+      rows.length > limit && last
+        ? encodeResearchTaskCursor({
+            v: 1,
+            createdAt: last.createdAt.toISOString(),
+            id: last.id
+          })
+        : null,
+    limit,
+    total
+  };
 }
 
 export async function findTaskDeliverableForWrite(
@@ -1614,6 +2032,109 @@ export async function withdrawTaskDeliverable(
 
     return getResearchTask({ workspaceId: params.workspaceId, taskId: params.taskId }, tx);
   });
+}
+
+export type { ResearchTaskActivityItem, ResearchTaskActivityPage };
+
+export const DEFAULT_RESEARCH_TASK_ACTIVITY_LIMIT = 20;
+export const MAX_RESEARCH_TASK_ACTIVITY_LIMIT = 100;
+
+/**
+ * WF-3A — task-scoped activity history.
+ *
+ * The task is re-verified in the authoritative Workspace before any activity
+ * row is read. This mirrors the detail route: a foreign or missing task id is
+ * a uniform not-found, and the global session-default activity endpoint is not
+ * reused for Workspace-authoritative pages.
+ */
+export async function listResearchTaskActivity(
+  params: {
+    workspaceId: string;
+    taskId: string;
+    cursor?: string;
+    limit?: number;
+  },
+  db: ResearchTaskDb = prisma
+): Promise<ResearchTaskActivityPage> {
+  const task = await db.researchTask.findFirst({
+    where: { id: params.taskId, workspaceId: params.workspaceId },
+    select: { id: true }
+  });
+  if (!task) {
+    throw new ResearchTaskError("Task not found", 404, "TASK_NOT_FOUND");
+  }
+
+  let cursorWhere: Prisma.ActivityWhereInput = {};
+  if (params.cursor) {
+    let payload;
+    try {
+      payload = decodeActivityCursor(params.cursor);
+    } catch {
+      throw new ResearchTaskError("Invalid cursor", 400, "INVALID_INPUT");
+    }
+    const createdAt = new Date(payload.createdAt);
+    cursorWhere = {
+      OR: [
+        { createdAt: { lt: createdAt } },
+        { createdAt, id: { lt: payload.id } }
+      ]
+    };
+  }
+
+  const limit = Math.min(
+    Math.max(params.limit ?? DEFAULT_RESEARCH_TASK_ACTIVITY_LIMIT, 1),
+    MAX_RESEARCH_TASK_ACTIVITY_LIMIT
+  );
+  const rows = await db.activity.findMany({
+    where: {
+      workspaceId: params.workspaceId,
+      resourceType: "research_task",
+      resourceId: params.taskId,
+      ...cursorWhere
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    select: {
+      id: true,
+      type: true,
+      actorId: true,
+      actorNameSnapshot: true,
+      metadata: true,
+      createdAt: true
+    }
+  });
+
+  const page = rows.length > limit ? rows.slice(0, limit) : rows;
+  const last = page.at(-1);
+
+  return {
+    activities: page.map((row) => {
+      const metadata =
+        row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+          ? (row.metadata as Record<string, string | number | boolean | null>)
+          : null;
+      return {
+        id: row.id,
+        type: row.type,
+        actor: {
+          id: row.actorId,
+          name: row.actorNameSnapshot?.trim() || row.actorId || "",
+          formerMember: row.actorId === null
+        },
+        metadata,
+        createdAt: row.createdAt.toISOString()
+      };
+    }),
+    nextCursor:
+      rows.length > limit && last
+        ? encodeActivityCursor({
+            v: 1,
+            createdAt: last.createdAt.toISOString(),
+            id: last.id
+          })
+        : null,
+    limit
+  };
 }
 
 /** Stable API error shape shared by the ResearchTask routes. */

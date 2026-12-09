@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, resolveApiWorkspace, canMutatePaperForUser, storePrivatePdf, deletePrivatePdf, persistS3PaperFileReplacement } =
+const { prismaMock, resolveApiWorkspace, canMutatePaperForUser, storePrivatePdf, deletePrivatePdf, persistS3PaperFileReplacement, enqueuePaperFileProcessing } =
   vi.hoisted(() => {
     const prismaMock = {
       workspacePaper: { findUnique: vi.fn(), update: vi.fn() },
@@ -10,6 +10,7 @@ const { prismaMock, resolveApiWorkspace, canMutatePaperForUser, storePrivatePdf,
         deleteMany: vi.fn()
       },
       paperFileExtract: { deleteMany: vi.fn() },
+      documentVersion: { count: vi.fn() },
       $transaction: vi.fn()
     };
     return {
@@ -18,7 +19,8 @@ const { prismaMock, resolveApiWorkspace, canMutatePaperForUser, storePrivatePdf,
       canMutatePaperForUser: vi.fn(),
       storePrivatePdf: vi.fn(),
       deletePrivatePdf: vi.fn(),
-      persistS3PaperFileReplacement: vi.fn()
+      persistS3PaperFileReplacement: vi.fn(),
+      enqueuePaperFileProcessing: vi.fn()
     };
   });
 
@@ -27,6 +29,7 @@ vi.mock("@/lib/api-workspace", () => ({ resolveApiWorkspace }));
 vi.mock("@/lib/paper-access", () => ({ canMutatePaperForUser }));
 vi.mock("@/lib/private-storage", () => ({ storePrivatePdf, deletePrivatePdf }));
 vi.mock("@/lib/paper-file-replacement", () => ({ persistS3PaperFileReplacement }));
+vi.mock("@/lib/documents/document-lifecycle", () => ({ enqueuePaperFileProcessing }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ MAX_PDF_UPLOAD_MB: 50 }) }));
 
 const { POST } = await import("./route");
@@ -74,6 +77,18 @@ beforeEach(() => {
     objectKey: "workspaces/w1/papers/p1/files/hash.pdf"
   });
   deletePrivatePdf.mockResolvedValue(undefined);
+  prismaMock.documentVersion.count.mockResolvedValue(0);
+  enqueuePaperFileProcessing.mockResolvedValue({
+    state: "QUEUED",
+    documentId: "d1",
+    documentVersionId: "v1",
+    paperFileId: "file-hash",
+    sha256: "sha",
+    taskId: "t1",
+    taskStatus: "PENDING",
+    versionCreated: true,
+    deduplicated: false
+  });
   persistS3PaperFileReplacement.mockResolvedValue({
     paperFileId: "file-hash",
     objectKey: "workspaces/w1/papers/p1/files/hash.pdf",
@@ -87,7 +102,11 @@ describe("POST /api/w/[workspaceId]/files — content-addressed replacement", ()
     const response = await callPost(uploadRequest());
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, paperFileId: "file-hash" });
+    expect(await response.json()).toEqual({
+      ok: true,
+      paperFileId: "file-hash",
+      documentProcessing: expect.objectContaining({ state: "QUEUED" })
+    });
     expect(persistS3PaperFileReplacement).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: "w1",

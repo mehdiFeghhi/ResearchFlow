@@ -153,7 +153,7 @@ export default async function PaperPage({
         try {
           // P1-T10-B: re-verify at execution time, not just request time.
           if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId, user.id))) return;
-          await ensurePdfSnapshot(paperId, user.workspaceId);
+          await ensurePdfSnapshot(paperId, user.workspaceId, user.id);
         } catch {
           /* A failed snapshot does not block reading */
         }
@@ -227,6 +227,12 @@ export default async function PaperPage({
     workspace: context.workspace
   });
   const canArchive = libraryPolicy.ok && libraryPolicy.permissions.archive;
+  const canReprocessProcessing =
+    context.writable &&
+    libraryResource.state === "ACTIVE" &&
+    ((libraryResource.accessScope === "WORKSPACE" &&
+      (context.role === "owner" || context.role === "admin")) ||
+      (libraryResource.accessScope === "PRIVATE" && libraryResource.ownerId === user.id));
 
   // Pinning the PDF keeps annotation coordinates from drifting when the
   // upstream version changes, but it downloads the whole file — so it happens
@@ -242,7 +248,7 @@ export default async function PaperPage({
     after(async () => {
       try {
         if (!(await canRunDeferredWorkspaceWrite(user.workspaceId, paperId, user.id))) return;
-        await ensurePdfSnapshot(paperId, user.workspaceId);
+        await ensurePdfSnapshot(paperId, user.workspaceId, user.id);
       } catch {
         /* A failed snapshot does not block reading */
       }
@@ -366,7 +372,8 @@ export default async function PaperPage({
         paperLabelOptions,
         currentUserId: user.id,
         currentUserRole: user.role,
-        canArchive
+        canArchive,
+        canReprocessProcessing
       }}
     />
   );

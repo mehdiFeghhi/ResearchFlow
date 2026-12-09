@@ -385,6 +385,35 @@ export async function startExtractionRun(
 }
 
 /**
+ * T3-4a — record the parser identity discovered from a structured adapter.
+ *
+ * The sidecar reports the exact Docling version only after conversion, so the
+ * run is created with the engine label and this narrow mutation fills the
+ * version while the run is RUNNING. It cannot touch a terminal run.
+ */
+export async function setExtractionRunEngine(
+  db: Database,
+  params: {
+    workspaceId: string;
+    extractionRunId: string;
+    engine: string;
+    engineVersion: string;
+  }
+): Promise<void> {
+  const updated = await db.extractionRun.updateMany({
+    where: {
+      id: params.extractionRunId,
+      workspaceId: params.workspaceId,
+      status: "RUNNING"
+    },
+    data: { engine: params.engine, engineVersion: params.engineVersion }
+  });
+  if (updated.count !== 1) {
+    throw new ExtractionNotFoundError("ExtractionRun", params.extractionRunId);
+  }
+}
+
+/**
  * RUNNING -> SUCCEEDED. Success makes the run eligible for explicit activation;
  * it does NOT change the active pointer.
  */
@@ -606,6 +635,141 @@ export type ActivateDocumentVersionResult = {
 };
 
 /**
+ * T3-4a — move a non-ready version into PROCESSING.
+ *
+ * A READY version is never downgraded by the worker; reprocessing an existing
+ * generation must not disturb the currently usable result. FAILED is
+ * retryable through a new run, so it may re-enter PROCESSING.
+ */
+export async function markDocumentVersionProcessing(
+  db: Database,
+  params: { workspaceId: string; documentVersionId: string }
+): Promise<DocumentVersion> {
+  const version = await db.documentVersion.findFirst({
+    where: { id: params.documentVersionId, workspaceId: params.workspaceId }
+  });
+  if (!version) {
+    throw new ExtractionNotFoundError("DocumentVersion", params.documentVersionId);
+  }
+  if (version.status === "READY" || version.status === "PROCESSING") {
+    return version;
+  }
+
+  await db.documentVersion.updateMany({
+    where: {
+      id: params.documentVersionId,
+      workspaceId: params.workspaceId,
+      status: { in: ["PENDING", "FAILED", "NO_EXTRACTABLE_TEXT"] }
+    },
+    data: { status: "PROCESSING" }
+  });
+
+  const updated = await db.documentVersion.findFirst({
+    where: { id: params.documentVersionId, workspaceId: params.workspaceId }
+  });
+  if (!updated) {
+    throw new ExtractionNotFoundError("DocumentVersion", params.documentVersionId);
+  }
+  return updated;
+}
+
+/**
+ * T3-4a — mark a non-ready version FAILED after an unrecoverable attempt.
+ *
+ * A READY version is never downgraded (the database enforces this for the
+ * current version too). A previous active generation therefore remains usable
+ * when a reprocessing attempt fails.
+ */
+export async function markDocumentVersionFailed(
+  db: Database,
+  params: { workspaceId: string; documentVersionId: string }
+): Promise<DocumentVersion> {
+  const version = await db.documentVersion.findFirst({
+    where: { id: params.documentVersionId, workspaceId: params.workspaceId }
+  });
+  if (!version) {
+    throw new ExtractionNotFoundError("DocumentVersion", params.documentVersionId);
+  }
+  if (version.status === "READY" || version.status === "FAILED") {
+    return version;
+  }
+
+  await db.documentVersion.updateMany({
+    where: {
+      id: params.documentVersionId,
+      workspaceId: params.workspaceId,
+      status: { in: ["PENDING", "PROCESSING"] }
+    },
+    data: { status: "FAILED" }
+  });
+
+  const updated = await db.documentVersion.findFirst({
+    where: { id: params.documentVersionId, workspaceId: params.workspaceId }
+  });
+  if (!updated) {
+    throw new ExtractionNotFoundError("DocumentVersion", params.documentVersionId);
+  }
+  return updated;
+}
+
+/** T3-4a — record the physical page count without changing version status. */
+export async function setDocumentVersionPageCount(
+  db: Database,
+  params: { workspaceId: string; documentVersionId: string; pageCount: number }
+): Promise<void> {
+  const updated = await db.documentVersion.updateMany({
+    where: { id: params.documentVersionId, workspaceId: params.workspaceId },
+    data: { pageCount: params.pageCount }
+  });
+  if (updated.count !== 1) {
+    throw new ExtractionNotFoundError("DocumentVersion", params.documentVersionId);
+  }
+}
+
+/**
+ * T3-4a OCR extension — record the deterministic terminal outcome when no
+ * usable text exists after direct extraction and the optional OCR stage.
+ *
+ * A previous READY generation is never downgraded. A version that already has
+ * an active chunk set keeps its usable generation; the caller must not activate
+ * an empty chunk set. `NO_EXTRACTABLE_TEXT` is idempotent and is replaced by a
+ * later retry through `markDocumentVersionProcessing`.
+ */
+export async function markDocumentVersionNoExtractableText(
+  db: Database,
+  params: { workspaceId: string; documentVersionId: string }
+): Promise<DocumentVersion> {
+  const version = await db.documentVersion.findFirst({
+    where: { id: params.documentVersionId, workspaceId: params.workspaceId }
+  });
+  if (!version) {
+    throw new ExtractionNotFoundError("DocumentVersion", params.documentVersionId);
+  }
+  if (version.status === "READY" || version.status === "NO_EXTRACTABLE_TEXT") {
+    return version;
+  }
+
+  await db.documentVersion.updateMany({
+    where: {
+      id: params.documentVersionId,
+      workspaceId: params.workspaceId,
+      status: { in: ["PENDING", "PROCESSING", "FAILED"] }
+    },
+    data: { status: "NO_EXTRACTABLE_TEXT" }
+  });
+
+  const updated = await db.documentVersion.findFirst({
+    where: { id: params.documentVersionId, workspaceId: params.workspaceId }
+  });
+  if (!updated) {
+    throw new ExtractionNotFoundError("DocumentVersion", params.documentVersionId);
+  }
+  return updated;
+}
+
+/** Active run by explicit pointer. Never uses MAX(createdAt)/latest insert. */
+
+/**
  * Explicitly activate a READY DocumentVersion as the Document's current
  * version. This is a separate pointer from the active extraction run and is
  * never inferred from version number or creation time.
@@ -807,6 +971,13 @@ export type CreateExtractedPageInput = {
   rotation?: number;
   text: string;
   textSha256: string;
+  textSource?: "DIRECT_TEXT" | "OCR" | "NO_TEXT" | "OCR_FAILED";
+  ocrConfidence?: number | null;
+  ocrProvider?: string | null;
+  ocrProviderVersion?: string | null;
+  ocrError?: string | null;
+  ocrModel?: string | null;
+  ocrModelVersion?: string | null;
   pageLabel?: string | null;
 };
 
@@ -836,6 +1007,17 @@ export async function createExtractedPage(
       rotation: input.rotation ?? 0,
       text: input.text,
       textSha256: input.textSha256,
+      textSource: input.textSource ?? "DIRECT_TEXT",
+      ...(input.ocrConfidence !== undefined ? { ocrConfidence: input.ocrConfidence } : {}),
+      ...(input.ocrProvider !== undefined ? { ocrProvider: input.ocrProvider } : {}),
+      ...(input.ocrProviderVersion !== undefined
+        ? { ocrProviderVersion: input.ocrProviderVersion }
+        : {}),
+      ...(input.ocrError !== undefined ? { ocrError: input.ocrError } : {}),
+      ...(input.ocrModel !== undefined ? { ocrModel: input.ocrModel } : {}),
+      ...(input.ocrModelVersion !== undefined
+        ? { ocrModelVersion: input.ocrModelVersion }
+        : {}),
       ...(input.pageLabel !== undefined ? { pageLabel: input.pageLabel } : {})
     }
   });
@@ -850,6 +1032,7 @@ export type CreateExtractionBlockInput = {
   text: string;
   bbox?: Prisma.InputJsonValue | null;
   sectionPath?: string | null;
+  headingLevel?: number | null;
   charStart?: number | null;
   charEnd?: number | null;
   tableMeta?: Prisma.InputJsonValue | null;
@@ -893,6 +1076,7 @@ export async function createExtractionBlock(
         ? { bbox: input.bbox === null ? Prisma.DbNull : input.bbox }
         : {}),
       ...(input.sectionPath !== undefined ? { sectionPath: input.sectionPath } : {}),
+      ...(input.headingLevel !== undefined ? { headingLevel: input.headingLevel } : {}),
       ...(input.charStart !== undefined ? { charStart: input.charStart } : {}),
       ...(input.charEnd !== undefined ? { charEnd: input.charEnd } : {}),
       ...(input.tableMeta !== undefined

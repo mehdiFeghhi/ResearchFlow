@@ -75,6 +75,33 @@ describe("GET/POST /api/w/[workspaceId]/research-tasks/[taskId]/deliverables", (
     });
   });
 
+  it("passes an explicit cursor/limit page and rejects malformed pagination", async () => {
+    const page = {
+      items: [],
+      nextCursor: null,
+      limit: 20,
+      total: 25
+    };
+    mocks.listResearchTaskDeliverables.mockResolvedValue(page);
+    const response = await GET(
+      new Request("https://example.test/x?limit=20&cursor=cursor-1"),
+      PARAMS
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(page);
+    expect(mocks.listResearchTaskDeliverables).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      taskId: "task-1",
+      limit: 20,
+      cursor: "cursor-1"
+    });
+
+    for (const query of ["limit=0", "limit=101", "cursor="]) {
+      const malformed = await GET(new Request(`https://example.test/x?${query}`), PARAMS);
+      expect(malformed.status).toBe(400);
+    }
+  });
+
   it("allows the creator and current assignee to submit", async () => {
     const textBody = { kind: "TEXT", text: "Summary" };
     expect((await POST(post(textBody), PARAMS)).status).toBe(201);

@@ -3,6 +3,7 @@ import {
   buildResearchTaskListSearch,
   buildResearchTaskProgressQuery,
   buildResearchTaskQuery,
+  buildResearchTaskSelectionHref,
   dependencyCandidates,
   displayDueDate,
   dueDateInputToIso,
@@ -10,6 +11,7 @@ import {
   isoToDueDateInput,
   mergeResearchTaskPages,
   parseResearchTaskListState,
+  parseResearchTaskWorkState,
   researchTaskBoardStatuses,
   type ResearchTaskItem
 } from "./research-task-ui";
@@ -22,11 +24,16 @@ function task(id: string, overrides: Partial<ResearchTaskItem> = {}): ResearchTa
     status: "TODO",
     priority: "MEDIUM",
     dueAt: null,
+    projectId: null,
+    project: null,
     createdBy: { id: "user-a", name: "Alice", formerMember: false },
     assignee: null,
     blockedBy: [],
     blocks: [],
     deliverables: [],
+    blockedByTotal: 0,
+    blocksTotal: 0,
+    deliverableTotal: 0,
     completedAt: null,
     archivedAt: null,
     overdue: false,
@@ -53,6 +60,37 @@ describe("P4-T01 research task UI helpers", () => {
   it("supports the unassigned and explicit member assignee filters", () => {
     expect(buildResearchTaskQuery({ assigneeId: "unassigned" })).toBe("?assigneeId=unassigned");
     expect(buildResearchTaskQuery({ assigneeId: "user-b" })).toBe("?assigneeId=user-b");
+  });
+
+  it("builds the same bounded search filter for the list and progress rollups", () => {
+    const filters = { q: "replication study", status: "TODO" as const };
+    const list = buildResearchTaskQuery(filters);
+    const progress = buildResearchTaskProgressQuery(filters);
+    expect(list).toBe(progress);
+    expect(new URLSearchParams(list.replace(/^\?/, "")).get("q")).toBe("replication study");
+  });
+
+  it("round-trips the Workspace Task table state, selection, and cursor", () => {
+    const state = parseResearchTaskWorkState(
+      "?view=table&q=%20protein%20&status=BLOCKED&task=task-1&cursor=cursor-1"
+    );
+    expect(state.view).toBe("table");
+    expect(state.filters.q).toBe("protein");
+    expect(state.filters.status).toBe("BLOCKED");
+    expect(state.taskId).toBe("task-1");
+    expect(state.cursor).toBe("cursor-1");
+    expect(parseResearchTaskWorkState("?view=nope&task=%20").view).toBe("list");
+    expect(parseResearchTaskWorkState("?view=nope&task=%20").taskId).toBeUndefined();
+  });
+
+  it("builds a selection link that preserves the current table/filter state", () => {
+    expect(
+      buildResearchTaskSelectionHref(
+        "/w/ws-1/work/tasks",
+        { view: "table", filters: { q: "paper", priority: "HIGH" } },
+        "task-9"
+      )
+    ).toBe("/w/ws-1/work/tasks?view=table&q=paper&priority=HIGH&task=task-9");
   });
 
   it("builds the overdue and inclusive due-before filters identically for list and progress", () => {

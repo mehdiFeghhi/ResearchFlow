@@ -417,6 +417,31 @@ No database migration; no Prisma model; no API endpoint; no UI change; no worker
 
 ---
 
+## 0G — T3-6 product/architecture decision approval record (2026-12-09)
+
+> **Status: APPROVED/ACCEPTED — decision record only.** No runtime, schema,
+> migration, API, UI, worker or test change is authorized or performed by this
+> section. The canonical record is
+> `T3-6-PRODUCT-AND-ARCHITECTURE-DECISION-PROPOSAL.md` (approved); publication
+> evidence is `T3-6-FINAL-DECISION-AND-PUBLICATION-REPORT.md`.
+
+| ID | Decision | Status | Authority |
+|---|---|---|---|
+| `D-T36-01` | T3-6 owns the canonical `Document`/`DocumentVersion` lifecycle; current-version selection is monotonic, success-only, and independent of embedding readiness | `APPROVED` | Product + architecture |
+| `D-T36-02` | Same bytes reprocess on the same version (new `ExtractionRun`/`ChunkSet`); new bytes create a new version; idempotent unless explicitly forced; failed attempts preserve the active generation | `APPROVED` | Product + architecture |
+| `D-T36-03` | Bounded scheduled (+ optional on-demand) backfill of visible WORKSPACE resources only; exclude PRIVATE/ARCHIVED; `PaperFileExtract` is not canonical; **D-31 deferred to T3-7** | `APPROVED` | Product + ops |
+| `D-T36-04` | S3/MinIO required for T3-6; Vercel Blob document processing deferred to a separate storage mission (Option A); no schema change | `APPROVED` | Architecture + ops |
+| `D-T36-05` | Read-only paper-scoped status contract; extraction and embedding readiness remain separate; status reads never enqueue | `ENGINEERING DESIGN — ACCEPTED` | Engineering |
+| `D-T36-06` | WORKSPACE: member read, OWNER/ADMIN reprocess; PRIVATE: owner-only read/reprocess; no admin override | `APPROVED` | Product + security |
+| `D-T36-07` | Minimal badge, current-version indicator, authorized reprocess action, error/retry feedback; no general redesign | `APPROVED` | Product |
+| `D-T36-08` | Acceptance reworded to historical retention/addressability; Citation resolution remains T3-8 | `APPROVED` | Architecture |
+| `D-T36-09` | Reuse `BackgroundTask`/idempotency/lease; advisory lock for version allocation/activation; bounded backfill; duplicate reprocess returns existing/conflict; no new queue | `ENGINEERING DESIGN — ACCEPTED` | Engineering |
+| `D-T36-10` | `NO_EXTRACTABLE_TEXT` retained but never current; previous usable version stays; reprocess allowed; no new enums, no fabricated chunks | `ENGINEERING DESIGN — ACCEPTED` | Engineering |
+
+**Scope boundaries.** T3-7 is retrieval v2; T3-8 is Citation schema/resolver; T4-4 is Conversation migration. None is implemented by T3-6. The approved T3-6 acceptance statement is: *"Historical document versions, extraction runs, chunk sets, and chunk identities remain retained and addressable after replacement or reprocessing, preserving the canonical substrate required by future citation resolution."*
+
+---
+
 ## 0. Status semantics and how to read this document
 
 Every decision below carries **exactly one** of these statuses:
@@ -691,6 +716,8 @@ The five technical recommendations (D-03a, D-04a, D-05a, D-07, D-10a) are retain
 | D-45 | Agent Runtime runs server-side; shared service with isolated user contexts; not per-user OS process by assumption | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30); isolation mechanism `DECISION REQUIRED` | §0E.5; ADR-035 |
 | D-46 | Provider abstraction and local/self-hosted model execution; no hard-coded provider | `APPROVED ARCHITECTURAL DIRECTION` (2026-11-30); model-selection policy `DECISION REQUIRED` | §0E.5; ADR-036 |
 | D-47 | Agent security/tool-authorization invariants; prompts are not security boundaries; server-side tenant enforcement | `APPROVED ARCHITECTURAL REQUIREMENT` (2026-11-30); detailed policies `DECISION REQUIRED` | §0E.6; `SECURITY_DESIGN.md` §11; ADR-038 |
+
+**T3-6 decision set (`D-T36-01`–`D-T36-10`) — APPROVED/ACCEPTED 2026-12-09; see §0G and `T3-6-PRODUCT-AND-ARCHITECTURE-DECISION-PROPOSAL.md`.**
 
 **APPROVED decisions:** D-01, D-01a–d, D-02, D-02a–c/e, D-06, D-06a–c, D-07, D-08, D-08a–c, D-09, D-09a–b and technical D-03a/D-04a/D-05a/D-10a — approved 2026-11-22, see §0A. D-11's recommended default was accepted. **D-20 approved 2026-11-30, see §0B.** **D-22, D-10b, D-25, D-26 and D-32 approved 2026-11-30, see §0D.** **D-23 approved as a technical standard (engineering architecture, 2026-11-30), see §0D.7.** **D-37 approved as an architectural direction (Qdrant is the intended vector store, 2026-11-30), see §0E.2.** **Still not approved:** D-12–D-19 (P5/P6 vision additions), D-21 (registered future capability, `DEFERRED`), D-24/D-28/D-29/D-31 (technical proposals), D-30 (`DEFERRED`), D-38 (`DECISION REQUIRED`, Qdrant infrastructure) and all other `DEFERRED` decisions. **D-27 is `SUPERSEDED IN DIRECTION` by D-37, not approved.** The Phase 3 decision gate is **PASS** for T3-0 and T3-1 is authorized; the technical/Qdrant proposals do not become Product Owner decisions. **D-03a's generic `KnowledgeNode` direction was not implemented; R-05 makes `Topic` authoritative and no generic `KnowledgeNode` exists.** See §0D, §0E, §0F and `PHASE-3-ARCHITECTURE-DECISION-REPORT.md`.
 

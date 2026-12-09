@@ -108,6 +108,9 @@ enum DocumentVersionStatus {
   PROCESSING
   READY
   FAILED
+  /// T3-4a OCR extension — terminal outcome when direct extraction and the
+  /// optional OCR stage produced no usable text anywhere. No chunk set exists.
+  NO_EXTRACTABLE_TEXT
 }
 
 /// T3-2 — lifecycle of one domain extraction attempt.
@@ -134,6 +137,15 @@ enum BlockKind {
   CODE
 }
 
+/// T3-4a OCR extension — origin of a page's text. A block inherits its page's
+/// source; no separate block-level OCR architecture exists.
+enum PageTextSource {
+  DIRECT_TEXT
+  OCR
+  NO_TEXT
+  OCR_FAILED
+}
+
 /// T3-3 — lifecycle of one chunking generation.
 ///
 /// Chunking reads immutable extraction blocks and writes an immutable chunk
@@ -144,6 +156,29 @@ enum ChunkSetStatus {
   BUILDING
   READY
   FAILED
+}
+
+/// T3-5/D-38 — embedding-generation lifecycle. A generation is a workspace- and
+/// chunk-set-scoped unit of embedding work for one immutable compatibility
+/// fingerprint. It is not a second activation pointer: currentness is derived
+/// from `DocumentVersion.activeChunkSetId` plus the active Workspace config.
+enum EmbeddingGenerationStatus {
+  PENDING
+  EMBEDDING
+  SYNC_PENDING
+  SYNCING
+  READY
+  FAILED
+  SUPERSEDED
+}
+
+/// T3-5/D-38 — per-chunk Qdrant delivery state. These rows are the durable
+/// transactional outbox; a `BackgroundTask` only triggers delivery.
+enum EmbeddingSyncStatus {
+  PENDING
+  UPSERTED
+  FAILED
+  DELETED
 }
 
 /// L1a-01 — fixed resource-type taxonomy. L1 permits only PAPER at the database
@@ -280,6 +315,39 @@ enum FindingRelationProvenance {
   AI_SUGGESTED
 }
 
+/// WF-1 — canonical entity kinds a researcher may place on a Journey path.
+/// The node row stores a typed reference; it never copies the entity.
+enum JourneyEntityType {
+  PAPER
+  TASK
+  TOPIC
+  REPORT
+  FINDING
+}
+
+/// WF-1 — a researcher's stated position on one canonical resource.
+enum JourneyNodeStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+  BLOCKED
+  ABANDONED
+}
+
+/// WF-1 — the fixed, accessible path palette. Stored as a key, never as
+/// arbitrary hex, so the UI can render a stable identity without trusting a
+/// per-client color.
+enum JourneyColorKey {
+  indigo
+  teal
+  rose
+  amber
+  violet
+  cyan
+  olive
+  slate
+}
+
 enum ActivityType {
   PAPER_CREATED
   PAPER_UPDATED
@@ -341,6 +409,29 @@ enum ActivityType {
   RESEARCH_FINDING_CREATED
   RESEARCH_FINDING_UPDATED
   RESEARCH_FINDING_ARCHIVED
+  // WF-1 — Research Journey path and node mutations. Path visibility is
+  // Workspace-shared; events carry ids only and never private content.
+  JOURNEY_PATH_CREATED
+  JOURNEY_PATH_UPDATED
+  JOURNEY_PATH_ARCHIVED
+  JOURNEY_PATH_RESTORED
+  JOURNEY_NODE_ADDED
+  JOURNEY_NODE_REMOVED
+  JOURNEY_NODE_STATUS_CHANGED
+  JOURNEY_NODE_MOVED
+  // Project Manager V1 — Workspace-authoritative Project lifecycle, Task
+  // association and optional Project Lead. Metadata is ids/flags only.
+  PROJECT_CREATED
+  PROJECT_UPDATED
+  PROJECT_ARCHIVED
+  PROJECT_RESTORED
+  PROJECT_DELETED
+  PROJECT_TASK_ASSOCIATED
+  PROJECT_TASK_MOVED
+  PROJECT_TASK_REMOVED
+  PROJECT_LEAD_ASSIGNED
+  PROJECT_LEAD_REASSIGNED
+  PROJECT_LEAD_REMOVED
 }
 
 model User {
@@ -381,6 +472,7 @@ model User {
   removedLibraryResourceTasks LibraryResourceTask[] @relation("LibraryResourceTaskRemovedBy")
   createdLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectCreatedBy")
   removedLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectRemovedBy")
+  ownedJourneyPaths JourneyPath[] @relation("JourneyPathOwner")
 }
 
 /**
@@ -420,6 +512,8 @@ model Workspace {
   extractionBlocks ExtractionBlock[]
   chunkSets       ChunkSet[]
   documentChunks  DocumentChunk[]
+  embeddingGenerations EmbeddingGeneration[]
+  embeddings      Embedding[]
   labels          Label[]
   paperDirections PaperDirection[]
   researcherDigests ResearcherDigest[]
@@ -443,6 +537,8 @@ model Workspace {
   libraryResources LibraryResource[]
   libraryResourceTasks LibraryResourceTask[]
   libraryResourceProjects LibraryResourceProject[]
+  journeyPaths    JourneyPath[]
+  journeyPathNodes JourneyPathNode[]
   createdBy       User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([status, deletedAt])
@@ -460,6 +556,10 @@ model WorkspaceMembership {
   workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   taskAssignments TaskAssignment[] @relation("TaskAssignmentAssigneeMembership")
+  /// Project Manager V1 — Projects currently led by this membership. A simple
+  /// membership FK + guard trigger is used because a composite FK with
+  /// SET NULL would try to null the non-null `workspaceId`.
+  ledProjects Project[] @relation("ProjectLead")
 
   @@unique([workspaceId, userId])
   @@index([userId])
@@ -718,14 +818,25 @@ model Project {
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  /// Project Manager V1 — optional per-Project leadership. Null means no
+  /// current lead. The reference is to a WorkspaceMembership, not a User,
+  /// because leadership is Workspace-scoped. A database trigger enforces the
+  /// same Workspace and ACTIVE status.
+  leadMembershipId String?
+  /// D-11 durable attribution. Retained when the membership is disabled or
+  /// deleted, so the Project keeps a readable historical lead.
+  leadNameSnapshot String?
 
   workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdBy       User?           @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  leadMembership  WorkspaceMembership? @relation("ProjectLead", fields: [leadMembershipId], references: [id], onDelete: SetNull)
   workspacePapers WorkspacePaper[]
   libraryResourceRefs LibraryResourceProject[]
+  tasks           ResearchTask[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, archived, sortOrder])
+  @@index([workspaceId, leadMembershipId])
 }
 
 model WorkspacePaper {
@@ -876,7 +987,7 @@ model LibraryResourceProject {
 
   workspace  Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   resource   LibraryResource @relation(fields: [workspaceId, resourceId], references: [workspaceId, id], onDelete: Cascade)
-  project    Project         @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  project    Project         @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
   createdBy  User?           @relation("LibraryResourceProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   removedBy  User?           @relation("LibraryResourceProjectRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
 
@@ -912,6 +1023,7 @@ model Document {
   workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   workspacePaper WorkspacePaper @relation(fields: [workspaceId, paperId], references: [workspaceId, paperId], onDelete: Cascade)
   versions    DocumentVersion[] @relation("DocumentVersions")
+  embeddingGenerations EmbeddingGeneration[] @relation("EmbeddingGenerationDocument")
   /// T3-2 — same-Workspace and same-Document proof for the active version.
   currentVersion DocumentVersion? @relation("DocumentCurrentVersion", fields: [workspaceId, id, currentVersionId], references: [workspaceId, documentId, id], onDelete: NoAction, onUpdate: Cascade)
 
@@ -971,6 +1083,7 @@ model DocumentVersion {
   currentForDocuments Document[] @relation("DocumentCurrentVersion")
   extractionRuns ExtractionRun[] @relation("ExtractionRunDocumentVersion")
   chunkSets ChunkSet[] @relation("ChunkSetDocumentVersion")
+  embeddingGenerations EmbeddingGeneration[] @relation("EmbeddingGenerationDocumentVersion")
 
   @@unique([documentId, version])
   @@unique([workspaceId, id])
@@ -1058,6 +1171,21 @@ model ExtractedPage {
   /// Verbatim extracted text snapshot (NUL removed); never rewritten.
   text            String
   textSha256      String
+  /// T3-4a OCR extension — how this page's text was acquired. Blocks inherit
+  /// this page-level provenance; there is no separate OCR block architecture.
+  textSource      PageTextSource @default(DIRECT_TEXT)
+  /// T3-4a — provider-reported OCR confidence in [0,1], or NULL when absent.
+  ocrConfidence   Float?
+  /// T3-4a — OCR provider identifier and version when supplied by the provider.
+  ocrProvider     String?
+  ocrProviderVersion String?
+  /// T3-4a — sanitized per-page OCR failure code; never provider response text.
+  ocrError        String?
+  /// T3-4a Docling extension — OCR model identity and version when the page
+  /// text was produced by an OCR/VLM backend. Separate from the parser identity
+  /// recorded on ExtractionRun.engine/engineVersion.
+  ocrModel        String?
+  ocrModelVersion String?
   /// Printed label for display only; never used for resolution.
   pageLabel       String?
   createdAt       DateTime @default(now())
@@ -1074,6 +1202,7 @@ model ExtractedPage {
   /// Composite target so a chunk's denormalized pageNumber must match the page.
   @@unique([workspaceId, extractionRunId, id, pageNumber])
   @@index([workspaceId, extractionRunId])
+  @@index([workspaceId, extractionRunId, textSource])
 }
 
 /**
@@ -1097,6 +1226,9 @@ model ExtractionBlock {
   bbox            Json?
   /// Display breadcrumb, e.g. `3 Related Work > 3.1 ...`.
   sectionPath     String?
+  /// T3-4a Docling extension — heading depth (1-6) for HEADING blocks; NULL
+  /// for every other block kind and for the unpdf page-block fallback.
+  headingLevel    Int?
   /// Unicode code-point offsets within the pinned page snapshot.
   charStart       Int?
   charEnd         Int?
@@ -1140,6 +1272,7 @@ model ChunkSet {
   extractionRun             ExtractionRun     @relation("ChunkSetExtractionRun", fields: [workspaceId, documentVersionId, extractionRunId], references: [workspaceId, documentVersionId, id], onDelete: Cascade)
   chunks                    DocumentChunk[]   @relation("DocumentChunkChunkSet")
   activeForDocumentVersions DocumentVersion[] @relation("DocumentVersionActiveChunkSet")
+  embeddingGenerations      EmbeddingGeneration[] @relation("EmbeddingGenerationChunkSet")
 
   @@unique([workspaceId, id])
   /// Composite target for `DocumentVersion.activeChunkSetId`.
@@ -1193,13 +1326,135 @@ model DocumentChunk {
   chunkSet  ChunkSet      @relation("DocumentChunkChunkSet", fields: [workspaceId, chunkSetId, documentVersionId, extractionRunId], references: [workspaceId, id, documentVersionId, extractionRunId], onDelete: Cascade)
   /// Proves the page belongs to the same run and that `pageNumber` matches it.
   page      ExtractedPage @relation("DocumentChunkPage", fields: [workspaceId, extractionRunId, pageId, pageNumber], references: [workspaceId, extractionRunId, id, pageNumber], onDelete: Cascade)
+  embeddings Embedding[] @relation("EmbeddingDocumentChunk")
 
   @@unique([workspaceId, id])
   @@unique([workspaceId, chunkSetId, ord])
   @@unique([workspaceId, chunkSetId, chunkKey])
+  /// T3-5 — composite target so an Embedding row proves the chunk, chunk set
+  /// and DocumentVersion all belong to the same Workspace and generation.
+  @@unique([workspaceId, chunkSetId, documentVersionId, id])
   @@index([workspaceId, documentVersionId])
   @@index([workspaceId, chunkSetId, pageNumber])
   @@index([searchVector], type: Gin)
+}
+
+/**
+ * T3-5/D-38 — one embedding generation for a Workspace DocumentVersion's
+ * immutable ChunkSet under one compatibility fingerprint.
+ *
+ * A generation is not an activation pointer. It becomes *current* for retrieval
+ * only when all of the following hold: it is `READY`, its `chunkSetId` equals
+ * `DocumentVersion.activeChunkSetId`, its `configFingerprint` equals the active
+ * Workspace embedding config, and every `Embedding` row is `UPSERTED`.
+ *
+ * `configFingerprint` covers only vector-space compatibility (provider, model,
+ * immutable revision, dimensions, distance metric, normalization, representation
+ * and schema version). Endpoint or batch-size changes do not create a new
+ * fingerprint. Incompatible spaces can therefore never share a collection.
+ *
+ * Supersession is safe: a previous `READY` generation is retained and marked
+ * `SUPERSEDED` only after the replacement is fully synchronized.
+ */
+model EmbeddingGeneration {
+  id                 String                     @id @default(cuid())
+  workspaceId        String
+  documentId         String
+  documentVersionId  String
+  extractionRunId    String
+  chunkSetId         String
+  /// Vector-space compatibility.
+  provider           String
+  model              String
+  modelRevision      String
+  dimensions         Int
+  distanceMetric     String
+  normalization      String
+  representationType String                     @default("chunk")
+  configFingerprint  String
+  /// Full runtime configuration digest (endpoint/batch/timeouts) for audit.
+  /// Deliberately NOT part of collection identity or compatibility.
+  configHash         String?
+  collectionName     String
+  status             EmbeddingGenerationStatus  @default(PENDING)
+  expectedChunkCount Int                        @default(0)
+  embeddedChunkCount Int                        @default(0)
+  syncedChunkCount   Int                        @default(0)
+  /// Sanitized diagnostic; never document text, vectors or credentials.
+  error              String?
+  qdrantSyncedAt     DateTime?
+  supersededAt       DateTime?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document        Document        @relation("EmbeddingGenerationDocument", fields: [workspaceId, documentId], references: [workspaceId, id], onDelete: Cascade)
+  documentVersion DocumentVersion @relation("EmbeddingGenerationDocumentVersion", fields: [workspaceId, documentVersionId], references: [workspaceId, id], onDelete: Cascade)
+  /// Proves the source ChunkSet belongs to this exact Workspace and version.
+  chunkSet        ChunkSet        @relation("EmbeddingGenerationChunkSet", fields: [workspaceId, documentVersionId, chunkSetId], references: [workspaceId, documentVersionId, id], onDelete: Cascade)
+  embeddings      Embedding[]     @relation("EmbeddingGenerationEmbeddings")
+
+  @@unique([workspaceId, id])
+  /// One generation per source chunk set and compatibility fingerprint.
+  @@unique([workspaceId, chunkSetId, configFingerprint])
+  /// Composite target so an Embedding row proves its generation's set/fingerprint.
+  @@unique([workspaceId, id, chunkSetId, configFingerprint])
+  @@index([workspaceId, documentVersionId, status])
+  @@index([workspaceId, chunkSetId])
+  @@index([workspaceId, configFingerprint, status])
+}
+
+/**
+ * T3-5/D-38 — one canonical embedding record for one DocumentChunk within one
+ * generation. This row is the durable transactional-outbox entry: its
+ * `syncStatus` is the delivery state, and `BackgroundTask` only triggers the
+ * worker. No vector value is stored in PostgreSQL; vectors exist only in Qdrant.
+ *
+ * `inputFingerprint` records the exact canonical input (representation, chunker
+ * version and chunk text) for reproducibility and drift detection. It is not a
+ * uniqueness key: identical text may legitimately occur in two chunks.
+ */
+model Embedding {
+  id                    String              @id @default(cuid())
+  workspaceId           String
+  embeddingGenerationId String
+  documentId            String
+  documentVersionId     String
+  extractionRunId       String
+  chunkSetId            String
+  documentChunkId       String
+  representationType    String              @default("chunk")
+  /// Hash of representation + chunker version + canonical chunk text.
+  inputFingerprint      String
+  provider              String
+  model                 String
+  modelRevision         String
+  dimensions            Int
+  distanceMetric        String
+  normalization         String
+  configFingerprint     String
+  collectionName        String
+  /// Deterministic UUIDv5 point identity; stable across retries.
+  qdrantPointId         String
+  syncStatus            EmbeddingSyncStatus @default(PENDING)
+  embeddedAt            DateTime?
+  syncedAt              DateTime?
+  supersededAt          DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  workspace  Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  generation EmbeddingGeneration @relation("EmbeddingGenerationEmbeddings", fields: [workspaceId, embeddingGenerationId, chunkSetId, configFingerprint], references: [workspaceId, id, chunkSetId, configFingerprint], onDelete: Cascade)
+  /// Composite FK proves the chunk belongs to the same Workspace, ChunkSet and
+  /// DocumentVersion as this embedding record.
+  documentChunk DocumentChunk @relation("EmbeddingDocumentChunk", fields: [workspaceId, chunkSetId, documentVersionId, documentChunkId], references: [workspaceId, chunkSetId, documentVersionId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, id])
+  @@unique([workspaceId, embeddingGenerationId, documentChunkId])
+  @@unique([workspaceId, qdrantPointId])
+  @@index([workspaceId, embeddingGenerationId, syncStatus])
+  @@index([workspaceId, documentChunkId])
+  @@index([workspaceId, configFingerprint])
 }
 
 /**
@@ -1539,6 +1794,9 @@ model ResearchTask {
   status                ResearchTaskStatus   @default(TODO)
   priority              ResearchTaskPriority @default(MEDIUM)
   dueAt                 DateTime?
+  /// Project Manager V1 — zero-or-one Project. Null is the normal standalone
+  /// task state. The composite FK proves the Project is in the same Workspace.
+  projectId             String?
   createdById           String?
   createdByNameSnapshot String
   completedAt           DateTime?
@@ -1546,6 +1804,7 @@ model ResearchTask {
   createdAt             DateTime             @default(now())
   updatedAt             DateTime             @updatedAt
   workspace             Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project               Project?             @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
   createdBy             User?                @relation("ResearchTaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   assignments           TaskAssignment[]
   dependencies          TaskDependency[]     @relation("TaskDependencyTask")
@@ -1559,6 +1818,8 @@ model ResearchTask {
   @@index([workspaceId, priority])
   @@index([workspaceId, archivedAt])
   @@index([workspaceId, createdAt])
+  @@index([workspaceId, projectId, createdAt])
+  @@index([workspaceId, projectId, archivedAt, status])
 }
 
 /**
@@ -1853,6 +2114,74 @@ model Discussion {
 }
 
 /**
+ * WF-1 — one researcher's identifiable path through the shared Workspace
+ * Journey.
+ *
+ * Membership is active Workspace membership (PD-02/JD-01); there is no second
+ * Journey membership table. A path is owned by one member and visible to all
+ * active members. Only the owner mutates it. `ownerNameSnapshot` preserves
+ * D-11 attribution if the owner leaves; `ownerId` becomes NULL but the path and
+ * its history remain readable.
+ *
+ * `colorKey` is a fixed palette key (JD-05), not arbitrary hex. Archiving hides
+ * the path from default views without deleting nodes.
+ */
+model JourneyPath {
+  id                String          @id @default(cuid())
+  workspaceId       String
+  ownerId           String?
+  ownerNameSnapshot String
+  name              String
+  colorKey          JourneyColorKey
+  archivedAt        DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     User?             @relation("JourneyPathOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  nodes     JourneyPathNode[]
+
+  /// Composite target for tenant-safe path-node references.
+  @@unique([workspaceId, id])
+  @@index([workspaceId, archivedAt])
+  @@index([workspaceId, ownerId, archivedAt])
+  @@index([ownerId])
+}
+
+/**
+ * WF-1 — one canonical resource placed on one Journey path.
+ *
+ * The row is membership, not a copy: `entityType` + `entityId` reference the
+ * canonical Paper/Task/Topic/Report/Finding. PostgreSQL cannot express a
+ * polymorphic FK, so `apps/web/lib/journey.ts` validates Workspace ownership and
+ * read authorization on every write and re-authorizes on every read. The unique
+ * key prevents the same canonical entity appearing twice on one path; the same
+ * entity may appear on different paths, which is how a shared node is derived.
+ *
+ * `position` is the researcher's ordering. Reordering uses a per-path advisory
+ * lock; gaps are harmless. `status` is the researcher's journey state and is
+ * deliberately separate from `ResearchTask.status` and `TaskDependency`.
+ */
+model JourneyPathNode {
+  id          String            @id @default(cuid())
+  workspaceId String
+  pathId      String
+  entityType  JourneyEntityType
+  entityId    String
+  status      JourneyNodeStatus @default(PLANNED)
+  position    Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  path      JourneyPath @relation(fields: [workspaceId, pathId], references: [workspaceId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, pathId, entityType, entityId])
+  @@index([workspaceId, pathId, position])
+  @@index([workspaceId, entityType, entityId])
+}
+
+/**
  * P1-T05 — general application activity feed (NOT a security audit log).
  * metadata is a sanitized, size-capped subset of caller data: no credentials,
  * full documents or unnecessary personal information. Retention/cleanup is an
@@ -1896,6 +2225,12 @@ model EmbeddingConfig {
   provider          String   @default("openai-compatible")
   baseUrl           String
   model             String
+  /// T3-5/D-38 — immutable model identity and vector-space compatibility.
+  /// `modelRevision` must never be a mutable `latest` label; `unpinned` is an
+  /// explicit, auditable placeholder until the operator supplies a revision.
+  modelRevision     String   @default("unpinned")
+  distanceMetric    String   @default("Cosine")
+  normalization     String   @default("provider")
   dimensions        Int
   apiKeyEnvelope    String
   /** Normalized destination (scheme + host[:port] + base path) approved with the key. */

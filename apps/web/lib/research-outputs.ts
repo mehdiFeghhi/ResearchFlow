@@ -325,13 +325,17 @@ export function parseResearchFindingQuery(url: URL): ResearchOutputFilters {
   };
 }
 
-function visibleWhere(
-  workspaceId: string,
-  viewerId: string,
-  filters: Pick<ResearchOutputFilters, "includeArchived" | "paperId">
+/**
+ * Shared canonical ResearchOutput read predicate.
+ *
+ * Applies both D-02 visibility and the anchored-Paper Library rule. Journey
+ * snapshots and candidate lists must use this same predicate so a report or
+ * finding cannot become visible merely because a Journey path points at it.
+ */
+export function buildResearchOutputVisibilityWhere(
+  viewerId: string
 ): Prisma.ReadingReportWhereInput & Prisma.ResearchFindingWhereInput {
   return {
-    workspaceId,
     AND: [
       visibleResearchOutputWhere(viewerId),
       {
@@ -343,7 +347,20 @@ function visibleWhere(
             }
           }
         ]
-      },
+      }
+    ]
+  } as Prisma.ReadingReportWhereInput & Prisma.ResearchFindingWhereInput;
+}
+
+function visibleWhere(
+  workspaceId: string,
+  viewerId: string,
+  filters: Pick<ResearchOutputFilters, "includeArchived" | "paperId">
+): Prisma.ReadingReportWhereInput & Prisma.ResearchFindingWhereInput {
+  return {
+    workspaceId,
+    AND: [
+      buildResearchOutputVisibilityWhere(viewerId),
       ...(filters.includeArchived ? [] : [{ archivedAt: null }]),
       ...(filters.paperId ? [{ paperId: filters.paperId }] : [])
     ]

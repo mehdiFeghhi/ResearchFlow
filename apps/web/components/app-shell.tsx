@@ -22,14 +22,22 @@ export async function AppShell({
   const displayName = user.name ?? user.email;
   const items = [
     { href: "/today", label: t("today") },
+    // WF-1 — a Workspace-authoritative Journey entry. The canonical default
+    // destination decision (WV-01) remains open, so Today is still first.
+    ...(workspace ? [{ href: `/w/${workspace.id}/journey`, label: t("journey") }] : []),
     { href: "/conferences", label: t("conferences") },
     { href: "/researchers", label: t("researchers") },
     { href: "/library", label: t("library") },
-    { href: "/projects", label: t("projects") },
+    {
+      href: workspace ? `/w/${workspace.id}/projects` : "/projects",
+      label: t("projects")
+    },
     { href: "/topics", label: t("topics") },
     { href: "/contributions", label: t("contributions") },
     { href: "/reports", label: t("reports") },
-    { href: "/tasks", label: t("tasks") },
+    // WF-3A — the Workspace-authoritative Task surface. The legacy `/tasks`
+    // route remains the fallback for contexts without a resolved Workspace.
+    { href: workspace ? `/w/${workspace.id}/work/tasks` : "/tasks", label: t("tasks") },
     { href: "/settings", label: t("settings") }
   ];
 

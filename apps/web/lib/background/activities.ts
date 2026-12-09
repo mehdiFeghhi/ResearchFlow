@@ -36,7 +36,17 @@ export type ActivityType =
   | "CONTENT_PUBLISHED"
   // P5-T04 — WORKSPACE-visible reading-report/finding contribution events.
   | "READING_REPORT_CREATED" | "READING_REPORT_UPDATED" | "READING_REPORT_ARCHIVED"
-  | "RESEARCH_FINDING_CREATED" | "RESEARCH_FINDING_UPDATED" | "RESEARCH_FINDING_ARCHIVED";
+  | "RESEARCH_FINDING_CREATED" | "RESEARCH_FINDING_UPDATED" | "RESEARCH_FINDING_ARCHIVED"
+  // WF-1 — Journey path/node mutations. Journey metadata is filtered by the
+  // Activity API's visibility helper before it is returned.
+  | "JOURNEY_PATH_CREATED" | "JOURNEY_PATH_UPDATED" | "JOURNEY_PATH_ARCHIVED"
+  | "JOURNEY_PATH_RESTORED" | "JOURNEY_NODE_ADDED" | "JOURNEY_NODE_REMOVED"
+  | "JOURNEY_NODE_STATUS_CHANGED" | "JOURNEY_NODE_MOVED"
+  // Project Manager V1 — Project lifecycle, Task association and Project Lead.
+  | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_ARCHIVED" | "PROJECT_RESTORED"
+  | "PROJECT_DELETED"
+  | "PROJECT_TASK_ASSOCIATED" | "PROJECT_TASK_MOVED" | "PROJECT_TASK_REMOVED"
+  | "PROJECT_LEAD_ASSIGNED" | "PROJECT_LEAD_REASSIGNED" | "PROJECT_LEAD_REMOVED";
 
 export type RecordActivityInput = {
   workspaceId: string;

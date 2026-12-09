@@ -152,9 +152,68 @@ describe("URL validation", () => {
     expect(validateOutboundUrl("https://example.com./v1").hostname).toBe("example.com");
     expect(validateOutboundUrl("https://bücher.example/v1").hostname).toBe("xn--bcher-kva.example");
   });
+
+  it("permits an explicitly trusted internal host without weakening the global policy", () => {
+    const trusted = validateOutboundUrl("http://docling:8080/convert", {
+      requireHttps: false,
+      allowPrivateNetwork: true,
+      trustedPrivateHosts: ["docling"]
+    });
+    expect(trusted.hostname).toBe("docling");
+    expect(trusted.trustedPrivate).toBe(true);
+
+    const untrusted = validateOutboundUrl("http://docling:8080/convert", {
+      requireHttps: false,
+      allowPrivateNetwork: true,
+      trustedPrivateHosts: ["other"]
+    });
+    expect(untrusted.trustedPrivate).toBe(false);
+
+    const disabled = validateOutboundUrl("http://docling:8080/convert", {
+      requireHttps: false,
+      allowPrivateNetwork: false,
+      trustedPrivateHosts: ["docling"]
+    });
+    expect(disabled.trustedPrivate).toBe(false);
+  });
+
+  it("still blocks cloud metadata when a private host is trusted", () => {
+    expect(() =>
+      validateOutboundUrl("http://169.254.169.254/latest/meta-data", {
+        requireHttps: false,
+        allowPrivateNetwork: true,
+        trustedPrivateHosts: ["169.254.169.254"]
+      })
+    ).toThrow(SafeFetchError);
+  });
 });
 
 describe("DNS resolution and pinning", () => {
+  it("allows a trusted host to resolve privately while pinning the validated IP", async () => {
+    const { impl, seen } = transport(() => new Response("ok"));
+    const trustedDns = dns({ "docling": ["10.1.2.3"] });
+    const response = await safeFetchUrl("http://docling:8080/convert", {}, {
+      requireHttps: false,
+      allowPrivateNetwork: true,
+      trustedPrivateHosts: ["docling"],
+      dnsLookup: trustedDns,
+      requestImpl: impl
+    });
+    expect(await response.text()).toBe("ok");
+    expect(seen[0]!.pinnedIp).toBe("10.1.2.3");
+    expect(seen[0]!.hostname).toBe("docling");
+  });
+
+  it("rejects a private DNS answer for a non-trusted host", async () => {
+    const { impl } = transport(() => new Response("ok"));
+    await expect(
+      safeFetchUrl("https://llm.example/v1", {}, {
+        dnsLookup: dns({ "llm.example": ["10.0.0.5"] }),
+        requestImpl: impl
+      })
+    ).rejects.toMatchObject({ code: "blocked-address" });
+  });
+
   it("pins the connection to a validated DNS answer while preserving the hostname", async () => {
     const { impl, seen } = transport(() => new Response("ok"));
     const response = await safeFetchUrl("https://llm.example/v1", {}, { dnsLookup: publicDns, requestImpl: impl });

@@ -105,6 +105,109 @@ export async function canMutatePaperForUser(
 }
 
 /**
+ * T3-6/D-T36-06 — the dedicated processing authorization predicate.
+ *
+ * The existing `canMutatePaperForUser` is not sufficient for Document
+ * Intelligence: it requires a WORKSPACE-scoped resource and therefore excludes
+ * a member's PRIVATE resource. This predicate reuses the same L1a resolver but
+ * keeps the two access scopes distinct:
+ *
+ * - WORKSPACE ACTIVE: any active member may read; OWNER/ADMIN may reprocess.
+ * - WORKSPACE archived: read remains available; reprocess is denied.
+ * - PRIVATE ACTIVE: only the owner may read or reprocess. OWNER/ADMIN has no
+ *   implicit override.
+ * - Missing/foreign/PRIVATE non-owner: indistinguishable from not found.
+ */
+export type ProcessPaperAction = "read" | "reprocess";
+
+export type ProcessPaperAccess =
+  | {
+      ok: true;
+      resource: {
+        id: string;
+        workspaceId: string;
+        accessScope: string;
+        state: string;
+        ownerId: string | null;
+      };
+      role: string;
+      canReprocess: boolean;
+    }
+  | {
+      ok: false;
+      /** All denial reasons render as 404 except a readable member's 403. */
+      reason: "NOT_FOUND" | "ROLE_FORBIDDEN" | "WORKSPACE_READ_ONLY";
+      status: 403 | 404;
+    };
+
+export async function canProcessPaperForUser(
+  userId: string,
+  workspaceId: string,
+  paperId: string,
+  action: ProcessPaperAction = "read",
+  db: PrismaClient = prisma
+): Promise<ProcessPaperAccess> {
+  const access = await resolveLibraryResourceAccessForPaper(
+    { userId, workspaceId, paperId, action: "read" },
+    db
+  );
+  if (!access.ok) {
+    return { ok: false, reason: "NOT_FOUND", status: 404 };
+  }
+
+  const { resource, membership, workspace } = access;
+  const workspaceWritable = workspace.status === "ACTIVE" && workspace.deletedAt === null;
+  const resourceActive = resource.state === "ACTIVE";
+
+  let canReprocess = false;
+  if (workspaceWritable && resourceActive) {
+    if (resource.accessScope === "WORKSPACE") {
+      canReprocess = membership.role === "owner" || membership.role === "admin";
+    } else if (resource.accessScope === "PRIVATE") {
+      canReprocess = resource.ownerId !== null && resource.ownerId === userId;
+    }
+  }
+
+  if (action === "read") {
+    return {
+      ok: true,
+      resource: {
+        id: resource.id,
+        workspaceId: resource.workspaceId,
+        accessScope: resource.accessScope,
+        state: resource.state,
+        ownerId: resource.ownerId
+      },
+      role: membership.role,
+      canReprocess
+    };
+  }
+
+  if (canReprocess) {
+    return {
+      ok: true,
+      resource: {
+        id: resource.id,
+        workspaceId: resource.workspaceId,
+        accessScope: resource.accessScope,
+        state: resource.state,
+        ownerId: resource.ownerId
+      },
+      role: membership.role,
+      canReprocess: true
+    };
+  }
+
+  if (!workspaceWritable || !resourceActive) {
+    return { ok: false, reason: "WORKSPACE_READ_ONLY", status: 403 };
+  }
+  if (resource.accessScope === "WORKSPACE" && membership.role === "member") {
+    return { ok: false, reason: "ROLE_FORBIDDEN", status: 403 };
+  }
+  return { ok: false, reason: "NOT_FOUND", status: 404 };
+}
+
+/**
  * Whether this workspace met the paper through a daily digest. The digest run
  * writes an intro for every paper it picks, so a digest paper with no intro
  * means the run failed on it — which is a different thing to say than "save it

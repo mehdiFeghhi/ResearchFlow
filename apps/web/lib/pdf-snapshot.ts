@@ -3,6 +3,7 @@ import { del, list } from "@vercel/blob";
 import { prisma } from "@paper-viewer/db";
 import { getEnv, getS3Config } from "@/lib/env";
 import { storePrivatePdf } from "@/lib/private-storage";
+import { enqueuePaperFileProcessing } from "@/lib/documents/document-lifecycle";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 
 const MIN_PDF_BYTES = 1024;
@@ -70,6 +71,24 @@ async function downloadPdf(sourceUrl: string): Promise<Uint8Array | null> {
 }
 
 /**
+ * Resolve a stable Workspace actor for a system-triggered snapshot handoff.
+ * The explicit upload/save path passes the requesting user; this fallback is
+ * only for digest/scheduled callers where no human request exists.
+ */
+async function resolveProcessingActor(workspaceId: string): Promise<string | null> {
+  const membership = await prisma.workspaceMembership.findFirst({
+    where: {
+      workspaceId,
+      status: "ACTIVE",
+      role: { in: ["owner", "admin"] }
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { userId: true }
+  });
+  return membership?.userId ?? null;
+}
+
+/**
  * Ensure the paper has a pinned PDF snapshot (so annotation anchors do not drift
  * when arXiv publishes an update).
  * Priority: existing snapshot (PaperFile or blobUrl) → Blob (production) →
@@ -79,7 +98,11 @@ async function downloadPdf(sourceUrl: string): Promise<Uint8Array | null> {
  * function only looks data up by paperId.
  * The return value says whether the paper has a usable snapshot once the call ends.
  */
-export async function ensurePdfSnapshot(paperId: string, workspaceId: string): Promise<boolean> {
+export async function ensurePdfSnapshot(
+  paperId: string,
+  workspaceId: string,
+  actorId?: string
+): Promise<boolean> {
   const paper = await prisma.paper.findUnique({
     where: { id: paperId },
     select: { arxivId: true, pdfUrl: true }
@@ -127,7 +150,7 @@ export async function ensurePdfSnapshot(paperId: string, workspaceId: string): P
   const stored = await storePrivatePdf({ workspaceId, paperId, sha256, bytes });
 
   if (stored.backend === "s3") {
-    await prisma.paperFile.create({
+    const createdFile = await prisma.paperFile.create({
       data: {
         paperId,
         ownerWorkspaceId: workspaceId,
@@ -139,6 +162,19 @@ export async function ensurePdfSnapshot(paperId: string, workspaceId: string): P
         status: "ready"
       }
     });
+
+    // T3-6 — the snapshot is a durable source of canonical bytes. Hand it to
+    // the same lifecycle service as an explicit upload. A failure here does not
+    // fail the snapshot; the bounded backfill remains the recovery path.
+    const processingActor = actorId ?? (await resolveProcessingActor(workspaceId));
+    if (processingActor) {
+      await enqueuePaperFileProcessing(prisma, {
+        workspaceId,
+        paperId,
+        paperFileId: createdFile.id,
+        createdById: processingActor
+      }).catch(() => undefined);
+    }
   } else {
     // Private pathname, never a public URL and never the global Paper.blobUrl.
     await prisma.workspacePaper.update({

@@ -22,8 +22,12 @@ export type EmbeddingRuntimeConfig = {
   readonly provider: EmbeddingProvider;
   readonly baseUrl: string;
   readonly model: string;
+  /** Immutable model revision; never a mutable `latest` label. */
+  readonly modelRevision: string;
   readonly apiKey: string;
   readonly dimensions: number;
+  readonly distanceMetric: string;
+  readonly normalization: string;
   readonly batchSize: number;
   readonly timeoutMs: number;
 };
@@ -32,7 +36,10 @@ export type EmbeddingRuntimeConfig = {
 export type EmbeddingModelInfo = {
   readonly provider: EmbeddingProvider;
   readonly model: string;
+  readonly modelRevision: string;
   readonly dimensions: number;
+  readonly distanceMetric: string;
+  readonly normalization: string;
   readonly batchSize: number;
   readonly timeoutMs: number;
 };

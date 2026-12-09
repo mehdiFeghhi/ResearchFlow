@@ -787,6 +787,19 @@ No cycles: chunking does not depend on embeddings; embeddings depend on chunks; 
 | **T5-C1** | Finding/report citation attach | T4-2 | none | Attach/resolve citations on research outputs | finding/report citation display | author/admin per D-11 | none | P5 citation acceptance criterion | AI publish |
 | **T5-C2** | AI-answer publish | T4-2, T4-4 | none | Publish AI answer → finding/discussion with copied citations, `provenance=ai_assisted` | publish action | author + workspace visibility | none | Explicit publish only; citations copied; audit | Auto-publish |
 
+> **T3-6 decision finalization (2026-12-09):** The T3-6 product and architecture
+> decisions are approved and accepted (`D-T36-01`–`D-T36-10`). The canonical record
+> is `T3-6-PRODUCT-AND-ARCHITECTURE-DECISION-PROPOSAL.md` (approved) with evidence
+> in `T3-6-FINAL-DECISION-AND-PUBLICATION-REPORT.md`. T3-6 remains **upload/
+> reprocess/status integration + lazy backfill**, with **no schema change** under
+> the approved S3/MinIO-only scope. The T3-6 acceptance phrase **"old citations
+> resolve"** is superseded by the approved wording: *"Historical document versions,
+> extraction runs, chunk sets, and chunk identities remain retained and addressable
+> after replacement or reprocessing, preserving the canonical substrate required by
+> future citation resolution."* `Citation` schema/resolution is **T3-8**;
+> conversation migration is **T4-4**. The legacy `PaperFileExtract` bridge
+> **D-31 is deferred to T3-7** and is not part of T3-6.
+
 ### 10.3 Smallest coherent sequence
 
 **Track A — pipeline (no embeddings required):**
@@ -1039,7 +1052,7 @@ Each record uses the required fields. "PO" means Product Owner authorization is 
 - **Migration:** Feature flag/removal criterion; lazy backfill.
 - **Dependencies:** T3-6, T3-7.
 - **PO:** Product accepts temporary degraded citations.
-- **Status:** **PROPOSED.**
+- **Status:** **DEFERRED to T3-7.** Not part of T3-6; remains a technical proposal pending T3-7 activation.
 
 #### D-32 — Superseded-citation UX and explicit re-anchor
 

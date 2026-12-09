@@ -4,6 +4,8 @@ export type TaskHandlerContext = {
   readonly workspaceId: string;
   readonly type: string;
   readonly payload: Record<string, unknown>;
+  /** Server-resolved task creator; never a payload field. */
+  readonly createdById?: string;
   reportProgress(progress: number, message?: string): Promise<void>;
 };
 

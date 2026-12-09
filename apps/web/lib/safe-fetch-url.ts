@@ -197,12 +197,76 @@ const BLOCKED_V6: readonly Cidr[] = [
 
 /** Classify a single address. `blocked` is true for every non-global destination. */
 export function isBlockedIpAddress(address: string): { family: 4 | 6 | 0; blocked: boolean } {
+  return classifyIpAddress(address, false);
+}
+
+/**
+ * Ranges that remain forbidden even for an explicitly trusted internal host:
+ * cloud metadata, link-local, documentation, benchmark, multicast, reserved
+ * and translation prefixes. Private/loopback/ULA ranges are relaxed only when
+ * `allowPrivate` is true (operator-trusted internal endpoint policy).
+ */
+const ALWAYS_BLOCKED_V4: readonly Cidr[] = [
+  cidr4("0.0.0.0", 8),
+  cidr4("169.254.0.0", 16), // link-local + cloud metadata
+  cidr4("192.0.0.0", 24),
+  cidr4("192.0.2.0", 24),
+  cidr4("192.31.196.0", 24),
+  cidr4("192.52.193.0", 24),
+  cidr4("192.88.99.0", 24),
+  cidr4("192.175.48.0", 24),
+  cidr4("198.18.0.0", 15),
+  cidr4("198.51.100.0", 24),
+  cidr4("203.0.113.0", 24),
+  cidr4("224.0.0.0", 4),
+  cidr4("240.0.0.0", 4)
+];
+
+const TRUSTED_PRIVATE_V4: readonly Cidr[] = [
+  cidr4("10.0.0.0", 8),
+  cidr4("100.64.0.0", 10), // CGNAT / some private cluster networks
+  cidr4("127.0.0.0", 8),
+  cidr4("172.16.0.0", 12),
+  cidr4("192.168.0.0", 16)
+];
+
+const ALWAYS_BLOCKED_V6: readonly Cidr[] = [
+  ipv6Cidr("::", 128), // unspecified
+  ipv6Cidr("::", 96), // IPv4-compatible / deprecated
+  ipv6Cidr("64:ff9b::", 96), // NAT64 well-known prefix
+  ipv6Cidr("64:ff9b:1::", 48),
+  ipv6Cidr("100::", 64),
+  ipv6Cidr("2001::", 23),
+  ipv6Cidr("2001:db8::", 32),
+  ipv6Cidr("2002::", 16),
+  ipv6Cidr("3fff::", 20),
+  ipv6Cidr("5f00::", 16),
+  ipv6Cidr("2620:4f:8000::", 48),
+  ipv6Cidr("fe80::", 10),
+  ipv6Cidr("ff00::", 8)
+];
+
+const TRUSTED_PRIVATE_V6: readonly Cidr[] = [
+  ipv6Cidr("::1", 128),
+  ipv6Cidr("fc00::", 7),
+  ipv6Cidr("fec0::", 10)
+];
+
+function classifyIpAddress(
+  address: string,
+  allowPrivate: boolean
+): { family: 4 | 6 | 0; blocked: boolean } {
   // Test-only: allows a local test server to exercise the real socket path.
   // Guarded against production by setAllowedIpAddressesForTests itself.
   if (allowedIpForTests?.(address)) return { family: net.isIP(address) as 4 | 6 | 0, blocked: false };
 
   const v4 = parseIpv4(address);
-  if (v4 !== null) return { family: 4, blocked: BLOCKED_V4.some((cidr) => inCidr(v4, cidr, 32n)) };
+  if (v4 !== null) {
+    if (ALWAYS_BLOCKED_V4.some((cidr) => inCidr(v4, cidr, 32n))) return { family: 4, blocked: true };
+    const isPrivate = BLOCKED_V4.some((cidr) => inCidr(v4, cidr, 32n));
+    const trustedPrivate = TRUSTED_PRIVATE_V4.some((cidr) => inCidr(v4, cidr, 32n));
+    return { family: 4, blocked: isPrivate && !(allowPrivate && trustedPrivate) };
+  }
 
   let v6 = parseIpv6(address);
   if (v6 === null) return { family: 0, blocked: true }; // fail closed on anything unparseable
@@ -216,10 +280,16 @@ export function isBlockedIpAddress(address: string): { family: 4 | 6 | 0; blocke
   if (isMapped || isNat64 || isCompatible) {
     const embedded = Number(v6 & 0xffffffffn);
     const embeddedV4 = V4((embedded >>> 24) & 255, (embedded >>> 16) & 255, (embedded >>> 8) & 255, embedded & 255);
-    if (BLOCKED_V4.some((cidr) => inCidr(embeddedV4, cidr, 32n))) return { family: 6, blocked: true };
+    if (ALWAYS_BLOCKED_V4.some((cidr) => inCidr(embeddedV4, cidr, 32n))) return { family: 6, blocked: true };
+    const isPrivate = BLOCKED_V4.some((cidr) => inCidr(embeddedV4, cidr, 32n));
+    const trustedPrivate = TRUSTED_PRIVATE_V4.some((cidr) => inCidr(embeddedV4, cidr, 32n));
+    if (isPrivate && !(allowPrivate && trustedPrivate)) return { family: 6, blocked: true };
   }
 
-  return { family: 6, blocked: BLOCKED_V6.some((cidr) => inCidr(v6, cidr, 128n)) };
+  if (ALWAYS_BLOCKED_V6.some((cidr) => inCidr(v6, cidr, 128n))) return { family: 6, blocked: true };
+  const isPrivate = BLOCKED_V6.some((cidr) => inCidr(v6, cidr, 128n));
+  const trustedPrivate = TRUSTED_PRIVATE_V6.some((cidr) => inCidr(v6, cidr, 128n));
+  return { family: 6, blocked: isPrivate && !(allowPrivate && trustedPrivate) };
 }
 
 // ---------------------------------------------------------------------------
@@ -244,9 +314,29 @@ export type ValidatedOutboundUrl = {
   readonly hostname: string; // normalized for DNS + TLS (trailing dot removed)
   readonly port: number;
   readonly secure: boolean;
+  /** Exact operator-allowlisted host permitted to resolve privately. */
+  readonly trustedPrivate: boolean;
 };
 
-export function validateOutboundUrl(raw: string, options: { requireHttps?: boolean } = {}): ValidatedOutboundUrl {
+export type OutboundSecurityPolicy = {
+  /** Must be explicitly true to permit private/loopback destinations at all. */
+  allowPrivateNetwork?: boolean;
+  /** Exact hostnames (no wildcards) allowed to resolve to private/loopback IPs. */
+  trustedPrivateHosts?: readonly string[];
+};
+
+function trustedPrivateHostSet(options: OutboundSecurityPolicy): Set<string> {
+  return new Set(
+    (options.trustedPrivateHosts ?? [])
+      .map((host) => host.trim().replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase())
+      .filter((host) => host.length > 0)
+  );
+}
+
+export function validateOutboundUrl(
+  raw: string,
+  options: { requireHttps?: boolean } & OutboundSecurityPolicy = {}
+): ValidatedOutboundUrl {
   let url: URL;
   try {
     url = new URL(raw);
@@ -260,17 +350,25 @@ export function validateOutboundUrl(raw: string, options: { requireHttps?: boole
   const hostname = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
   if (!hostname) throw new SafeFetchError("invalid-url");
 
-  // Localhost aliases are rejected outright — they must never depend on DNS
-  // behaviour to be caught.
-  if (LOCAL_HOSTNAMES.has(hostname) || hostname.endsWith(".localhost")) {
+  const trustedPrivate =
+    options.allowPrivateNetwork === true && trustedPrivateHostSet(options).has(hostname);
+
+  // Localhost aliases are rejected outright unless the operator explicitly
+  // trusted that exact hostname for a private internal endpoint.
+  if (
+    !trustedPrivate &&
+    (LOCAL_HOSTNAMES.has(hostname) || hostname.endsWith(".localhost"))
+  ) {
     throw new SafeFetchError("blocked-address");
   }
 
   // IP literals are checked now; hostnames are checked after DNS resolution.
-  if (net.isIP(hostname) && isBlockedIpAddress(hostname).blocked) throw new SafeFetchError("blocked-address");
+  if (net.isIP(hostname) && classifyIpAddress(hostname, trustedPrivate).blocked) {
+    throw new SafeFetchError("blocked-address");
+  }
 
   const port = url.port ? Number(url.port) : url.protocol === "https:" ? 443 : 80;
-  return { url, hostname, port, secure: url.protocol === "https:" };
+  return { url, hostname, port, secure: url.protocol === "https:", trustedPrivate };
 }
 
 // ---------------------------------------------------------------------------
@@ -293,9 +391,13 @@ export function setSafeFetchDnsLookupForTests(lookupFn: DnsLookup | undefined): 
 
 const MAX_DNS_RESULTS = 20;
 
-async function resolveValidatedAddresses(hostname: string, dnsLookup?: DnsLookup): Promise<string[]> {
+async function resolveValidatedAddresses(
+  hostname: string,
+  dnsLookup?: DnsLookup,
+  allowPrivate = false
+): Promise<string[]> {
   if (net.isIP(hostname)) {
-    if (isBlockedIpAddress(hostname).blocked) throw new SafeFetchError("blocked-address");
+    if (classifyIpAddress(hostname, allowPrivate).blocked) throw new SafeFetchError("blocked-address");
     return [hostname];
   }
 
@@ -311,7 +413,7 @@ async function resolveValidatedAddresses(hostname: string, dnsLookup?: DnsLookup
   const addresses = records.map((record) => record.address);
   // Reject the whole hostname if ANY answer is unsafe: this closes the "mixed
   // public/private DNS" bypass and the common rebinding setup.
-  if (addresses.some((address) => isBlockedIpAddress(address).blocked)) {
+  if (addresses.some((address) => classifyIpAddress(address, allowPrivate).blocked)) {
     throw new SafeFetchError("blocked-address");
   }
   return addresses;
@@ -453,6 +555,14 @@ export type SafeFetchOptions = {
   connectTimeoutMs?: number;
   /** Optional response body cap. Streaming callers should leave it unset. */
   maxResponseBytes?: number;
+  /**
+   * Explicit operator policy for a trusted self-hosted internal endpoint.
+   * Private/loopback destinations remain blocked unless this is true AND the
+   * exact resolved hostname is listed in `trustedPrivateHosts`.
+   */
+  allowPrivateNetwork?: boolean;
+  /** Exact hostnames permitted to resolve to private/loopback addresses. */
+  trustedPrivateHosts?: readonly string[];
   /** Test seam: override DNS per call. */
   dnsLookup?: DnsLookup;
   /** Test seam: replace the transport while keeping all validation/pinning logic. */
@@ -481,8 +591,21 @@ export function setSafeFetchTransportForTests(impl: SafeFetchTransport | undefin
 type RequestTarget = { readonly target: ValidatedOutboundUrl; readonly pinnedIp: string };
 
 async function resolveTarget(rawUrl: string, options: SafeFetchOptions, dnsLookup?: DnsLookup): Promise<RequestTarget> {
-  const target = validateOutboundUrl(rawUrl, { requireHttps: options.requireHttps ?? true });
-  const addresses = await resolveValidatedAddresses(target.hostname, dnsLookup);
+  const policy: { requireHttps: boolean } & OutboundSecurityPolicy = {
+    requireHttps: options.requireHttps ?? true,
+    ...(options.allowPrivateNetwork !== undefined
+      ? { allowPrivateNetwork: options.allowPrivateNetwork }
+      : {}),
+    ...(options.trustedPrivateHosts !== undefined
+      ? { trustedPrivateHosts: options.trustedPrivateHosts }
+      : {})
+  };
+  const target = validateOutboundUrl(rawUrl, policy);
+  const addresses = await resolveValidatedAddresses(
+    target.hostname,
+    dnsLookup,
+    target.trustedPrivate
+  );
   // All addresses were validated; pin to the first one for this connection.
   return { target, pinnedIp: addresses[0]! };
 }

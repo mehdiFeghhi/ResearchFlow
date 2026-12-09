@@ -382,6 +382,47 @@ export async function readBlobPdf(reference: string, workspaceId: string): Promi
  * Resolve and read exactly one workspace-owned PDF. Always filter by
  * ownerWorkspaceId; a bare paperId lookup would cross a tenant boundary.
  */
+/**
+ * T3-4a — read exactly the bytes pinned by one `DocumentVersion.paperFileId`.
+ *
+ * This deliberately does NOT look up the latest `PaperFile` for a paper: a
+ * version's extraction provenance is only valid against the file it references.
+ * The row is filtered by Workspace and Paper, and the content-addressed object
+ * key is re-checked against the same Workspace before the read.
+ */
+export async function readPinnedPaperFileBytes(params: {
+  workspaceId: string;
+  paperId: string;
+  paperFileId: string;
+}): Promise<{ bytes: Uint8Array; fileName: string; sha256: string; byteLength: number } | null> {
+  const file = await prisma.paperFile.findFirst({
+    where: {
+      id: params.paperFileId,
+      ownerWorkspaceId: params.workspaceId,
+      paperId: params.paperId
+    },
+    select: {
+      id: true,
+      objectKey: true,
+      fileName: true,
+      sha256: true,
+      byteLength: true
+    }
+  });
+  if (!file) return null;
+
+  assertReferenceInWorkspace(file.objectKey, params.workspaceId);
+  const bytes = await readS3Pdf(file.objectKey, params.workspaceId);
+  if (!bytes) return null;
+
+  return {
+    bytes,
+    fileName: file.fileName,
+    sha256: file.sha256,
+    byteLength: file.byteLength
+  };
+}
+
 export async function readWorkspacePdf(params: {
   workspaceId: string;
   paperId: string;

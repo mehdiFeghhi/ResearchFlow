@@ -2,6 +2,8 @@
 
 This document describes how ResearchFlow obtains text embeddings **from an external, OpenAI-compatible provider**. It deliberately does not add a local embedding model, an inference server, a GPU requirement, a Python service, or a vector database.
 
+> **2026-12-08 update — T3-5/T3-5a delivered.** This document remains the historical P1-T06 adapter record (`embedding.generate` validates external vectors and still does not itself persist them). The later T3-5/T3-5a work adds a **separate** canonical pipeline: `EmbeddingGeneration`/`Embedding` metadata in PostgreSQL, a durable outbox, the `embedding.index` worker, and a derived Qdrant index. PostgreSQL remains canonical; Qdrant is rebuildable. The concrete production embedding model is still a user decision and is not invented by this document. See `architecture/D-38-T3-5-T3-5A-END-TO-END-DELIVERY-REPORT.md` and `architecture/EMBEDDING-QDRANT-OPERATIONS-RUNBOOK.md`.
+
 ## 1. Architecture assessment
 
 The existing codebase already contained every security primitive this feature needs, so P1-T06 is an adapter rather than a new subsystem:

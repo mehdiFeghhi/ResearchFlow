@@ -19,6 +19,14 @@
     {
       "path": "/api/cron/pdf-snapshots",
       "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/embedding-reconcile",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron/document-backfill",
+      "schedule": "0 22 * * *"
     }
   ],
   "regions": [

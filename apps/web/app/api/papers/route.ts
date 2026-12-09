@@ -19,6 +19,10 @@ import {
 import { findLibraryDuplicate } from "@/lib/library-dedup";
 import { canonicalizeArxivId } from "@/lib/paper-identity";
 import { PaperIdentityConflictError, publishPaperOnce } from "@/lib/paper-publication";
+import {
+  enqueuePaperFileProcessing,
+  type DocumentProcessingResult
+} from "@/lib/documents/document-lifecycle";
 import { resolveLlmConfig, type LlmRuntimeConfig } from "@/lib/llm-config";
 import { getExistingTopics, assignTopics } from "@/lib/topics";
 import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
@@ -311,6 +315,35 @@ function paperFileCreateData(params: {
   };
 }
 
+/**
+ * T3-6 — one canonical processing handoff for every ingestion branch.
+ *
+ * A storage or enqueue failure never fails the upload itself; the paper and its
+ * durable bytes remain valid, and bounded backfill can pick the version up
+ * later. The response carries only a stable state, never provider details.
+ */
+async function startDocumentProcessing(params: {
+  workspaceId: string;
+  paperId: string;
+  paperFileId: string;
+  createdById: string;
+}): Promise<DocumentProcessingResult | { state: "ENQUEUE_FAILED" }> {
+  try {
+    return await enqueuePaperFileProcessing(prisma, params);
+  } catch (error) {
+    log.error(LOG_EVENTS.DOCUMENT_PROCESSING_FAILED, {
+      workspaceId: params.workspaceId,
+      resourceType: "Paper",
+      resourceId: params.paperId,
+      operation: "ingestPaper",
+      error,
+      outcome: "FAILURE",
+      metadata: { paperId: params.paperId, paperFileId: params.paperFileId }
+    });
+    return { state: "ENQUEUE_FAILED" };
+  }
+}
+
 async function ingestPaperHandler(request: Request) {
   const user = await requireCurrentUser();
   const env = getEnv();
@@ -452,6 +485,7 @@ async function ingestPaperHandler(request: Request) {
         // Paper.blobUrl is a public URL and is deliberately ignored.
         files: {
           where: { ownerWorkspaceId: user.workspaceId },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           select: { id: true },
           take: 1
         },
@@ -466,6 +500,15 @@ async function ingestPaperHandler(request: Request) {
       duplicate !== null &&
       (duplicate.files.length > 0 || Boolean(duplicate.workspacePapers[0]?.blobUrl));
     if (hasStoredBytes) {
+      const existingPaperFileId = duplicate?.files[0]?.id ?? null;
+      const documentProcessing = existingPaperFileId
+        ? await startDocumentProcessing({
+            workspaceId: user.workspaceId,
+            paperId: duplicateId,
+            paperFileId: existingPaperFileId,
+            createdById: user.id
+          })
+        : { state: "STORAGE_UNSUPPORTED" as const };
       await auditPaperIngested(user, duplicateId, {
         source,
         duplicate: true,
@@ -478,7 +521,7 @@ async function ingestPaperHandler(request: Request) {
         durationMs: Date.now() - startedAt,
         metadata: { source, duplicate: true, reusedExistingBytes: true }
       });
-      return Response.json({ ok: true, paperId: duplicateId, duplicate: true });
+      return Response.json({ ok: true, paperId: duplicateId, duplicate: true, documentProcessing });
     }
 
     // Remote provenance is not durable storage: arxivId/pdfUrl only let the
@@ -507,9 +550,10 @@ async function ingestPaperHandler(request: Request) {
     }
 
     try {
+      let attachedPaperFileId: string | null = null;
       await prisma.$transaction(async (tx) => {
         if (stored.backend === "s3") {
-          await tx.paperFile.create({
+          const createdFile = await tx.paperFile.create({
             data: paperFileCreateData({
               workspaceId: user.workspaceId,
               paperId: duplicateId,
@@ -519,6 +563,7 @@ async function ingestPaperHandler(request: Request) {
               objectKey: stored.objectKey
             })
           });
+          attachedPaperFileId = createdFile.id;
         } else {
           await tx.workspacePaper.update({
             where: { workspaceId_paperId: { workspaceId: user.workspaceId, paperId: duplicateId } },
@@ -530,6 +575,32 @@ async function ingestPaperHandler(request: Request) {
           await tx.paper.update({ where: { id: duplicateId }, data: { pdfUrl } });
         }
       });
+      const documentProcessing = attachedPaperFileId
+        ? await startDocumentProcessing({
+            workspaceId: user.workspaceId,
+            paperId: duplicateId,
+            paperFileId: attachedPaperFileId,
+            createdById: user.id
+          })
+        : { state: "STORAGE_UNSUPPORTED" as const };
+      await auditPaperIngested(user, duplicateId, {
+        source,
+        duplicate: true,
+        attachedBytes: true
+      });
+      log.info(LOG_EVENTS.INGESTION_COMPLETED, {
+        message: "Bytes attached to an existing paper",
+        resourceType: "Paper",
+        resourceId: duplicateId,
+        durationMs: Date.now() - startedAt,
+        metadata: { source, duplicate: true, attachedBytes: true, backend: stored.backend }
+      });
+      return Response.json({
+        ok: true,
+        paperId: duplicateId,
+        duplicate: true,
+        documentProcessing
+      });
     } catch (error) {
       // The existing Paper and its metadata are untouched; the just-written
       // object is retained rather than risk deleting a concurrent reference.
@@ -540,19 +611,6 @@ async function ingestPaperHandler(request: Request) {
         error
       });
     }
-    await auditPaperIngested(user, duplicateId, {
-      source,
-      duplicate: true,
-      attachedBytes: true
-    });
-    log.info(LOG_EVENTS.INGESTION_COMPLETED, {
-      message: "Bytes attached to an existing paper",
-      resourceType: "Paper",
-      resourceId: duplicateId,
-      durationMs: Date.now() - startedAt,
-      metadata: { source, duplicate: true, attachedBytes: true, backend: stored.backend }
-    });
-    return Response.json({ ok: true, paperId: duplicateId, duplicate: true });
   }
 
   // Storage is a hard prerequisite for a new local/URL paper. Check before the
@@ -612,6 +670,7 @@ async function ingestPaperHandler(request: Request) {
   });
 
   let publication;
+  let publishedPaperFileId: string | null = null;
   try {
     publication = await publishPaperOnce({
       db: prisma,
@@ -645,7 +704,7 @@ async function ingestPaperHandler(request: Request) {
         });
 
         if (stored.backend === "s3") {
-          await tx.paperFile.create({
+          const createdFile = await tx.paperFile.create({
             data: paperFileCreateData({
               workspaceId: user.workspaceId,
               paperId: resolvedPaperId,
@@ -655,6 +714,7 @@ async function ingestPaperHandler(request: Request) {
               objectKey: stored.objectKey
             })
           });
+          publishedPaperFileId = createdFile.id;
         }
 
         // A newly created Paper already carries pdfUrl in its create data; a
@@ -707,6 +767,19 @@ async function ingestPaperHandler(request: Request) {
     // A concurrent request won the publication race. Its Paper is already
     // published with durable bytes, so this request adopts that identity and
     // leaves the object it wrote as a retained orphan (never deletes it).
+    const adoptedFile = await prisma.paperFile.findFirst({
+      where: { ownerWorkspaceId: user.workspaceId, paperId: publication.paperId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { id: true }
+    });
+    const documentProcessing = adoptedFile
+      ? await startDocumentProcessing({
+          workspaceId: user.workspaceId,
+          paperId: publication.paperId,
+          paperFileId: adoptedFile.id,
+          createdById: user.id
+        })
+      : { state: "STORAGE_UNSUPPORTED" as const };
     await auditPaperIngested(user, publication.paperId, {
       source,
       duplicate: true,
@@ -722,7 +795,8 @@ async function ingestPaperHandler(request: Request) {
     return Response.json({
       ok: true,
       paperId: publication.paperId,
-      duplicate: true
+      duplicate: true,
+      documentProcessing
     });
   }
 
@@ -744,6 +818,14 @@ async function ingestPaperHandler(request: Request) {
     duplicate: false,
     arxiv: Boolean(arxivId)
   });
+  const documentProcessing = publishedPaperFileId
+    ? await startDocumentProcessing({
+        workspaceId: user.workspaceId,
+        paperId: paper.id,
+        paperFileId: publishedPaperFileId,
+        createdById: user.id
+      })
+    : { state: "STORAGE_UNSUPPORTED" as const };
   log.info(LOG_EVENTS.INGESTION_COMPLETED, {
     message: "PDF ingestion completed",
     resourceType: "Paper",
@@ -751,7 +833,7 @@ async function ingestPaperHandler(request: Request) {
     durationMs: Date.now() - startedAt,
     metadata: { source, duplicate: false, backend: stored.backend, byteLength: bytes.byteLength }
   });
-  return Response.json({ ok: true, paperId: paper.id });
+  return Response.json({ ok: true, paperId: paper.id, documentProcessing });
 }
 
 export const POST = withRequestLogging(ingestPaperHandler, {

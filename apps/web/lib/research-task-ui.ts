@@ -48,11 +48,16 @@ export type ResearchTaskItem = {
   status: ResearchTaskStatusValue;
   priority: ResearchTaskPriorityValue;
   dueAt: string | null;
+  projectId: string | null;
+  project: { id: string; name: string; archived: boolean } | null;
   createdBy: { id: string | null; name: string; formerMember: boolean };
   assignee: { id: string | null; name: string; formerMember: boolean } | null;
   blockedBy: ResearchTaskDependencySummary[];
   blocks: ResearchTaskDependencySummary[];
   deliverables: TaskDeliverableItem[];
+  blockedByTotal: number;
+  blocksTotal: number;
+  deliverableTotal: number;
   completedAt: string | null;
   archivedAt: string | null;
   overdue: boolean;
@@ -77,22 +82,49 @@ export type ResearchTaskPage = {
   limit: number;
 };
 
+export type ResearchTaskDeliverablePage = {
+  items: TaskDeliverableItem[];
+  nextCursor: string | null;
+  limit: number;
+  total: number;
+};
+
+export type ResearchTaskDependencyDirection = "blockedBy" | "blocks";
+
+export type ResearchTaskDependencyPage = {
+  direction: ResearchTaskDependencyDirection;
+  items: ResearchTaskDependencySummary[];
+  nextCursor: string | null;
+  limit: number;
+  total: number;
+};
+
 export type ResearchTaskListFilters = {
+  /** Bounded case-insensitive title/description search. */
+  q?: string;
   status?: ResearchTaskStatusValue;
   priority?: ResearchTaskPriorityValue;
   /** `me`, `unassigned`, or a Workspace user id. */
   assigneeId?: string;
+  /** Project Manager V1 — one Project in the route Workspace. */
+  projectId?: string;
   /** Inclusive ISO instant upper bound. */
   dueBefore?: string;
   overdue?: boolean;
   includeArchived?: boolean;
 };
 
-export type ResearchTaskView = "list" | "board";
+export type ResearchTaskView = "list" | "table" | "board";
 
 export type ResearchTaskListState = {
   view: ResearchTaskView;
   filters: ResearchTaskListFilters;
+};
+
+/** WF-3A — the selected task and cursor are separate from the list filters. */
+export type ResearchTaskWorkState = ResearchTaskListState & {
+  taskId?: string;
+  cursor?: string;
 };
 
 export type ResearchTaskProgressStatusCounts = Record<ResearchTaskStatusValue, number>;
@@ -129,9 +161,11 @@ function applyResearchTaskFilters(
   params: URLSearchParams,
   filters: ResearchTaskListFilters
 ): void {
+  if (filters.q) params.set("q", filters.q);
   if (filters.status) params.set("status", filters.status);
   if (filters.priority) params.set("priority", filters.priority);
   if (filters.assigneeId) params.set("assigneeId", filters.assigneeId);
+  if (filters.projectId) params.set("projectId", filters.projectId);
   if (filters.dueBefore) params.set("dueBefore", filters.dueBefore);
   if (filters.overdue) params.set("overdue", "true");
   if (filters.includeArchived) params.set("includeArchived", "true");
@@ -162,6 +196,10 @@ function parseIsoInstant(value: string | null): string | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
+function parseResearchTaskView(value: string | null): ResearchTaskView {
+  return value === "board" ? "board" : value === "table" ? "table" : "list";
+}
+
 /**
  * Read the shareable `/tasks?view=board&...` state. Unknown enum/date values
  * are ignored rather than trusted, so a stale bookmark degrades to the default
@@ -169,16 +207,19 @@ function parseIsoInstant(value: string | null): string | undefined {
  */
 export function parseResearchTaskListState(search: string): ResearchTaskListState {
   const params = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);
+  const q = params.get("q")?.trim() || undefined;
   const status = params.get("status");
   const priority = params.get("priority");
   const assigneeId = params.get("assigneeId") ?? undefined;
+  const projectId = params.get("projectId") ?? params.get("project") ?? undefined;
   const dueBefore = parseIsoInstant(params.get("dueBefore"));
   const overdue = params.get("overdue");
   const includeArchived = params.get("includeArchived");
 
   return {
-    view: params.get("view") === "board" ? "board" : "list",
+    view: parseResearchTaskView(params.get("view")),
     filters: {
+      ...(q ? { q } : {}),
       ...(RESEARCH_TASK_STATUSES.includes(status as ResearchTaskStatusValue)
         ? { status: status as ResearchTaskStatusValue }
         : {}),
@@ -186,6 +227,7 @@ export function parseResearchTaskListState(search: string): ResearchTaskListStat
         ? { priority: priority as ResearchTaskPriorityValue }
         : {}),
       ...(assigneeId ? { assigneeId } : {}),
+      ...(projectId ? { projectId } : {}),
       ...(dueBefore ? { dueBefore } : {}),
       ...(overdue === "true" || overdue === "1" ? { overdue: true } : {}),
       ...(includeArchived === "true" || includeArchived === "1"
@@ -195,13 +237,49 @@ export function parseResearchTaskListState(search: string): ResearchTaskListStat
   };
 }
 
-/** Deterministic URL state for the list/board toggle and composed filters. */
+/**
+ * WF-3A — parse the Workspace Task surface state without trusting unknown
+ * values. The selected task and the keyset cursor are not list filters.
+ */
+export function parseResearchTaskWorkState(search: string): ResearchTaskWorkState {
+  const params = new URLSearchParams(search.startsWith("?") ? search : `?${search}`);
+  const base = parseResearchTaskListState(search);
+  const taskId = params.get("task")?.trim() || undefined;
+  const cursor = params.get("cursor")?.trim() || undefined;
+  return {
+    ...base,
+    ...(taskId ? { taskId } : {}),
+    ...(cursor ? { cursor } : {})
+  };
+}
+
+/** Deterministic URL state for the list/board/table toggle and filters. */
 export function buildResearchTaskListSearch(state: ResearchTaskListState): string {
   const params = new URLSearchParams();
-  if (state.view === "board") params.set("view", "board");
+  if (state.view !== "list") params.set("view", state.view);
   applyResearchTaskFilters(params, state.filters);
+  // Shareable Task Manager links use the friendlier `?project=` alias; the API
+  // query uses `projectId` internally.
+  const projectId = params.get("projectId");
+  if (projectId) {
+    params.delete("projectId");
+    params.set("project", projectId);
+  }
   const query = params.toString();
   return query === "" ? "" : `?${query}`;
+}
+
+/** Build a stable selection URL from the current list state. */
+export function buildResearchTaskSelectionHref(
+  basePath: string,
+  state: ResearchTaskListState,
+  taskId: string
+): string {
+  const params = new URLSearchParams();
+  if (state.view !== "list") params.set("view", state.view);
+  applyResearchTaskFilters(params, state.filters);
+  params.set("task", taskId);
+  return `${basePath}?${params.toString()}`;
 }
 
 /** The board shows every status column unless the status filter is narrowed. */

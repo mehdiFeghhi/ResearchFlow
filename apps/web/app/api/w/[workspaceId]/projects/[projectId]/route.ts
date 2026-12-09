@@ -1,16 +1,16 @@
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canManageProjects, canViewProjects } from "@paper-viewer/core/permissions";
-import { resolveApiWorkspace } from "@/lib/api-workspace";
-import { forbiddenError, projectErrorResponse, validationError } from "@/lib/project-api";
 import {
   PROJECT_DESCRIPTION_MAX,
   PROJECT_NAME_MAX,
   PROJECT_SORT_ORDER_MAX,
   deleteProject,
-  getProject,
+  getProjectOverview,
   updateProject
 } from "@/lib/projects";
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { forbiddenError, projectErrorResponse, validationError } from "@/lib/project-api";
 
 type Params = { params: Promise<{ workspaceId: string; projectId: string }> };
 
@@ -19,7 +19,8 @@ const updateProjectSchema = z
     name: z.string().trim().min(1).max(PROJECT_NAME_MAX).optional(),
     description: z.string().trim().max(PROJECT_DESCRIPTION_MAX).nullable().optional(),
     archived: z.boolean().optional(),
-    sortOrder: z.number().int().min(0).max(PROJECT_SORT_ORDER_MAX).optional()
+    sortOrder: z.number().int().min(0).max(PROJECT_SORT_ORDER_MAX).optional(),
+    leadMembershipId: z.string().trim().min(1).max(200).nullable().optional()
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
@@ -33,10 +34,12 @@ export async function GET(_request: Request, { params }: Params) {
   if (!canViewProjects(resolved.context.role)) return forbiddenError();
 
   try {
-    const project = await getProject(prisma, {
+    const project = await getProjectOverview(prisma, {
       workspaceId,
       projectId,
-      viewerId: resolved.context.user.id
+      viewerId: resolved.context.user.id,
+      role: resolved.context.role,
+      writable: resolved.context.writable
     });
     return Response.json({ project });
   } catch (error) {
@@ -57,11 +60,17 @@ export async function PATCH(request: Request, { params }: Params) {
     const project = await updateProject(prisma, {
       workspaceId,
       projectId,
+      actor: { id: resolved.context.user.id, name: resolved.context.user.name },
+      role: resolved.context.role,
       viewerId: resolved.context.user.id,
+      writable: resolved.context.writable,
       ...(parsed.data.name === undefined ? {} : { name: parsed.data.name }),
       ...(parsed.data.description === undefined ? {} : { description: parsed.data.description }),
       ...(parsed.data.archived === undefined ? {} : { archived: parsed.data.archived }),
-      ...(parsed.data.sortOrder === undefined ? {} : { sortOrder: parsed.data.sortOrder })
+      ...(parsed.data.sortOrder === undefined ? {} : { sortOrder: parsed.data.sortOrder }),
+      ...(parsed.data.leadMembershipId === undefined
+        ? {}
+        : { leadMembershipId: parsed.data.leadMembershipId })
     });
     return Response.json({ project });
   } catch (error) {
@@ -76,7 +85,11 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (!canManageProjects(resolved.context.role)) return forbiddenError();
 
   try {
-    await deleteProject(prisma, { workspaceId, projectId });
+    await deleteProject(prisma, {
+      workspaceId,
+      projectId,
+      actor: { id: resolved.context.user.id, name: resolved.context.user.name }
+    });
     return Response.json({ deleted: true });
   } catch (error) {
     return projectErrorResponse(error);

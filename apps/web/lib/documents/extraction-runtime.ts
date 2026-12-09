@@ -14,6 +14,10 @@ import {
   type CreateExtractionRunInput,
   type RetryExtractionRunInput
 } from "@paper-viewer/db/extraction";
+import {
+  activateDocumentVersionIfEligible as activateDocumentVersionIfEligibleRepo,
+  type ActivateDocumentVersionEligibleResult
+} from "@paper-viewer/db/document-lifecycle";
 import { createExtractionLifecycleObserver } from "./extraction-observer";
 
 /**
@@ -57,6 +61,12 @@ export const extractionRuntime = {
     input: { workspaceId: string; documentId: string; documentVersionId: string }
   ) {
     return activateDocumentVersionRepo(db, input, lifecycleObserver);
+  },
+  activateDocumentVersionIfEligible(
+    db: PrismaClient,
+    input: { workspaceId: string; documentId: string; documentVersionId: string }
+  ): Promise<ActivateDocumentVersionEligibleResult> {
+    return activateDocumentVersionIfEligibleRepo(db, input, lifecycleObserver);
   },
   createExtractedPage(db: PrismaClient, input: CreateExtractedPageInput) {
     return createExtractedPageRepo(db, input);

@@ -8,6 +8,7 @@ import {
   addTaskDependency,
   findResearchTaskForWrite,
   listResearchTaskDependencies,
+  listResearchTaskDependencyPage,
   researchTaskErrorResponse
 } from "@/lib/research-tasks";
 
@@ -19,8 +20,14 @@ const addSchema = z
   })
   .strict();
 
+const pageQuerySchema = z.object({
+  direction: z.enum(["blockedBy", "blocks"]),
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional()
+});
+
 /** P4-T03 — read the bounded blocked-by/blocking summary. */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -28,6 +35,34 @@ export async function GET(_request: Request, { params }: Params) {
   }
   if (!canReadResearchTasks(resolved.context.role)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const url = new URL(request.url);
+  const direction = url.searchParams.get("direction");
+  if (direction !== null) {
+    const parsed = pageQuerySchema.safeParse({
+      direction,
+      cursor: url.searchParams.get("cursor") ?? undefined,
+      limit: url.searchParams.get("limit") ?? undefined
+    });
+    if (!parsed.success) {
+      return Response.json(
+        { error: "Validation failed", code: "INVALID_INPUT" },
+        { status: 400 }
+      );
+    }
+    try {
+      const page = await listResearchTaskDependencyPage({
+        workspaceId,
+        taskId,
+        direction: parsed.data.direction,
+        ...(parsed.data.cursor === undefined ? {} : { cursor: parsed.data.cursor }),
+        ...(parsed.data.limit === undefined ? {} : { limit: parsed.data.limit })
+      });
+      return Response.json(page);
+    } catch (error) {
+      return researchTaskErrorResponse(error);
+    }
   }
 
   try {

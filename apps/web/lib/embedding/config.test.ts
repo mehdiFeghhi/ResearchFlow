@@ -23,7 +23,10 @@ function row(overrides: Partial<EmbeddingConfigRow> = {}): EmbeddingConfigRow {
     provider: "openai-compatible",
     baseUrl: BASE_URL,
     model: "text-embedding-test",
+    modelRevision: "rev-1",
     dimensions: 3,
+    distanceMetric: "Cosine",
+    normalization: "provider",
     batchSize: 8,
     timeoutMs: 10_000,
     apiKeyEnvelope: "envelope",
@@ -92,8 +95,11 @@ describe("resolveEmbeddingConfig", () => {
       provider: "openai-compatible",
       baseUrl: BASE_URL,
       model: "text-embedding-test",
+      modelRevision: "rev-1",
       apiKey: "sk-decrypted",
       dimensions: 3,
+      distanceMetric: "Cosine",
+      normalization: "provider",
       batchSize: 8,
       timeoutMs: 10_000
     });

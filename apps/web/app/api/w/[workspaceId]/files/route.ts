@@ -7,6 +7,7 @@ import { getEnv } from "@/lib/env";
 import { persistS3PaperFileReplacement } from "@/lib/paper-file-replacement";
 import { storePrivatePdf } from "@/lib/private-storage";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { enqueuePaperFileProcessing } from "@/lib/documents/document-lifecycle";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -55,6 +56,7 @@ export async function POST(request: Request, { params }: Params) {
   const stored = await storePrivatePdf({ workspaceId, paperId: paperIdValue, sha256, bytes });
 
   let paperFileId: string | undefined;
+  let documentProcessing: { state: string } = { state: "STORAGE_UNSUPPORTED" };
   if (stored.backend === "s3") {
     // Content-addressed keys can already have a PaperFile row. Reuse it rather
     // than creating a duplicate that the unique index would reject; a
@@ -70,7 +72,38 @@ export async function POST(request: Request, { params }: Params) {
       status: "ready"
     });
     paperFileId = replacement.paperFileId;
+    try {
+      documentProcessing = await enqueuePaperFileProcessing(prisma, {
+        workspaceId,
+        paperId: paperIdValue,
+        paperFileId: replacement.paperFileId,
+        createdById: context.user.id
+      });
+    } catch {
+      // The replacement remains valid; bounded backfill is the recovery path.
+      documentProcessing = { state: "ENQUEUE_FAILED" };
+    }
   } else {
+    // T3-6/D-T36-04 — a Blob-only replacement must not silently discard a
+    // canonical S3 source that retained DocumentVersions still reference. The
+    // restrictive FK would reject the delete anyway; report the boundary.
+    const referencedVersions = await prisma.documentVersion.count({
+      where: {
+        workspaceId,
+        paperId: paperIdValue,
+        paperFile: { ownerWorkspaceId: workspaceId }
+      }
+    });
+    if (referencedVersions > 0) {
+      return Response.json(
+        {
+          error: "document_processing_requires_s3",
+          message:
+            "This paper has retained document versions that reference its S3 source. Replacing it with a Blob-only object is not supported by T3-6."
+        },
+        { status: 409 }
+      );
+    }
     await prisma.$transaction(async (tx) => {
       // The Blob pathname is content-addressed too. Keep the existing cache
       // when the same bytes are already the current content; otherwise the
@@ -104,5 +137,9 @@ export async function POST(request: Request, { params }: Params) {
   // enumerate workspace objects, compare them with current PaperFile rows and
   // apply an age grace period before deleting zero-reference objects. Never
   // delete here, including on metadata failure after a successful object write.
-  return Response.json(paperFileId ? { ok: true, paperFileId } : { ok: true });
+  return Response.json(
+    paperFileId
+      ? { ok: true, paperFileId, documentProcessing }
+      : { ok: true, documentProcessing }
+  );
 }

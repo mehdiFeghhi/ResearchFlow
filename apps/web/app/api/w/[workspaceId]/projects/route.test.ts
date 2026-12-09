@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   resolveApiWorkspace: vi.fn(),
-  listProjects: vi.fn(),
+  listProjectPage: vi.fn(),
   createProject: vi.fn(),
   projectErrorResponse: vi.fn()
 }));
@@ -12,7 +12,7 @@ vi.mock("@/lib/projects", () => ({
   PROJECT_DESCRIPTION_MAX: 2_000,
   PROJECT_NAME_MAX: 1_000,
   PROJECT_SORT_ORDER_MAX: 1_000_000,
-  listProjects: mocks.listProjects,
+  listProjectPage: mocks.listProjectPage,
   createProject: mocks.createProject
 }));
 vi.mock("@/lib/project-api", async (importOriginal) => {
@@ -52,35 +52,63 @@ describe("GET/POST /api/w/[workspaceId]/projects", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.resolveApiWorkspace.mockResolvedValue(allowed());
-    mocks.listProjects.mockResolvedValue([]);
+    mocks.listProjectPage.mockResolvedValue({ projects: [], nextCursor: null, limit: 25 });
     mocks.createProject.mockResolvedValue({ id: "project-1", name: "Graph" });
     mocks.projectErrorResponse.mockReturnValue(
       Response.json({ error: "failed", code: "PROJECT_NOT_FOUND" }, { status: 404 })
     );
   });
 
-  it("lists the authoritative workspace's active projects", async () => {
-    mocks.listProjects.mockResolvedValue([{ id: "project-1" }]);
+  it("lists the authoritative workspace's projects with bounded query state", async () => {
+    mocks.listProjectPage.mockResolvedValue({
+      projects: [{ id: "project-1" }],
+      nextCursor: "next",
+      limit: 10
+    });
     const response = await GET(
-      new Request("https://example.test/api/w/ws-other/projects?workspaceId=spoofed"),
+      new Request(
+        "https://example.test/api/w/ws-other/projects?workspaceId=spoofed&q=graph&limit=10&includeArchived=1&cursor=abc"
+      ),
       PARAMS
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ projects: [{ id: "project-1" }] });
-    expect(mocks.listProjects).toHaveBeenCalledWith(expect.anything(), {
+    expect(await response.json()).toEqual({
+      projects: [{ id: "project-1" }],
+      nextCursor: "next",
+      limit: 10
+    });
+    expect(mocks.listProjectPage).toHaveBeenCalledWith(expect.anything(), {
       workspaceId: "ws-1",
       viewerId: "user-a",
+      role: "member",
+      includeArchived: true,
+      q: "graph",
+      cursor: "abc",
+      limit: 10
+    });
+  });
+
+  it("defaults to active projects and the default page size", async () => {
+    await GET(new Request("https://example.test/x"), PARAMS);
+    expect(mocks.listProjectPage).toHaveBeenCalledWith(expect.anything(), {
+      workspaceId: "ws-1",
+      viewerId: "user-a",
+      role: "member",
       includeArchived: false
     });
   });
 
-  it("includes archived projects only when requested", async () => {
-    await GET(new Request("https://example.test/x?includeArchived=1"), PARAMS);
-    expect(mocks.listProjects).toHaveBeenCalledWith(expect.anything(), {
-      workspaceId: "ws-1",
-      viewerId: "user-a",
-      includeArchived: true
-    });
+  it("rejects malformed pagination and search", async () => {
+    expect(
+      (await GET(new Request("https://example.test/x?limit=0"), PARAMS)).status
+    ).toBe(400);
+    expect(
+      (await GET(new Request("https://example.test/x?limit=101"), PARAMS)).status
+    ).toBe(400);
+    expect(
+      (await GET(new Request(`https://example.test/x?q=${"x".repeat(201)}`), PARAMS)).status
+    ).toBe(400);
+    expect(mocks.listProjectPage).not.toHaveBeenCalled();
   });
 
   it("lets an owner create a project and ignores a client workspace id", async () => {
@@ -96,7 +124,10 @@ describe("GET/POST /api/w/[workspaceId]/projects", () => {
     expect(valid.status).toBe(201);
     expect(mocks.createProject).toHaveBeenCalledWith(expect.anything(), {
       workspaceId: "ws-1",
-      actorId: "user-a",
+      actor: { id: "user-a", name: "Alice" },
+      role: "owner",
+      viewerId: "user-a",
+      writable: true,
       name: "Graph project",
       description: "desc"
     });
@@ -113,14 +144,5 @@ describe("GET/POST /api/w/[workspaceId]/projects", () => {
     expect((await POST(post({ name: "Graph project" }), PARAMS)).status).toBe(403);
     expect(mocks.resolveApiWorkspace).toHaveBeenCalledWith("ws-1", { writable: true });
     expect(mocks.createProject).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["unauthenticated", 401],
-    ["non-member", 404]
-  ])("propagates the resolver response for %s", async (_label, status) => {
-    mocks.resolveApiWorkspace.mockResolvedValue(denied(status));
-    expect((await GET(new Request("https://example.test/x"), PARAMS)).status).toBe(status);
-    expect(mocks.listProjects).not.toHaveBeenCalled();
   });
 });

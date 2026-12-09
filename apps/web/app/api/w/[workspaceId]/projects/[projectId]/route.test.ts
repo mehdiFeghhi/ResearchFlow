@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   resolveApiWorkspace: vi.fn(),
-  getProject: vi.fn(),
+  getProjectOverview: vi.fn(),
   updateProject: vi.fn(),
   deleteProject: vi.fn(),
   projectErrorResponse: vi.fn()
@@ -13,7 +13,7 @@ vi.mock("@/lib/projects", () => ({
   PROJECT_DESCRIPTION_MAX: 2_000,
   PROJECT_NAME_MAX: 1_000,
   PROJECT_SORT_ORDER_MAX: 1_000_000,
-  getProject: mocks.getProject,
+  getProjectOverview: mocks.getProjectOverview,
   updateProject: mocks.updateProject,
   deleteProject: mocks.deleteProject
 }));
@@ -50,7 +50,7 @@ describe("/api/w/[workspaceId]/projects/[projectId]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.resolveApiWorkspace.mockResolvedValue(allowed());
-    mocks.getProject.mockResolvedValue({ id: "project-1", name: "Graph" });
+    mocks.getProjectOverview.mockResolvedValue({ id: "project-1", name: "Graph" });
     mocks.updateProject.mockResolvedValue({ id: "project-1", name: "Renamed" });
     mocks.deleteProject.mockResolvedValue(undefined);
     mocks.projectErrorResponse.mockReturnValue(
@@ -64,24 +64,43 @@ describe("/api/w/[workspaceId]/projects/[projectId]", () => {
     expect(await response.json()).toEqual({
       project: { id: "project-1", name: "Graph" }
     });
-    expect(mocks.getProject).toHaveBeenCalledWith(expect.anything(), {
+    expect(mocks.getProjectOverview).toHaveBeenCalledWith(expect.anything(), {
       workspaceId: "ws-1",
       projectId: "project-1",
-      viewerId: "user-a"
+      viewerId: "user-a",
+      role: "member",
+      writable: true
     });
   });
 
-  it("lets an owner update and archive a project", async () => {
+  it("lets an owner update metadata, archive and assign a lead", async () => {
     mocks.resolveApiWorkspace.mockResolvedValue(allowed("owner"));
-    const response = await PATCH(request("PATCH", { name: "Renamed", archived: true }), PARAMS);
+    const response = await PATCH(
+      request("PATCH", { name: "Renamed", archived: true, leadMembershipId: "m-1" }),
+      PARAMS
+    );
     expect(response.status).toBe(200);
     expect(mocks.updateProject).toHaveBeenCalledWith(expect.anything(), {
       workspaceId: "ws-1",
       projectId: "project-1",
+      actor: { id: "user-a", name: "Alice" },
+      role: "owner",
+      viewerId: "user-a",
+      writable: true,
       name: "Renamed",
       archived: true,
-      viewerId: "user-a"
+      leadMembershipId: "m-1"
     });
+  });
+
+  it("accepts explicit lead removal with null", async () => {
+    mocks.resolveApiWorkspace.mockResolvedValue(allowed("admin"));
+    const response = await PATCH(request("PATCH", { leadMembershipId: null }), PARAMS);
+    expect(response.status).toBe(200);
+    expect(mocks.updateProject).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ leadMembershipId: null, role: "admin" })
+    );
   });
 
   it("rejects updates and deletes by an ordinary member", async () => {
@@ -97,6 +116,7 @@ describe("/api/w/[workspaceId]/projects/[projectId]", () => {
     expect(
       (await PATCH(request("PATCH", { name: "Graph", workspaceId: "ws-2" }), PARAMS)).status
     ).toBe(400);
+    expect((await PATCH(request("PATCH", { leadMembershipId: "" }), PARAMS)).status).toBe(400);
     expect(mocks.updateProject).not.toHaveBeenCalled();
   });
 
@@ -107,12 +127,13 @@ describe("/api/w/[workspaceId]/projects/[projectId]", () => {
     expect(await response.json()).toEqual({ deleted: true });
     expect(mocks.deleteProject).toHaveBeenCalledWith(expect.anything(), {
       workspaceId: "ws-1",
-      projectId: "project-1"
+      projectId: "project-1",
+      actor: { id: "user-a", name: "Alice" }
     });
   });
 
   it("maps a service 404 to the shared error shape", async () => {
-    mocks.getProject.mockRejectedValue(new Error("missing"));
+    mocks.getProjectOverview.mockRejectedValue(new Error("missing"));
     const response = await GET(request("GET"), PARAMS);
     expect(response.status).toBe(404);
     expect(mocks.projectErrorResponse).toHaveBeenCalledTimes(1);

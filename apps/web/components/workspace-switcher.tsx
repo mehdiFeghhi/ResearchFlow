@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "@/components/toast";
@@ -15,6 +15,8 @@ type WorkspaceItem = { id: string; name: string; role: string; status: string };
 export function WorkspaceSwitcher({ current }: { current: { id: string; name: string } }) {
   const t = useTranslations("workspaceSwitcher");
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [open, setOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<WorkspaceItem[]>([]);
   const [busy, setBusy] = useState(false);
@@ -66,6 +68,18 @@ export function WorkspaceSwitcher({ current }: { current: { id: string; name: st
         throw new Error("switch failed");
       }
       setOpen(false);
+      // Workspace-authoritative pages carry the Workspace in the URL. A plain
+      // refresh would re-resolve the old route id, so switch the route segment
+      // instead. Session-default pages keep the existing refresh behavior.
+      if (pathname.startsWith("/w/")) {
+        const segments = pathname.split("/");
+        if (segments[1] === "w" && segments[2]) {
+          segments[2] = workspaceId;
+          const query = searchParams.toString();
+          router.push(`${segments.join("/")}${query ? `?${query}` : ""}`);
+          return;
+        }
+      }
       router.refresh();
     } catch {
       toast.error(t("failed"));
