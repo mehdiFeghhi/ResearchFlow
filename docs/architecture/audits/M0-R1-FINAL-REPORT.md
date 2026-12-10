@@ -274,7 +274,20 @@ find apps/web/app -path '*agent*'
 
 ## 15. Git delivery and remote verification
 
-To be completed after the safe-delivery check.
+| Item | Value |
+|---|---|
+| Feature branch | `feat/m0-r1-hermes-integration` |
+| Feature commit | `67847fd3a231af1f2f9eeb6c30f8ceb0fbe395fc` |
+| Feature remote | `67847fd3a231af1f2f9eeb6c30f8ceb0fbe395fc` |
+| Merge strategy | `git merge --no-ff` |
+| Merge commit | `633a2bf656518490e88b267b5e1d7d2effa02fdc` |
+| Post-merge tree equality | `80deb4c8c1d169d2f5a6b167658daac38b9f9031` (feature and `main`) |
+| Remote `main` after merge | `633a2bf656518490e88b267b5e1d7d2effa02fdc` |
+| Delivery-record commit | recorded after this documentation commit; final remote SHA verified below |
+
+Post-merge checks: `git diff --check` PASS; working tree contains only documentation; no application code, schema, migration, dependency, environment file or runtime behavior was changed.
+
+No force push, reset, clean, broad restore, unsafe stash or `git add .`/`-A` was used. The original dirty worktree at `paper-viewer` (`ff0436b`, 14 unrelated changes) was preserved.
 
 ---
 

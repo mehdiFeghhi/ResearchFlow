@@ -120,26 +120,48 @@ No Hermes code was copied into ResearchFlow. No Hermes dependency, runtime, rout
 
 ## 6. Validation
 
-To be completed before delivery:
+Completed before delivery:
 
-- [ ] Exact Hermes source/version verified.
-- [ ] Source-level architectural claims verified.
-- [ ] Licensing/dependency implications verified.
-- [ ] Integration model selected and documented.
-- [ ] Capability ownership boundaries documented.
-- [ ] Memory/skills compatibility documented.
-- [ ] Security contract updated.
-- [ ] Revised roadmap coherent.
-- [ ] Cross-references checked.
-- [ ] No stale “Hermes deferred” statements remain (except historical notes that explicitly say superseded).
-- [ ] `git diff --check` passes.
-- [ ] Full documentation diff inspected.
-- [ ] No application code/schema/migration/dependency/env/runtime change.
+- [x] Exact Hermes source/version verified (v1.0.0, tag `c53eb4e`, commit `2e0157d…`, published 2026-12-08).
+- [x] Source-level architectural claims verified against the pinned source and official docs.
+- [x] Licensing/dependency implications verified (MIT; no OAuth client reuse; exact-pinned Python deps; SBOM/NOTICE required).
+- [x] Integration model selected and documented (Option C; A/B rejected).
+- [x] Capability ownership boundaries documented (responsibility matrix; no duplicate ownership).
+- [x] Memory/skills compatibility documented (`MemoryProvider` adapter; curated prompt-only skills; user skills deferred).
+- [x] Security contract updated (Hermes trust boundary; sandbox; Tool Gateway; LLM Proxy; §25 controls).
+- [x] Revised roadmap coherent (M9-A Hermes adoption; no cycles; M9-A + M9-B first usable).
+- [x] Cross-references checked (all `docs/` references exist; ADR numbering clean).
+- [x] No stale “Hermes deferred” statements remain except historical notes explicitly marked superseded.
+- [x] `git diff --check` passes.
+- [x] Full documentation diff inspected.
+- [x] No application code/schema/migration/dependency/env/runtime change.
 
 ## 7. Git delivery
 
-To be completed after the safe-delivery check. No commit/push/merge is performed until validation passes.
+Safe-delivery check:
+
+- The worktree contained only documentation changes.
+- `main` was equal to `origin/main` at start; no unrelated tracked work.
+- The delivery is a focused documentation commit on a feature branch, merged `--no-ff` into `main` without force.
+- No application code, schema, migration, dependency or environment file was staged.
+
+Delivery details:
+
+| Item | Value |
+|---|---|
+| Feature branch | `feat/m0-r1-hermes-integration` |
+| Feature commit | `67847fd3a231af1f2f9eeb6c30f8ceb0fbe395fc` |
+| Feature remote | `67847fd3a231af1f2f9eeb6c30f8ceb0fbe395fc` (`origin/feat/m0-r1-hermes-integration`) |
+| Merge strategy | `git merge --no-ff` |
+| Merge commit | `633a2bf656518490e88b267b5e1d7d2effa02fdc` |
+| Post-merge tree equality | `80deb4c8c1d169d2f5a6b167658daac38b9f9031` (feature and `main`) |
+| Remote `main` after merge | `633a2bf656518490e88b267b5e1d7d2effa02fdc` |
+| Delivery-record commit | recorded after this documentation commit; final remote SHA verified in `M0-R1-FINAL-REPORT.md` |
+
+Post-merge checks: `git diff --check` PASS; working tree contains only documentation; no application code/schema/migration/dependency/env change.
+
+No force push, reset, clean, broad restore, unsafe stash or `git add .`/`-A` was used. The original dirty worktree at `paper-viewer` (`ff0436b`, 14 unrelated changes) was not touched.
 
 ---
 
-*End of execution log (delivery fields updated after commit/merge).*
+*End of execution log.*
