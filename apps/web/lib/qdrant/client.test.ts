@@ -128,3 +128,100 @@ describe("Qdrant client", () => {
     expect(body.with_vector).toBe(false);
   });
 });
+
+describe("Qdrant vector search", () => {
+  it("sends a bounded search with the mandatory workspace and match-any filters", async () => {
+    const fetchImpl = vi.fn(async () =>
+      json({
+        result: [
+          { id: "point-1", score: 0.9, payload: { workspaceId: "ws" }, version: 3 }
+        ]
+      })
+    );
+    const client = clientWith(fetchImpl);
+    const hits = await client.search({
+      name: "rf_chunks_abc",
+      vector: [0.1, 0.2, 0.3],
+      filter: {
+        must: [
+          { key: "workspaceId", match: { value: "ws" } },
+          { key: "embeddingGenerationId", match: { any: ["gen-1", "gen-2"] } },
+          { key: "configFingerprint", match: { value: "sha256:abc" } }
+        ]
+      },
+      limit: 50
+    });
+
+    expect(hits).toEqual([
+      { id: "point-1", score: 0.9, payload: { workspaceId: "ws" } }
+    ]);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://qdrant.internal:6333/collections/rf_chunks_abc/points/search");
+    const body = JSON.parse(init.body as string);
+    expect(body).toEqual({
+      vector: [0.1, 0.2, 0.3],
+      filter: {
+        must: [
+          { key: "workspaceId", match: { value: "ws" } },
+          { key: "embeddingGenerationId", match: { any: ["gen-1", "gen-2"] } },
+          { key: "configFingerprint", match: { value: "sha256:abc" } }
+        ]
+      },
+      limit: 50,
+      with_payload: true,
+      with_vector: false
+    });
+  });
+
+  it("rejects a search without an explicit workspace filter before any request", async () => {
+    const fetchImpl = vi.fn(async () => json({ result: [] }));
+    const client = clientWith(fetchImpl);
+    await expect(
+      client.search({
+        name: "rf_chunks_abc",
+        vector: [0.1],
+        filter: { must: [{ key: "documentId", match: { value: "doc-1" } }] },
+        limit: 10
+      })
+    ).rejects.toMatchObject({ code: "invalid-request" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed or non-finite search responses", async () => {
+    const malformed = vi.fn(async () => json({ result: [{ id: "p", score: "high" }] }));
+    const client = clientWith(malformed);
+    await expect(
+      client.search({
+        name: "rf_chunks_abc",
+        vector: [0.1],
+        filter: { must: [{ key: "workspaceId", match: { value: "ws" } }] },
+        limit: 10
+      })
+    ).rejects.toMatchObject({ code: "invalid-response" });
+
+    const notArray = vi.fn(async () => json({ result: { id: "p" } }));
+    const second = clientWith(notArray);
+    await expect(
+      second.search({
+        name: "rf_chunks_abc",
+        vector: [0.1],
+        filter: { must: [{ key: "workspaceId", match: { value: "ws" } }] },
+        limit: 10
+      })
+    ).rejects.toMatchObject({ code: "invalid-response" });
+  });
+
+  it("bounds the vector search limit", async () => {
+    const fetchImpl = vi.fn(async () => json({ result: [] }));
+    const client = clientWith(fetchImpl);
+    await expect(
+      client.search({
+        name: "rf_chunks_abc",
+        vector: [0.1],
+        filter: { must: [{ key: "workspaceId", match: { value: "ws" } }] },
+        limit: 201
+      })
+    ).rejects.toMatchObject({ code: "invalid-request" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

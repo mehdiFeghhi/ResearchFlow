@@ -33,21 +33,18 @@ export type ExtractionConfigIdentity = {
   /** Effective strategy when resolved, otherwise `UNAVAILABLE`. */
   strategy: ExtractionStrategy | "UNAVAILABLE";
   doclingFingerprint: string | null;
-  ocrFingerprint: string | null;
 };
 
 export function extractionConfigHash(params: {
   strategy: string;
   doclingFingerprint: string | null;
-  ocrFingerprint: string | null;
 }): string {
   return createHash("sha256")
     .update(
       JSON.stringify({
         ...DOCUMENT_EXTRACTION_CONFIG,
         strategy: params.strategy,
-        docling: params.doclingFingerprint,
-        ocr: params.ocrFingerprint
+        docling: params.doclingFingerprint
       }),
       "utf8"
     )
@@ -60,23 +57,19 @@ export function resolveExtractionConfigIdentity(): ExtractionConfigIdentity {
     return {
       configHash: extractionConfigHash({
         strategy: pipeline.strategy,
-        doclingFingerprint: pipeline.docling?.fingerprint ?? null,
-        ocrFingerprint: pipeline.ocr?.fingerprint ?? null
+        doclingFingerprint: pipeline.docling?.fingerprint ?? null
       }),
       strategy: pipeline.strategy,
-      doclingFingerprint: pipeline.docling?.fingerprint ?? null,
-      ocrFingerprint: pipeline.ocr?.fingerprint ?? null
+      doclingFingerprint: pipeline.docling?.fingerprint ?? null
     };
   } catch {
     return {
       configHash: extractionConfigHash({
         strategy: "UNAVAILABLE",
-        doclingFingerprint: null,
-        ocrFingerprint: null
+        doclingFingerprint: null
       }),
       strategy: "UNAVAILABLE",
-      doclingFingerprint: null,
-      ocrFingerprint: null
+      doclingFingerprint: null
     };
   }
 }

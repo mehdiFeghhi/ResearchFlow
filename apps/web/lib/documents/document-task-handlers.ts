@@ -116,15 +116,6 @@ export class DocumentTaskStateError extends Error {
   }
 }
 
-export class DocumentTaskOcrError extends Error {
-  readonly code = "DOCUMENT_TASK_OCR_FAILED";
-
-  constructor(message: string) {
-    super(message);
-    this.name = "DocumentTaskOcrError";
-  }
-}
-
 export type DocumentTaskPayload = {
   paperId: string;
   documentId: string;
@@ -335,8 +326,7 @@ export function createDocumentExtractTaskHandler(
     const engineVersion = isFastText ? UNPDF_ENGINE_VERSION : undefined;
     const configHash = extractionConfigHash({
       strategy,
-      doclingFingerprint: pipeline.docling?.fingerprint ?? null,
-      ocrFingerprint: pipeline.ocr?.fingerprint ?? null
+      doclingFingerprint: pipeline.docling?.fingerprint ?? null
     });
 
     const idempotencyKey = `t3-4a:extract:${chain.version.id}:${context.taskId}:${task.attempts}:${configHash}`;
@@ -408,9 +398,7 @@ export function createDocumentExtractTaskHandler(
 
       let extraction: PageAwareExtraction;
       let stats: DoclingNormalizationStats;
-      let ocrAttempted = 0;
       let doclingPageFailures = 0;
-      const ocrConfigured = pipeline.ocr !== null;
 
       if (isFastText) {
         extraction = await deps.extract(pinned.bytes, {
@@ -424,35 +412,18 @@ export function createDocumentExtractTaskHandler(
           throw new ExtractionPipelineConfigurationError("DOCLING_NOT_CONFIGURED");
         }
 
-        await safeProgress(
-          context,
-          40,
-          strategy === "STRUCTURED_WITH_OCR"
-            ? "running Docling VLM/OCR pipeline"
-            : "running Docling structured parser"
-        );
+        await safeProgress(context, 40, "running Docling structured parser");
 
-        // The Docling sidecar is authoritative for direct-text availability,
-        // direct-text content, and OCR eligibility. unpdf is NOT consulted for
-        // STRUCTURED* runs, so parser disagreement cannot reclassify a page.
+        // V1 is direct-text only. The sidecar is authoritative for direct-text
+        // availability, but OCR is never requested: `ocr: null` and the
+        // STRUCTURED strategy keep the pipeline on directly extractable text.
+        // unpdf is NOT consulted for STRUCTURED runs, so parser disagreement
+        // cannot reclassify a page.
         const response = await deps.convertWithDocling(
           {
             pdf: pinned.bytes,
-            strategy: strategy as DoclingStrategy,
-            ocr: pipeline.ocr
-              ? {
-                  serviceUrl: pipeline.ocr.serviceUrl,
-                  apiKey: pipeline.ocr.apiKey,
-                  model: pipeline.ocr.model,
-                  modelRevision: pipeline.ocr.modelRevision,
-                  preset: pipeline.ocr.preset,
-                  provider: pipeline.ocr.provider,
-                  timeoutMs: pipeline.ocr.timeoutMs,
-                  maxRetries: pipeline.ocr.maxRetries,
-                  allowPrivateNetwork: pipeline.ocr.allowPrivateNetwork,
-                  trustedHosts: pipeline.ocr.trustedHosts
-                }
-              : null
+            strategy: "STRUCTURED" as DoclingStrategy,
+            ocr: null
           },
           doclingConfig
         );
@@ -467,10 +438,11 @@ export function createDocumentExtractTaskHandler(
         const normalized = normalizeDoclingResponse(response);
         extraction = normalized.extraction;
         stats = normalized.stats;
-        // Pages that were sent to OCR are those accepted as OCR plus those that
-        // were attempted but failed; the sidecar classified both.
-        ocrAttempted = stats.ocrPages + stats.ocrFailedPages;
         doclingPageFailures = response.pageFailures.length;
+        // V1 must not consume OCR-derived evidence even if a misconfigured
+        // sidecar labels a page OCR. Keep the page row for provenance, but
+        // clear its text and blocks so chunking cannot index unsupported text.
+        extraction = directTextOnly(extraction);
       }
 
       if (
@@ -480,12 +452,13 @@ export function createDocumentExtractTaskHandler(
         throw new DocumentTaskStateError("Extraction did not produce a consistent page set");
       }
 
-      const pagesWithText = extraction.pages.filter((page) => isUsablePageText(page.text)).length;
-      if (pagesWithText === 0 && ocrAttempted > 0 && stats.ocrFailedPages > 0) {
-        throw new DocumentTaskOcrError(
-          "OCR failed for every page without usable direct text; retry is required"
-        );
-      }
+      // Document Intelligence V1 accepts directly extractable text only. Any
+      // OCR-labelled page is treated as unavailable evidence, even if a
+      // misconfigured sidecar returns one. A document with no DIRECT_TEXT page
+      // terminates as NO_EXTRACTABLE_TEXT below; it is never retried for OCR.
+      const pagesWithText = extraction.pages.filter(
+        (page) => page.textSource === "DIRECT_TEXT" && isUsablePageText(page.text)
+      ).length;
 
       let blockCount = 0;
       for (const page of extraction.pages) {
@@ -566,9 +539,6 @@ export function createDocumentExtractTaskHandler(
             ocrPages: stats.ocrPages,
             noTextPages: stats.noTextPages,
             ocrFailedPages: stats.ocrFailedPages,
-            ocrAttempted,
-            ocrConfigured,
-            ocrDowngraded: pipeline.ocrDowngraded,
             strategy,
             previousGenerationRetained
           }
@@ -619,30 +589,12 @@ export function createDocumentExtractTaskHandler(
           ocrPages: stats.ocrPages,
           noTextPages: stats.noTextPages,
           ocrFailedPages: stats.ocrFailedPages,
-          ocrAttempted,
-          ocrConfigured,
-          ocrDowngraded: pipeline.ocrDowngraded,
           doclingPageFailures,
           strategy,
           engine: extraction.engine,
           engineVersion: extraction.engineVersion
         }
       });
-      if (stats.ocrFailedPages > 0) {
-        log.warn(LOG_EVENTS.OCR_PARTIAL, {
-          workspaceId,
-          resourceType: "ExtractionRun",
-          resourceId: run.id,
-          operation: "document.extract",
-          outcome: "PARTIAL",
-          metadata: {
-            documentId: chain.document.id,
-            documentVersionId: chain.version.id,
-            ocrFailedPages: stats.ocrFailedPages,
-            pagesWithText
-          }
-        });
-      }
       if (doclingPageFailures > 0) {
         log.warn(LOG_EVENTS.DOCLING_PARTIAL, {
           workspaceId,
@@ -660,12 +612,7 @@ export function createDocumentExtractTaskHandler(
       }
 
       return {
-        outcome:
-          stats.ocrFailedPages > 0
-            ? "EXTRACTED_PARTIAL_OCR"
-            : doclingPageFailures > 0
-              ? "EXTRACTED_PARTIAL"
-              : "EXTRACTED",
+        outcome: doclingPageFailures > 0 ? "EXTRACTED_PARTIAL" : "EXTRACTED",
         extractionRunId: run.id,
         pages: extraction.pageCount,
         blocks: blockCount,
@@ -702,6 +649,27 @@ export function createDocumentExtractTaskHandler(
       });
       throw error;
     }
+  };
+}
+
+/**
+ * Document Intelligence V1 consumes directly extractable text only. A page
+ * labelled OCR/OCR_FAILED is retained for provenance but contributes no text
+ * or blocks to canonical chunking.
+ */
+function directTextOnly(extraction: PageAwareExtraction): PageAwareExtraction {
+  return {
+    ...extraction,
+    pages: extraction.pages.map((page) =>
+      page.textSource === "DIRECT_TEXT"
+        ? page
+        : {
+            ...page,
+            text: "",
+            textSha256: createHash("sha256").update("").digest("hex"),
+            blocks: []
+          }
+    )
   };
 }
 

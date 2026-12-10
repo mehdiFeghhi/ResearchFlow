@@ -20,14 +20,26 @@ import type { QdrantRuntimeConfig } from "./config";
 export type QdrantDistance = "Cosine" | "Dot" | "Euclid" | "Manhattan";
 
 export type QdrantMatchValue = string | number | boolean;
+/**
+ * Qdrant match condition. `value` is an exact match; `any` is the match-any
+ * variant used for a bounded set of active embedding-generation ids.
+ */
+export type QdrantMatch = { value: QdrantMatchValue } | { any: readonly QdrantMatchValue[] };
+export type QdrantFilterCondition = { key: string; match: QdrantMatch };
 export type QdrantFilter = {
-  must: Array<{ key: string; match: { value: QdrantMatchValue } }>;
+  must: QdrantFilterCondition[];
 };
 
 export type QdrantPoint = {
   id: string;
   vector: readonly number[];
   payload: Record<string, unknown>;
+};
+
+export type QdrantSearchHit = {
+  id: string;
+  score: number;
+  payload: Record<string, unknown> | null;
 };
 
 export type QdrantCollectionConfig =
@@ -46,7 +58,10 @@ export type QdrantScrollResult = {
 
 export type QdrantClient = {
   health(): Promise<boolean>;
-  getCollection(name: string): Promise<QdrantCollectionConfig>;
+  getCollection(
+    name: string,
+    options?: { timeoutMs?: number }
+  ): Promise<QdrantCollectionConfig>;
   createCollection(input: { name: string; size: number; distance: QdrantDistance }): Promise<void>;
   createPayloadIndexes(name: string): Promise<void>;
   upsert(name: string, points: readonly QdrantPoint[]): Promise<number>;
@@ -58,6 +73,21 @@ export type QdrantClient = {
     offset?: string | null;
   }): Promise<QdrantScrollResult>;
   count(input: { name: string; filter: QdrantFilter }): Promise<number>;
+  /**
+   * Vector similarity search. A Workspace filter is mandatory by construction:
+   * a filter without a `workspaceId` condition is rejected before any request is
+   * sent. Authorization is never derived from the filter; callers must validate
+   * every returned point against canonical PostgreSQL.
+   */
+  search(input: {
+    name: string;
+    vector: readonly number[];
+    filter: QdrantFilter;
+    limit: number;
+    timeoutMs?: number;
+    /** Request-scoped cancellation signal. */
+    signal?: AbortSignal;
+  }): Promise<QdrantSearchHit[]>;
 };
 
 export type QdrantErrorCode =
@@ -65,6 +95,7 @@ export type QdrantErrorCode =
   | "timeout"
   | "http-error"
   | "invalid-response"
+  | "invalid-request"
   | "collection-incompatible"
   | "collection-missing";
 
@@ -84,6 +115,8 @@ const RETRIABLE_STATUS = new Set([429, 500, 502, 503]);
 const DEFAULT_RETRY_DELAYS_MS = [250, 500, 1_000];
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_MESSAGE_CHARS = 200;
+/** Bounded vector-search request size; retrieval never asks Qdrant for more. */
+const MAX_SEARCH_LIMIT = 200;
 
 const PAYLOAD_INDEXES: ReadonlyArray<{
   field: string;
@@ -114,6 +147,43 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function hasWorkspaceFilter(filter: QdrantFilter): boolean {
+  return filter.must.some(
+    (condition) =>
+      condition.key === "workspaceId" &&
+      "value" in condition.match &&
+      typeof condition.match.value === "string" &&
+      condition.match.value.length > 0
+  );
+}
+
+function assertSearchInput(input: {
+  vector: readonly number[];
+  filter: QdrantFilter;
+  limit: number;
+}): void {
+  if (!hasWorkspaceFilter(input.filter)) {
+    throw new QdrantError(
+      "invalid-request",
+      "Qdrant vector search requires an explicit workspaceId filter."
+    );
+  }
+  if (
+    !Array.isArray(input.vector) ||
+    input.vector.length === 0 ||
+    input.vector.length > 8_192 ||
+    input.vector.some((value) => typeof value !== "number" || !Number.isFinite(value))
+  ) {
+    throw new QdrantError("invalid-request", "Qdrant vector search received an invalid query vector.");
+  }
+  if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > MAX_SEARCH_LIMIT) {
+    throw new QdrantError(
+      "invalid-request",
+      `Qdrant vector search limit must be between 1 and ${MAX_SEARCH_LIMIT}.`
+    );
+  }
+}
+
 function messageOf(error: unknown): string {
   const raw = error instanceof Error ? error.message : "Qdrant request failed";
   return raw.replace(/\s+/g, " ").slice(0, MAX_MESSAGE_CHARS);
@@ -135,8 +205,18 @@ export function createQdrantClient(
   const fetchImpl = options.fetch ?? safeFetchUrl;
   const retryDelaysMs = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
 
-  async function request(method: string, path: string, body?: unknown): Promise<RequestResult> {
+  async function request(
+    method: string,
+    path: string,
+    body?: unknown,
+    operationTimeoutMs?: number,
+    signal?: AbortSignal
+  ): Promise<RequestResult> {
     const url = `${config.url}${path}`;
+    const timeoutMs =
+      operationTimeoutMs !== undefined
+        ? Math.max(1, Math.min(operationTimeoutMs, config.timeoutMs))
+        : config.timeoutMs;
     for (let attempt = 0; ; attempt += 1) {
       let response: Response;
       try {
@@ -149,14 +229,16 @@ export function createQdrantClient(
               "api-key": config.apiKey
             },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-            signal: AbortSignal.timeout(config.timeoutMs)
+            signal: signal
+              ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+              : AbortSignal.timeout(timeoutMs)
           },
           {
             redirect: "error",
             requireHttps: !config.allowPrivateNetwork,
             allowPrivateNetwork: config.allowPrivateNetwork,
             trustedPrivateHosts: config.trustedHosts,
-            timeoutMs: config.timeoutMs,
+            timeoutMs,
             maxResponseBytes: MAX_RESPONSE_BYTES
           }
         );
@@ -203,8 +285,13 @@ export function createQdrantClient(
       }
     },
 
-    async getCollection(name: string): Promise<QdrantCollectionConfig> {
-      const result = await request("GET", `/collections/${encodeURIComponent(name)}`);
+    async getCollection(name, options): Promise<QdrantCollectionConfig> {
+      const result = await request(
+        "GET",
+        `/collections/${encodeURIComponent(name)}`,
+        undefined,
+        options?.timeoutMs
+      );
       if (result.status === 404) return { exists: false };
       assertOk(result, "collection lookup");
       const params = isRecord(result.json)
@@ -309,6 +396,41 @@ export function createQdrantClient(
         throw new QdrantError("invalid-response", "Qdrant count response is malformed.");
       }
       return payload.count;
+    },
+
+    async search(input): Promise<QdrantSearchHit[]> {
+      assertSearchInput(input);
+      const result = await request(
+        "POST",
+        `/collections/${encodeURIComponent(input.name)}/points/search`,
+        {
+          vector: [...input.vector],
+          filter: input.filter,
+          limit: Math.max(1, Math.min(input.limit, MAX_SEARCH_LIMIT)),
+          with_payload: true,
+          with_vector: false
+        },
+        input.timeoutMs,
+        input.signal
+      );
+      assertOk(result, "vector search");
+      const payload = isRecord(result.json) ? result.json.result : undefined;
+      if (!Array.isArray(payload)) {
+        throw new QdrantError("invalid-response", "Qdrant vector search response is malformed.");
+      }
+      return payload.map((hit) => {
+        if (!isRecord(hit) || typeof hit.id !== "string" || hit.id.length === 0) {
+          throw new QdrantError("invalid-response", "Qdrant vector search returned a malformed hit.");
+        }
+        if (typeof hit.score !== "number" || !Number.isFinite(hit.score)) {
+          throw new QdrantError("invalid-response", "Qdrant vector search returned a non-finite score.");
+        }
+        return {
+          id: hit.id,
+          score: hit.score,
+          payload: isRecord(hit.payload) ? hit.payload : null
+        };
+      });
     }
   };
 }

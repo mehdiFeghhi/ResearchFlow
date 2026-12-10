@@ -448,9 +448,7 @@ function fastTextPipeline(): ResolvedExtractionPipeline {
   return {
     requestedStrategy: "FAST_TEXT",
     strategy: "FAST_TEXT",
-    docling: null,
-    ocr: null,
-    ocrDowngraded: false
+    docling: null
   };
 }
 
