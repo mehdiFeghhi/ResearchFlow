@@ -15,7 +15,8 @@ const webRoot = resolve(here, "..");
 async function productionSources(root: string): Promise<string[]> {
   const out: string[] = [];
   for (const entry of await readdir(root, { withFileTypes: true })) {
-    if (entry.name === "node_modules") continue;
+    // Test-support modules are not production creation paths.
+    if (entry.name === "node_modules" || entry.name === "test-support") continue;
     const full = join(root, entry.name);
     if (entry.isDirectory()) {
       out.push(...(await productionSources(full)));
