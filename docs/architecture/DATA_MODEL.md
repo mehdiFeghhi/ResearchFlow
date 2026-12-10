@@ -1444,6 +1444,16 @@ Sharing and publication keep the two-log `CONTENT_SHARED` / `CONTENT_PUBLISHED` 
 
 > **STATUS: PROPOSED TECHNICAL DESIGN — NOT APPROVED SCHEMA.** This section records data-model implications of approved requirements/directions (`D-33`–`D-47`). It is **not** an approved schema, does not create Prisma models, and authorizes **no migration**. Field names, relations, enums and indexes are illustrative proposals for a later design/implementation task. The approved parts are the ownership, provenance, isolation and boundary requirements stated here and in P0 §0E. If this section conflicts with an approved decision, the approved decision governs.
 
+> **M0 Agent Decision Freeze (2026-12-11).** The Agent entity names and memory scopes below are **superseded as the implementation baseline** by `AGENT-ARCHITECTURE-DECISIONS.md` and `AGENT-SECURITY-CONTRACT.md`:
+>
+> - `AgentIdentity`/`AgentProfile` → `Agent` (user-owned in v1; `ownerType USER|WORKSPACE|SYSTEM` reserved).
+> - `AgentSession`/`AgentTurn` → `AgentConversation` + `AgentMessage` + `AgentRun` + `AgentStep` + `AgentToolCall` + `AgentApproval` + `AgentArtifact` + `AgentRunEvent`.
+> - `AgentMemory` has **three** scopes: `USER`, `USER_WORKSPACE` (user-private, workspace-contextual), `WORKSPACE` (shared, deferred). The earlier “Workspace research memory = User + Workspace” wording means `USER_WORKSPACE`, not shared memory.
+> - `AgentSkill` is user-owned in v1; Workspace skills are deferred. `AgentSkillVersion` is the immutable version row.
+> - Conversations are bound to one Workspace in v1; cross-Workspace conversation display is deferred.
+>
+> This remains **not an approved schema**. The final conceptual model is in `audits/M0-FINAL-REPORT.md` §7 and `AGENT-IMPLEMENTATION-ROADMAP.md` M9-A/M9-C.
+
 ### 12.1 Ownership summary
 
 | Data | Owner | Scope | Notes |

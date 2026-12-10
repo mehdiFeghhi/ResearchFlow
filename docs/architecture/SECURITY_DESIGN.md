@@ -291,6 +291,8 @@ If a required policy is not defined, record **DECISION REQUIRED**; do not invent
 
 ---
 
+> **M0 Agent security contract (2026-12-11).** The twelve invariants above remain mandatory. The implementation baseline and normative enforcement details are frozen in `AGENT-SECURITY-CONTRACT.md` (identity, `runAsUserId`, tool allowlisting, ActorContext injection, strict schemas, prompt-injection boundaries, citation validation, approval binding, cross-Workspace isolation, membership revocation, cancellation/recovery, idempotency, secrets and audit). Where §11 is high-level, the M0 contract is the acceptance checklist. Memory scopes are `USER`, `USER_WORKSPACE` and `WORKSPACE` (shared deferred); Agent execution is recorded in `AgentRun`, never human `ActivitySession`. No implementation is authorized by this note.
+
 ## 12. Research Library access-scope security (L1a, 2026-12-02)
 
 > **Status:** L1a is **`PASS` for the WORKSPACE-only release** (`RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md`, L1a-11R.1). **`WORKSPACE` is implemented and tested.** **`PRIVATE` is approved as a design but not activated.** **`TASK_PARTICIPANTS` is approved as a design but not implemented** and always fails closed. L1b has not started. No Task Manager, non-paper resource, Qdrant, embedding, Agent or Knowledge Graph integration exists in L1a.

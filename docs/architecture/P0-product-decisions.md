@@ -380,6 +380,26 @@ No database migration; no Prisma model; no API endpoint; no UI change; no worker
 
 ---
 
+### 0E.10 M0 Agent Decision Freeze (2026-12-11)
+
+> **Status:** decision-record amendment for the Agent implementation baseline. It does not implement or authorize runtime code, schema, migration, API, UI, worker, Hermes extraction or memory/skill execution. Canonical documents: `AGENT-ARCHITECTURE-DECISIONS.md`, `AGENT-IMPLEMENTATION-ROADMAP.md`, `AGENT-SECURITY-CONTRACT.md`.
+
+The M0 phase resolved the remaining Agent product/architecture ambiguities and reconciled them with §0E:
+
+| Topic | M0 resolution | Relationship to §0E |
+|---|---|---|
+| Agent ownership (D-41) | First release: user-owned **Personal Agents only**. A Personal Agent has no Workspace ownership column; each run is bound to one Workspace and revalidates the owner's active membership. Workspace-shared Agents are a later distinct owner type. | D-41 preserved; Workspace Agents deferred. |
+| Memory (D-43) | Three scopes: **`USER`** (personal, cross-Workspace), **`USER_WORKSPACE`** (user-private, workspace-contextual), **`WORKSPACE`** (shared, deferred). D-43's “Workspace research memory” is clarified as `USER_WORKSPACE`, **not** shared Workspace memory. No automatic promotion; no cross-Workspace union. | D-43 substance preserved; naming clarified; shared `WORKSPACE` memory deferred. |
+| Agent execution vs human time | `AgentRun`/`AgentStep`/`AgentToolCall`/`AgentApproval` are canonical. Agent execution is never a human `ActivitySession` and never inflates human tracked/confirmed time. Linked `Activity`/`AuditEvent` are labeled. | Consistent with M8 and D-47. |
+| Task relationship | No Agent in `TaskAssignment`. `AgentRun` references `workspaceId`/`projectId`/`taskId`; the run acts under the human `runAsUserId`. Contributions become canonical through approved domain writes. | No new task model. |
+| Release boundary | M9-A (core) + M9-B (read-only cited copilot) is the first usable release. Writes are M9-D and approval-gated. Autonomy is deferred. | Implements D-47 safely. |
+| Hermes (D-39/D-40) | Implementation baseline is a ResearchFlow-owned bounded runtime. The Hermes adapter boundary is retained; Hermes adoption is deferred until D-40 and a security/licensing/capability/ops assessment. | D-39 direction not revoked; D-40 remains open. |
+| D-44/D-45/D-46/D-47 | V1 policies are defined in `AGENT-SECURITY-CONTRACT.md`: memory retention/promotion defaults, shared-runtime isolation/quotas, provider limits, tool authorization, approval binding and audit. Cost/local-model details remain non-blocking. | Details resolved for v1; some remain deferred. |
+
+**No schema, migration, API, UI, worker handler, dependency or environment change is authorized by §0E.10.** The implementation baseline is frozen; a change to a frozen decision requires a new decision record with conflict, rationale, affected milestones and migration impact.
+
+---
+
 ## 0F — Delivery-status reconciliation (2026-12-03)
 
 > **Status: implementation/delivery status only — no decision is created, promoted or reopened by this section.** It aligns the decision register with the verified delivery evidence in `RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md`, `P4-CLOSURE-REPORT.md`, `P5-CLOSURE-REPORT.md` and `SOLIDTIME_REUSE_AND_INTEGRATION_ASSESSMENT.md`.

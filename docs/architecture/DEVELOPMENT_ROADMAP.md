@@ -248,6 +248,8 @@ Phases 1→2→3 are the critical path for paper intelligence. **Phase 3H is an 
 
 > **Status:** `APPROVED PRODUCT REQUIREMENTS` (`D-41`–`D-43`, `D-47`) and `APPROVED ARCHITECTURAL DIRECTIONS` (`D-39`, `D-45`, `D-46`). **Not scheduled or implemented.** `D-38`, `D-40`, `D-44`, `D-45`/`D-46` details and `D-47` policies remain **DECISION REQUIRED**. Architecture: `AGENT_RUNTIME_ARCHITECTURE.md`; data model: `DATA_MODEL.md` §12. **This phase does not replace Phase 9.**
 
+> **M0 decision freeze (2026-12-11).** The planning labels below are superseded for Agent delivery by `AGENT-IMPLEMENTATION-ROADMAP.md`: **M9-A** Agent Core & Execution Runtime, **M9-B** read-only Research Copilot, **M9-C1** personal memory + user skills, **M9-C2** shared Workspace memory/Workspace skills (deferred), **M9-D** approval-gated writes, **M10** Research Journey integration. The implementation baseline is a ResearchFlow-owned bounded runtime; Hermes adoption is deferred until D-40. First usable release: M9-A + M9-B. This note does not implement or authorize code.
+
 **Objective.** Deliver a server-side Agent Runtime adapted from Hermes Agent Core, with independent per-user Agent identities, authorized ResearchFlow tools, private Skills and hybrid (personal + Workspace-scoped) memory, enabling a personal research Agent over hierarchical paper intelligence.
 
 **Sequence and dependencies:**
