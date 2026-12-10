@@ -1,23 +1,26 @@
-# Agent Implementation Roadmap — M0 Freeze
+# Agent Implementation Roadmap — M0/M0-R1 Freeze
 
-**Status:** `FROZEN FOR IMPLEMENTATION` (2026-12-11)
+**Status:** `FROZEN FOR IMPLEMENTATION` (2026-12-11; M0-R1 amended)
 **Scope:** Milestone sequence, dependencies, scope, exclusions and acceptance criteria for the ResearchFlow Agent system.
 **Canonical decisions:** `docs/architecture/AGENT-ARCHITECTURE-DECISIONS.md`.
 **Security contract:** `docs/architecture/AGENT-SECURITY-CONTRACT.md`.
-**Implementation status:** **Not started.** M0 authorizes documentation only.
+**Hermes integration:** `docs/architecture/HERMES-INTEGRATION-ARCHITECTURE.md`.
+**Customization/upgrade:** `docs/architecture/HERMES-CUSTOMIZATION-STRATEGY.md`.
+**Implementation status:** **Not started.** M0/M0-R1 authorize documentation only.
 
 ---
 
 ## 1. Roadmap principles
 
 1. The first usable release is a cited, Workspace-grounded, **read-only** research copilot.
-2. The Agent runtime, run state and audit records are PostgreSQL-canonical.
-3. Every tool call is server-authorized and reuses existing domain services.
-4. Long or resumable runs use the existing `BackgroundTask` lease/retry/recovery mechanism.
-5. Writes are a separate, approval-gated milestone; no autonomous writes.
-6. Memory and skills come after the read-only copilot proves tenancy, citations and run recovery.
-7. Multi-Agent, autonomy and external runtimes are deferred until stated conditions are met.
-8. Each milestone must be independently shippable, testable and reversible behind a feature flag.
+2. **Hermes is the Agent runtime.** ResearchFlow does not build a parallel loop, tool dispatcher or provider transport.
+3. Hermes runs as a separately deployed, **per-user isolated** runtime; PostgreSQL remains canonical for product-visible Agent state.
+4. Every ResearchFlow tool call is authorized by the ResearchFlow Tool Gateway and reuses existing domain services.
+5. Hermes receives no ResearchFlow DB credentials, workspace provider keys or user tokens; the LLM Proxy owns provider access.
+6. Writes are a separate, approval-gated milestone; no autonomous writes.
+7. Memory and skills come after the read-only copilot proves tenancy, citations and run recovery.
+8. Multi-Agent, autonomy, browser/OS control, arbitrary HTTP and code execution remain deferred.
+9. Each milestone must be independently shippable, testable and reversible behind a feature flag.
 
 ---
 
@@ -27,11 +30,11 @@
 M0 (decisions + docs)  [complete]
    │
    ▼
-M9-A  Agent Core & Execution Runtime
+M9-A  Hermes Adoption & Integration Foundation
    │
    ├──────────────► M9-B  Read-Only Research Copilot  [first usable release]
    │                    │
-   │                    ├──────────────► M9-C1  Personal Memory
+   │                    ├──────────────► M9-C  Memory + Curated Skills
    │                    │                    │
    │                    │                    ▼
    │                    │                 M9-C2  Shared Workspace Memory + Workspace Skills (deferred)
@@ -43,8 +46,8 @@ M9-A  Agent Core & Execution Runtime
 ```
 
 - **M9-B depends on M9-A only.**
-- **M9-C1 and M9-D both depend on M9-B** and may run in parallel if staffing allows.
-- **M9-C2 depends on M9-C1** and is deferred behind a product/security gate.
+- **M9-C and M9-D both depend on M9-B** and may run in parallel if staffing allows.
+- **M9-C2 depends on M9-C** and is deferred behind a product/security gate.
 - **M10 depends on M9-B and M9-D**; M9-C is optional for M10.
 - There are no circular dependencies. M10 does not block M9-C or M9-D.
 
@@ -66,44 +69,61 @@ M9-C is not a prerequisite for writes, but personal memory improves the experien
 
 ---
 
-## 3. M9-A — Agent Core and Execution Runtime
+## 3. M9-A — Hermes Adoption and ResearchFlow Integration Foundation
 
 ### 3.1 Objective
 
-Establish the irreversible foundations: Agent identity, conversations, run/step/tool-call state, provider port, tool registry, bounded runtime, worker execution, streaming/replay, cancellation, recovery, retries and failure handling.
+Adopt Hermes Agent v1.0.0 as the runtime and establish the minimum, secure integration boundary: pinned sandbox image, ResearchFlow plugin, Tool Gateway, LLM Proxy, session/run mapping, event mirror, cancellation/recovery and security controls.
+
+**This milestone does not build an Agent loop.** Hermes owns the loop. M9-A proves that ResearchFlow can start, observe, authorize, cancel and recover a Hermes run without leaking identity, data or secrets.
 
 ### 3.2 Scope
 
-**Data models (conceptual; schema in M9-A implementation):**
+**Hermes runtime:**
 
-- `Agent` — user-owned Personal Agent (`ownerType=USER`; `WORKSPACE`/`SYSTEM` reserved).
-- `AgentConversation` — one Agent + one user + one Workspace; optional Project/Task/Paper/Topic references.
-- `AgentMessage` — visible user/assistant messages; citations JSON; optional runId.
-- `AgentRun` — one execution; runAs user; Workspace; status; model/provider; budget; usage; timestamps.
-- `AgentStep` — ordered execution steps; kind/status; bounded input/output; latency/tokens.
-- `AgentToolCall` — tool name/version; input hash; bounded input/output; authorization; idempotency key; status.
-- `AgentApproval` — approval placeholder (used in M9-D); bound to run/tool call/payload hash/expiry.
-- `AgentArtifact` — proposed output link (used in M9-D); kind/status/payload/canonical link.
-- `AgentRunEvent` — append-only event log for streaming/replay.
+- Pin **v1.0.0**, commit `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`.
+- Build a ResearchFlow-owned Hermes image (Python 3.11–3.14; exact-pinned deps; SBOM/NOTICE).
+- Per-user sandbox: non-root, read-only root, per-user `HERMES_HOME` volume, dropped caps, seccomp/AppArmor, resource limits, egress allowlist.
+- Hermes API server on loopback/private socket with a per-sandbox bearer key.
+- Disable all dangerous toolsets; enable only the `researchflow` toolset.
+- Disable built-in memory, cron, delegation, MCP, browser, terminal, file, code execution, third-party plugins and user skills.
+- `plugins.isolation: host` for the ResearchFlow plugin.
+- `agent.max_turns` and run budgets set to ResearchFlow limits.
 
-**Backend:**
+**ResearchFlow extension package (`researchflow_hermes`):**
 
-> The `apps/web/lib/agent/` paths below are **proposed** and do not exist yet. They are the planned module layout for M9-A, not current files.
+- Plugin manifest and `register(ctx)`.
+- Tool registration skeleton with strict schemas, `execution_timeout`, `max_result_size_chars`.
+- One end-to-end proof tool (for example `research.get_run_context`) that calls the Tool Gateway with the injected `session_id`.
+- `MemoryProvider` stub (returns empty; full implementation in M9-C).
+- `ProviderProfile` pointing at the ResearchFlow LLM Proxy.
+- Contract tests for plugin discovery, tool registration, session_id injection and allowlist.
+
+**ResearchFlow backend:**
+
+- `Agent` (user-owned Personal Agent).
+- `AgentConversation` (one Agent + one user + one Workspace; `hermesSessionId`).
+- `AgentMessage`.
+- `AgentRun` (runAs user, Workspace, `hermesRunId`, runtime status/version, budget/usage).
+- `AgentStep`.
+- `AgentToolCall`.
+- `AgentRunEvent` (append-only mirror, `source`, `hermesEventSeq`).
+- `AgentApproval` (schema/placeholder; used in M9-D).
+- `AgentArtifact` (schema/placeholder; used in M9-D).
+
+**Backend modules (proposed; paths do not exist yet):**
 
 - `apps/web/lib/agent/types.ts` — DTOs and error codes.
 - `apps/web/lib/agent/service.ts` — conversation/message/run/cancel/events.
-- `apps/web/lib/agent/runtime.ts` — bounded loop, budget guard, state transitions.
-- `apps/web/lib/agent/provider.ts` — `ModelProvider` port + OpenAI-compatible adapter over `llm.ts`.
+- `apps/web/lib/agent/supervisor.ts` — per-user Hermes sandbox lifecycle and `/v1/runs` calls.
+- `apps/web/lib/agent/hermes-client.ts` — internal Hermes API client (runs, events, stop, resolve-unknown).
+- `apps/web/lib/agent/event-bridge.ts` — SSE → `AgentRunEvent`/`AgentStep`/`AgentToolCall` mirror.
 - `apps/web/lib/agent/context.ts` — server-resolved context card; no whole-Workspace dump.
-- `apps/web/lib/agent/tools/registry.ts` — manifests, strict validation, authorization injection.
-- `apps/web/lib/agent/tools/search.ts` — `research.search_workspace` over `retrieveCanonicalV2`.
-- `apps/web/lib/agent/tools/read.ts` — `research.read_chunk` / `research.read_paper_section`.
-- `apps/web/lib/agent/tools/context.ts` — `research.get_task` / `research.list_my_tasks` / `research.list_topics`.
 - `apps/web/lib/agent/citations.ts` — citation-handle validation.
-- `apps/web/lib/agent/events.ts` — run event append/replay.
-- `apps/web/lib/agent/worker.ts` — `agent.run` handler.
-- `apps/web/lib/background/task-types.ts` — register `agent.run` with `USER` ownership.
-- `apps/web/scripts/task-worker.ts` — register the handler.
+- `apps/web/lib/agent/tool-gateway/` — internal Tool Gateway routes/services.
+- `apps/web/lib/agent/llm-proxy/` — OpenAI-compatible proxy over `llm.ts`.
+- `apps/web/lib/agent/memory/` — memory adapter stub (full in M9-C).
+- `apps/web/lib/background/task-types.ts` — optional `agent.supervise` task if long-running supervision is needed.
 
 **API:**
 
@@ -114,59 +134,69 @@ Establish the irreversible foundations: Agent identity, conversations, run/step/
 - `GET /api/w/[workspaceId]/agent/runs/[runId]`
 - `GET /api/w/[workspaceId]/agent/runs/[runId]/events` (SSE/replay)
 - `POST /api/w/[workspaceId]/agent/runs/[runId]/cancel`
+- Internal: `POST /internal/agent/tools/{toolName}`, `POST /internal/agent/llm/v1/chat/completions`, `POST /internal/agent/runs/{runId}/events`.
 
 **UI:**
 
-- None required. A feature-flagged internal run console is optional.
+- None required. A feature-flagged internal run console is optional for verification.
 
 **Security:**
 
-- `resolveApiWorkspace` on every route.
-- Server-injected `ActorContext`; no client-supplied user/workspace/role.
-- Strict tool schemas; no raw SQL/URLs/paths.
-- Tool authorization reuses existing domain services.
-- Cross-tenant and cross-user tests.
-- Budget/loop guards.
-- No secrets in prompts/logs.
+- `resolveApiWorkspace` on every public route.
+- Server-injected run identity; no client-supplied user/workspace/role.
+- Tool Gateway authenticates the sandbox, resolves `session_id` → run, revalidates membership/role on every call.
+- Only ResearchFlow tools; no terminal/browser/file/web/code/delegation/cron/MCP/computer-use.
+- No provider keys, DB credentials or user tokens in the sandbox.
+- Egress allowlist; no general internet.
+- Event/tool previews sanitized; no prompts, document text or chain-of-thought.
+- Cross-user and cross-Workspace tests.
 
-**Dependencies:** M0 decisions; existing LLM client, retrieval v2, worker, audit/activity.
+**Dependencies:** M0/M0-R1 decisions; Hermes v1.0.0 source; existing `llm.ts`/key store; audit; worker (optional supervisor); retrieval v2 (available for M9-B).
 
 **Automated tests:**
 
-- Unit: state machine, budget guard, tool registry, context builder, citation validator.
-- DB: run/step/tool-call persistence, unique constraints, lease recovery, cancellation, event replay.
-- Route: auth/tenancy, malformed input, unknown tool, denied tool.
-- Security: cross-Workspace/cross-user denial; no client identity override.
+- Hermes contract: plugin loads; only `researchflow` tools exposed; handler receives `session_id`; dangerous tools are not callable.
+- Sandbox: non-root, read-only root, no host mounts, egress blocked, no secrets in env/logs.
+- Tool Gateway: service auth; session→run resolution; membership revalidation; unknown tool/arg rejection; cross-user denial.
+- LLM Proxy: workspace config resolution; key isolation; streaming/tool-call compatibility; budget enforcement.
+- Persistence: run/step/tool-call/event persistence; unique constraints; mirror idempotency.
+- Lifecycle: start run; stream events; cancel; provider failure; Hermes restart → interrupted/unknown; resolve-unknown; retry creates a new run.
+- Security: prompt injection cannot call a non-allowlisted tool; forged identity args rejected.
+- No human `ActivitySession` row is created.
 
 **Browser E2E:** internal run console or API-driven test; no public UI acceptance.
 
 **Operational acceptance:**
 
-- A stale worker lease is recovered without duplicate steps.
-- A cancelled run stops and does not resume.
-- A failed provider call ends with a safe error and no partial canonical write.
-- Run events can be replayed after a refresh.
+- A user’s sandbox starts, runs and stops cleanly; idle shutdown works.
+- A cancelled run stops at a safe point and does not resume.
+- A Hermes restart produces a recoverable/terminal state; no duplicate tool execution.
+- Event replay after refresh works; no duplicate `AgentRunEvent` rows.
 - Feature flag can disable the Agent without affecting existing routes.
+- Hermes image and plugin versions are recorded on the run.
 
 **Definition of Done:**
 
-- All schema/API/service/worker pieces exist behind a default-off feature flag.
-- A real read-only tool run persists a complete trace.
-- Cross-tenant/cross-user tests pass.
-- No human `ActivitySession` row is created.
+- Hermes v1.0.0 image builds reproducibly with the ResearchFlow plugin and no dangerous toolsets.
+- A real Hermes run executes the proof ResearchFlow tool through the Tool Gateway and persists a complete trace.
+- Cross-user/cross-Workspace denial is proven.
+- No secrets in the sandbox; egress allowlist verified.
+- Cancellation/recovery tests pass.
 - Lint/typecheck, focused tests, regression tests and `git diff --check` pass.
-- Documentation and runbook updated.
+- Documentation/runbook updated.
 
 ### 3.3 Explicit exclusions
 
 - No public chat UI.
+- No full read-only tool catalog (M9-B).
 - No write tools.
-- No memory or skills.
+- No memory or curated skills (M9-C).
+- No user-authored skills.
 - No Workspace Agents.
 - No scheduled/autonomous runs.
-- No Hermes.
-- No multi-Agent.
-- No code execution/browser/OS/arbitrary HTTP.
+- No multi-Agent, delegation, browser/OS control, arbitrary HTTP or code execution.
+- No third-party Hermes plugins or skills.
+- No fork or Hermes core modification.
 
 ---
 
@@ -206,7 +236,8 @@ Deliver a cited, Workspace-grounded research copilot that answers from authorize
 - Citation validator: every research claim maps to a verified citation handle; unsupported claims flagged.
 - Answer contract: `answer`, `citations`, `notFound`, `degraded`, `usage`.
 - Conversation binding: one Workspace; optional Project/Task/Paper/Topic.
-- Memory v0: none (or explicit user preferences only if M9-C1 is pulled forward; recommended not to pull forward).
+- Tool Gateway read tools and the matching Hermes plugin tool registrations.
+- Memory v0: none (M9-C).
 
 **API:** M9-A endpoints plus context validation.
 
@@ -226,6 +257,7 @@ Deliver a cited, Workspace-grounded research copilot that answers from authorize
 - Cross-workspace 404.
 - Prompt-injection test corpus.
 - No write tools in the allowlist.
+- Hermes exposes only the ResearchFlow read-only toolset; every call is authorized by the Tool Gateway.
 - Citation handles validated against canonical chunks.
 - No secrets/document dumps in logs.
 
@@ -235,7 +267,7 @@ Deliver a cited, Workspace-grounded research copilot that answers from authorize
 
 - Unit: context builder, citation validator, answer contract, degradation.
 - DB: retrieval integration with real chunks; canonical revalidation; workspace isolation.
-- Security: malicious document cannot trigger an unauthorized tool; cross-workspace paper/task denied.
+- Security: malicious document cannot trigger an unauthorized tool; cross-workspace paper/task denied; Hermes cannot call a non-allowlisted tool.
 - Route: context id validation; 404 semantics.
 
 **Browser E2E:**
@@ -269,7 +301,8 @@ Deliver a cited, Workspace-grounded research copilot that answers from authorize
 
 ### 4.3 Explicit exclusions
 
-- No writes, approvals, memory, skills, Workspace Agents, scheduled runs, Hermes, multi-Agent, code execution, browser/OS/arbitrary HTTP.
+- No writes, approvals, memory, skills, Workspace Agents, scheduled runs, multi-Agent, code execution, browser/OS/arbitrary HTTP.
+- No user-authored skills or third-party plugins.
 - No replacement of `PaperChatMessage` in this milestone (legacy chat remains).
 
 ### 4.4 First usable release
@@ -278,60 +311,64 @@ Deliver a cited, Workspace-grounded research copilot that answers from authorize
 
 ---
 
-## 5. M9-C1 — Personal Memory
+## 5. M9-C — Memory and Curated Skills
 
 ### 5.1 Objective
 
-Give the Agent durable, reviewable personal context without cross-Workspace leakage.
+Give the Agent durable, reviewable personal context without cross-Workspace leakage, and ship a curated research skill set through Hermes without allowing user code execution.
 
 ### 5.2 Scope
 
 - `AgentMemory` with `scope=USER` and `scope=USER_WORKSPACE`.
 - `AgentMemoryPromotion` for explicit `USER_WORKSPACE → USER`.
+- ResearchFlow `MemoryProvider` adapter for Hermes (built-in memory disabled).
 - Memory proposal/review UI: pending, active, archived, delete.
 - "Remember this" action with preview.
 - Memory retrieval: pinned + full-text + recency + kind, scoped before ranking.
-- Built-in skills (code-defined) and user-owned custom prompt skills (`AgentSkill`, `AgentSkillVersion`).
-- Skill library: create/edit/disable/version; validation; tool compatibility.
+- Curated, prompt-only ResearchFlow skills shipped in the Hermes image.
+- `AgentSkill`/`AgentSkillVersion` as a **ResearchFlow curated-skill registry** (not user-authored Hermes skills).
 - Run records `skillId`/`skillVersionId`.
+- Skill selection at run start; no skill can grant tools.
 
 ### 5.3 Explicit exclusions
 
 - Shared `WORKSPACE` memory (M9-C2).
+- User-authored Hermes skills (deferred; Hermes skills can execute Python).
 - Workspace-owned skills (M9-C2).
 - Skill sharing/marketplace.
 - Code/plugin skills.
 - Automatic memory creation/promotion.
 - Qdrant memory indexing.
 - Cross-Workspace memory union.
+- Third-party Hermes plugins.
 
 ### 5.4 Dependencies
 
-M9-B. M9-D is independent; M9-C1 and M9-D may run in parallel.
+M9-B. M9-D is independent; M9-C and M9-D may run in parallel.
 
 ### 5.5 Data models
 
 - `AgentMemory` — scope `USER | USER_WORKSPACE`; `userId` required; `workspaceId` required only for `USER_WORKSPACE`; kind/content/source/status/provenance/confidence/hash/expiry.
 - `AgentMemoryPromotion` — source/target memory, actor, consent, timestamp, content hash.
-- `AgentSkill` — ownerType `USER | SYSTEM`; `ownerUserId?`; slug/name/description/status/activeVersionId/isBuiltIn.
-- `AgentSkillVersion` — immutable instructions, allowedTools, contextPolicy, input/output schema.
+- `AgentSkill` — curated skill identity; ownerType `SYSTEM`; slug/name/description/status/activeVersionId/isBuiltIn.
+- `AgentSkillVersion` — immutable prompt/playbook content, allowed tool references (advisory only), context policy, input/output schema.
+- No user-owned Hermes skill directory is created.
 
 ### 5.6 APIs/services
 
 - `GET/POST /api/w/[workspaceId]/agent/memory`
 - `PATCH/DELETE /api/w/[workspaceId]/agent/memory/[memoryId]`
 - `POST /api/w/[workspaceId]/agent/memory/[memoryId]/promote`
-- `GET/POST /api/w/[workspaceId]/agent/skills`
-- `GET/PATCH/DELETE /api/w/[workspaceId]/agent/skills/[skillId]`
-- `POST /api/w/[workspaceId]/agent/skills/[skillId]/versions`
-- `POST /api/w/[workspaceId]/agent/skills/[skillId]/activate`
+- `GET /api/w/[workspaceId]/agent/skills` (curated catalog)
+- `POST /api/w/[workspaceId]/agent/skills/[skillId]/activate` (select for a run)
+- Internal memory endpoints for the Hermes `MemoryProvider`.
 - Memory/skill services with server-side ownership checks.
 
 ### 5.7 UI
 
 - Personal Agent settings → Memory.
 - Memory review list with scope/source/provenance; edit/archive/delete; promotion.
-- Skill library: built-in + custom; create/edit/version/activate/disable.
+- Curated skill catalog: view/select; no create/edit.
 - Run badge showing skill used.
 - Empty/error/loading states; i18n.
 
@@ -341,29 +378,32 @@ M9-B. M9-D is independent; M9-C1 and M9-D may run in parallel.
 - `USER_WORKSPACE` reads filter `userId + workspaceId`.
 - No cross-Workspace union.
 - No automatic promotion.
-- Skill ownership checks; tool allowlist intersection; no code execution.
+- Built-in Hermes memory disabled; only the ResearchFlow provider is active.
+- Curated skills are prompt-only; no scripts, no code execution.
+- Skill tool references are advisory; the Tool Gateway enforces the actual allowlist.
 - Memory content bounded/sanitized; no secrets.
 - Cross-user/cross-workspace tests.
 
 ### 5.9 Tests
 
-- Unit: scope constraints, retrieval ranking, promotion, skill validation, tool intersection.
+- Unit: scope constraints, retrieval ranking, promotion, skill selection.
 - DB: CHECK constraints, isolation, promotion record, version immutability.
-- Security: user A cannot read user B's memory/skill; workspace A memory not visible in B; skill cannot call a forbidden tool.
-- Browser E2E: remember a preference, use it later, delete it; create a skill, run it, verify tool set.
+- Security: user A cannot read user B's memory; workspace A memory not visible in B; a skill cannot call a forbidden tool; a malicious skill file cannot execute code.
+- Browser E2E: remember a preference, use it later, delete it; select a curated skill, run it, verify tool set.
 
 ### 5.10 Operational acceptance
 
 - Memory deletion is immediate for the user and audited.
 - Promotion is explicit and recorded.
-- Skill version activation is atomic.
+- Curated skill activation is atomic.
 - No background memory synchronization exists.
+- No user-authored skill can be installed.
 
 ### 5.11 Definition of Done
 
-- `USER` and `USER_WORKSPACE` memory work with strict isolation.
+- `USER` and `USER_WORKSPACE` memory work with strict isolation through the Hermes `MemoryProvider`.
 - Promotion works and is audited.
-- Built-in and user-owned prompt skills work; no code execution.
+- Curated prompt-only skills work; no code execution.
 - Cross-user/cross-workspace tests pass.
 - Documentation updated.
 
@@ -394,7 +434,7 @@ Add genuinely shared Workspace memory and Workspace-owned skills with explicit r
 
 ### 6.4 Dependencies
 
-M9-C1; product/security approval of the shared-memory permission matrix.
+M9-C; product/security approval of the shared-memory permission matrix.
 
 ### 6.5 Acceptance
 
@@ -416,23 +456,25 @@ Let the Agent propose canonical research outputs and let humans approve them thr
 
 ### 7.2 Scope
 
-**Write tools:**
+**Write tools (two-phase):**
 
-- `research.create_task_deliverable` → `createTaskDeliverable`.
-- `research.create_reading_report` → `createReadingReport`.
-- `research.create_research_finding` → `createResearchFinding` (`AI_ASSISTED`).
-- `research.post_task_discussion` → `discussions.ts` with explicit Agent attribution.
-- `research.propose_memory` → M9-C1 memory (if not already available).
+- `research.propose_task_deliverable` → approve → `research.execute_approved_write` → `createTaskDeliverable`.
+- `research.propose_reading_report` → approve → `research.execute_approved_write` → `createReadingReport`.
+- `research.propose_research_finding` → approve → `research.execute_approved_write` → `createResearchFinding` (`AI_ASSISTED`).
+- `research.propose_task_discussion` → approve → `research.execute_approved_write` → `discussions.ts` with explicit Agent attribution.
+- `research.propose_memory` → M9-C memory proposal (if not already available).
 
 **Approval lifecycle:**
 
 - `AgentArtifact` `PROPOSED`.
 - `AgentApproval` bound to `runId + toolCallId + payloadHash`, with expiry.
 - Human preview/diff; approve/reject.
+- A new run (or continuation) calls `research.execute_approved_write(proposalId)`; the Tool Gateway validates the approval.
 - Domain service revalidates permissions at execution.
 - Canonical row created transactionally; `canonicalType`/`canonicalId` set.
 - `AuditEvent`/`Activity` emitted.
 - Rejection/expiry creates no canonical row.
+- Hermes’ own `/v1/runs/{id}/approval` is not used for domain writes.
 
 **Attribution:**
 
@@ -451,7 +493,7 @@ Let the Agent propose canonical research outputs and let humans approve them thr
 
 ### 7.4 Dependencies
 
-M9-B. M9-C1 optional (memory proposals can be added later).
+M9-B. M9-C optional (memory proposals can be added later).
 
 ### 7.5 Data models
 
@@ -579,14 +621,15 @@ M9-B; M9-D for canonical artifacts. M9-C optional.
 
 ### 9.2 Observability
 
-- Structured logs with `runId`, `agentId`, `workspaceId`, `userId`, `toolName`, `outcome`, `latencyMs`, `errorCode`.
-- Metrics: runs, success/failure, steps/run, tool calls/run, denials, approvals, tokens, cost, p95 latency.
+- Structured logs with `runId`, `hermesRunId`, `agentId`, `workspaceId`, `userId`, `sandboxId`, `toolName`, `outcome`, `latencyMs`, `errorCode`.
+- Metrics: runs, success/failure, steps/run, tool calls/run, denials, approvals, tokens, cost, p95 latency, sandbox starts/stops.
 - No chain-of-thought, raw prompts, document text or secrets.
 
 ### 9.3 Data retention
 
 - Conversations/messages: user-controlled deletion; soft-delete then purge.
-- Runs/steps/tool calls: retained for audit/ops per policy; sanitized.
+- Runs/steps/tool calls/events: retained for audit/ops per policy; sanitized.
+- Hermes SQLite: per-user runtime store; retained per sandbox policy; deleted with the sandbox or after the retention period; never the canonical product store.
 - Memory: user-controlled; workspace policy for shared memory.
 - Skills: archive, not hard-delete if referenced.
 - Agent: disable/archive, not hard-delete if runs exist.
@@ -598,6 +641,7 @@ Each milestone updates:
 - `AGENT-ARCHITECTURE-DECISIONS.md` (only if a frozen decision changes).
 - `AGENT-SECURITY-CONTRACT.md` (if a new tool/scope is added).
 - `AGENT-IMPLEMENTATION-ROADMAP.md` (status/acceptance).
+- `HERMES-INTEGRATION-ARCHITECTURE.md` / `HERMES-CUSTOMIZATION-STRATEGY.md` (if the Hermes contract changes).
 - An execution log and final verification report under `docs/architecture/audits/`.
 
 ### 9.5 Delivery discipline
@@ -614,26 +658,30 @@ Each milestone updates:
 
 | Gate | When | Requirement |
 |---|---|---|
-| G1 — Decisions | Before M9-A | D1–D11 frozen; security contract accepted |
+| G1 — Decisions | Before M9-A | D1–D11 frozen; Hermes assessment accepted; security contract accepted |
 | G2 — Tenancy | M9-A exit | Cross-workspace/cross-user denial proven for every route/tool |
 | G3 — Citations | M9-B exit | Every research claim maps to a verified canonical citation |
 | G4 — Injection | M9-B exit | Malicious document cannot cause an unauthorized tool call |
-| G5 — Recovery | M9-A exit | Stale lease recovery without duplicate steps |
+| G5 — Recovery | M9-A exit | Hermes interrupted/unknown handled; no duplicate tool execution |
 | G6 — Approval | M9-D exit | No write without bound approval; revalidation; audit |
 | G7 — Memory isolation | M9-C exit | No cross-user/cross-workspace memory read |
 | G8 — Shared memory | M9-C2 exit | Role/visibility/retention proven |
 | G9 — Journey | M10 exit | No cross-workspace link; no human-time pollution |
+| G10 — Hermes sandbox | M9-A exit | Non-root/read-only root/egress allowlist/no secrets/no dangerous tools proven |
 
 ---
 
 ## 11. What is required before starting M9-A
 
-- M0 decision record accepted.
+- M0/M0-R1 decision record accepted.
+- Hermes source assessment and D-40 resolution accepted.
 - Security contract accepted.
 - Data model reviewed against existing Prisma models and tenancy rules.
+- Hermes v1.0.0 config spike: verify every disabled toolset, plugin registration, `session_id` injection, memory provider, provider profile, API server routes.
+- Sandbox orchestrator selected (Docker/Kubernetes/OpenShell) and egress policy defined.
 - Feature flag/rollback plan.
-- Tool allowlist for M9-A (read-only) reviewed.
-- Test database/environment plan.
+- Tool allowlist for M9-A reviewed.
+- Test database/environment plan and a Hermes test image.
 - No open blocking decision.
 
 ---
@@ -642,10 +690,11 @@ Each milestone updates:
 
 | Milestone | Status | First usable? | Writes? | Memory/Skills? | Multi-Agent? |
 |---|---|---|---|---|---|
-| M0 | `COMPLETE` (this package) | No | No | No | No |
+| M0 | `COMPLETE` (historical) | No | No | No | No |
+| M0-R1 | `COMPLETE` (Hermes adoption correction) | No | No | No | No |
 | M9-A | `READY TO START` after approval | Foundation | No | No | No |
 | M9-B | `PLANNED` | **Yes** | No | No | No |
-| M9-C1 | `PLANNED` | No | No | Personal | No |
+| M9-C | `PLANNED` | No | No | Personal + curated | No |
 | M9-C2 | `DEFERRED` | No | No | Shared | No |
 | M9-D | `PLANNED` | No | Approval-gated | Optional | No |
 | M10 | `PLANNED` | No | Approved only | Optional | No |

@@ -246,9 +246,11 @@ Phases 1→2→3 are the critical path for paper intelligence. **Phase 3H is an 
 
 ## Phase 10 — Agent Runtime, Personal Agent Identity, Memory and Private Skills (APPROVED DIRECTION; implementation not authorized)
 
-> **Status:** `APPROVED PRODUCT REQUIREMENTS` (`D-41`–`D-43`, `D-47`) and `APPROVED ARCHITECTURAL DIRECTIONS` (`D-39`, `D-45`, `D-46`). **Not scheduled or implemented.** `D-38`, `D-40`, `D-44`, `D-45`/`D-46` details and `D-47` policies remain **DECISION REQUIRED**. Architecture: `AGENT_RUNTIME_ARCHITECTURE.md`; data model: `DATA_MODEL.md` §12. **This phase does not replace Phase 9.**
+> **Status:** `APPROVED PRODUCT REQUIREMENTS` (`D-41`–`D-43`, `D-47`) and `APPROVED ARCHITECTURAL DIRECTIONS` (`D-39`, `D-45`, `D-46`). **Not scheduled or implemented.** `D-38`, `D-44`, `D-45`/`D-46` details and `D-47` policies remain **DECISION REQUIRED**. `D-40` is **`RESOLVED FOR v1`** by M0-R1. Architecture: `AGENT_RUNTIME_ARCHITECTURE.md`; integration: `HERMES-INTEGRATION-ARCHITECTURE.md`; data model: `DATA_MODEL.md` §12. **This phase does not replace Phase 9.**
 
-> **M0 decision freeze (2026-12-11).** The planning labels below are superseded for Agent delivery by `AGENT-IMPLEMENTATION-ROADMAP.md`: **M9-A** Agent Core & Execution Runtime, **M9-B** read-only Research Copilot, **M9-C1** personal memory + user skills, **M9-C2** shared Workspace memory/Workspace skills (deferred), **M9-D** approval-gated writes, **M10** Research Journey integration. The implementation baseline is a ResearchFlow-owned bounded runtime; Hermes adoption is deferred until D-40. First usable release: M9-A + M9-B. This note does not implement or authorize code.
+> **M0 decision freeze (2026-12-11).** The planning labels below are superseded for Agent delivery by `AGENT-IMPLEMENTATION-ROADMAP.md`: **M9-A** Hermes Adoption & Integration Foundation, **M9-B** read-only Research Copilot, **M9-C** personal memory + curated skills, **M9-C2** shared Workspace memory/Workspace skills (deferred), **M9-D** approval-gated writes, **M10** Research Journey integration. First usable release: M9-A + M9-B. This note does not implement or authorize code.
+>
+> **M0-R1 correction (2026-12-11).** The runtime is **Hermes Agent v1.0.0**, not a ResearchFlow-owned bounded runtime. Hermes runs as a separately deployed, per-user isolated service; ResearchFlow owns identity, Workspace authorization, domain tools, canonical persistence, approvals, audit and UI. D-40 is resolved for v1 by `audits/M0-R1-HERMES-ASSESSMENT.md`; the architecture is `HERMES-INTEGRATION-ARCHITECTURE.md`. The Phase 10A–10D labels below are historical; use the M9-A/M9-B/M9-C/M9-D sequence. No code is authorized.
 
 **Objective.** Deliver a server-side Agent Runtime adapted from Hermes Agent Core, with independent per-user Agent identities, authorized ResearchFlow tools, private Skills and hybrid (personal + Workspace-scoped) memory, enabling a personal research Agent over hierarchical paper intelligence.
 
@@ -256,7 +258,7 @@ Phases 1→2→3 are the critical path for paper intelligence. **Phase 3H is an 
 
 | Task | Capability | Depends on | Gate |
 |---|---|---|---|
-| **10A** | Hermes source-level feasibility: agent loop, tool registry, provider abstraction, context, Skill loading, memory, sessions, subagents, plugins; reuse/adapt/independent, dependencies, security, licensing, maintenance | Phase 1 security/tenancy baseline; Hermes source access | **`D-40` DECISION REQUIRED**; no code extraction before assessment |
+| **10A** | Hermes source-level feasibility: agent loop, tool registry, provider abstraction, context, Skill loading, memory, sessions, subagents, plugins; reuse/adapt/independent, dependencies, security, licensing, maintenance | Phase 1 security/tenancy baseline; Hermes source access | **`D-40` RESOLVED FOR v1 (M0-R1)**; see `audits/M0-R1-HERMES-ASSESSMENT.md` |
 | **10B** | Agent Runtime core + ResearchFlow-owned adapter boundary; provider abstraction; server-side execution/context isolation; quotas | 10A; `D-39`; `D-45`/`D-46` assessments | `D-45`/`D-46` DECISION REQUIRED |
 | **10C** | Per-user Agent identity, personality/preferences, sessions/conversation history | 10B; `D-41`; `D-44`/`D-47` session policy | `D-44`/`D-47` DECISION REQUIRED |
 | **10D** | Authorized ResearchFlow tools: paper intelligence, hierarchy retrieval, tables/figures/equations, evidence/citations, Qdrant retrieval, Workspace knowledge, tasks, reports/findings | 10B/10C; Phase 2 auth; Phase 3H; Phase 4 retrieval/citations | Tool-authorization matrix `D-47` |

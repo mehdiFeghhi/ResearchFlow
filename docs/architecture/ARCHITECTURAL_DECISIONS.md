@@ -297,7 +297,7 @@
 - **Consequences:** Reuses proven agent mechanics while retaining control; creates an upstream-maintenance and licensing obligation; requires a component-by-component assessment before final boundaries.
 - **Alternatives:** Integrate all of Hermes (rejected: product/security/UX mismatch); build everything independently (rejected: unnecessary duplication, subject to assessment); no agent runtime (rejected by approved direction).
 - **Decision required:** `D-40` — source-level reuse/adapt/independent decision per component, dependencies/coupling, security/multi-tenancy, licensing/attribution and upgrade strategy.
-- **Status:** **APPROVED ARCHITECTURAL DIRECTION; component boundaries/licensing `DECISION REQUIRED` (`D-40`).** No Hermes code is extracted or vendored. See `AGENT_RUNTIME_ARCHITECTURE.md`.
+- **Status:** **APPROVED ARCHITECTURAL DIRECTION; component boundaries/licensing `DECISION REQUIRED` (`D-40`).** No Hermes code is extracted or vendored. **M0-R1 (2026-12-11):** D-40 is resolved for v1 and the implementation adopts Hermes v1.0.0 as a separately deployed runtime; see ADR-052. This ADR remains historical context.
 
 ### ADR-034 — Agent identity is per User; Skills are private; memory is hybrid (User + Workspace)
 
@@ -397,7 +397,7 @@
 | P5 | **`PARTIAL`**; T5-1–T5-4 task evidence valid; **Citation/Conversation substrate absent**; citation attachment/resolution and AI-answer publishing **BLOCKED**; T5-5 gated/partial | `P5-CLOSURE-REPORT.md` (committed C6) |
 | Research Library L1a | **`PASS` for WORKSPACE-only**; L1a-01–L1a-11 complete; `PRIVATE` **not activated**; `TASK_PARTICIPANTS` **not implemented**; L1b **NOT STARTED** | `RESEARCH_LIBRARY_L1A_11_CLOSURE_REPORT.md` |
 | Qdrant | `D-37` **APPROVED architectural direction**; `D-38` **`DECISION REQUIRED`**; **not implemented** | `QDRANT_ALIGNMENT.md`, P0 §0E.2 |
-| Agent Runtime / Hermes | `D-39`/`D-41`–`D-43` approved direction/requirements; `D-40`, `D-44`–`D-47` details **`DECISION REQUIRED`**; **no runtime implemented** | `AGENT_RUNTIME_ARCHITECTURE.md`, P0 §0E |
+| Agent Runtime / Hermes | `D-39`/`D-41`–`D-43` approved direction/requirements; `D-40` **resolved for v1 by M0-R1**; `D-44`–`D-47` details **`DECISION REQUIRED`**; **no runtime implemented** | `AGENT_RUNTIME_ARCHITECTURE.md`, `HERMES-INTEGRATION-ARCHITECTURE.md`, P0 §0E |
 | Knowledge Graph | `D-12`–`D-19`/ADR-016–ADR-020 **`PROPOSED`**; no graph database or generic `KnowledgeNode` | P0 §0V, ADR-016–ADR-020 |
 | Research lineage | `D-21`/ADR-021 **`REGISTERED — NOT APPROVED`** | `FUTURE-RESEARCH-LINEAGE.md` |
 | Time Tracking | Assessment only; `UD1`–`UD13` **unresolved**; **no implementation** | `SOLIDTIME_REUSE_AND_INTEGRATION_ASSESSMENT.md` |
@@ -439,7 +439,7 @@
 **2026-11-30 Document Intelligence & Agent Runtime update — open items:**
 
 21. **D-38 — Qdrant infrastructure and D-27/ADR-010 retirement.** Decide collection topology/named representations, sync and re-index responsibilities, rebuild/failure behaviour, ops sign-off, and formally retire the pgvector store choice. **Owner: engineering + ops.** Until decided: relational DB canonical, Qdrant derived, no Qdrant implementation.
-22. **D-40 — Hermes component boundaries and licensing.** Complete the source-level reuse/adapt/independent assessment, dependency/security evaluation and upstream license/attribution/maintenance plan. **Owner: engineering + legal.** No Hermes code extraction before this.
+22. **D-40 — Hermes component boundaries and licensing.** Complete the source-level reuse/adapt/independent assessment, dependency/security evaluation and upstream license/attribution/maintenance plan. **Owner: engineering + legal.** No Hermes code extraction before this. **RESOLVED FOR v1 by M0-R1 (2026-12-11):** MIT, pinned v1.0.0, per-user sandbox, Tool Gateway, no dangerous tools, no fork; see ADR-052 and `audits/M0-R1-HERMES-ASSESSMENT.md`.
 23. **D-44 — Memory policy.** Approve promotion/consent UX, retention/deletion, audit, encryption and session-vs-memory boundary details. Until decided: no promotion, no cross-Workspace synchronization, no memory persistence. **Owner: product + engineering + security.**
 24. **D-45 — Runtime isolation mechanism.** Approve the concrete shared-runtime isolation, quota, secret-separation and execution model. **Owner: engineering + security.**
 25. **D-46 — Model-selection and local-model transport policy.** Approve provider/model selection policy and the secure local/self-hosted endpoint policy. **Owner: product + engineering + security.**
@@ -481,7 +481,7 @@ No `TimeEntry`/time-tracking schema, API, UI, Solidtime deployment or code extra
 - **Decision:** Build the first implementation as a ResearchFlow-owned bounded runtime: PostgreSQL-canonical run state, `BackgroundTask` leases, typed server-authorized tools, provider port, memory/skill ports and an event log. Keep the Hermes adapter boundary; do **not** extract/vendor Hermes or adopt a large framework until D-40 and a documented security/licensing/capability/ops assessment pass.
 - **Consequences:** Lower coupling and faster first release; the team owns the loop, tool protocol and recovery; Hermes can be adopted later behind the same ports.
 - **Alternatives:** Hermes now (rejected: D-40 unresolved, coupling/security risk); general framework (rejected: duplicates existing stack, framework-owned state); pure workflow (rejected: too rigid).
-- **Status:** `FROZEN`; D-39 direction preserved; D-40 remains open. See `AGENT-ARCHITECTURE-DECISIONS.md` D10.
+- **Status:** `SUPERSEDED BY ADR-052` (M0-R1, 2026-12-11). Retained as historical context. See `AGENT-ARCHITECTURE-DECISIONS.md` D10 and `HERMES-INTEGRATION-ARCHITECTURE.md`.
 
 ### ADR-048 — First release uses user-owned Personal Agents; Workspace Agents are a later distinct owner type; conversations are Workspace-bound
 
@@ -514,3 +514,49 @@ No `TimeEntry`/time-tracking schema, API, UI, Solidtime deployment or code extra
 - **Consequences:** Human review and provenance; no parallel Agent research models; additional approval UI and attribution columns; write tools are M9-D, not M9-B.
 - **Alternatives:** Direct Agent writes with a flag (rejected: no review, D-47 risk); parallel Agent tables (rejected: duplicates canonical models); impersonation (rejected: untraceable).
 - **Status:** `FROZEN`; M9-D implements it. See `AGENT-ARCHITECTURE-DECISIONS.md` D6 and `AGENT-SECURITY-CONTRACT.md` §12/§20.
+
+---
+
+## M0-R1 Hermes Adoption ADRs (2026-12-11)
+
+> **Status:** `FROZEN FOR IMPLEMENTATION`; no implementation is authorized. Canonical documents: `AGENT-ARCHITECTURE-DECISIONS.md` (as amended by M0-R1), `HERMES-INTEGRATION-ARCHITECTURE.md`, `HERMES-CUSTOMIZATION-STRATEGY.md`, `AGENT-SECURITY-CONTRACT.md`, `audits/M0-R1-HERMES-ASSESSMENT.md`.
+
+### ADR-052 — Hermes Agent v1.0.0 is the Agent runtime; ResearchFlow does not build a parallel runtime
+
+- **Context:** M0 D10 deferred Hermes and proposed a ResearchFlow-owned runtime. M0-R1 reverses that decision: the product direction is to adopt Hermes as the existing Agent foundation, customize it, and integrate it with ResearchFlow. Hermes v1.0.0 is MIT-licensed and provides a mature loop, provider abstraction, tool registry, skills, memory, sessions, streaming, cancellation, recovery and an OpenAI-compatible API server.
+- **Decision:** Adopt Hermes Agent v1.0.0 (commit `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`) as the runtime. Hermes owns the loop, provider transport, tool orchestration, session runtime, streaming, cancellation, retries and recovery. ResearchFlow does not build a parallel loop, tool dispatcher or provider transport. ResearchFlow owns identity, Workspace authorization, domain tools, canonical persistence, approvals, audit and UI.
+- **Consequences:** Reuses a mature runtime; reduces duplicate engineering; introduces an upstream dependency, per-user sandbox operations and a pinned upgrade process. The original D10 is superseded.
+- **Alternatives:** ResearchFlow-owned runtime (rejected: duplicates Hermes; M0-R1 correction); shared Hermes service (rejected: single-tenant); fork (rejected: maintenance/security); another framework (rejected: no advantage).
+- **Status:** `FROZEN`. Supersedes ADR-047. See `AGENT-ARCHITECTURE-DECISIONS.md` D10 and `HERMES-INTEGRATION-ARCHITECTURE.md`.
+
+### ADR-053 — Hermes runs as a per-user isolated service behind a ResearchFlow Tool Gateway
+
+- **Context:** Hermes is explicitly single-tenant; its security policy says the only boundary is OS-level isolation and that profiles are not tenants. ResearchFlow is multi-tenant. A shared Hermes process would place all users in one trust envelope.
+- **Decision:** Deploy one Hermes sandbox per user (container/OS isolation), with no public ingress, egress allowlist to the ResearchFlow LLM Proxy and Tool Gateway only, non-root/read-only root, no host mounts, and only the ResearchFlow toolset enabled. Every tool call goes through the ResearchFlow Tool Gateway, which resolves `session_id` → `AgentRun` → user/Workspace, revalidates membership/role, validates context ids, executes the domain tool and bounds the result. Hermes never receives DB credentials, workspace provider keys or user tokens.
+- **Consequences:** Strong multi-tenant isolation; higher operational cost; requires a sandbox orchestrator and supervisor. A single-tenant self-hosted deployment may use one sandbox for the trusted operator.
+- **Alternatives:** Shared Hermes service (rejected: cross-user risk); profiles as tenants (rejected: explicitly not a boundary); embedding in Next.js (rejected: process/language coupling).
+- **Status:** `FROZEN`. See `HERMES-INTEGRATION-ARCHITECTURE.md` §3–§5 and `AGENT-SECURITY-CONTRACT.md` §25.
+
+### ADR-054 — Hermes SQLite is runtime-local; PostgreSQL remains canonical; events are mirrored
+
+- **Context:** Hermes persists sessions/messages/tool calls in SQLite with FTS5, leases and compression lineage. ResearchFlow requires canonical product state, audit and display even when Hermes is unavailable.
+- **Decision:** PostgreSQL remains canonical for `Agent`, `AgentConversation`, `AgentMessage`, `AgentRun`, `AgentStep`, `AgentToolCall`, `AgentRunEvent`, `AgentApproval`, `AgentArtifact`, memory and curated skills. Hermes SQLite is a per-user runtime store. An event bridge consumes `/v1/runs/{id}/events` and writes append-only, idempotent `AgentRunEvent`/`AgentStep`/`AgentToolCall` mirrors. Conversation/run ids map explicitly (`hermesSessionId`, `hermesRunId`). ResearchFlow never reads Hermes SQLite directly.
+- **Consequences:** Durable product history independent of Hermes; mirror complexity; recovery/reconciliation rules. Hermes can be restarted or replaced without losing canonical history.
+- **Alternatives:** Hermes SQLite as canonical (rejected: not multi-tenant/product-grade); no mirror (rejected: no audit/display when Hermes is down); dual-write from Hermes (rejected: couples Hermes to ResearchFlow DB).
+- **Status:** `FROZEN`. See `HERMES-INTEGRATION-ARCHITECTURE.md` §7–§8.
+
+### ADR-055 — Domain writes use ResearchFlow two-phase approvals, not Hermes’ shell approval
+
+- **Context:** Hermes’ approval gate detects dangerous shell commands. ResearchFlow disables shell/terminal, and domain writes need payload-bound, expiring, revalidated human approval.
+- **Decision:** M9-D implements two-phase write tools: `research.propose_<write>` creates an `AgentArtifact`/`AgentApproval` (`PENDING`) with a payload hash; a human approves; `research.execute_approved_write` validates the approval, reauthorizes, calls the existing domain service transactionally, records the canonical row and audits. Hermes’ `/v1/runs/{id}/approval` is not used for domain writes.
+- **Consequences:** Human review and provenance; no write without approval; more UI/state. Hermes cannot self-approve or bypass approval via prompt injection.
+- **Alternatives:** Hermes approval for writes (rejected: shell heuristic, no payload binding); direct writes with a flag (rejected: no review); no writes (rejected: product need).
+- **Status:** `FROZEN`; M9-D implements it. See `AGENT-SECURITY-CONTRACT.md` §12 and `AGENT-ARCHITECTURE-DECISIONS.md` D6.
+
+### ADR-056 — Memory and skills are ResearchFlow-owned adapters; user-authored Hermes skills are deferred
+
+- **Context:** Hermes built-in memory is per-profile file memory (`MEMORY.md`/`USER.md`) and cannot enforce `USER_WORKSPACE` isolation. Hermes skills are filesystem playbooks that may execute arbitrary Python at import time. ResearchFlow’s approved memory scopes are `USER`, `USER_WORKSPACE` and (deferred) `WORKSPACE`.
+- **Decision:** Disable Hermes built-in memory. Implement a ResearchFlow `MemoryProvider` backed by PostgreSQL, exposing `USER` and `USER_WORKSPACE` scopes with provenance, approval and no automatic promotion. Ship only curated, reviewed, prompt-only ResearchFlow skills in the Hermes image; no user-authored Hermes skills, scripts, hub/optional skills or third-party plugins. If user-authored skills are later required, implement them as ResearchFlow prompt templates injected into the run, not Hermes skill directories, after a security review.
+- **Consequences:** Correct memory isolation and no user code execution; less skill flexibility in v1; shared `WORKSPACE` memory and Workspace skills remain deferred.
+- **Alternatives:** Hermes built-in memory (rejected: unscoped/per-profile); user-authored Hermes skills (rejected: arbitrary Python); Qdrant-first memory (rejected: not canonical).
+- **Status:** `FROZEN`. See `AGENT-ARCHITECTURE-DECISIONS.md` D2/D7 and `HERMES-INTEGRATION-ARCHITECTURE.md` §9–§10.

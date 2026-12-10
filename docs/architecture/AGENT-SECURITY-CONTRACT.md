@@ -41,25 +41,46 @@ The model is untrusted input. Retrieved documents, tool outputs, memory content 
 Browser
   │  signed session + route workspace id
   ▼
-Agent API (server)
+ResearchFlow Agent API (server)
   │  resolveApiWorkspace / getWorkspaceContext
   ▼
-AgentService / AgentRun
-  │  server-injected ActorContext
+AgentService / AgentRun (PostgreSQL canonical)
+  │  server-injected run identity
   ▼
-AgentRuntime
-  │  strict tool allowlist
+Hermes Supervisor
+  │  per-user sandbox, scoped service token
   ▼
-Tool (server function)
-  │  re-authorize via existing domain policy
+Hermes runtime (untrusted tool proposer)
+  │  only ResearchFlow tools; no terminal/browser/file/code
   ▼
-Domain service
-  │  canonical write + audit
+ResearchFlow Tool Gateway
+  │  session_id → AgentRun → user/workspace
+  │  re-authorize every call
+  ▼
+Domain service / retrieval
+  │  canonical read; write only via approval
   ▼
 PostgreSQL / derived Qdrant
 ```
 
-The model provider is outside the trust boundary. Its output crosses into the runtime as untrusted data.
+The model provider is outside the trust boundary. Its output crosses into the runtime as untrusted data. Hermes itself is outside the ResearchFlow authorization boundary: it may propose tool calls, but it cannot authorize them.
+
+### 2.2 Hermes trust boundary (M0-R1)
+
+Hermes is a **single-tenant personal agent**. Its own security policy states that the only security boundary against an adversarial LLM is OS-level isolation, and that its approval gate, redaction, pattern scanners, profiles and tool allowlists are not boundaries (`SECURITY.md:34`, `:60-63`, `:218`).
+
+Therefore:
+
+1. Hermes MUST run as a separately deployed, per-user isolated runtime (container/sandbox), never embedded in the Next.js process and never shared across users as a security boundary.
+2. Hermes MUST NOT receive ResearchFlow database credentials, workspace provider keys, user tokens or private document storage credentials.
+3. Hermes MUST expose only the ResearchFlow toolset. Terminal, file, browser, web, code execution, delegation, cron, MCP, computer-use, kanban and third-party plugins MUST be disabled.
+4. Hermes’ built-in memory MUST be disabled; memory is provided by the ResearchFlow `MemoryProvider`.
+5. Hermes’ skills MUST be curated, reviewed and prompt-only. User-authored Hermes skills MUST NOT be accepted; Hermes skills can execute arbitrary Python at import time.
+6. Hermes’ approval gate MUST NOT be used for domain writes; domain writes use ResearchFlow two-phase approvals.
+7. The ResearchFlow Tool Gateway, not Hermes, MUST resolve identity, validate context, authorize tools and bound results.
+8. The sandbox MUST enforce non-root execution, read-only root filesystem, dropped capabilities, seccomp/AppArmor, resource limits and an egress allowlist (LLM Proxy + Tool Gateway only).
+9. `plugins.isolation: host` SHOULD be enabled as defense-in-depth, but it is not a tenant boundary.
+10. A compromised Hermes sandbox MUST be able to affect only its own user’s sessions and the scoped tool/LLM endpoints; it MUST NOT be able to name another user’s session.
 
 ---
 
@@ -119,11 +140,12 @@ The model provider is outside the trust boundary. Its output crosses into the ru
 
 1. The runtime MUST build an `ActorContext` containing `userId`, `workspaceId`, `membershipId`, `role`, `agentId`, `runId`.
 2. `ActorContext` MUST be injected by the runtime; it MUST NOT be part of the model-visible tool input.
-3. The model MAY propose context references (e.g., "this paper"), but the runtime MUST resolve them to canonical ids and revalidate.
-4. The context builder MUST NOT dump the whole Workspace, whole paper, whole conversation or whole memory into the prompt.
-5. Context MUST be bounded by token/byte budgets and labeled with provenance.
-6. The UI SHOULD display the active context (Workspace, Project, Task, Paper, Topic) as removable chips so the user can detect misresolution.
-7. If context is ambiguous, the runtime MUST ask the user or proceed with the explicitly selected context; it MUST NOT guess a Task or Project silently.
+3. **Hermes (M0-R1):** ResearchFlow resolves `ActorContext` in the Tool Gateway from the Hermes `session_id`; it MUST NOT be passed into Hermes or the model. Hermes receives only the opaque `session_id`.
+4. The model MAY propose context references (e.g., "this paper"), but the runtime MUST resolve them to canonical ids and revalidate.
+5. The context builder MUST NOT dump the whole Workspace, whole paper, whole conversation or whole memory into the prompt.
+6. Context MUST be bounded by token/byte budgets and labeled with provenance.
+7. The UI SHOULD display the active context (Workspace, Project, Task, Paper, Topic) as removable chips so the user can detect misresolution.
+8. If context is ambiguous, the runtime MUST ask the user or proceed with the explicitly selected context; it MUST NOT guess a Task or Project silently.
 
 ---
 
@@ -143,6 +165,11 @@ The model provider is outside the trust boundary. Its output crosses into the ru
 8. A tool's authorization function MUST be deny-by-default and MUST reuse existing domain policy where one exists.
 9. A tool MUST return a bounded result with provenance/citation handles.
 10. A write tool MUST be approval-gated in M9-D and MUST NOT be present in M9-B.
+11. **Hermes (M0-R1):** Hermes MUST expose only the ResearchFlow toolset. The Hermes registry MUST NOT expose terminal, file, browser, web, code execution, delegation, cron, MCP, computer-use, kanban or third-party tools.
+12. **Hermes (M0-R1):** Every ResearchFlow tool call MUST pass through the ResearchFlow Tool Gateway. Hermes’ `check_fn`/toolset allowlist is not an authorization decision.
+13. **Hermes (M0-R1):** The Tool Gateway MUST resolve `session_id` to an active `AgentRun`, derive `runAsUserId`/`workspaceId`, revalidate membership/role and validate every resource id in the same Workspace.
+14. **Hermes (M0-R1):** The Hermes plugin handler MUST receive `session_id` from the Hermes dispatcher, not from model arguments. A model-supplied `session_id` MUST be rejected or ignored.
+15. **Hermes (M0-R1):** The Tool Gateway MUST authenticate the sandbox service identity and verify that the sandbox is bound to the same user as the run.
 
 ---
 
@@ -239,26 +266,28 @@ The model provider is outside the trust boundary. Its output crosses into the ru
 
 ### 15.1 Cancellation
 
-1. A user cancel MUST set `status=CANCELLED` with an optimistic version check.
-2. The runtime MUST check cancellation between steps.
-3. The runtime MUST abort the provider fetch when possible.
+1. A user cancel MUST set `status=CANCELLING` with an optimistic version check and call Hermes `POST /v1/runs/{run_id}/stop`.
+2. Hermes MUST stop at the next safe interruption point.
+3. Hermes MUST abort the provider fetch when possible.
 4. An in-flight tool MAY finish; its result MUST be recorded but MUST NOT trigger further steps.
-5. The worker MUST release the lease.
+5. The supervisor MUST release the run slot; the bridge MUST record `CANCELLED`.
 
 ### 15.2 Recovery
 
-1. Run state MUST be persisted in PostgreSQL; no in-memory-only run.
-2. The worker MUST reclaim stale `RUNNING` runs using the existing lease pattern.
-3. The runtime MUST resume from the last completed step.
-4. Steps/tool calls MUST be append-only or versioned; the trace is the recovery log.
-5. A run MUST NOT resume if membership is revoked or the Workspace is unavailable.
+1. ResearchFlow run state MUST be persisted in PostgreSQL; no in-memory-only run.
+2. Hermes SQLite is the runtime store; Hermes MUST recover its own session/run state and MUST report `interrupted` or `unknown` rather than leaving a run `running` after a restart.
+3. ResearchFlow MUST map `interrupted` to a terminal `FAILED`/`PAUSED` and `unknown` to `PAUSED`; it MUST NOT blindly replay the lost turn.
+4. For `unknown`, ResearchFlow MUST call `POST /v1/runs/{id}/resolve-unknown` or require a user retry before new work in that session.
+5. Steps/tool calls MUST be append-only or versioned; the mirrored trace is the product recovery/audit log.
+6. A run MUST NOT resume if membership is revoked or the Workspace is unavailable.
+7. A retry MUST create a new `AgentRun` with `retryOfRunId`; it MUST NOT mutate the failed run.
 
 ### 15.3 Idempotency and uncertain writes
 
 1. Every tool call MUST have an idempotency key unique per run + tool + logical action.
 2. Read tools MAY be retried (bounded).
 3. Write tools MUST NOT be automatically retried.
-4. If a write tool was `RUNNING` when the worker died, it MUST be marked `UNKNOWN`.
+4. If a write tool was `RUNNING` when the Hermes run or worker died, it MUST be marked `UNKNOWN`.
 5. Before retry, the runtime MUST reconcile by idempotency key/canonical lookup.
 6. If reconciliation is impossible, the run MUST require human review; it MUST NOT blindly repeat the write.
 7. Domain writes SHOULD use a unique constraint/idempotency key where the domain supports it.
@@ -273,6 +302,10 @@ The model provider is outside the trust boundary. Its output crosses into the ru
 4. Tool results MUST be sanitized for credential-like keys.
 5. Memory content MUST be sanitized; users MUST NOT be able to store secrets in memory.
 6. Error messages MUST NOT echo secrets or provider bodies.
+7. **Hermes (M0-R1):** Hermes MUST NOT receive ResearchFlow database credentials, workspace provider keys, user tokens or private document storage credentials.
+8. **Hermes (M0-R1):** Hermes MUST reach models only through the ResearchFlow LLM Proxy, holding at most a scoped proxy token. The proxy resolves the Workspace `LlmConfig`, decrypts the provider key and enforces budget/destination policy.
+9. **Hermes (M0-R1):** Hermes MUST reach ResearchFlow data only through the Tool Gateway, holding at most a scoped service token bound to the sandbox/user.
+10. **Hermes (M0-R1):** The sandbox environment MUST be scrubbed of unrelated secrets; provider keys and gateway tokens MUST NOT be visible to the model or tool outputs.
 
 ---
 
@@ -324,11 +357,15 @@ The model provider is outside the trust boundary. Its output crosses into the ru
 3. `allowedTools` MUST be intersected with the run's allowlist and the user's authorization.
 4. Skill instructions are untrusted input; they MUST NOT override the system/security prompt.
 5. A skill MUST NOT execute arbitrary code, shell, browser, OS or arbitrary HTTP.
-6. User skills are private; Workspace skills are role-managed (deferred).
-7. Skill activation MUST validate the version and tool compatibility.
-8. Skill execution MUST be recorded on the run/step.
-9. A skill MUST NOT read another user's memory or skill.
-10. A skill MUST NOT change the approval policy or self-approve.
+6. **Hermes (M0-R1):** V1 MUST ship only curated, reviewed, prompt-only ResearchFlow skills. User-authored Hermes skills MUST NOT be accepted; Hermes skills can execute arbitrary Python at import time (`SECURITY.md:153`).
+7. **Hermes (M0-R1):** Curated skills MUST NOT contain `scripts/`, executable helpers, imports or third-party code.
+8. **Hermes (M0-R1):** Bundled/optional/hub/project skills MUST be disabled; only the curated ResearchFlow skill set is present.
+9. **Hermes (M0-R1):** A skill’s tool references are advisory; the Tool Gateway enforces the actual allowlist.
+10. Skill activation MUST validate the version and tool compatibility.
+11. Skill execution MUST be recorded on the run/step.
+12. A skill MUST NOT read another user's memory or skill.
+13. A skill MUST NOT change the approval policy or self-approve.
+14. If user-authored skills are later required, they MUST be ResearchFlow prompt-template records injected into the run’s instructions, not Hermes skill directories, and MUST pass a security review.
 
 ---
 
@@ -383,17 +420,20 @@ The model provider is outside the trust boundary. Its output crosses into the ru
 | Requirement | Existing code/service | Future code |
 |---|---|---|
 | Tenancy resolution | `apps/web/lib/workspace-context.ts`, `api-workspace.ts` | Agent routes call `resolveApiWorkspace` |
-| Roles | `packages/core/src/permissions.ts` | Tool authorization functions |
+| Roles | `packages/core/src/permissions.ts` | Tool Gateway authorization |
 | Library/paper access | `library-access.ts`, `paper-access.ts` | Read tools |
 | Retrieval scope | `retrieval-v2/scope.ts`, `service.ts` | `research.search_workspace` |
 | Canonical citations | `retrieval-v2/canonical.ts`, `citation.ts` | Citation validator |
-| Durable worker | `background/store.ts`, `worker.ts`, `task-types.ts` | `agent.run` handler |
-| LLM transport | `llm.ts`, `llm-config.ts`, `llm-key-store.ts` | Provider port |
-| Audit | `audit.ts` | Agent audit actions |
+| Hermes runtime | `Hermes Agent v1.0.0` (external, pinned) | Per-user sandbox + supervisor |
+| Hermes tools | Hermes registry/plugin API | `researchflow_hermes` plugin |
+| Tool authorization | none in Hermes | ResearchFlow Tool Gateway |
+| LLM transport | `llm.ts`, `llm-config.ts`, `llm-key-store.ts` | ResearchFlow LLM Proxy |
+| Audit | `audit.ts` | Agent audit actions + Hermes event mirror |
 | Activity | `background/activities.ts` | Agent-labeled events |
 | Human time | `activity/service.ts`, `activity/reports.ts` | Must not receive Agent runs |
-| Task/output writes | `research-tasks.ts`, `research-outputs.ts`, `discussions.ts` | Approval-gated tool wrappers |
-| Memory/skills | none | New services with scope/ownership checks |
+| Task/output writes | `research-tasks.ts`, `research-outputs.ts`, `discussions.ts` | Two-phase approval-gated tool wrappers |
+| Memory | none | ResearchFlow `MemoryProvider` |
+| Skills | Hermes skills (curated only) | Curated prompt-only registry |
 
 ---
 
@@ -415,6 +455,9 @@ Before a milestone is accepted:
 - [ ] No Agent row in `ActivitySession` or human reports.
 - [ ] Audit trail links run → tool → approval → canonical artifact.
 - [ ] Feature flag can disable the surface.
+- [ ] **Hermes:** per-user sandbox; non-root/read-only root; egress allowlist; no secrets; only ResearchFlow tools.
+- [ ] **Hermes:** Tool Gateway authorizes every call and rejects forged identity.
+- [ ] **Hermes:** interrupted/unknown runs are recovered without duplicate execution.
 - [ ] Documentation updated.
 
 ---
@@ -425,7 +468,7 @@ This contract does not authorize:
 
 - Agent runtime implementation.
 - Schema/migration/API/UI/worker changes.
-- Hermes or framework adoption.
+- Embedding Hermes in the Next.js process or sharing a Hermes process across users.
 - Multi-Agent or autonomous execution.
 - Code/plugin execution.
 - Browser/OS/arbitrary HTTP tools.
@@ -433,6 +476,63 @@ This contract does not authorize:
 - Agent time in the human Activity Journal.
 - Shared Workspace memory or Workspace skills (deferred).
 - Cross-Workspace conversations.
+- User-authored Hermes skills or third-party Hermes plugins.
+
+---
+
+## 25. Hermes deployment controls (M0-R1)
+
+This section is normative for every Hermes deployment.
+
+### 25.1 Isolation
+
+1. One Hermes sandbox per user. Profiles are not tenants.
+2. No shared Hermes process across users in multi-user production.
+3. The sandbox MUST run as non-root with a read-only root filesystem, a writable per-user `HERMES_HOME` volume and `/tmp`, dropped Linux capabilities, seccomp/AppArmor and resource limits.
+4. No host mounts, no Docker socket, no workspace document mounts, no device access.
+5. Network ingress: no public ingress; the API server binds loopback/private socket and is reachable only by the ResearchFlow supervisor.
+6. Network egress: allowlist only the ResearchFlow LLM Proxy and Tool Gateway; block the public internet, metadata endpoints and arbitrary hosts.
+7. Idle sandboxes MUST shut down; a sandbox MUST NOT outlive its user’s account or retention policy.
+
+### 25.2 Tool surface
+
+1. Only the `researchflow` toolset is enabled.
+2. Terminal, file, browser, web, code execution, delegation, cron, MCP, computer-use, kanban, vision, image generation, TTS and connectors MUST be disabled.
+3. Built-in memory, skills and third-party plugins MUST be disabled.
+4. `agent.max_turns` and run budgets MUST be set to ResearchFlow limits, not Hermes defaults.
+5. The API server MUST NOT be exposed to browsers or the public internet.
+
+### 25.3 Identity and authorization
+
+1. Hermes receives a `session_id` from ResearchFlow; the ResearchFlow Tool Gateway resolves it to an active run.
+2. The Tool Gateway MUST authenticate the sandbox service identity and verify the sandbox is bound to the same user as the run.
+3. The model MUST NOT be able to supply `userId`, `workspaceId`, `role`, `membershipId`, `agentId`, `runId` or `session_id`.
+4. Every tool call revalidates membership/role and resource access.
+5. Membership revocation stops the run and invalidates pending approvals.
+
+### 25.4 Secrets
+
+1. No ResearchFlow DB credentials, workspace provider keys, user tokens or storage credentials in the sandbox.
+2. Provider access only through the LLM Proxy with a scoped token.
+3. Domain access only through the Tool Gateway with a scoped service token.
+4. Logs, events and tool previews MUST be sanitized; no prompts, document text or chain-of-thought.
+
+### 25.5 Recovery and audit
+
+1. Hermes run statuses `interrupted`/`unknown` MUST map to a ResearchFlow paused/failed state; no blind replay.
+2. `resolve-unknown` or a user retry is required before new work in that session.
+3. A retry creates a new `AgentRun` with `retryOfRunId`.
+4. Hermes events are mirrored into `AgentRunEvent`; PostgreSQL remains canonical.
+5. Every tool call, approval and write emits a ResearchFlow `AuditEvent`.
+6. Hermes SQLite MUST NOT be read directly by ResearchFlow services.
+
+### 25.6 Upgrade and supply chain
+
+1. Hermes is pinned to v1.0.0 commit `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`.
+2. The image is built by ResearchFlow; no runtime `pip install`.
+3. Only the signed `researchflow_hermes` plugin is installed.
+4. MIT notices and the no-OAuth-client-reuse notice are preserved.
+5. Upgrades are contract-tested and rolled back by image tag; no long-lived fork.
 
 ---
 
