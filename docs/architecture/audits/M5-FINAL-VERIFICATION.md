@@ -287,13 +287,21 @@ git diff --check: PASS
 ## 12. Git delivery record
 
 - Feature branch: `feat/m5-embedding-service`
-- Feature commit: recorded after commit
-- Feature push verification: recorded after push
-- Integration branch before merge: `main` = `1d0633016363c6895d924f941360246de10423c7`
+- Feature commit: `1e143f95acf05055fa93855ac7ba7cb6a680d039`
+- Feature push verification: `git ls-remote origin
+  refs/heads/feat/m5-embedding-service` returned the same SHA.
+- Integration branch before merge: `main` =
+  `1d0633016363c6895d924f941360246de10423c7`
 - Merge strategy: `git merge --no-ff`
-- Merge commit: recorded after merge
-- Post-merge tree equality: recorded after merge
-- Remote `main` verification: recorded after push
+- Merge commit: `1f7490ec509e6da2fad1d2b30c566a62e8fc21dc`
+- Post-merge tree equality: feature and `main` trees are both
+  `5fceec245f0a7a424a759e5cf2e4ecd9d0365b4a`
+- Post-merge checks: `pnpm -r lint` PASS; full web suite with disposable
+  PostgreSQL, real BGE-M3 service and real Qdrant PASS
+  (1461 passed / 357 skipped); `git diff --check` PASS.
+- Remote `main` after merge: `1f7490ec509e6da2fad1d2b30c566a62e8fc21dc`.
+- A delivery-record documentation commit follows on `main`; the final response
+  records the resulting remote SHA.
 - No force-push, reset, clean, stash or destructive restore was used.
 - The original dirty worktree at `/home/mehd/Researcher_Lab/paper-viewer`
   remains on `feat/m2-multilingual-lexical` at `ff0436b` with unrelated
