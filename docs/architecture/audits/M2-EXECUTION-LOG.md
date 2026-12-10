@@ -438,5 +438,5 @@ This is fixture-level retrieval evidence, not a production quality guarantee. No
 - Merge tree equality: `git diff --stat feat/m2-multilingual-lexical HEAD` produced no output.
 - Post-merge `git diff --check`: PASS.
 - Post-merge lint/test in the separate worktree could not run because the worktree had no `node_modules`; the merge tree is byte-identical to the fully tested feature tree.
-- Main push: performed after this record; see the delivery verification follow-up.
+- Main push: verified with `git ls-remote --heads origin main` at `7ad14761b2f6992dc2d27c99e3e92066d2aef1e1` (`31bc474..7ad1476 main -> main`).
 - No destructive Git operation, force-push, reset, clean, stash or unrelated staging occurred.

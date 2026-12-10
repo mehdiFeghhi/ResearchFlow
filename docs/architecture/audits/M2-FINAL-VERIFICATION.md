@@ -273,7 +273,7 @@ corpus.
 - Merge commit SHA: `75932e5e30cb6e1788d42f7eb656515e73bd22cb` (`Merge branch 'feat/m2-multilingual-lexical' into main`).
 - Merge tree: identical to the tested feature tree (`git diff --stat feat/m2-multilingual-lexical HEAD` produced no output).
 - Post-merge `git diff --check`: PASS.
-- Main push: performed after this record; final remote SHA is recorded in the delivery verification follow-up.
+- Main push: verified with `git ls-remote --heads origin main` at `7ad14761b2f6992dc2d27c99e3e92066d2aef1e1` (`31bc474..7ad1476 main -> main`). The final delivery verification follow-up records this state.
 - No force-push, reset, clean, stash or unrelated staging.
 
 Unrelated pre-existing benchmark, product-doc, and Docling-service changes remain
