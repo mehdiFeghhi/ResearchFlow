@@ -1,6 +1,6 @@
 # M3 — Dense Payload v2 and Filter-Aware Retrieval — Execution Log
 
-**Status:** IN PROGRESS
+**Status:** COMPLETE
 **Date started:** 2026-12-10
 **Repository:** `/home/mehd/Researcher_Lab/paper-viewer`
 **Mission:** Implement, verify, document, commit, push and safely integrate M3 without disturbing concurrent work.
@@ -431,5 +431,19 @@ No cross-tenant or PRIVATE content was returned in the tested paths.
 
 ## 12. Git delivery record
 
-Pending. Final commit/push/merge SHAs and remote verification are recorded in
-`M3-FINAL-VERIFICATION.md`.
+- Feature commit: `e25c6f14a33e6c285908d544f00d6fba02beae6c`
+  (`feat(retrieval): implement dense payload v2 and filtered search`).
+- Feature push verified remotely:
+  `origin/feat/m3-dense-payload-v2 = e25c6f14a33e6c285908d544f00d6fba02beae6c`.
+- Integration branch `main` was at
+  `0ee4f9b7df7fa9af1cf41119a838830255ad15d4` before merge and had not advanced.
+- Merge commit:
+  `75dba6c7fd40781b5b5f96dece71e115c9564190`
+  (`Merge branch 'feat/m3-dense-payload-v2' into main`, `--no-ff`).
+- Post-merge tree equality confirmed
+  (`2b9c045d1764f1822ada6e94abcb95b88f8e316c` on both refs).
+- Remote `main` verified at
+  `75dba6c7fd40781b5b5f96dece71e115c9564190`.
+- Post-merge `pnpm -r lint` and the focused 52-test retrieval suite passed.
+- No force-push, reset, clean, stash or destructive restore was used.
+- Original working tree and unrelated concurrent work were preserved.

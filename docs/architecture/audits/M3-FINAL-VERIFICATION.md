@@ -203,5 +203,22 @@ model. A synthetic vector smoke test is not reported as relevance evidence.
 
 ## 8. Git delivery record
 
-Pending final commit/push/merge verification. The final response and execution
-log record the exact SHAs and remote checks.
+- Feature branch: `feat/m3-dense-payload-v2`
+- Feature commit: `e25c6f14a33e6c285908d544f00d6fba02beae6c`
+- Feature push verification: `git ls-remote origin refs/heads/feat/m3-dense-payload-v2`
+  returned `e25c6f14a33e6c285908d544f00d6fba02beae6c`.
+- Integration branch before merge: `main` = `0ee4f9b7df7fa9af1cf41119a838830255ad15d4`
+  (unchanged; feature branch was one commit ahead and zero behind).
+- Merge strategy: `git merge --no-ff` (repository merge-commit convention).
+- Merge commit: `75dba6c7fd40781b5b5f96dece71e115c9564190`
+  (`Merge branch 'feat/m3-dense-payload-v2' into main`).
+- Post-merge tree equality: feature tree and `main` tree are both
+  `2b9c045d1764f1822ada6e94abcb95b88f8e316c`.
+- Post-merge checks: `pnpm -r lint` passed; focused 52-test retrieval suite
+  passed.
+- Remote `main` verification: `git ls-remote origin refs/heads/main` returned
+  `75dba6c7fd40781b5b5f96dece71e115c9564190`.
+- No force-push, reset, clean, stash or destructive restore was used.
+- The original dirty working tree at `/home/mehd/Researcher_Lab/paper-viewer`
+  remains on `feat/m2-multilingual-lexical` at `ff0436b` with its unrelated
+  Docling/OCR work preserved.
