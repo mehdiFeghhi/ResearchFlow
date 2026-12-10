@@ -122,7 +122,22 @@ Safe-delivery check:
 - The delivery is a focused documentation commit on a feature branch, merged `--no-ff` into `main` without force.
 - No application code, schema, migration, dependency or environment file is staged.
 
-Delivery details are recorded below after commit/merge/remote verification.
+Delivery details:
+
+| Item | Value |
+|---|---|
+| Feature branch | `feat/m0-agent-decisions` |
+| Feature commit | `9ca0b672ff209cf6156e4fa135444b8611512bf9` |
+| Feature remote | `9ca0b672ff209cf6156e4fa135444b8611512bf9` (`origin/feat/m0-agent-decisions`) |
+| Merge strategy | `git merge --no-ff` |
+| Merge commit | `f7fc5a05c57a49b8ebeafa36ee66c2d7b834b3b9` |
+| Post-merge tree equality | `668f1cdcd986a8bcbc87ae32596f4ad85ed328c7` (feature and `main`) |
+| Remote `main` after merge | `f7fc5a05c57a49b8ebeafa36ee66c2d7b834b3b9` |
+| Delivery-record commit | recorded after this documentation commit; final remote SHA verified in `M0-FINAL-REPORT.md` |
+
+Post-merge checks: `git diff --check` PASS; working tree contains only documentation; no application code/schema/migration/dependency/env change.
+
+No force push, reset, clean, broad restore, unsafe stash or `git add .`/`-A` was used. The original dirty worktree at `paper-viewer` (`ff0436b`, 14 unrelated changes) was not touched.
 
 ---
 
