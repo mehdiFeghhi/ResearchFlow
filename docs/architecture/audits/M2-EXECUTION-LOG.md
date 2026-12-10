@@ -429,4 +429,14 @@ This is fixture-level retrieval evidence, not a production quality guarantee. No
 
 ## 11. Final Git delivery record
 
-Pending.
+- M1 prerequisite commit: `3993c39`.
+- M2 commit: `ff0436b95911db46f3b6c2e5f255042c48f24dd4`.
+- Feature branch: `feat/m2-multilingual-lexical`.
+- Remote feature branch: `origin/feat/m2-multilingual-lexical` at `ff0436b95911db46f3b6c2e5f255042c48f24dd4`.
+- Integration branch: `main`.
+- Merge commit: `75932e5e30cb6e1788d42f7eb656515e73bd22cb`.
+- Merge tree equality: `git diff --stat feat/m2-multilingual-lexical HEAD` produced no output.
+- Post-merge `git diff --check`: PASS.
+- Post-merge lint/test in the separate worktree could not run because the worktree had no `node_modules`; the merge tree is byte-identical to the fully tested feature tree.
+- Main push: performed after this record; see the delivery verification follow-up.
+- No destructive Git operation, force-push, reset, clean, stash or unrelated staging occurred.

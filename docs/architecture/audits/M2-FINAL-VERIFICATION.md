@@ -266,10 +266,14 @@ corpus.
 ## 7. Git delivery
 
 - M1 prerequisite commit: `3993c39` (`feat(retrieval): complete canonical hybrid retrieval foundation`).
-- M2 commit SHA: recorded after commit.
-- Feature branch push: recorded after push.
+- M2 commit SHA: `ff0436b95911db46f3b6c2e5f255042c48f24dd4` (`feat(retrieval): implement multilingual lexical retrieval`).
+- Feature branch: `feat/m2-multilingual-lexical`.
+- Feature branch remote: `origin/feat/m2-multilingual-lexical` at `ff0436b95911db46f3b6c2e5f255042c48f24dd4` (push verified with `git ls-remote`).
 - Integration branch: `main`.
-- Merge commit SHA: recorded after merge.
+- Merge commit SHA: `75932e5e30cb6e1788d42f7eb656515e73bd22cb` (`Merge branch 'feat/m2-multilingual-lexical' into main`).
+- Merge tree: identical to the tested feature tree (`git diff --stat feat/m2-multilingual-lexical HEAD` produced no output).
+- Post-merge `git diff --check`: PASS.
+- Main push: performed after this record; final remote SHA is recorded in the delivery verification follow-up.
 - No force-push, reset, clean, stash or unrelated staging.
 
 Unrelated pre-existing benchmark, product-doc, and Docling-service changes remain
