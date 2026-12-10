@@ -237,8 +237,10 @@ export function createEmbeddingIndexTaskHandler(
           vector: validated[position]!,
           payload: buildEmbeddingPayload({
             workspaceId,
+            paperId: row.documentChunk.chunkSet.documentVersion.paperId,
             documentId: generation.documentId,
             documentVersionId: generation.documentVersionId,
+            extractionRunId: generation.extractionRunId,
             chunkSetId: generation.chunkSetId,
             documentChunkId: row.documentChunkId,
             embeddingGenerationId: generation.id,
@@ -251,8 +253,11 @@ export function createEmbeddingIndexTaskHandler(
             distanceMetric: generation.distanceMetric,
             normalization: generation.normalization,
             configFingerprint: generation.configFingerprint,
+            chunkerVersion: row.documentChunk.chunkSet.chunkerVersion,
+            blockKind: row.documentChunk.blockKind,
             pageNumber: row.documentChunk.pageNumber,
-            createdAt: row.createdAt
+            endPage: row.documentChunk.endPage,
+            indexedAt: now
           })
         }));
 

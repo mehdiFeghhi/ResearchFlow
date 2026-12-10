@@ -39,9 +39,23 @@ export type CanonicalChunk = {
   charEnd: number | null;
 };
 
+/** Immutable payload metadata that must agree with the canonical chunk row. */
+export type CanonicalDenseExpectation = {
+  paperId: string;
+  extractionRunId: string;
+  chunkSetId: string;
+  documentVersionId: string;
+  chunkerVersion: string;
+  blockKind: BlockKind;
+  pageNumber: number;
+  endPage: number;
+};
+
 export type CanonicalDenseCandidate = {
   chunkId: string;
   generationId: string;
+  /** Present when the candidate came from a v2 Qdrant payload. */
+  expected?: CanonicalDenseExpectation;
 };
 
 export type CanonicalDenseValidationInput = {
@@ -63,7 +77,7 @@ export type CanonicalDenseValidationResult = {
 };
 
 export type CanonicalLoadOptions = {
-  dense?: ReadonlyMap<string, { generationId: string }>;
+  dense?: ReadonlyMap<string, { generationId: string; expected?: CanonicalDenseExpectation }>;
   activeFingerprint?: string;
   activeDimensions?: number;
   activeDistanceMetric?: string;
@@ -89,6 +103,7 @@ type ChunkRow = {
   charEnd: number | null;
   chunkSet: {
     status: string;
+    chunkerVersion: string;
     extractionRunId: string;
     extractionRun: { status: string; documentVersionId: string } | null;
     documentVersion: {
@@ -127,6 +142,7 @@ async function loadChunkRows(
       chunkSet: {
         select: {
           status: true,
+          chunkerVersion: true,
           extractionRunId: true,
           extractionRun: { select: { status: true, documentVersionId: true } },
           documentVersion: {
@@ -340,7 +356,22 @@ export async function validateCanonicalDenseCandidates(
         embedding.documentVersionId === row.documentVersionId &&
         embedding.chunkSetId === row.chunkSetId;
 
-      if (!isCurrentChunk(row) || !consistentWithGeneration) {
+      // A v2 Qdrant payload must describe exactly this canonical chunk. This
+      // rejects forged/outdated ownership, page, block or chunker metadata even
+      // when the point id and outbox row are otherwise valid.
+      const expected = candidate.expected;
+      const consistentWithPayload =
+        !expected ||
+        (expected.paperId === row.chunkSet.documentVersion.paperId &&
+          expected.extractionRunId === row.extractionRunId &&
+          expected.chunkSetId === row.chunkSetId &&
+          expected.documentVersionId === row.documentVersionId &&
+          expected.chunkerVersion === row.chunkSet.chunkerVersion &&
+          expected.blockKind === row.blockKind &&
+          expected.pageNumber === row.pageNumber &&
+          expected.endPage === row.endPage);
+
+      if (!isCurrentChunk(row) || !consistentWithGeneration || !consistentWithPayload) {
         staleCandidateIds.push(candidate.chunkId);
         continue;
       }
@@ -383,7 +414,8 @@ export async function loadCanonicalChunks(
         workspaceId,
         candidates: [...dense.entries()].map(([chunkId, expectation]) => ({
           chunkId,
-          generationId: expectation.generationId
+          generationId: expectation.generationId,
+          ...(expectation.expected ? { expected: expectation.expected } : {})
         })),
         activeFingerprint: options.activeFingerprint ?? "",
         activeDimensions: options.activeDimensions ?? 0,

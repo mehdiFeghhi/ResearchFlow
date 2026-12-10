@@ -39,6 +39,15 @@ describe("Qdrant client", () => {
     expect((init.headers as Record<string, string>)["api-key"]).toBe("qdrant-secret-key");
   });
 
+  it("deletes a collection idempotently", async () => {
+    const fetchImpl = vi.fn(async () => json({ result: true }));
+    const client = clientWith(fetchImpl);
+    await client.deleteCollection("rf_chunks_abc");
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://qdrant.internal:6333/collections/rf_chunks_abc");
+    expect(init.method).toBe("DELETE");
+  });
+
   it("reports a missing collection", async () => {
     const fetchImpl = vi.fn(async () => new Response("", { status: 404 }));
     const client = clientWith(fetchImpl);
@@ -171,6 +180,55 @@ describe("Qdrant vector search", () => {
       with_payload: true,
       with_vector: false
     });
+  });
+
+  it("sends page-range and block-kind predicates unchanged", async () => {
+    const fetchImpl = vi.fn(async () => json({ result: [] }));
+    const client = clientWith(fetchImpl);
+    await client.search({
+      name: "rf_chunks_abc",
+      vector: [0.1, 0.2, 0.3],
+      filter: {
+        must: [
+          { key: "workspaceId", match: { value: "ws" } },
+          { key: "paperId", match: { any: ["paper-1"] } },
+          { key: "embeddingGenerationId", match: { any: ["gen-1"] } },
+          { key: "configFingerprint", match: { value: "sha256:abc" } },
+          { key: "schemaVersion", match: { value: 2 } },
+          { key: "blockKind", match: { any: ["TABLE", "PARAGRAPH"] } },
+          { key: "pageNumber", range: { lte: 9 } },
+          { key: "endPage", range: { gte: 3 } }
+        ]
+      },
+      limit: 10
+    });
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.filter.must).toContainEqual({ key: "pageNumber", range: { lte: 9 } });
+    expect(body.filter.must).toContainEqual({ key: "endPage", range: { gte: 3 } });
+    expect(body.filter.must).toContainEqual({ key: "blockKind", match: { any: ["TABLE", "PARAGRAPH"] } });
+  });
+
+  it("creates the v2 payload indexes idempotently", async () => {
+    const fetchImpl = vi.fn(async () => json({ result: true }));
+    const client = clientWith(fetchImpl);
+    await client.createPayloadIndexes("rf_chunks_abc");
+    const fields = fetchImpl.mock.calls.map((call) => {
+      const [, init] = call as unknown as [string, RequestInit];
+      return JSON.parse(init.body as string).field_name as string;
+    });
+    expect(fields).toEqual(
+      expect.arrayContaining([
+        "workspaceId",
+        "paperId",
+        "blockKind",
+        "pageNumber",
+        "endPage",
+        "chunkerVersion",
+        "extractionRunId",
+        "schemaVersion"
+      ])
+    );
   });
 
   it("rejects a search without an explicit workspace filter before any request", async () => {

@@ -26,6 +26,7 @@ import {
   setEmbeddingGenerationSyncPending
 } from "@paper-viewer/db/embeddings";
 import { computeConfigFingerprint } from "@paper-viewer/db/embedding-identity";
+import { DENSE_PAYLOAD_SCHEMA_VERSION } from "../qdrant/payload";
 import type { TaskHandler, TaskHandlerContext } from "../background/handlers";
 import { createLogger } from "../logging/logger";
 import { LOG_EVENTS } from "../logging/types";
@@ -99,25 +100,45 @@ function safeMessage(error: unknown): string {
 function payloadMatches(
   point: SinkScrollPoint,
   expected: {
+    schemaVersion: number;
     workspaceId: string;
+    paperId: string;
+    documentId: string;
+    documentVersionId: string;
     generationId: string;
     embeddingId: string;
     documentChunkId: string;
+    extractionRunId: string;
+    chunkSetId: string;
     configFingerprint: string;
     dimensions: number;
     modelRevision: string;
+    chunkerVersion: string;
+    blockKind: string;
+    pageNumber: number;
+    endPage: number;
   }
 ): boolean {
   const payload = point.payload;
   if (!payload) return false;
   return (
+    payload.schemaVersion === expected.schemaVersion &&
     payload.workspaceId === expected.workspaceId &&
+    payload.paperId === expected.paperId &&
+    payload.documentId === expected.documentId &&
+    payload.documentVersionId === expected.documentVersionId &&
     payload.embeddingGenerationId === expected.generationId &&
     payload.embeddingId === expected.embeddingId &&
     payload.documentChunkId === expected.documentChunkId &&
+    payload.extractionRunId === expected.extractionRunId &&
+    payload.chunkSetId === expected.chunkSetId &&
     payload.configFingerprint === expected.configFingerprint &&
     payload.dimensions === expected.dimensions &&
-    payload.modelRevision === expected.modelRevision
+    payload.modelRevision === expected.modelRevision &&
+    payload.chunkerVersion === expected.chunkerVersion &&
+    payload.blockKind === expected.blockKind &&
+    payload.pageNumber === expected.pageNumber &&
+    payload.endPage === expected.endPage
   );
 }
 
@@ -268,6 +289,13 @@ export async function reconcileWorkspace(
         inputFingerprint: string;
         syncStatus: string;
         documentChunkId: string;
+        paperId: string;
+        extractionRunId: string;
+        chunkSetId: string;
+        chunkerVersion: string;
+        blockKind: string;
+        pageNumber: number;
+        endPage: number;
       };
       const loadRows = async (): Promise<OutboxRow[]> => {
         const loaded: OutboxRow[] = [];
@@ -286,7 +314,14 @@ export async function reconcileWorkspace(
               qdrantPointId: row.qdrantPointId,
               inputFingerprint: row.inputFingerprint,
               syncStatus: row.syncStatus,
-              documentChunkId: row.documentChunkId
+              documentChunkId: row.documentChunkId,
+              paperId: row.documentChunk.chunkSet.documentVersion.paperId,
+              extractionRunId: generation.extractionRunId,
+              chunkSetId: generation.chunkSetId,
+              chunkerVersion: row.documentChunk.chunkSet.chunkerVersion,
+              blockKind: row.documentChunk.blockKind,
+              pageNumber: row.documentChunk.pageNumber,
+              endPage: row.documentChunk.endPage
             });
           }
           if (page.length < deps.batchSize) break;
@@ -327,13 +362,23 @@ export async function reconcileWorkspace(
         }
         if (
           !payloadMatches(point, {
+            schemaVersion: DENSE_PAYLOAD_SCHEMA_VERSION,
             workspaceId: input.workspaceId,
+            paperId: row.paperId,
+            documentId: generation.documentId,
+            documentVersionId: generation.documentVersionId,
             generationId,
             embeddingId: row.id,
             documentChunkId: row.documentChunkId,
+            extractionRunId: row.extractionRunId,
+            chunkSetId: row.chunkSetId,
             configFingerprint: generation.configFingerprint,
             dimensions: generation.dimensions,
-            modelRevision: generation.modelRevision
+            modelRevision: generation.modelRevision,
+            chunkerVersion: row.chunkerVersion,
+            blockKind: row.blockKind,
+            pageNumber: row.pageNumber,
+            endPage: row.endPage
           })
         ) {
           generationMismatch += 1;

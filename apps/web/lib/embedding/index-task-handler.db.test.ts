@@ -250,11 +250,44 @@ describeDb("embedding.index handler", () => {
 
     const points = [...sink.points.get(generation.collectionName)!.values()];
     expect(points).toHaveLength(seeded.chunkCount);
+    const chunkSet = await prisma.chunkSet.findUniqueOrThrow({
+      where: { workspaceId_id: { workspaceId: seeded.workspaceId, id: seeded.chunkSetId } },
+      select: {
+        chunkerVersion: true,
+        documentVersion: { select: { paperId: true } }
+      }
+    });
+    const canonicalChunks = await prisma.documentChunk.findMany({
+      where: { workspaceId: seeded.workspaceId, chunkSetId: seeded.chunkSetId },
+      select: {
+        id: true,
+        blockKind: true,
+        pageNumber: true,
+        endPage: true,
+        extractionRunId: true
+      }
+    });
+    const chunkById = new Map(canonicalChunks.map((row) => [row.id, row]));
     for (const point of points) {
-      expect(point.payload.workspaceId).toBe(seeded.workspaceId);
-      expect(point.payload.embeddingGenerationId).toBe(generation.id);
-      expect(point.payload.configFingerprint).toBe(generation.configFingerprint);
-      expect(point.payload).not.toHaveProperty("text");
+      const payload = point.payload;
+      const chunk = chunkById.get(String(payload.documentChunkId));
+      expect(chunk).toBeDefined();
+      expect(payload.schemaVersion).toBe(2);
+      expect(payload.workspaceId).toBe(seeded.workspaceId);
+      expect(payload.paperId).toBe(chunkSet.documentVersion.paperId);
+      expect(payload.documentId).toBe(seeded.documentId);
+      expect(payload.documentVersionId).toBe(seeded.documentVersionId);
+      expect(payload.extractionRunId).toBe(seeded.extractionRunId);
+      expect(payload.chunkSetId).toBe(seeded.chunkSetId);
+      expect(payload.embeddingGenerationId).toBe(generation.id);
+      expect(payload.configFingerprint).toBe(generation.configFingerprint);
+      expect(payload.chunkerVersion).toBe(chunkSet.chunkerVersion);
+      expect(payload.blockKind).toBe(chunk!.blockKind);
+      expect(payload.pageNumber).toBe(chunk!.pageNumber);
+      expect(payload.endPage).toBe(chunk!.endPage);
+      expect(typeof payload.indexedAt).toBe("string");
+      expect(Number.isNaN(Date.parse(String(payload.indexedAt)))).toBe(false);
+      expect(payload).not.toHaveProperty("text");
       expect(point.vector).toHaveLength(DIMENSIONS);
     }
   });
@@ -387,6 +420,74 @@ describeDb("embedding.index handler", () => {
     const repaired = await handler({ ...context(seeded, planned.taskId), payload });
     expect(repaired.outcome).toBe("READY");
     expect(collection.has(missing.qdrantPointId)).toBe(true);
+  });
+
+  it("rebuilds a lost derived collection from canonical outbox rows", async () => {
+    const seeded = await seed();
+    const planned = await plan(seeded);
+    const sink = new InMemoryEmbeddingSink();
+    const handler = handlerWith(sink);
+    const payload = { embeddingGenerationId: planned.generation.id };
+    await handler({ ...context(seeded, planned.taskId), payload });
+
+    const generation = await prisma.embeddingGeneration.findUniqueOrThrow({
+      where: { workspaceId_id: { workspaceId: seeded.workspaceId, id: planned.generation.id } }
+    });
+    sink.points.delete(generation.collectionName);
+    sink.collections.delete(generation.collectionName);
+
+    const requeue = async (input: { workspaceId: string; generationId: string; createdById: string }) => {
+      await setEmbeddingGenerationSyncPending(prisma, input);
+      await ensureEmbeddingDeliveryTask(prisma, input);
+    };
+    const report = await reconcileWorkspace(
+      { workspaceId: seeded.workspaceId, createdById: seeded.userId },
+      { db: prisma, sink, batchSize: 50, requeue }
+    );
+    expect(report.missingPoints).toBeGreaterThanOrEqual(seeded.chunkCount);
+    expect(report.requeuedGenerations).toBeGreaterThanOrEqual(1);
+
+    const rebuilt = await handler({ ...context(seeded, planned.taskId), payload });
+    expect(rebuilt.outcome).toBe("READY");
+    expect(sink.points.get(generation.collectionName)?.size).toBe(seeded.chunkCount);
+  });
+
+  it("detects a legacy v1 payload, requeues only that row and rewrites it as v2", async () => {
+    const seeded = await seed();
+    const planned = await plan(seeded);
+    const sink = new InMemoryEmbeddingSink();
+    const handler = handlerWith(sink);
+    const payload = { embeddingGenerationId: planned.generation.id };
+    await handler({ ...context(seeded, planned.taskId), payload });
+
+    const generation = await prisma.embeddingGeneration.findUniqueOrThrow({
+      where: { workspaceId_id: { workspaceId: seeded.workspaceId, id: planned.generation.id } }
+    });
+    const collection = sink.points.get(generation.collectionName)!;
+    const rows = await prisma.embedding.findMany({
+      where: { workspaceId: seeded.workspaceId, embeddingGenerationId: generation.id },
+      orderBy: { id: "asc" }
+    });
+    const legacy = collection.get(rows[0]!.qdrantPointId)!;
+    const { paperId: _paperId, blockKind: _blockKind, endPage: _endPage, chunkerVersion: _chunkerVersion, indexedAt: _indexedAt, ...v1 } =
+      legacy.payload;
+    collection.set(legacy.id, { ...legacy, payload: { ...v1, schemaVersion: 1 } });
+
+    const requeue = async (input: { workspaceId: string; generationId: string; createdById: string }) => {
+      await setEmbeddingGenerationSyncPending(prisma, input);
+      await ensureEmbeddingDeliveryTask(prisma, input);
+    };
+    const report = await reconcileWorkspace(
+      { workspaceId: seeded.workspaceId, createdById: seeded.userId },
+      { db: prisma, sink, batchSize: 50, requeue }
+    );
+    expect(report.payloadMismatches).toBeGreaterThanOrEqual(1);
+    expect(report.requeuedGenerations).toBeGreaterThanOrEqual(1);
+
+    const repaired = await handler({ ...context(seeded, planned.taskId), payload });
+    expect(repaired.outcome).toBe("READY");
+    expect(collection.get(legacy.id)!.payload.schemaVersion).toBe(2);
+    expect(collection.get(legacy.id)!.payload.paperId).toBeDefined();
   });
 
   it("never deletes retained points of a superseded generation", async () => {

@@ -11,6 +11,11 @@
  * resolution. It does not depend on any document-extraction module.
  */
 
+/** M3 operational pin; the client uses the v1.20-compatible REST surface. */
+export const QDRANT_SUPPORTED_VERSION = "1.20.x";
+/** Exact version exercised by the M3 integration suite. */
+export const QDRANT_TESTED_VERSION = "1.20.3";
+
 export type QdrantRuntimeConfig = {
   readonly url: string;
   readonly apiKey: string;

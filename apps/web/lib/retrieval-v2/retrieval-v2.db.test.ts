@@ -6,11 +6,17 @@ import {
   listAuthorizedWorkspacePapers,
   resolveRetrievalEligibility
 } from "./scope";
-import { validateCanonicalDenseCandidates } from "./canonical";
 import {
+  validateCanonicalDenseCandidates,
+  type CanonicalDenseCandidate
+} from "./canonical";
+import {
+  collectionNameForFingerprint,
   computeConfigFingerprint,
   uuidV5
 } from "@paper-viewer/db/embedding-identity";
+import { buildDensePayloadV2 } from "../qdrant/payload";
+import { createQdrantClient } from "../qdrant/client";
 import { normalizeLexicalText } from "@paper-viewer/core/lexical-normalization";
 
 /**
@@ -21,6 +27,8 @@ import { normalizeLexicalText } from "@paper-viewer/core/lexical-normalization";
  */
 const databaseUrl =
   process.env.T3_7_TEST_DATABASE_URL ?? process.env.T3_5_TEST_DATABASE_URL;
+const qdrantUrl = (process.env.QDRANT_TEST_URL ?? "").trim();
+const qdrantIt = qdrantUrl ? it : it.skip;
 
 function assertDisposableDatabase(url: string): void {
   const databaseName = new URL(url).pathname.replace(/^\//, "");
@@ -403,7 +411,7 @@ async function createReadyGeneration(input: {
       representationType: TEST_CONTRACT.representationType
     });
   generationSequence += 1;
-  const collectionName = input.collectionName ?? `rf_test_${generationSequence}`;
+  const collectionName = input.collectionName ?? collectionNameForFingerprint(fingerprint);
 
   const generation = await prisma.embeddingGeneration.create({
     data: {
@@ -1007,10 +1015,16 @@ describeDb("T3-7 canonical retrieval over PostgreSQL", () => {
     }
 
     const recallAt3 = ranks.filter((rank) => rank > 0 && rank <= 3).length / ranks.length;
+    const precisionAt3 =
+      ranks.reduce((sum, rank) => sum + (rank > 0 && rank <= 3 ? 1 / 3 : 0), 0) / ranks.length;
     const mrr = ranks.reduce((sum, rank) => sum + 1 / rank, 0) / ranks.length;
-    // Fixture-level evidence only; not a production quality threshold.
+    const ndcgAt3 =
+      ranks.reduce((sum, rank) => sum + (rank > 0 && rank <= 3 ? 1 / Math.log2(rank + 1) : 0), 0) /
+      ranks.length;
+    // Fixture-level lexical evidence only; not a production quality threshold.
     console.info(
-      `M2 multilingual fixture: Recall@3=${recallAt3.toFixed(2)} MRR=${mrr.toFixed(2)}`
+      `M2/M3 multilingual lexical fixture: Recall@3=${recallAt3.toFixed(2)} ` +
+        `Precision@3=${precisionAt3.toFixed(2)} MRR=${mrr.toFixed(2)} nDCG@3=${ndcgAt3.toFixed(2)}`
     );
     expect(recallAt3).toBe(1);
   });
@@ -1282,8 +1296,274 @@ describeDb("T3-7 canonical retrieval over PostgreSQL", () => {
     });
   });
 
+  qdrantIt("returns a canonically validated dense result from a real Qdrant filter", async () => {
+    const chunk = await prisma.documentChunk.findUniqueOrThrow({
+      where: { workspaceId_id: { workspaceId: WS_COVERAGE, id: coverageGeneration.chunkIds[0]! } },
+      select: {
+        id: true,
+        documentVersionId: true,
+        extractionRunId: true,
+        chunkSetId: true,
+        blockKind: true,
+        pageNumber: true,
+        endPage: true,
+        chunkSet: {
+          select: {
+            chunkerVersion: true,
+            documentVersion: { select: { paperId: true, documentId: true } }
+          }
+        },
+        embeddings: {
+          where: { embeddingGenerationId: coverageGeneration.generationId },
+          select: { id: true, qdrantPointId: true }
+        }
+      }
+    });
+    const embedding = chunk.embeddings[0]!;
+    const collectionName = coverageGeneration.collectionName;
+    const config = {
+      url: qdrantUrl.replace(/\/+$/, ""),
+      apiKey: process.env.QDRANT_TEST_API_KEY ?? "",
+      timeoutMs: 15_000,
+      allowPrivateNetwork: true,
+      trustedHosts: [new URL(qdrantUrl).hostname]
+    };
+    const client = createQdrantClient(config, { retryDelaysMs: [] });
+    try {
+      await client.createCollection({
+        name: collectionName,
+        size: coverageGeneration.dimensions,
+        distance: coverageGeneration.distanceMetric as "Cosine"
+      });
+      await client.createPayloadIndexes(collectionName);
+      await client.upsert(collectionName, [
+        {
+          id: embedding.qdrantPointId,
+          vector: [1, 0, 0, 0],
+          payload: buildDensePayloadV2({
+            workspaceId: WS_COVERAGE,
+            paperId: chunk.chunkSet.documentVersion.paperId,
+            documentId: chunk.chunkSet.documentVersion.documentId,
+            documentVersionId: chunk.documentVersionId,
+            extractionRunId: chunk.extractionRunId,
+            chunkSetId: chunk.chunkSetId,
+            documentChunkId: chunk.id,
+            embeddingGenerationId: coverageGeneration.generationId,
+            embeddingId: embedding.id,
+            representationType: "chunk",
+            provider: TEST_CONTRACT.provider,
+            model: TEST_CONTRACT.model,
+            modelRevision: TEST_CONTRACT.modelRevision,
+            dimensions: coverageGeneration.dimensions,
+            distanceMetric: coverageGeneration.distanceMetric,
+            normalization: coverageGeneration.normalization,
+            configFingerprint: coverageGeneration.fingerprint,
+            chunkerVersion: chunk.chunkSet.chunkerVersion,
+            blockKind: chunk.blockKind,
+            pageNumber: chunk.pageNumber,
+            endPage: chunk.endPage,
+            indexedAt: new Date()
+          })
+        }
+      ]);
+
+      const result = await retrieveCanonicalV2(
+        {
+          workspaceId: WS_COVERAGE,
+          viewerId: U1,
+          scope: "workspace",
+          scopeId: null,
+          query: "coverage graph",
+          limit: 10,
+          filters: { paperIds: [paperIds.coverageFull!] }
+        },
+        prisma,
+        {
+          lexicalSearch: async () => [],
+          embedQuery: async () => [1, 0, 0, 0],
+          getQdrantClient: () => ({ client, configurationError: false })
+        }
+      );
+      expect(result.items.map((item) => item.chunkId)).toEqual([chunk.id]);
+      expect(result.items[0]).toMatchObject({ retrieval: "dense", denseRank: 1 });
+      expect(result.retrieval.mode).toBe("hybrid");
+    } finally {
+      await client.deleteCollection(collectionName).catch(() => undefined);
+    }
+  }, 60_000);
+
+  it("keeps a PRIVATE paper out of the dense filter for a non-owner member", async () => {
+    const privatePaperId = `${run}-coverage-private`;
+    await createPaper({
+      workspaceId: WS_COVERAGE,
+      paperId: privatePaperId,
+      title: "Coverage Private Paper",
+      ownerId: U1,
+      accessScope: "PRIVATE"
+    });
+    await createCanonicalDocument({
+      workspaceId: WS_COVERAGE,
+      paperId: privatePaperId,
+      chunks: [
+        { key: "private", ord: 0, pageNumber: 1, blockKind: "PARAGRAPH", text: "Private coverage graph." }
+      ]
+    });
+    await createReadyGeneration({
+      workspaceId: WS_COVERAGE,
+      paperId: privatePaperId,
+      fingerprint: coverageGeneration.fingerprint,
+      dimensions: coverageGeneration.dimensions,
+      distanceMetric: coverageGeneration.distanceMetric,
+      normalization: coverageGeneration.normalization,
+      collectionName: coverageGeneration.collectionName
+    });
+    await prisma.workspaceMembership.create({
+      data: { workspaceId: WS_COVERAGE, userId: U2, role: "member" }
+    });
+
+    let capturedPaperIds: readonly string[] = [];
+    const qdrant = {
+      getCollection: async () => ({
+        exists: true as const,
+        size: coverageGeneration.dimensions,
+        distance: coverageGeneration.distanceMetric
+      })
+    } as unknown as import("../qdrant/client").QdrantClient;
+    await retrieveCanonicalV2(
+      {
+        workspaceId: WS_COVERAGE,
+        viewerId: U2,
+        scope: "workspace",
+        scopeId: null,
+        query: "coverage graph",
+        limit: 10
+      },
+      prisma,
+      {
+        lexicalSearch: async () => [],
+        embedQuery: async () => [1, 0, 0, 0],
+        denseSearch: async (input) => {
+          capturedPaperIds = input.paperIds;
+          return [];
+        },
+        getQdrantClient: () => ({ client: qdrant, configurationError: false })
+      }
+    );
+    expect(capturedPaperIds).toContain(paperIds.coverageFull);
+    expect(capturedPaperIds).not.toContain(privatePaperId);
+  });
+
+  it("rejects a simulated Qdrant point with forged ownership metadata through PostgreSQL validation", async () => {
+    const taskPaperId = `${run}-paper-forged-task`;
+    await createPaper({
+      workspaceId: WS_COVERAGE,
+      paperId: taskPaperId,
+      title: "Forged Task Paper",
+      ownerId: U1,
+      accessScope: "TASK_PARTICIPANTS"
+    });
+    await createCanonicalDocument({
+      workspaceId: WS_COVERAGE,
+      paperId: taskPaperId,
+      chunks: [
+        { key: "forged", ord: 0, pageNumber: 1, blockKind: "PARAGRAPH", text: "Forged private graph content." }
+      ]
+    });
+    const taskGeneration = await createReadyGeneration({
+      workspaceId: WS_COVERAGE,
+      paperId: taskPaperId,
+      fingerprint: coverageGeneration.fingerprint,
+      dimensions: coverageGeneration.dimensions,
+      distanceMetric: coverageGeneration.distanceMetric,
+      normalization: coverageGeneration.normalization,
+      collectionName: coverageGeneration.collectionName
+    });
+
+    const authorizedChunk = await prisma.documentChunk.findUniqueOrThrow({
+      where: { workspaceId_id: { workspaceId: WS_COVERAGE, id: coverageGeneration.chunkIds[0]! } },
+      select: {
+        id: true,
+        documentVersionId: true,
+        extractionRunId: true,
+        chunkSetId: true,
+        blockKind: true,
+        pageNumber: true,
+        endPage: true,
+        chunkSet: {
+          select: {
+            chunkerVersion: true,
+            documentVersion: { select: { paperId: true, documentId: true } }
+          }
+        },
+        embeddings: {
+          where: { embeddingGenerationId: coverageGeneration.generationId },
+          select: { id: true }
+        }
+      }
+    });
+    const taskEmbedding = await prisma.embedding.findFirstOrThrow({
+      where: { workspaceId: WS_COVERAGE, documentChunkId: taskGeneration.chunkIds[0]! }
+    });
+    // The point claims an authorized paper/chunk/generation but its id belongs
+    // to the TASK_PARTICIPANTS chunk. PostgreSQL must reject it.
+    const forgedPayload = buildDensePayloadV2({
+      workspaceId: WS_COVERAGE,
+      paperId: authorizedChunk.chunkSet.documentVersion.paperId,
+      documentId: authorizedChunk.chunkSet.documentVersion.documentId,
+      documentVersionId: authorizedChunk.documentVersionId,
+      extractionRunId: authorizedChunk.extractionRunId,
+      chunkSetId: authorizedChunk.chunkSetId,
+      documentChunkId: authorizedChunk.id,
+      embeddingGenerationId: coverageGeneration.generationId,
+      embeddingId: authorizedChunk.embeddings[0]!.id,
+      representationType: "chunk",
+      provider: TEST_CONTRACT.provider,
+      model: TEST_CONTRACT.model,
+      modelRevision: TEST_CONTRACT.modelRevision,
+      dimensions: coverageGeneration.dimensions,
+      distanceMetric: coverageGeneration.distanceMetric,
+      normalization: coverageGeneration.normalization,
+      configFingerprint: coverageGeneration.fingerprint,
+      chunkerVersion: authorizedChunk.chunkSet.chunkerVersion,
+      blockKind: authorizedChunk.blockKind,
+      pageNumber: authorizedChunk.pageNumber,
+      endPage: authorizedChunk.endPage,
+      indexedAt: new Date()
+    });
+
+    const qdrant = {
+      getCollection: async () => ({
+        exists: true as const,
+        size: coverageGeneration.dimensions,
+        distance: coverageGeneration.distanceMetric
+      })
+    } as unknown as import("../qdrant/client").QdrantClient;
+
+    const result = await retrieveCanonicalV2(
+      {
+        workspaceId: WS_COVERAGE,
+        viewerId: U1,
+        scope: "workspace",
+        scopeId: null,
+        query: "forged graph",
+        limit: 10
+      },
+      prisma,
+      {
+        lexicalSearch: async () => [],
+        embedQuery: async () => [1, 0, 0, 0],
+        denseSearch: async () => [
+          { id: taskEmbedding.qdrantPointId, score: 0.99, payload: forgedPayload }
+        ],
+        getQdrantClient: () => ({ client: qdrant, configurationError: false })
+      }
+    );
+    expect(result.items).toEqual([]);
+    expect(result.retrieval.counts.staleDenseHitsDropped).toBeGreaterThanOrEqual(1);
+  });
+
   describe("direct canonical dense-candidate validation", () => {
-    function activeInput(candidates: Array<{ chunkId: string; generationId: string }>) {
+    function activeInput(candidates: CanonicalDenseCandidate[]) {
       return {
         workspaceId: WS_COVERAGE,
         candidates,
@@ -1307,6 +1587,70 @@ describeDb("T3-7 canonical retrieval over PostgreSQL", () => {
       );
       expect(result.staleHitsDropped).toBe(0);
       expect([...result.chunks.keys()]).toEqual([coverageGeneration.chunkIds[0]]);
+    });
+
+    it("accepts a candidate only when the v2 payload matches the canonical chunk exactly", async () => {
+      const chunkId = coverageGeneration.chunkIds[0]!;
+      const row = await prisma.documentChunk.findUniqueOrThrow({
+        where: { workspaceId_id: { workspaceId: WS_COVERAGE, id: chunkId } },
+        select: {
+          chunkSetId: true,
+          documentVersionId: true,
+          extractionRunId: true,
+          blockKind: true,
+          pageNumber: true,
+          endPage: true,
+          chunkSet: {
+            select: {
+              chunkerVersion: true,
+              documentVersion: { select: { paperId: true } }
+            }
+          }
+        }
+      });
+      const expected = {
+        paperId: row.chunkSet.documentVersion.paperId,
+        extractionRunId: row.extractionRunId,
+        chunkSetId: row.chunkSetId,
+        documentVersionId: row.documentVersionId,
+        chunkerVersion: row.chunkSet.chunkerVersion,
+        blockKind: row.blockKind,
+        pageNumber: row.pageNumber,
+        endPage: row.endPage
+      };
+      const valid = await validateCanonicalDenseCandidates(
+        activeInput([{ chunkId, generationId: coverageGeneration.generationId, expected }]),
+        prisma
+      );
+      expect([...valid.chunks.keys()]).toEqual([chunkId]);
+
+      for (const forged of [
+        { ...expected, paperId: `${run}-private-paper` },
+        { ...expected, extractionRunId: "foreign-run" },
+        { ...expected, chunkSetId: "foreign-set" },
+        { ...expected, documentVersionId: "foreign-version" },
+        { ...expected, chunkerVersion: "forged-chunker" },
+        { ...expected, blockKind: "TABLE" as const },
+        { ...expected, pageNumber: expected.pageNumber + 1 },
+        { ...expected, endPage: expected.endPage + 1 }
+      ]) {
+        const rejected = await validateCanonicalDenseCandidates(
+          activeInput([{ chunkId, generationId: coverageGeneration.generationId, expected: forged }]),
+          prisma
+        );
+        expect(rejected.chunks.size).toBe(0);
+        expect(rejected.staleCandidateIds).toEqual([chunkId]);
+      }
+    });
+
+    it("rejects a point that references a nonexistent/deleted canonical chunk", async () => {
+      const missingChunkId = `${run}-chunk-does-not-exist`;
+      const result = await validateCanonicalDenseCandidates(
+        activeInput([{ chunkId: missingChunkId, generationId: coverageGeneration.generationId }]),
+        prisma
+      );
+      expect(result.chunks.size).toBe(0);
+      expect(result.staleCandidateIds).toEqual([missingChunkId]);
     });
 
     it("rejects a candidate from a non-current DocumentVersion", async () => {
