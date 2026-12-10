@@ -210,6 +210,9 @@ async function postEmbeddings(
       {
         // Credentialed request: no redirect may ever receive the Authorization header.
         redirect: "error",
+        requireHttps: !config.allowPrivateNetwork,
+        allowPrivateNetwork: config.allowPrivateNetwork === true,
+        trustedPrivateHosts: config.trustedPrivateHosts ?? [],
         timeoutMs: config.timeoutMs,
         maxResponseBytes: MAX_RESPONSE_BYTES
       }
@@ -304,6 +307,8 @@ export async function probeEmbeddingProvider(config: {
   model: string;
   apiKey: string;
   timeoutMs: number;
+  allowPrivateNetwork?: boolean;
+  trustedPrivateHosts?: readonly string[];
 }): Promise<{ model: string; dimensions: number }> {
   const payload = await postEmbeddings(
     {
@@ -316,7 +321,13 @@ export async function probeEmbeddingProvider(config: {
       distanceMetric: "Cosine",
       normalization: "provider",
       batchSize: 1,
-      timeoutMs: config.timeoutMs
+      timeoutMs: config.timeoutMs,
+      ...(config.allowPrivateNetwork !== undefined
+        ? { allowPrivateNetwork: config.allowPrivateNetwork }
+        : {}),
+      ...(config.trustedPrivateHosts
+        ? { trustedPrivateHosts: config.trustedPrivateHosts }
+        : {})
     },
     ["connection test"]
   );

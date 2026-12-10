@@ -4,9 +4,12 @@ import {
   normalizeEmbeddingDestination,
   readEmbeddingApiKey,
   resolveEmbeddingConfig,
+  resolveEmbeddingConfigMetadata,
+  resolveEmbeddingContract,
   type EmbeddingConfigDb,
   type EmbeddingConfigRow
 } from "./config";
+import type { EmbeddingServiceConfig } from "./service-config";
 
 const { decryptApiKey } = vi.hoisted(() => ({ decryptApiKey: vi.fn(() => "sk-decrypted") }));
 
@@ -134,5 +137,170 @@ describe("readEmbeddingApiKey", () => {
   it("delegates decryption and never returns the envelope", () => {
     expect(readEmbeddingApiKey({ apiKeyEnvelope: "envelope" })).toBe("sk-decrypted");
     expect(decryptApiKey).toHaveBeenCalledWith("envelope");
+  });
+});
+
+function serviceConfig(
+  overrides: Partial<EmbeddingServiceConfig> = {}
+): EmbeddingServiceConfig {
+  return {
+    rootUrl: "http://127.0.0.1:8001",
+    apiBaseUrl: "http://127.0.0.1:8001/v1",
+    apiKey: "service-key",
+    timeoutMs: 5_000,
+    apiVersion: "m5-v1",
+    allowPrivateNetwork: true,
+    trustedPrivateHosts: ["127.0.0.1"],
+    identity: {},
+    batchSize: 16,
+    ...overrides
+  };
+}
+
+describe("M5 deployment-level embedding service", () => {
+  it("uses the service URL and key while keeping the Workspace identity", async () => {
+    const validateMetadata = vi.fn(async () => ({
+      provider: "openai-compatible",
+      engine: "bge-m3",
+      model: "text-embedding-test",
+      revision: "rev-1",
+      dimensions: 3,
+      maxSequenceLength: 8192,
+      encodingModes: ["document", "query"],
+      normalization: "provider",
+      distanceMetric: "Cosine",
+      apiVersion: "m5-v1"
+    }));
+    await expect(
+      resolveEmbeddingConfig("ws-1", dbWith(row()), {
+        service: serviceConfig(),
+        validateMetadata
+      })
+    ).resolves.toEqual({
+      provider: "openai-compatible",
+      baseUrl: "http://127.0.0.1:8001/v1",
+      model: "text-embedding-test",
+      modelRevision: "rev-1",
+      apiKey: "service-key",
+      dimensions: 3,
+      distanceMetric: "Cosine",
+      normalization: "provider",
+      batchSize: 8,
+      timeoutMs: 5_000,
+      allowPrivateNetwork: true,
+      trustedPrivateHosts: ["127.0.0.1"]
+    });
+    expect(decryptApiKey).not.toHaveBeenCalled();
+    expect(validateMetadata).toHaveBeenCalledWith(
+      {
+        model: "text-embedding-test",
+        modelRevision: "rev-1",
+        dimensions: 3,
+        distanceMetric: "Cosine",
+        normalization: "provider"
+      },
+      expect.objectContaining({ apiBaseUrl: "http://127.0.0.1:8001/v1" })
+    );
+  });
+
+  it("rejects an environment identity that disagrees with the Workspace", async () => {
+    const validateMetadata = vi.fn();
+    await expect(
+      resolveEmbeddingConfig("ws-1", dbWith(row()), {
+        service: serviceConfig({ identity: { model: "other-model" } }),
+        validateMetadata
+      })
+    ).rejects.toMatchObject({ code: "service-incompatible" });
+    expect(validateMetadata).not.toHaveBeenCalled();
+  });
+
+  it("allows an explicit identity when no Workspace row exists", async () => {
+    const validateMetadata = vi.fn(async () => ({
+      provider: "openai-compatible",
+      engine: "bge-m3",
+      model: "BAAI/bge-m3",
+      revision: "rev-1",
+      dimensions: 1024,
+      maxSequenceLength: 8192,
+      encodingModes: ["document", "query"],
+      normalization: "l2",
+      distanceMetric: "Cosine",
+      apiVersion: "m5-v1"
+    }));
+    await expect(
+      resolveEmbeddingConfig("ws-1", dbWith(null), {
+        service: serviceConfig({
+          identity: {
+            model: "BAAI/bge-m3",
+            modelRevision: "rev-1",
+            dimensions: 1024,
+            normalization: "l2"
+          }
+        }),
+        validateMetadata
+      })
+    ).resolves.toMatchObject({
+      provider: "openai-compatible",
+      model: "BAAI/bge-m3",
+      modelRevision: "rev-1",
+      dimensions: 1024,
+      normalization: "l2",
+      batchSize: 16,
+      timeoutMs: 5_000
+    });
+  });
+
+  it("requires an explicit identity when no Workspace row exists", async () => {
+    await expect(
+      resolveEmbeddingConfig("ws-1", dbWith(null), {
+        service: serviceConfig(),
+        validateMetadata: vi.fn()
+      })
+    ).rejects.toMatchObject({ code: "not-configured" });
+  });
+
+  it("propagates metadata incompatibility", async () => {
+    await expect(
+      resolveEmbeddingConfig("ws-1", dbWith(row()), {
+        service: serviceConfig(),
+        validateMetadata: async () => {
+          throw Object.assign(new Error("incompatible"), { code: "service-incompatible" });
+        }
+      })
+    ).rejects.toMatchObject({ code: "service-incompatible" });
+  });
+
+  it("resolves the service contract without decrypting the key", async () => {
+    await expect(
+      resolveEmbeddingContract("ws-1", dbWith(row()), { service: serviceConfig() })
+    ).resolves.toEqual({
+      provider: "openai-compatible",
+      model: "text-embedding-test",
+      modelRevision: "rev-1",
+      dimensions: 3,
+      distanceMetric: "Cosine",
+      normalization: "provider",
+      representationType: "chunk"
+    });
+    expect(decryptApiKey).not.toHaveBeenCalled();
+
+    await expect(
+      resolveEmbeddingContract("ws-1", dbWith(null), { service: serviceConfig() })
+    ).rejects.toMatchObject({ code: "not-configured" });
+  });
+
+  it("resolves service metadata for planning", async () => {
+    await expect(
+      resolveEmbeddingConfigMetadata("ws-1", dbWith(row()), { service: serviceConfig() })
+    ).resolves.toMatchObject({
+      contract: {
+        model: "text-embedding-test",
+        dimensions: 3,
+        representationType: "chunk"
+      },
+      baseUrl: "http://127.0.0.1:8001/v1",
+      batchSize: 8,
+      timeoutMs: 5_000
+    });
   });
 });

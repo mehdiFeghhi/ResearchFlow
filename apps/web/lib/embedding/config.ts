@@ -17,6 +17,15 @@ import { canonicalize } from "@paper-viewer/db/embedding-identity";
 import { createHash } from "node:crypto";
 import { decryptApiKey, normalizeLlmDestination } from "../llm-key-store";
 import {
+  resolveEmbeddingServiceConfig,
+  type EmbeddingServiceConfig
+} from "./service-config";
+import {
+  mergeEmbeddingServiceIdentity,
+  validateEmbeddingServiceMetadata,
+  type EmbeddingServiceIdentity
+} from "./service-metadata";
+import {
   EMBEDDING_PROVIDERS,
   EmbeddingError,
   type EmbeddingProvider,
@@ -97,12 +106,66 @@ function toProvider(value: string): EmbeddingProvider {
 /**
  * Load and validate the workspace configuration. Every outbound embedding call
  * starts here, so the destination binding is always checked before decryption.
+ *
+ * M5: when `EMBEDDING_SERVICE_URL` is configured, the deployment-level service
+ * supplies the endpoint, connection policy and optional API key. The Workspace
+ * row (when present) remains the model/vector identity anchor. Metadata from
+ * `/v1/models` is validated before any vector is accepted.
  */
+export type EmbeddingConfigResolutionOptions = {
+  /** Test seam; `undefined` resolves the deployment environment. */
+  service?: EmbeddingServiceConfig | null;
+  /** Test seam; defaults to the hardened metadata client. */
+  validateMetadata?: typeof validateEmbeddingServiceMetadata;
+};
+
+function workspaceIdentity(row: EmbeddingConfigRow): EmbeddingServiceIdentity {
+  return {
+    model: row.model,
+    modelRevision: row.modelRevision,
+    dimensions: row.dimensions,
+    distanceMetric: row.distanceMetric,
+    normalization: row.normalization
+  };
+}
+
+function resolveService(
+  service: EmbeddingServiceConfig | null | undefined
+): EmbeddingServiceConfig | null {
+  return service === undefined ? resolveEmbeddingServiceConfig() : service;
+}
+
 export async function resolveEmbeddingConfig(
   workspaceId: string,
-  db: EmbeddingConfigDb = prisma as unknown as EmbeddingConfigDb
+  db: EmbeddingConfigDb = prisma as unknown as EmbeddingConfigDb,
+  options: EmbeddingConfigResolutionOptions = {}
 ): Promise<EmbeddingRuntimeConfig> {
   const row = await db.embeddingConfig.findUnique({ where: { workspaceId } });
+  const service = resolveService(options.service);
+
+  if (service) {
+    const identity = mergeEmbeddingServiceIdentity(
+      row ? workspaceIdentity(row) : null,
+      service.identity
+    );
+    const validate = options.validateMetadata ?? validateEmbeddingServiceMetadata;
+    await validate(identity, service);
+    return {
+      provider: row ? toProvider(row.provider) : "openai-compatible",
+      baseUrl: service.apiBaseUrl,
+      model: identity.model,
+      modelRevision: identity.modelRevision,
+      apiKey: service.apiKey,
+      dimensions: identity.dimensions,
+      distanceMetric: identity.distanceMetric,
+      normalization: identity.normalization,
+      batchSize: row?.batchSize ?? service.batchSize,
+      timeoutMs: service.timeoutMs,
+      allowPrivateNetwork: service.allowPrivateNetwork,
+      trustedPrivateHosts: service.trustedPrivateHosts
+    };
+  }
+
   if (!row) {
     throw new EmbeddingError("not-configured", "Embedding provider is not configured for this workspace.");
   }
@@ -140,9 +203,26 @@ export type EmbeddingContract = {
  */
 export async function resolveEmbeddingContract(
   workspaceId: string,
-  db: EmbeddingConfigDb = prisma as unknown as EmbeddingConfigDb
+  db: EmbeddingConfigDb = prisma as unknown as EmbeddingConfigDb,
+  options: Pick<EmbeddingConfigResolutionOptions, "service"> = {}
 ): Promise<EmbeddingContract | null> {
   const row = await db.embeddingConfig.findUnique({ where: { workspaceId } });
+  const service = resolveService(options.service);
+  if (service) {
+    const identity = mergeEmbeddingServiceIdentity(
+      row ? workspaceIdentity(row) : null,
+      service.identity
+    );
+    return {
+      provider: row ? toProvider(row.provider) : "openai-compatible",
+      model: identity.model,
+      modelRevision: identity.modelRevision,
+      dimensions: identity.dimensions,
+      distanceMetric: identity.distanceMetric,
+      normalization: identity.normalization,
+      representationType: "chunk"
+    };
+  }
   if (!row) return null;
   return {
     provider: toProvider(row.provider),
@@ -192,9 +272,31 @@ export type EmbeddingConfigMetadata = {
  */
 export async function resolveEmbeddingConfigMetadata(
   workspaceId: string,
-  db: EmbeddingConfigDb = prisma as unknown as EmbeddingConfigDb
+  db: EmbeddingConfigDb = prisma as unknown as EmbeddingConfigDb,
+  options: Pick<EmbeddingConfigResolutionOptions, "service"> = {}
 ): Promise<EmbeddingConfigMetadata | null> {
   const row = await db.embeddingConfig.findUnique({ where: { workspaceId } });
+  const service = resolveService(options.service);
+  if (service) {
+    const identity = mergeEmbeddingServiceIdentity(
+      row ? workspaceIdentity(row) : null,
+      service.identity
+    );
+    return {
+      contract: {
+        provider: row ? toProvider(row.provider) : "openai-compatible",
+        model: identity.model,
+        modelRevision: identity.modelRevision,
+        dimensions: identity.dimensions,
+        distanceMetric: identity.distanceMetric,
+        normalization: identity.normalization,
+        representationType: "chunk"
+      },
+      baseUrl: service.apiBaseUrl,
+      batchSize: row?.batchSize ?? service.batchSize,
+      timeoutMs: service.timeoutMs
+    };
+  }
   if (!row) return null;
   return {
     contract: {

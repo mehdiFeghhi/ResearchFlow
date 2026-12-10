@@ -30,6 +30,13 @@ export type EmbeddingRuntimeConfig = {
   readonly normalization: string;
   readonly batchSize: number;
   readonly timeoutMs: number;
+  /**
+   * M5 — explicit operator policy for a trusted self-hosted embedding service.
+   * Private/loopback destinations remain blocked unless this is true AND the
+   * exact hostname is trusted.
+   */
+  readonly allowPrivateNetwork?: boolean;
+  readonly trustedPrivateHosts?: readonly string[];
 };
 
 /** Public model description — never contains the API key. */
@@ -52,7 +59,8 @@ export type EmbeddingErrorCode =
   | "network-error"
   | "http-error"
   | "invalid-response"
-  | "dimension-mismatch";
+  | "dimension-mismatch"
+  | "service-incompatible";
 
 /**
  * Safe, caller-facing embedding failure. The message is always short and
