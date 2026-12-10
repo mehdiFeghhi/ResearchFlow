@@ -129,6 +129,22 @@ test.beforeAll(async () => {
     }
   });
   paperA = savedA.id;
+  // The private-file route authorizes through the canonical Library resource,
+  // not only the WorkspacePaper join. Without this row the fixture would be
+  // denied before storage is reached and the test would not exercise the
+  // private-PDF path it describes.
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId: wsA,
+      paperId: paperA,
+      category: "PAPER",
+      title: savedA.title,
+      ownerId: userAId,
+      ownerNameSnapshot: "P1ISO A",
+      accessScope: "WORKSPACE",
+      state: "ACTIVE"
+    }
+  });
 
   const savedB = await prisma.paper.create({
     data: {
@@ -140,6 +156,18 @@ test.beforeAll(async () => {
     }
   });
   paperB = savedB.id;
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId: wsB,
+      paperId: paperB,
+      category: "PAPER",
+      title: savedB.title,
+      ownerId: userAId,
+      ownerNameSnapshot: "P1ISO A",
+      accessScope: "WORKSPACE",
+      state: "ACTIVE"
+    }
+  });
 
   // A persisted legacy public URL must never be fetched as a byte source.
   const legacy = await prisma.paper.create({

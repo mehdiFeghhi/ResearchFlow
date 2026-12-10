@@ -34,6 +34,8 @@ const {
   LegacyPublicUrlError,
   CrossWorkspaceReferenceError,
   readWorkspacePdf,
+  resolveWorkspacePdfSource,
+  openWorkspacePdf,
   anonymousReadSucceeds,
   verifyStoredPdfPrivacy,
   verifyStoredPdfIntegrity,
@@ -354,5 +356,136 @@ describe("private storage configuration detection", () => {
     getS3Config.mockReturnValue(null);
     getEnv.mockReturnValue({ BLOB_READ_WRITE_TOKEN: "token" });
     expect(isPrivateStorageConfigured()).toBe(true);
+  });
+});
+
+describe("M7 ranged private delivery", () => {
+  const s3Config = {
+    endpoint: "http://127.0.0.1:9000",
+    region: "us-east-1",
+    accessKeyId: "a",
+    secretAccessKey: "b",
+    bucket: "papers",
+    forcePathStyle: true
+  };
+
+  function webStream(bytes: number[]): ReadableStream<Uint8Array> {
+    return new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(bytes));
+        controller.close();
+      }
+    });
+  }
+
+  async function readAll(stream: ReadableStream<Uint8Array>): Promise<number[]> {
+    const reader = stream.getReader();
+    const chunks: number[] = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(...value);
+    }
+    return chunks;
+  }
+
+  it("resolves the newest workspace-owned PaperFile without reading bytes", async () => {
+    prismaMock.paperFile.findFirst.mockResolvedValue({
+      objectKey: "workspaces/w1/papers/p1/files/a.pdf",
+      fileName: "a.pdf",
+      byteLength: 12,
+      sha256: "a"
+    });
+
+    const source = await resolveWorkspacePdfSource({ workspaceId: "w1", paperId: "p1" });
+
+    expect(source).toEqual({
+      backend: "s3",
+      fileName: "a.pdf",
+      byteLength: 12,
+      sha256: "a",
+      objectKey: "workspaces/w1/papers/p1/files/a.pdf"
+    });
+    expect(prismaMock.paperFile.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { ownerWorkspaceId: "w1", paperId: "p1" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }]
+      })
+    );
+  });
+
+  it("refuses a PaperFile key owned by another workspace", async () => {
+    prismaMock.paperFile.findFirst.mockResolvedValue({
+      objectKey: "workspaces/w2/papers/p1/files/a.pdf",
+      fileName: "a.pdf",
+      byteLength: 12,
+      sha256: "a"
+    });
+    await expect(
+      resolveWorkspacePdfSource({ workspaceId: "w1", paperId: "p1" })
+    ).resolves.toBeNull();
+  });
+
+  it("passes an inclusive Range to S3 and streams only that body", async () => {
+    getS3Config.mockReturnValue(s3Config);
+    vi.mocked(getPdfObject).mockResolvedValue({
+      Body: { transformToWebStream: () => webStream([10, 11, 12]) }
+    } as never);
+
+    const opened = await openWorkspacePdf({
+      workspaceId: "w1",
+      paperId: "p1",
+      source: {
+        backend: "s3",
+        fileName: "a.pdf",
+        byteLength: 100,
+        sha256: "a",
+        objectKey: "workspaces/w1/papers/p1/files/a.pdf"
+      },
+      range: { start: 10, end: 12 }
+    });
+
+    expect(opened?.range).toEqual({ start: 10, end: 12 });
+    expect(opened?.totalLength).toBe(100);
+    expect(await readAll(opened!.stream)).toEqual([10, 11, 12]);
+    expect(getPdfObject).toHaveBeenCalledWith(
+      expect.objectContaining({ range: "bytes=10-12" })
+    );
+  });
+
+  it("returns null rather than reading when S3 is not configured", async () => {
+    getS3Config.mockReturnValue(null);
+    const opened = await openWorkspacePdf({
+      workspaceId: "w1",
+      paperId: "p1",
+      source: {
+        backend: "s3",
+        fileName: "a.pdf",
+        byteLength: 100,
+        sha256: "a",
+        objectKey: "workspaces/w1/papers/p1/files/a.pdf"
+      }
+    });
+    expect(opened).toBeNull();
+    expect(getPdfObject).not.toHaveBeenCalled();
+  });
+
+  it("slices a legacy Blob fallback without an S3 call", async () => {
+    getS3Config.mockReturnValue(null);
+    const opened = await openWorkspacePdf({
+      workspaceId: "w1",
+      paperId: "p1",
+      source: {
+        backend: "blob",
+        fileName: "a.pdf",
+        byteLength: 6,
+        reference: "workspaces/w1/papers/p1/a.pdf",
+        bytes: new Uint8Array([0, 1, 2, 3, 4, 5])
+      },
+      range: { start: 2, end: 4 }
+    });
+
+    expect(await readAll(opened!.stream)).toEqual([2, 3, 4]);
+    expect(getPdfObject).not.toHaveBeenCalled();
   });
 });

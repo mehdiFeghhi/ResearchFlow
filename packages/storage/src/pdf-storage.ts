@@ -54,11 +54,23 @@ export async function putPdfObject(params: {
   };
 }
 
-export async function getPdfObject(params: { client: S3Client; bucket: string; key: string }) {
+/**
+ * M7 — read an object, optionally only one inclusive byte range. S3/MinIO
+ * answers a satisfiable `Range` with `206 Partial Content` plus `ContentRange`;
+ * the caller validates the range against canonical metadata before calling, so
+ * an invalid range never reaches the provider.
+ */
+export async function getPdfObject(params: {
+  client: S3Client;
+  bucket: string;
+  key: string;
+  range?: string;
+}) {
   return params.client.send(
     new GetObjectCommand({
       Bucket: params.bucket,
-      Key: params.key
+      Key: params.key,
+      ...(params.range ? { Range: params.range } : {})
     })
   );
 }

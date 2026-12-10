@@ -73,6 +73,8 @@ const REFIT_DEBOUNCE_MS = 500;
 class StablePdfHighlighter extends PdfHighlighter<IHighlight> {
   private initialised = false;
   private refitTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Bounded retry while pdf.js finishes creating its viewer/pages. */
+  private pageScrollTimer: ReturnType<typeof setInterval> | null = null;
   /** Set once the reader zooms by hand; cleared by fit-to-width. */
   private scaleIsManual = false;
 
@@ -152,12 +154,44 @@ class StablePdfHighlighter extends PdfHighlighter<IHighlight> {
   componentWillUnmount() {
     if (this.refitTimer !== null) clearTimeout(this.refitTimer);
     this.refitTimer = null;
+    if (this.pageScrollTimer !== null) clearInterval(this.pageScrollTimer);
+    this.pageScrollTimer = null;
     super.componentWillUnmount();
   }
 
   /** Page-level jump for the outline panel (highlight jumps go via scrollRef). */
   scrollToPage(pageNumber: number) {
-    this.viewer?.scrollPageIntoView({ pageNumber });
+    // M7 — the citation can arrive before `PdfHighlighter.init()` has created
+    // its viewer (the outline resolves as soon as the document is available).
+    // A one-shot call would silently do nothing, so retry briefly until the
+    // viewer exists and has page views. Once pages exist the jump is immediate.
+    const tryScroll = (): boolean => {
+      const viewer = this.viewer;
+      if (!viewer) return false;
+      if (viewer.pagesCount > 0) {
+        this.scaleIsManual = true;
+        viewer.scrollPageIntoView({ pageNumber });
+        return true;
+      }
+      const bus = viewer.eventBus;
+      const onReady = () => {
+        bus.off("pagesinit", onReady);
+        viewer.scrollPageIntoView({ pageNumber });
+      };
+      bus.on("pagesinit", onReady);
+      return true;
+    };
+
+    if (tryScroll()) return;
+    if (this.pageScrollTimer !== null) clearInterval(this.pageScrollTimer);
+    let attempts = 0;
+    this.pageScrollTimer = setInterval(() => {
+      attempts += 1;
+      if (tryScroll() || attempts > 100) {
+        if (this.pageScrollTimer !== null) clearInterval(this.pageScrollTimer);
+        this.pageScrollTimer = null;
+      }
+    }, 50);
   }
 
   /**
