@@ -69,6 +69,9 @@ enum AuditAction {
   RESEARCH_TASK_TRANSITIONED
   DELIVERABLE_SUBMITTED
   DELIVERABLE_WITHDRAWN
+  /// M8 — an OWNER/ADMIN moderated another member's activity session.
+  ACTIVITY_SESSION_UPDATED
+  ACTIVITY_SESSION_DELETED
   /// Reading the append-only audit trail is itself an audited action.
   AUDIT_VIEWED
 }
@@ -432,6 +435,14 @@ enum ActivityType {
   PROJECT_LEAD_ASSIGNED
   PROJECT_LEAD_REASSIGNED
   PROJECT_LEAD_REMOVED
+  // M8 — research work journal. Ids/flags only; descriptions and time values
+  // are never copied into the member feed.
+  ACTIVITY_SESSION_CREATED
+  ACTIVITY_SESSION_UPDATED
+  ACTIVITY_SESSION_DELETED
+  ACTIVITY_SESSION_CONFIRMED
+  ACTIVITY_TIMER_STARTED
+  ACTIVITY_TIMER_STOPPED
 }
 
 model User {
@@ -473,6 +484,17 @@ model User {
   createdLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectCreatedBy")
   removedLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectRemovedBy")
   ownedJourneyPaths JourneyPath[] @relation("JourneyPathOwner")
+  /// M8 — display/report timezone (IANA) and week start (0=Sunday, 1=Monday).
+  timezone      String @default("UTC")
+  weekStartsOn  Int    @default(1)
+  activitySessions          ActivitySession[]      @relation("ActivitySessionUser")
+  createdActivitySessions   ActivitySession[]      @relation("ActivitySessionCreatedBy")
+  deletedActivitySessions   ActivitySession[]      @relation("ActivitySessionDeletedBy")
+  confirmedActivitySessions ActivitySession[]      @relation("ActivitySessionConfirmedBy")
+  activitySessionEvents     ActivitySessionEvent[] @relation("ActivitySessionEventActor")
+  activityCategories        ActivityCategory[]     @relation("ActivityCategoryCreatedBy")
+  activityPresence          ActivityPresence[]
+  activityPreference        ActivityPreference?
 }
 
 /**
@@ -539,6 +561,11 @@ model Workspace {
   libraryResourceProjects LibraryResourceProject[]
   journeyPaths    JourneyPath[]
   journeyPathNodes JourneyPathNode[]
+  activitySessions       ActivitySession[]
+  activitySessionContexts ActivitySessionContext[]
+  activitySessionEvents  ActivitySessionEvent[]
+  activityCategories     ActivityCategory[]
+  activityPresence       ActivityPresence[]
   createdBy       User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([status, deletedAt])
@@ -833,6 +860,7 @@ model Project {
   workspacePapers WorkspacePaper[]
   libraryResourceRefs LibraryResourceProject[]
   tasks           ResearchTask[]
+  activitySessions ActivitySession[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, archived, sortOrder])
@@ -1818,6 +1846,7 @@ model ResearchTask {
   deliverables          TaskDeliverable[]
   discussions           Discussion[]         @relation("DiscussionAnchorTask")
   libraryResourceRefs   LibraryResourceTask[]
+  activitySessions      ActivitySession[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, status, dueAt])
@@ -2328,4 +2357,269 @@ model MigrationIssueEvent {
   issue     MigrationIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
 
   @@index([issueId, createdAt])
+}
+
+/// M8 — Context-aware Research Work Journal.
+///
+/// An ActivitySession is both a completed work record and, while `endedAt` is
+/// NULL, the caller's running timer. There is no second "active timer" table:
+/// one row is the single source of truth, so a browser restart cannot lose the
+/// timer.
+///
+/// Concurrency is enforced by PostgreSQL:
+///   * a partial unique index allows one open session per `actorKey`;
+///   * an EXCLUDE USING gist constraint rejects overlapping completed sessions
+///     for the same actor.
+/// Both are added in the migration because Prisma cannot express partial unique
+/// or exclusion constraints.
+///
+/// Execution state (running/paused/completed) is derived from timestamps.
+/// Review state is a separate dimension (`reviewStatus`), so a session can be
+/// completed but still awaiting review.
+enum ActivityActorType {
+  HUMAN
+  AGENT
+}
+
+enum ActivitySource {
+  MANUAL
+  TIMER
+  CONTEXT_ASSISTED
+}
+
+enum ActivityReviewStatus {
+  PENDING_REVIEW
+  CONFIRMED
+}
+
+enum ActivityContextType {
+  WORKSPACE
+  PROJECT
+  TASK
+  PAPER
+  TOPIC
+  LIBRARY_RESOURCE
+}
+
+enum ActivityContextSource {
+  EXPLICIT
+  INFERRED
+}
+
+enum ActivityIdleAction {
+  OFF
+  ASK
+  PAUSE
+}
+
+enum ActivitySessionEventAction {
+  CREATED
+  STARTED
+  PAUSED
+  RESUMED
+  COMPLETED
+  CONTEXT_ADDED
+  CONTEXT_CHANGED
+  CONTEXT_REMOVED
+  DESCRIPTION_UPDATED
+  CATEGORY_CHANGED
+  CORRECTED
+  REASSIGNED
+  SPLIT
+  MERGED
+  CONFIRMED
+  REOPENED
+  FLAGGED
+  DELETED
+  RESTORED
+  IDLE_DETECTED
+  IDLE_PAUSED
+}
+
+/// Workspace-scoped activity category. Defaults are seeded lazily; users may
+/// add custom categories. Categories are archived, never hard-deleted while
+/// sessions reference them.
+model ActivityCategory {
+  id          String   @id @default(cuid())
+  workspaceId String
+  name        String
+  color       String?
+  archived    Boolean  @default(false)
+  isDefault   Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User?              @relation("ActivityCategoryCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  sessions  ActivitySession[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, archived, sortOrder])
+}
+
+/// One recorded period of research work, or the running timer when `endedAt` is
+/// NULL.
+///
+/// `accumulatedSeconds` is the active time already banked; while running
+/// (`pausedAt` NULL, `resumedAt` set) the current segment is `now - resumedAt`
+/// and is added server-side on pause/stop. The client never persists elapsed
+/// time.
+///
+/// `actorKey` is the canonical uniqueness identity: `human:<userId>` today,
+/// `agent:<agentId>` for a future Hermes actor. `userId` remains the human
+/// attribution FK and is nullable only after User deletion; snapshots preserve
+/// history (D-11).
+model ActivitySession {
+  id                    String               @id @default(cuid())
+  workspaceId           String
+  actorType             ActivityActorType    @default(HUMAN)
+  actorKey              String
+  userId                String?
+  userNameSnapshot      String
+  userEmailSnapshot     String?
+  createdById           String?
+  createdByNameSnapshot String
+
+  description           String               @default("")
+  categoryId            String?
+  startedAt             DateTime
+  /// NULL means the timer is still open (running or paused).
+  endedAt               DateTime?
+  /// Non-null only while paused.
+  pausedAt              DateTime?
+  /// Start of the current running segment; NULL while paused or completed.
+  resumedAt             DateTime?
+  /// Active time banked before the current running segment, in seconds.
+  accumulatedSeconds    Int                  @default(0)
+  /// IANA timezone captured when the session was recorded.
+  timezone              String
+  source                ActivitySource       @default(TIMER)
+
+  /// Review is a separate dimension from execution state.
+  reviewStatus          ActivityReviewStatus @default(PENDING_REVIEW)
+  confirmedAt           DateTime?
+  confirmedById         String?
+  flaggedReason         String?
+
+  projectId             String?
+  taskId                String?
+
+  /// Optimistic concurrency for edits.
+  version               Int                  @default(1)
+
+  deletedAt             DateTime?
+  deletedById           String?
+  deletedByNameSnapshot String?
+
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  workspace   Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User?                   @relation("ActivitySessionUser", fields: [userId], references: [id], onDelete: SetNull)
+  createdBy   User?                   @relation("ActivitySessionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  deletedBy   User?                   @relation("ActivitySessionDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  confirmedBy User?                   @relation("ActivitySessionConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull)
+  category    ActivityCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  project     Project?                @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  task        ResearchTask?           @relation(fields: [workspaceId, taskId], references: [workspaceId, id], onDelete: Restrict)
+  contexts    ActivitySessionContext[]
+  events      ActivitySessionEvent[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, startedAt])
+  @@index([workspaceId, userId, startedAt])
+  @@index([workspaceId, projectId, startedAt])
+  @@index([workspaceId, taskId, startedAt])
+  @@index([workspaceId, categoryId, startedAt])
+  @@index([workspaceId, reviewStatus, startedAt])
+  @@index([workspaceId, deletedAt])
+  @@index([workspaceId, actorKey])
+}
+
+/// Related research context attached to a session (Paper, Topic, Library
+/// resource, or an explicit Project/Task reference). The primary Project/Task
+/// live on the session itself; this table records additional explicit or
+/// inferred resources.
+///
+/// `contextId` is always non-null; WORKSPACE uses the workspace id. The service
+/// validates that the referenced row exists in the same Workspace before it
+/// writes; the composite session FK proves the session tenancy.
+model ActivitySessionContext {
+  id              String                 @id @default(cuid())
+  workspaceId     String
+  sessionId       String
+  contextType     ActivityContextType
+  contextId       String
+  labelSnapshot   String?
+  source          ActivityContextSource  @default(EXPLICIT)
+  isPrimary       Boolean                @default(false)
+  createdAt       DateTime               @default(now())
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  session   ActivitySession @relation(fields: [workspaceId, sessionId], references: [workspaceId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, sessionId, contextType, contextId])
+  @@index([workspaceId, contextType, contextId])
+}
+
+/// M8 — append-only per-session history. The migration adds triggers that reject
+/// UPDATE/DELETE/TRUNCATE, following the existing AuditEvent pattern.
+model ActivitySessionEvent {
+  id                String                       @id @default(cuid())
+  workspaceId       String
+  sessionId         String
+  action            ActivitySessionEventAction
+  actorId           String?
+  actorNameSnapshot String
+  /// Only changed field names / before-after values; never document content.
+  changes           Json?
+  createdAt         DateTime                     @default(now())
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  session   ActivitySession @relation(fields: [workspaceId, sessionId], references: [workspaceId, id], onDelete: Cascade)
+  actor     User?           @relation("ActivitySessionEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, sessionId, createdAt])
+  @@index([workspaceId, action, createdAt])
+}
+
+/// Observed application context presence. This is deliberately separate from
+/// tracked time: a visible tab is presence, not proof of work, and observed
+/// seconds never inflate a session's duration.
+model ActivityPresence {
+  id               String              @id @default(cuid())
+  workspaceId      String
+  userId           String
+  contextType      ActivityContextType
+  contextId        String
+  route            String?
+  visible          Boolean             @default(true)
+  observedSeconds  Int                 @default(0)
+  lastHeartbeatAt  DateTime
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId, contextType, contextId])
+  @@index([workspaceId, userId, lastHeartbeatAt])
+}
+
+/// Per-user tracking preferences. Idle detection is transparent and
+/// configurable; no OS-level monitoring is used.
+model ActivityPreference {
+  id                    String             @id @default(cuid())
+  userId                String             @unique
+  idleAction            ActivityIdleAction @default(ASK)
+  idleThresholdSeconds  Int                @default(900)
+  idleGraceSeconds      Int                @default(60)
+  contextAssistEnabled  Boolean            @default(true)
+  autoSwitchContext     Boolean            @default(false)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
