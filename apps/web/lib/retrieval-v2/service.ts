@@ -395,6 +395,18 @@ export async function retrieveCanonicalV2(
       const denseBudgetMs = deadline.stageBudget(RETRIEVAL_V2_DENSE_BUDGET_MS);
       if (denseBudgetMs <= 0) return unavailable("dense-timeout");
 
+      // Only papers with a current, compatible generation can contribute a
+      // dense point. Empty means the dense channel is not ready, not "search
+      // everything": an empty scope filter is never sent to Qdrant.
+      const densePaperIds = [
+        ...new Set(
+          eligibility.eligibleDocuments
+            .filter((document) => document.generation !== null)
+            .map((document) => document.paperId)
+        )
+      ].sort();
+      if (densePaperIds.length === 0) return unavailable("dense-not-ready");
+
       let vector: number[];
       try {
         vector = await embedQuery(
@@ -440,10 +452,12 @@ export async function retrieveCanonicalV2(
             collectionName,
             vector,
             workspaceId: eligibility.workspaceId,
+            paperIds: densePaperIds,
             generationIds: eligibility.generations.map((generation) => generation.id),
             configFingerprint: fingerprint,
             dimensions: contract.dimensions,
             distanceMetric: contract.distanceMetric,
+            ...(filters ? { filters } : {}),
             limit: RETRIEVAL_V2_DENSE_SEARCH_LIMIT,
             timeoutMs: searchBudgetMs,
             signal: deadline.signal
@@ -470,6 +484,8 @@ export async function retrieveCanonicalV2(
             workspaceId: eligibility.workspaceId,
             hits,
             generations: eligibility.generations,
+            authorizedPaperIds: eligibility.papers.map((paper) => paper.id),
+            ...(filters ? { filters } : {}),
             activeFingerprint: fingerprint,
             activeDimensions: contract.dimensions,
             activeDistanceMetric: contract.distanceMetric,
@@ -486,6 +502,17 @@ export async function retrieveCanonicalV2(
             metadata: {
               stage: "dense-validation",
               droppedCandidates: validated.crossWorkspaceHitsDropped
+            }
+          });
+        }
+        if (validated.scopeViolationsDropped > 0) {
+          log.warn(LOG_EVENTS.AUTHZ_WORKSPACE_ISOLATION_VIOLATION, {
+            workspaceId: eligibility.workspaceId,
+            operation: "retrieval.v2",
+            outcome: "DENIED",
+            metadata: {
+              stage: "dense-payload-scope-validation",
+              droppedCandidates: validated.scopeViolationsDropped
             }
           });
         }
@@ -534,7 +561,23 @@ export async function retrieveCanonicalV2(
 
     const denseExpectations = new Map(
       (denseOutcome.ok ? denseOutcome.candidates : []).map(
-        (candidate) => [candidate.chunkId, { generationId: candidate.generationId }] as const
+        (candidate) =>
+          [
+            candidate.chunkId,
+            {
+              generationId: candidate.generationId,
+              expected: {
+                paperId: candidate.paperId,
+                extractionRunId: candidate.extractionRunId,
+                chunkSetId: candidate.chunkSetId,
+                documentVersionId: candidate.documentVersionId,
+                chunkerVersion: candidate.chunkerVersion,
+                blockKind: candidate.blockKind,
+                pageNumber: candidate.pageNumber,
+                endPage: candidate.endPage
+              }
+            }
+          ] as const
       )
     );
     const contract = eligibility.activeContract;

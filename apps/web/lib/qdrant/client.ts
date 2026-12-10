@@ -25,7 +25,18 @@ export type QdrantMatchValue = string | number | boolean;
  * variant used for a bounded set of active embedding-generation ids.
  */
 export type QdrantMatch = { value: QdrantMatchValue } | { any: readonly QdrantMatchValue[] };
-export type QdrantFilterCondition = { key: string; match: QdrantMatch };
+
+export type QdrantRange = {
+  lt?: number;
+  lte?: number;
+  gt?: number;
+  gte?: number;
+};
+
+export type QdrantMatchCondition = { key: string; match: QdrantMatch };
+export type QdrantRangeCondition = { key: string; range: QdrantRange };
+export type QdrantFilterCondition = QdrantMatchCondition | QdrantRangeCondition;
+
 export type QdrantFilter = {
   must: QdrantFilterCondition[];
 };
@@ -63,6 +74,8 @@ export type QdrantClient = {
     options?: { timeoutMs?: number }
   ): Promise<QdrantCollectionConfig>;
   createCollection(input: { name: string; size: number; distance: QdrantDistance }): Promise<void>;
+  /** Test/operations cleanup only; retrieval never deletes a collection. */
+  deleteCollection(name: string): Promise<void>;
   createPayloadIndexes(name: string): Promise<void>;
   upsert(name: string, points: readonly QdrantPoint[]): Promise<number>;
   deletePoints(name: string, ids: readonly string[]): Promise<void>;
@@ -123,8 +136,10 @@ const PAYLOAD_INDEXES: ReadonlyArray<{
   schema: string | { type: string; is_tenant?: boolean };
 }> = [
   { field: "workspaceId", schema: { type: "keyword", is_tenant: true } },
+  { field: "paperId", schema: "keyword" },
   { field: "documentId", schema: "keyword" },
   { field: "documentVersionId", schema: "keyword" },
+  { field: "extractionRunId", schema: "keyword" },
   { field: "chunkSetId", schema: "keyword" },
   { field: "documentChunkId", schema: "keyword" },
   { field: "embeddingGenerationId", schema: "keyword" },
@@ -132,6 +147,11 @@ const PAYLOAD_INDEXES: ReadonlyArray<{
   { field: "representationType", schema: "keyword" },
   { field: "configFingerprint", schema: "keyword" },
   { field: "model", schema: "keyword" },
+  { field: "chunkerVersion", schema: "keyword" },
+  { field: "blockKind", schema: "keyword" },
+  { field: "pageNumber", schema: "integer" },
+  { field: "endPage", schema: "integer" },
+  { field: "schemaVersion", schema: "integer" },
   { field: "dimensions", schema: "integer" }
 ];
 
@@ -151,6 +171,7 @@ function hasWorkspaceFilter(filter: QdrantFilter): boolean {
   return filter.must.some(
     (condition) =>
       condition.key === "workspaceId" &&
+      "match" in condition &&
       "value" in condition.match &&
       typeof condition.match.value === "string" &&
       condition.match.value.length > 0
@@ -314,6 +335,12 @@ export function createQdrantClient(
       });
       if (result.status === 409) return;
       assertOk(result, "collection creation");
+    },
+
+    async deleteCollection(name: string): Promise<void> {
+      const result = await request("DELETE", `/collections/${encodeURIComponent(name)}`);
+      if (result.status === 404) return;
+      assertOk(result, "collection deletion");
     },
 
     async createPayloadIndexes(name: string): Promise<void> {

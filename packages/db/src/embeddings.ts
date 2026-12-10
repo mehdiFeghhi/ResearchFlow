@@ -562,7 +562,18 @@ export type PendingEmbeddingRow = Pick<
   | "collectionName"
   | "createdAt"
 > & {
-  documentChunk: { text: string; pageNumber: number; sectionPath: string | null; chunkKey: string };
+  documentChunk: {
+    text: string;
+    pageNumber: number;
+    endPage: number;
+    blockKind: string;
+    sectionPath: string | null;
+    chunkKey: string;
+    chunkSet: {
+      chunkerVersion: string;
+      documentVersion: { paperId: string };
+    };
+  };
 };
 
 export function listPendingEmbeddings(
@@ -592,7 +603,20 @@ export function listPendingEmbeddings(
       collectionName: true,
       createdAt: true,
       documentChunk: {
-        select: { text: true, pageNumber: true, sectionPath: true, chunkKey: true }
+        select: {
+          text: true,
+          pageNumber: true,
+          endPage: true,
+          blockKind: true,
+          sectionPath: true,
+          chunkKey: true,
+          chunkSet: {
+            select: {
+              chunkerVersion: true,
+              documentVersion: { select: { paperId: true } }
+            }
+          }
+        }
       }
     }
   });
@@ -896,7 +920,16 @@ export type EmbeddingReconcileRow = {
   inputFingerprint: string;
   syncStatus: string;
   documentChunkId: string;
-  documentChunk: { text: string };
+  documentChunk: {
+    text: string;
+    pageNumber: number;
+    endPage: number;
+    blockKind: string;
+    chunkSet: {
+      chunkerVersion: string;
+      documentVersion: { paperId: string };
+    };
+  };
 };
 
 export function listGenerationOutboxRows(
@@ -917,7 +950,20 @@ export function listGenerationOutboxRows(
       inputFingerprint: true,
       syncStatus: true,
       documentChunkId: true,
-      documentChunk: { select: { text: true } }
+      documentChunk: {
+        select: {
+          text: true,
+          pageNumber: true,
+          endPage: true,
+          blockKind: true,
+          chunkSet: {
+            select: {
+              chunkerVersion: true,
+              documentVersion: { select: { paperId: true } }
+            }
+          }
+        }
+      }
     }
   });
 }

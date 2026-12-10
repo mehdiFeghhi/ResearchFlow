@@ -13,53 +13,20 @@ import {
 } from "@paper-viewer/db/embedding-identity";
 import { createQdrantClient, QdrantError, type QdrantClient, type QdrantDistance } from "../qdrant/client";
 import { resolveQdrantConfig } from "../qdrant/config";
+import {
+  buildDensePayloadV2,
+  DENSE_PAYLOAD_SCHEMA_VERSION,
+  type DensePayloadInput
+} from "../qdrant/payload";
 
-export const EMBEDDING_PAYLOAD_SCHEMA_VERSION = 1;
+/** Backwards-compatible export name; the current payload schema is v2. */
+export const EMBEDDING_PAYLOAD_SCHEMA_VERSION = DENSE_PAYLOAD_SCHEMA_VERSION;
 
-export type EmbeddingPayloadInput = {
-  workspaceId: string;
-  documentId: string;
-  documentVersionId: string;
-  chunkSetId: string;
-  documentChunkId: string;
-  embeddingGenerationId: string;
-  embeddingId: string;
-  representationType: string;
-  provider: string;
-  model: string;
-  modelRevision: string;
-  dimensions: number;
-  distanceMetric: string;
-  normalization: string;
-  configFingerprint: string;
-  chunkerVersion?: string;
-  pageNumber?: number;
-  createdAt?: Date;
-};
+export type EmbeddingPayloadInput = DensePayloadInput;
 
-/** Minimal identity/compatibility payload. Deliberately contains no chunk text. */
+/** Minimal identity/filter payload. Deliberately contains no chunk text. */
 export function buildEmbeddingPayload(input: EmbeddingPayloadInput): Record<string, unknown> {
-  return {
-    schemaVersion: EMBEDDING_PAYLOAD_SCHEMA_VERSION,
-    workspaceId: input.workspaceId,
-    documentId: input.documentId,
-    documentVersionId: input.documentVersionId,
-    chunkSetId: input.chunkSetId,
-    documentChunkId: input.documentChunkId,
-    embeddingGenerationId: input.embeddingGenerationId,
-    embeddingId: input.embeddingId,
-    representationType: input.representationType,
-    provider: input.provider,
-    model: input.model,
-    modelRevision: input.modelRevision,
-    dimensions: input.dimensions,
-    distanceMetric: input.distanceMetric,
-    normalization: input.normalization,
-    configFingerprint: input.configFingerprint,
-    ...(input.chunkerVersion ? { chunkerVersion: input.chunkerVersion } : {}),
-    ...(input.pageNumber !== undefined ? { pageNumber: input.pageNumber } : {}),
-    ...(input.createdAt ? { createdAt: input.createdAt.toISOString() } : {})
-  };
+  return buildDensePayloadV2(input);
 }
 
 export type EmbeddingPoint = {

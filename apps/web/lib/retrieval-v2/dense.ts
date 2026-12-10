@@ -1,24 +1,37 @@
 /**
- * T3-7 — dense retrieval through the existing Qdrant transport.
+ * T3-7/M3 — filter-aware dense retrieval through the existing Qdrant transport.
  *
  * Qdrant is a derived index, never an authorization or currentness authority.
- * The mandatory filter is built by construction (Workspace + active generation
- * ids + active fingerprint); every returned point is then validated against the
- * canonical `Embedding` row before its chunk id is allowed into fusion.
+ * The server builds every filter by construction (Workspace + authorized paper
+ * set + active generation ids + active fingerprint + payload schema version)
+ * and may add paper/page/block predicates. Every returned point is then
+ * validated against its canonical `Embedding` and `DocumentChunk` rows before
+ * its chunk id is allowed into fusion.
  */
 
-import type { QdrantClient, QdrantFilter, QdrantSearchHit } from "../qdrant/client";
+import type { QdrantClient, QdrantFilter, QdrantFilterCondition, QdrantSearchHit } from "../qdrant/client";
+import { QdrantError } from "../qdrant/client";
+import {
+  DENSE_PAYLOAD_SCHEMA_VERSION,
+  parseDensePayloadV2,
+  type DensePayloadBlockKind,
+  type DensePayloadV2
+} from "../qdrant/payload";
 import { withBoundedTransaction } from "./bounded-db";
 import type { RetrievalV2Db, DenseGeneration } from "./scope";
+import type { RetrievalV2Filters } from "./types";
 
 export type DenseSearchInput = {
   collectionName: string;
   vector: readonly number[];
   workspaceId: string;
+  /** Server-authorized paper ids for this request; never caller-supplied raw. */
+  paperIds: readonly string[];
   generationIds: readonly string[];
   configFingerprint: string;
   dimensions: number;
   distanceMetric: string;
+  filters?: RetrievalV2Filters;
   limit: number;
   timeoutMs: number;
   signal?: AbortSignal;
@@ -29,12 +42,25 @@ export type DenseCandidate = {
   pointId: string;
   generationId: string;
   score: number;
+  /** Canonical payload metadata used to re-check the chunk after the search. */
+  paperId: string;
+  documentId: string;
+  extractionRunId: string;
+  chunkSetId: string;
+  documentVersionId: string;
+  chunkerVersion: string;
+  blockKind: DensePayloadBlockKind;
+  pageNumber: number;
+  endPage: number;
 };
 
 export type DenseValidationInput = {
   workspaceId: string;
   hits: readonly QdrantSearchHit[];
   generations: readonly DenseGeneration[];
+  /** Papers the request is authorized to read after scope/filter resolution. */
+  authorizedPaperIds: readonly string[];
+  filters?: RetrievalV2Filters;
   activeFingerprint: string;
   activeDimensions: number;
   activeDistanceMetric: string;
@@ -47,81 +73,86 @@ export type DenseValidationResult = {
   candidates: DenseCandidate[];
   staleHitsDropped: number;
   crossWorkspaceHitsDropped: number;
+  /** Payloads claiming a paper outside the authorized set (forged metadata). */
+  scopeViolationsDropped: number;
 };
 
-type ParsedPayload = {
-  workspaceId: string;
-  documentChunkId: string;
-  embeddingGenerationId: string;
-  embeddingId: string;
-  chunkSetId: string;
-  documentVersionId: string;
-  configFingerprint: string;
-  dimensions: number;
-  representationType: string | null;
-};
-
-function readString(payload: Record<string, unknown>, key: string): string | null {
-  const value = payload[key];
-  return typeof value === "string" && value.length > 0 ? value : null;
+export function parseDensePayload(payload: Record<string, unknown> | null): DensePayloadV2 | null {
+  return parseDensePayloadV2(payload);
 }
 
-export function parseDensePayload(payload: Record<string, unknown> | null): ParsedPayload | null {
-  if (!payload) return null;
-  const workspaceId = readString(payload, "workspaceId");
-  const documentChunkId = readString(payload, "documentChunkId");
-  const embeddingGenerationId = readString(payload, "embeddingGenerationId");
-  const embeddingId = readString(payload, "embeddingId");
-  const chunkSetId = readString(payload, "chunkSetId");
-  const documentVersionId = readString(payload, "documentVersionId");
-  const configFingerprint = readString(payload, "configFingerprint");
-  const dimensions = payload.dimensions;
-  if (
-    !workspaceId ||
-    !documentChunkId ||
-    !embeddingGenerationId ||
-    !embeddingId ||
-    !chunkSetId ||
-    !documentVersionId ||
-    !configFingerprint ||
-    typeof dimensions !== "number" ||
-    !Number.isInteger(dimensions) ||
-    dimensions <= 0
-  ) {
-    return null;
-  }
-  return {
-    workspaceId,
-    documentChunkId,
-    embeddingGenerationId,
-    embeddingId,
-    chunkSetId,
-    documentVersionId,
-    configFingerprint,
-    dimensions,
-    representationType: readString(payload, "representationType")
-  };
+function sortedUnique(values: readonly string[]): string[] {
+  return [...new Set(values.filter((value) => value.length > 0))].sort();
 }
 
 /**
- * Mandatory, server-built filter. The Workspace condition is always present;
- * the Qdrant transport rejects a search without it.
+ * Mandatory, server-built filter. Workspace, authorized paper set, active
+ * generation ids, active fingerprint and payload schema version are always
+ * present; the Qdrant transport additionally rejects a search without an
+ * explicit workspace condition.
  */
 export function buildDenseFilter(input: {
   workspaceId: string;
+  paperIds: readonly string[];
   generationIds: readonly string[];
   configFingerprint: string;
+  filters?: RetrievalV2Filters;
 }): QdrantFilter {
-  return {
-    must: [
-      { key: "workspaceId", match: { value: input.workspaceId } },
-      {
-        key: "embeddingGenerationId",
-        match: { any: [...input.generationIds].sort() }
-      },
-      { key: "configFingerprint", match: { value: input.configFingerprint } }
-    ]
-  };
+  const workspaceId = input.workspaceId.trim();
+  const paperIds = sortedUnique(input.paperIds);
+  const generationIds = sortedUnique(input.generationIds);
+  const fingerprint = input.configFingerprint.trim();
+
+  if (!workspaceId) {
+    throw new QdrantError("invalid-request", "Dense search requires an authorized workspace.");
+  }
+  if (paperIds.length === 0) {
+    throw new QdrantError("invalid-request", "Dense search requires an authorized paper set.");
+  }
+  if (generationIds.length === 0) {
+    throw new QdrantError("invalid-request", "Dense search requires an active embedding generation.");
+  }
+  if (!fingerprint) {
+    throw new QdrantError("invalid-request", "Dense search requires an active embedding fingerprint.");
+  }
+
+  const must: QdrantFilterCondition[] = [
+    { key: "workspaceId", match: { value: workspaceId } },
+    { key: "paperId", match: { any: paperIds } },
+    { key: "embeddingGenerationId", match: { any: generationIds } },
+    { key: "configFingerprint", match: { value: fingerprint } },
+    { key: "schemaVersion", match: { value: DENSE_PAYLOAD_SCHEMA_VERSION } }
+  ];
+
+  const blockKinds = input.filters?.blockKinds;
+  if (blockKinds && blockKinds.length > 0) {
+    must.push({ key: "blockKind", match: { any: sortedUnique(blockKinds) } });
+  }
+  const pageRange = input.filters?.pageRange;
+  if (pageRange) {
+    // A chunk spans a page range; inclusive overlap retains a chunk when any of
+    // its pages fall inside the requested range.
+    must.push({ key: "pageNumber", range: { lte: pageRange.to } });
+    must.push({ key: "endPage", range: { gte: pageRange.from } });
+  }
+
+  return { must };
+}
+
+function pageMatches(
+  payload: Pick<DensePayloadV2, "pageNumber" | "endPage">,
+  range: { from: number; to: number }
+): boolean {
+  return payload.pageNumber <= range.to && payload.endPage >= range.from;
+}
+
+function payloadMatchesFilters(payload: DensePayloadV2, filters?: RetrievalV2Filters): boolean {
+  if (!filters) return true;
+  if (filters.pageRange && !pageMatches(payload, filters.pageRange)) return false;
+  if (filters.blockKinds && filters.blockKinds.length > 0) {
+    if (!filters.blockKinds.includes(payload.blockKind)) return false;
+  }
+  return true;
 }
 
 function compareHits(distanceMetric: string, left: QdrantSearchHit, right: QdrantSearchHit): number {
@@ -138,8 +169,10 @@ export async function searchDense(
 ): Promise<QdrantSearchHit[]> {
   const filter = buildDenseFilter({
     workspaceId: input.workspaceId,
+    paperIds: input.paperIds,
     generationIds: input.generationIds,
-    configFingerprint: input.configFingerprint
+    configFingerprint: input.configFingerprint,
+    ...(input.filters ? { filters: input.filters } : {})
   });
   const hits = await client.search({
     name: input.collectionName,
@@ -157,32 +190,46 @@ export async function searchDense(
 /**
  * Validate dense hits against canonical PostgreSQL.
  *
- * Drop order is deliberate: cross-Workspace and malformed payloads never reach
- * a database query. Only surviving point ids are checked against the outbox row
- * and active generation contract.
+ * Drop order is deliberate: forged ownership metadata (a paper outside the
+ * authorized set), cross-Workspace payloads and malformed v2 payloads never
+ * reach a database query. Only surviving point ids are checked against the
+ * outbox row and active generation contract.
  */
 export async function validateDenseHits(
   input: DenseValidationInput,
   db: RetrievalV2Db
 ): Promise<DenseValidationResult> {
   const generationById = new Map(input.generations.map((generation) => [generation.id, generation] as const));
+  const authorizedPaperIds = new Set(input.authorizedPaperIds);
   let crossWorkspaceHitsDropped = 0;
   let staleHitsDropped = 0;
+  let scopeViolationsDropped = 0;
 
   const prelim: Array<{
     hit: QdrantSearchHit;
-    payload: ParsedPayload;
+    payload: DensePayloadV2;
     generation: DenseGeneration;
   }> = [];
 
   for (const hit of input.hits) {
-    const payload = parseDensePayload(hit.payload);
+    const payload = parseDensePayloadV2(hit.payload);
     if (!payload) {
       staleHitsDropped += 1;
       continue;
     }
     if (payload.workspaceId !== input.workspaceId) {
       crossWorkspaceHitsDropped += 1;
+      continue;
+    }
+    // A payload claiming a paper outside the request's authorized set is
+    // forged/stale. It is dropped before PostgreSQL; the canonical chunk check
+    // below is still the final authority.
+    if (!authorizedPaperIds.has(payload.paperId)) {
+      scopeViolationsDropped += 1;
+      continue;
+    }
+    if (!payloadMatchesFilters(payload, input.filters)) {
+      staleHitsDropped += 1;
       continue;
     }
     const generation = generationById.get(payload.embeddingGenerationId);
@@ -194,7 +241,11 @@ export async function validateDenseHits(
       generation.collectionName !== input.activeCollectionName ||
       payload.configFingerprint !== input.activeFingerprint ||
       payload.dimensions !== input.activeDimensions ||
-      (payload.representationType !== null && payload.representationType !== "chunk")
+      payload.documentVersionId !== generation.documentVersionId ||
+      payload.chunkSetId !== generation.chunkSetId ||
+      payload.distanceMetric !== generation.distanceMetric ||
+      payload.normalization !== generation.normalization ||
+      payload.representationType !== "chunk"
     ) {
       staleHitsDropped += 1;
       continue;
@@ -203,7 +254,7 @@ export async function validateDenseHits(
   }
 
   if (prelim.length === 0) {
-    return { candidates: [], staleHitsDropped, crossWorkspaceHitsDropped };
+    return { candidates: [], staleHitsDropped, crossWorkspaceHitsDropped, scopeViolationsDropped };
   }
 
   const pointIds = [...new Set(prelim.map((entry) => entry.hit.id))];
@@ -214,9 +265,11 @@ export async function validateDenseHits(
         id: true,
         qdrantPointId: true,
         embeddingGenerationId: true,
+        documentId: true,
         documentChunkId: true,
         chunkSetId: true,
         documentVersionId: true,
+        extractionRunId: true,
         configFingerprint: true,
         collectionName: true,
         dimensions: true,
@@ -242,9 +295,11 @@ export async function validateDenseHits(
       embedding.syncStatus !== "UPSERTED" ||
       embedding.id !== entry.payload.embeddingId ||
       embedding.embeddingGenerationId !== entry.payload.embeddingGenerationId ||
+      embedding.documentId !== entry.payload.documentId ||
       embedding.documentChunkId !== entry.payload.documentChunkId ||
       embedding.chunkSetId !== entry.payload.chunkSetId ||
       embedding.documentVersionId !== entry.payload.documentVersionId ||
+      embedding.extractionRunId !== entry.payload.extractionRunId ||
       embedding.configFingerprint !== input.activeFingerprint ||
       embedding.collectionName !== entry.generation.collectionName ||
       embedding.dimensions !== input.activeDimensions ||
@@ -265,9 +320,18 @@ export async function validateDenseHits(
       chunkId: embedding.documentChunkId,
       pointId: embedding.qdrantPointId,
       generationId: embedding.embeddingGenerationId,
-      score: entry.hit.score
+      score: entry.hit.score,
+      paperId: entry.payload.paperId,
+      documentId: entry.payload.documentId,
+      extractionRunId: entry.payload.extractionRunId,
+      chunkSetId: entry.payload.chunkSetId,
+      documentVersionId: entry.payload.documentVersionId,
+      chunkerVersion: entry.payload.chunkerVersion,
+      blockKind: entry.payload.blockKind,
+      pageNumber: entry.payload.pageNumber,
+      endPage: entry.payload.endPage
     });
   }
 
-  return { candidates, staleHitsDropped, crossWorkspaceHitsDropped };
+  return { candidates, staleHitsDropped, crossWorkspaceHitsDropped, scopeViolationsDropped };
 }

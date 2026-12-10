@@ -10,6 +10,8 @@
 **M1 implementation update (2026-12-10):** the paper-scope cap is now scope-aware; project-scope final revalidation checks the current `WorkspacePaper.projectId`; dense validation and embedding-config reads are statement-timeout bounded; the legacy `/api/w/[workspaceId]/retrieval` route has been removed; Document Intelligence V1 is direct-text only and OCR is out of scope. D-31 is implemented as canonical-only.
 **M2 implementation update (2026-12-10):** multilingual lexical normalization `m2-v1` is implemented: NFKC/case/accent folding, Persian/Arabic variant/diacritic/tatweel normalization, CJK bigram segmentation, and identical query/document normalization. New chunks persist `searchText`/`searchNormalizationVersion`; pre-M2 chunks keep the legacy text fallback until re-chunked. No extension, external service, public API change, or dense/Qdrant change was introduced.
 
+**M3 implementation update (2026-12-10):** Qdrant payload v2 adds immutable canonical filter metadata (`schemaVersion`, `paperId`, `blockKind`, `pageNumber`, `endPage`, `chunkerVersion`, `extractionRunId`, `indexedAt`). Dense retrieval now filters by the server-resolved Workspace, authorized paper set, active generations, fingerprint and payload schema before similarity, plus requested block/page predicates. Every hit is still revalidated against PostgreSQL, including exact payload-to-chunk metadata. Legacy v1 points are ignored and repaired by reconciliation; no historical backfill is required. Production embedding model selection remains `BLOCKED`. See `M3-DENSE-RETRIEVAL-CONTRACT.md` and `audits/M3-FINAL-VERIFICATION.md`.
+
 > **Authority and approval notice.** This document is the single authoritative
 > T3-7 product and technical contract. It consolidates the earlier proposal,
 > the remediation implementation, and the independent re-audit. It does **not**
@@ -374,24 +376,38 @@ Recall/Precision/MRR/nDCG/latency thresholds after the Level 2 baseline.
 
 - Qdrant search uses the server-built mandatory filter:
   - `workspaceId = <server-derived>`
+  - `paperId ∈ <server-resolved authorized paper set>` (M3; never empty)
   - `embeddingGenerationId ∈ <active compatible generation ids>`
   - `configFingerprint = <active fingerprint>`
-- Caller filters are never passed as Qdrant filters and cannot replace the
-  mandatory conditions.
+  - `schemaVersion = 2` (M3 payload v2)
+- M3 adds requested filter predicates to the same Qdrant filter:
+  - `blockKind ∈ <requested block kinds>`
+  - `pageNumber <= pageRange.to`
+  - `endPage >= pageRange.from` (inclusive overlap)
+- Caller filters can only narrow the server-resolved scope; they cannot replace
+  the mandatory conditions. An empty workspace/paper/generation set fails
+  closed rather than becoming an unfiltered search.
 - The collection is checked for existence, vector size, and distance metric
   before search. Mismatch is a configuration degradation, not a reason to query
   another collection.
 - Search request limit: 200; validated candidate depth: 100.
 - Every hit is validated against canonical PostgreSQL:
-  - payload is complete and typed;
+  - payload is complete, typed and `schemaVersion = 2`;
   - payload Workspace equals the authorized Workspace;
+  - payload `paperId` is in the authorized paper set (forged ownership is
+    dropped before PostgreSQL);
   - generation is in the active set and matches fingerprint, dimensions,
-    metric, normalization, collection, and representation type;
+    metric, normalization, collection, version, chunk set and representation
+    type;
   - a canonical `Embedding` row exists for the point id, is `UPSERTED`, and
-    matches the generation, chunk, chunk set, version, collection, dimensions,
-    metric, normalization, and representation type;
+    matches the generation, document, extraction run, chunk, chunk set,
+    version, collection, dimensions, metric, normalization, and representation
+    type;
   - the chunk is current: current `DocumentVersion`, READY version/chunk set,
-    active chunk-set/run pointers, `ExtractionRun.status = SUCCEEDED`.
+    active chunk-set/run pointers, `ExtractionRun.status = SUCCEEDED`;
+  - the payload `paperId`, `extractionRunId`, `chunkSetId`,
+    `documentVersionId`, `chunkerVersion`, `blockKind`, `pageNumber` and
+    `endPage` exactly match the canonical chunk.
 - `SUPERSEDED`, `FAILED`, `PENDING`, `EMBEDDING`, `SYNC_PENDING`, and `SYNCING`
   generations are ineligible.
 - Qdrant payload text is never returned as content or provenance. Returned text
@@ -679,7 +695,7 @@ authoritative.
 | R4 | Proposal code list includes `deadline-exceeded` but omits `dense-partial`/`scope-truncated` | Authoritative emitted list is §5.7. `deadline-exceeded` is reserved/unused; deadline expiry is `504 RETRIEVAL_TIMEOUT`. |
 | R5 | Proposal promises cancellation beyond the deadline and a 1 s materialization budget | The 1 s materialization budget is not implemented. M1 adds statement bounds to `validateDenseHits` and the embedding-config reads, and re-checks the deadline after DTO construction. §5.8 remains authoritative. |
 | R6 | Proposal has no paper ceiling; remediation added 1,000 | The 1,000-paper keyset bound is an `ENGINEERING_FINALIZED` implementation; the product value/semantics are `PROPOSED` (D-T37C-17). |
-| R7 | Proposal says dense `pageRange` can use payload `pageNumber`; audit says payload lacks page/block indexes | Both `pageRange` and `blockKinds` are post-validation filters over validated canonical chunks. Qdrant filters are Workspace/generation/fingerprint only. |
+| R7 | Proposal says dense `pageRange` can use payload `pageNumber`; audit says payload lacks page/block indexes | M3 implements payload v2 with `paperId`, `blockKind`, `pageNumber`, `endPage`, `chunkerVersion` and `extractionRunId`. Qdrant filters now include the server-resolved paper set, block kinds and inclusive page range before similarity. Canonical validation still re-applies the filters and checks exact payload-to-chunk metadata. |
 | R8 | Proposal marks rate limiting `DEFERRED`; re-audit treats F-06 as an open decision | Authoritative status is `PROPOSED` and **not implemented**. It is an explicit acceptance condition, not a silent deferral. |
 | R9 | Proposal recommends D-31 Option A; implementation behaves canonical-only | M1 implements Option A: D-31 is `APPROVED`; the legacy route is removed and v2 is the only HTTP retrieval route. |
 | R10 | Implementation report says “no success response after the deadline” | M1 adds a post-DTO deadline check; a response is not returned after expiry. Logging/serialization are synchronous and not independently budgeted. |

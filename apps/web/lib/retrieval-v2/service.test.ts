@@ -108,6 +108,41 @@ function lexical(ids: readonly string[]): LexicalCandidate[] {
   return ids.map((chunkId, index) => ({ chunkId, score: 1 - index / 100 }));
 }
 
+function denseCandidate(
+  chunkId: string,
+  overrides: Partial<{
+    pointId: string;
+    generationId: string;
+    score: number;
+    paperId: string;
+    documentId: string;
+    extractionRunId: string;
+    chunkSetId: string;
+    documentVersionId: string;
+    chunkerVersion: string;
+    blockKind: "PARAGRAPH" | "HEADING" | "TABLE" | "FIGURE" | "LIST" | "CODE";
+    pageNumber: number;
+    endPage: number;
+  }> = {}
+) {
+  return {
+    chunkId,
+    pointId: `point-${chunkId}`,
+    generationId: "gen-1",
+    score: 0.9,
+    paperId: "paper-a",
+    documentId: "doc-a",
+    extractionRunId: "run-1",
+    chunkSetId: "set-1",
+    documentVersionId: "version-1",
+    chunkerVersion: "t3-3.1",
+    blockKind: "PARAGRAPH" as const,
+    pageNumber: 1,
+    endPage: 1,
+    ...overrides
+  };
+}
+
 const BASE = {
   workspaceId: "ws-1",
   viewerId: "user-1",
@@ -167,11 +202,12 @@ describe("canonical hybrid retrieval service", () => {
       ],
       validateDense: async () => ({
         candidates: [
-          { chunkId: "c2", pointId: "p2", generationId: "gen-1", score: 0.9 },
-          { chunkId: "c3", pointId: "p3", generationId: "gen-1", score: 0.8 }
+          denseCandidate("c2", { pointId: "p2", score: 0.9 }),
+          denseCandidate("c3", { pointId: "p3", score: 0.8 })
         ],
         staleHitsDropped: 0,
-        crossWorkspaceHitsDropped: 0
+        crossWorkspaceHitsDropped: 0,
+        scopeViolationsDropped: 0
       }),
       getQdrantClient: () => ({ client: qdrantClient(), configurationError: false }),
       loadChunks: async () => chunks,
@@ -197,6 +233,56 @@ describe("canonical hybrid retrieval service", () => {
     expect(serialized).not.toContain("rf_chunks_abc");
     expect(serialized).not.toContain("pointId");
     expect(serialized).not.toContain("embeddingId");
+  });
+
+  it("forwards scope-derived paper ids and filters to Qdrant and canonical validation", async () => {
+    let denseInput: unknown;
+    let validationInput: unknown;
+    const chunks = new Map([["c1", chunk({ id: "c1", blockKind: "PARAGRAPH", pageNumber: 1, endPage: 1 })]]);
+    await retrieveCanonicalV2(
+      {
+        ...BASE,
+        scope: "paper",
+        scopeId: "paper-a",
+        filters: { blockKinds: ["PARAGRAPH"], pageRange: { from: 1, to: 2 } }
+      },
+      DB,
+      {
+        resolveEligibility: async () =>
+          eligibility({
+            scope: { kind: "paper", id: "paper-a" },
+            papers: [{ id: "paper-a", title: "Paper A" }],
+            eligibleDocuments: [eligibility().eligibleDocuments[0]!],
+            generations: [GENERATION]
+          }),
+        lexicalSearch: async () => lexical([]),
+        embedQuery: async () => [1, 0, 0, 0],
+        denseSearch: async (input) => {
+          denseInput = input;
+          return [{ id: "p1", score: 0.9, payload: {} }];
+        },
+        validateDense: async (input) => {
+          validationInput = input;
+          return {
+            candidates: [denseCandidate("c1", { pointId: "p1", score: 0.9 })],
+            staleHitsDropped: 0,
+            crossWorkspaceHitsDropped: 0,
+            scopeViolationsDropped: 0
+          };
+        },
+        getQdrantClient: () => ({ client: qdrantClient(), configurationError: false }),
+        loadChunks: async () => chunks,
+        revalidatePapers: async () => new Set(["paper-a"])
+      }
+    );
+    expect(denseInput).toMatchObject({
+      paperIds: ["paper-a"],
+      filters: { blockKinds: ["PARAGRAPH"], pageRange: { from: 1, to: 2 } }
+    });
+    expect(validationInput).toMatchObject({
+      authorizedPaperIds: ["paper-a"],
+      filters: { blockKinds: ["PARAGRAPH"], pageRange: { from: 1, to: 2 } }
+    });
   });
 
   it("degrades to lexical results when Qdrant times out", async () => {
@@ -425,9 +511,10 @@ describe("canonical hybrid retrieval service", () => {
       embedQuery: async () => [1, 0, 0, 0],
       denseSearch: async () => [{ id: "p1", score: 0.9, payload: {} }],
       validateDense: async () => ({
-        candidates: [{ chunkId: "c1", pointId: "p1", generationId: "gen-1", score: 0.9 }],
+        candidates: [denseCandidate("c1", { pointId: "p1", score: 0.9 })],
         staleHitsDropped: 0,
-        crossWorkspaceHitsDropped: 0
+        crossWorkspaceHitsDropped: 0,
+        scopeViolationsDropped: 0
       }),
       getQdrantClient: () => ({ client: qdrantClient(), configurationError: false }),
       loadChunks: async () => chunks,
@@ -452,11 +539,12 @@ describe("canonical hybrid retrieval service", () => {
       ],
       validateDense: async () => ({
         candidates: [
-          { chunkId: "c1", pointId: "p1", generationId: "gen-1", score: 0.9 },
-          { chunkId: "stale", pointId: "p2", generationId: "gen-1", score: 0.8 }
+          denseCandidate("c1", { pointId: "p1", score: 0.9 }),
+          denseCandidate("stale", { pointId: "p2", score: 0.8 })
         ],
         staleHitsDropped: 1,
-        crossWorkspaceHitsDropped: 0
+        crossWorkspaceHitsDropped: 0,
+        scopeViolationsDropped: 0
       }),
       getQdrantClient: () => ({ client: qdrantClient(), configurationError: false }),
       loadChunks: async () => new Map([["c1", chunk({ id: "c1" })]]),
@@ -591,9 +679,10 @@ describe("canonical hybrid retrieval service", () => {
       validateDense: async (input) => {
         observedTimeoutMs = input.timeoutMs ?? 0;
         return {
-          candidates: [{ chunkId: "c1", pointId: "p1", generationId: "gen-1", score: 0.9 }],
+          candidates: [denseCandidate("c1", { pointId: "p1", score: 0.9 })],
           staleHitsDropped: 0,
-          crossWorkspaceHitsDropped: 0
+          crossWorkspaceHitsDropped: 0,
+          scopeViolationsDropped: 0
         };
       },
       getQdrantClient: () => ({ client: qdrantClient(), configurationError: false }),
