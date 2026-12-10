@@ -38,7 +38,7 @@ function post(body: unknown) {
 
 function result() {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     workspaceId: "ws-1",
     scope: { kind: "paper", id: "paper-1" },
     query: "graph",
@@ -61,6 +61,12 @@ function result() {
       }
     },
     limit: 10,
+    pagination: {
+      limit: 10,
+      hasMore: false,
+      nextCursor: null,
+      window: { lexicalDepth: 100, denseDepth: 100, truncated: false }
+    },
     items: []
   };
 }
@@ -133,6 +139,23 @@ describe("POST /api/w/[workspaceId]/retrieval/v2", () => {
     });
   });
 
+  it("forwards an opaque pagination cursor", async () => {
+    await POST(
+      post({ scope: "workspace", query: "graph", limit: 10, cursor: "signed.cursor" }),
+      PARAMS
+    );
+    expect(mocks.retrieveCanonicalV2).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      viewerId: "user-a",
+      scope: "workspace",
+      scopeId: null,
+      query: "graph",
+      limit: 10,
+      cursor: "signed.cursor",
+      signal: expect.any(AbortSignal)
+    });
+  });
+
   it("rejects malformed bodies and unknown fields", async () => {
     expect((await POST(post({ scope: "paper", query: "graph" }), PARAMS)).status).toBe(400);
     expect((await POST(post({ scope: "project", query: "graph" }), PARAMS)).status).toBe(400);
@@ -174,6 +197,12 @@ describe("POST /api/w/[workspaceId]/retrieval/v2", () => {
         PARAMS
       )).status
     ).toBe(400);
+    const cursorResponse = await POST(
+      post({ scope: "paper", scopeId: "p", query: "x", cursor: "x".repeat(2_049) }),
+      PARAMS
+    );
+    expect(cursorResponse.status).toBe(400);
+    expect(await cursorResponse.json()).toMatchObject({ code: "INVALID_CURSOR" });
     expect(mocks.retrieveCanonicalV2).not.toHaveBeenCalled();
   });
 

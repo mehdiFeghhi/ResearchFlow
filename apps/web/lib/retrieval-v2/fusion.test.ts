@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CanonicalChunk } from "./canonical";
-import { fuseRetrievalCandidates, reciprocalRankFusionScore } from "./fusion";
+import { fuseRetrievalCandidates, fusedCandidateCursorKey, reciprocalRankFusionScore } from "./fusion";
 
 function chunk(overrides: Partial<CanonicalChunk> & Pick<CanonicalChunk, "id">): CanonicalChunk {
   return {
@@ -9,8 +9,13 @@ function chunk(overrides: Partial<CanonicalChunk> & Pick<CanonicalChunk, "id">):
     documentId: overrides.documentId ?? "doc-1",
     documentVersionId: overrides.documentVersionId ?? "version-1",
     documentVersion: overrides.documentVersion ?? 1,
+    documentSha256: overrides.documentSha256 ?? "sha-doc",
+    documentPageCount: overrides.documentPageCount ?? 1,
     chunkSetId: overrides.chunkSetId ?? "set-1",
     extractionRunId: overrides.extractionRunId ?? "run-1",
+    extractionEngine: overrides.extractionEngine ?? "test",
+    extractionEngineVersion: overrides.extractionEngineVersion ?? "1",
+    chunkerVersion: overrides.chunkerVersion ?? "t3-3.1",
     ord: overrides.ord ?? 0,
     text: overrides.text ?? "text",
     blockKind: overrides.blockKind ?? "PARAGRAPH",
@@ -19,7 +24,14 @@ function chunk(overrides: Partial<CanonicalChunk> & Pick<CanonicalChunk, "id">):
     sectionPath: overrides.sectionPath ?? null,
     bbox: overrides.bbox ?? null,
     charStart: overrides.charStart ?? null,
-    charEnd: overrides.charEnd ?? null
+    charEnd: overrides.charEnd ?? null,
+    page: overrides.page ?? {
+      pageNumber: overrides.pageNumber ?? 1,
+      widthPt: 600,
+      heightPt: 800,
+      rotation: 0,
+      textSource: "DIRECT_TEXT"
+    }
   };
 }
 
@@ -131,5 +143,78 @@ describe("reciprocal rank fusion", () => {
       limit: 10
     });
     expect(fused.map((item) => item.chunk.id)).toEqual(["a"]);
+  });
+
+  it("paginates by keyset without duplicating or skipping under a stable list", () => {
+    const chunks = new Map(
+      Array.from({ length: 7 }, (_, index) => [
+        `c${index}`,
+        chunk({ id: `c${index}`, paperId: "paper-1", ord: index })
+      ] as const)
+    );
+    const lexical = [...chunks.keys()];
+    const first = fuseRetrievalCandidates({ lexical, dense: [], chunks, limit: 3 });
+    const cursor = fusedCandidateCursorKey(first[first.length - 1]!);
+    const second = fuseRetrievalCandidates({
+      lexical,
+      dense: [],
+      chunks,
+      limit: 3,
+      after: cursor
+    });
+    const third = fuseRetrievalCandidates({
+      lexical,
+      dense: [],
+      chunks,
+      limit: 3,
+      after: fusedCandidateCursorKey(second[second.length - 1]!)
+    });
+    const paged = [...first, ...second, ...third].map((item) => item.chunk.id);
+    expect(paged).toEqual(lexical);
+    expect(new Set(paged).size).toBe(paged.length);
+  });
+
+  it("applies the per-paper cap before the cursor so pages do not reopen capped items", () => {
+    const chunks = new Map(
+      Array.from({ length: 8 }, (_, index) => [
+        `c${index}`,
+        chunk({ id: `c${index}`, paperId: index < 7 ? "paper-1" : "paper-2", ord: index })
+      ] as const)
+    );
+    const lexical = [...chunks.keys()];
+    const first = fuseRetrievalCandidates({ lexical, dense: [], chunks, limit: 3, perPaperCap: 5 });
+    const second = fuseRetrievalCandidates({
+      lexical,
+      dense: [],
+      chunks,
+      limit: 3,
+      perPaperCap: 5,
+      after: fusedCandidateCursorKey(first[first.length - 1]!)
+    });
+    const all = [...first, ...second];
+    expect(all.filter((item) => item.chunk.paperId === "paper-1")).toHaveLength(5);
+    expect(all.map((item) => item.chunk.id)).toEqual(["c0", "c1", "c2", "c3", "c4", "c7"]);
+  });
+
+  it("is deterministic when scores and page/ord tie and only chunk id differs", () => {
+    const chunks = new Map([
+      ["b", chunk({ id: "b", paperId: "paper-1", pageNumber: 1, ord: 0 })],
+      ["a", chunk({ id: "a", paperId: "paper-1", pageNumber: 1, ord: 0 })]
+    ]);
+    const first = fuseRetrievalCandidates({
+      lexical: ["b", "a"],
+      dense: ["a", "b"],
+      chunks,
+      limit: 1
+    });
+    expect(first[0]!.chunk.id).toBe("a");
+    const second = fuseRetrievalCandidates({
+      lexical: ["a", "b"],
+      dense: ["b", "a"],
+      chunks,
+      limit: 1,
+      after: fusedCandidateCursorKey(first[0]!)
+    });
+    expect(second[0]!.chunk.id).toBe("b");
   });
 });

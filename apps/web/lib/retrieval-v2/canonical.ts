@@ -12,7 +12,7 @@
  * matches the active contract) can never supply a current dense ranking.
  */
 
-import type { BlockKind } from "@prisma/client";
+import type { BlockKind, PageTextSource } from "@prisma/client";
 import type {
   RetrievalV2BlockKind,
   RetrievalV2Filters
@@ -20,14 +20,27 @@ import type {
 import type { RetrievalV2Db } from "./scope";
 import { withBoundedTransaction } from "./bounded-db";
 
+export type CanonicalChunkPage = {
+  pageNumber: number;
+  widthPt: number;
+  heightPt: number;
+  rotation: number;
+  textSource: PageTextSource;
+};
+
 export type CanonicalChunk = {
   id: string;
   paperId: string;
   documentId: string;
   documentVersionId: string;
   documentVersion: number;
+  documentSha256: string | null;
+  documentPageCount: number | null;
   chunkSetId: string;
   extractionRunId: string;
+  extractionEngine: string | null;
+  extractionEngineVersion: string | null;
+  chunkerVersion: string;
   ord: number;
   text: string;
   blockKind: BlockKind;
@@ -37,6 +50,7 @@ export type CanonicalChunk = {
   bbox: unknown | null;
   charStart: number | null;
   charEnd: number | null;
+  page: CanonicalChunkPage | null;
 };
 
 /** Immutable payload metadata that must agree with the canonical chunk row. */
@@ -101,15 +115,29 @@ type ChunkRow = {
   bbox: unknown | null;
   charStart: number | null;
   charEnd: number | null;
+  page: {
+    pageNumber: number;
+    widthPt: number;
+    heightPt: number;
+    rotation: number;
+    textSource: PageTextSource;
+  };
   chunkSet: {
     status: string;
     chunkerVersion: string;
     extractionRunId: string;
-    extractionRun: { status: string; documentVersionId: string } | null;
+    extractionRun: {
+      status: string;
+      documentVersionId: string;
+      engine: string | null;
+      engineVersion: string | null;
+    } | null;
     documentVersion: {
       id: string;
       paperId: string;
       version: number;
+      sha256: string;
+      pageCount: number | null;
       status: string;
       activeChunkSetId: string | null;
       activeExtractionRunId: string | null;
@@ -139,17 +167,35 @@ async function loadChunkRows(
       bbox: true,
       charStart: true,
       charEnd: true,
+      page: {
+        select: {
+          pageNumber: true,
+          widthPt: true,
+          heightPt: true,
+          rotation: true,
+          textSource: true
+        }
+      },
       chunkSet: {
         select: {
           status: true,
           chunkerVersion: true,
           extractionRunId: true,
-          extractionRun: { select: { status: true, documentVersionId: true } },
+          extractionRun: {
+            select: {
+              status: true,
+              documentVersionId: true,
+              engine: true,
+              engineVersion: true
+            }
+          },
           documentVersion: {
             select: {
               id: true,
               paperId: true,
               version: true,
+              sha256: true,
+              pageCount: true,
               status: true,
               activeChunkSetId: true,
               activeExtractionRunId: true,
@@ -171,8 +217,13 @@ function toCanonicalChunk(row: ChunkRow): CanonicalChunk {
     documentId: document.id,
     documentVersionId: row.documentVersionId,
     documentVersion: version.version,
+    documentSha256: version.sha256,
+    documentPageCount: version.pageCount,
     chunkSetId: row.chunkSetId,
     extractionRunId: row.extractionRunId,
+    extractionEngine: row.chunkSet.extractionRun?.engine ?? null,
+    extractionEngineVersion: row.chunkSet.extractionRun?.engineVersion ?? null,
+    chunkerVersion: row.chunkSet.chunkerVersion,
     ord: row.ord,
     text: row.text,
     blockKind: row.blockKind,
@@ -181,7 +232,16 @@ function toCanonicalChunk(row: ChunkRow): CanonicalChunk {
     sectionPath: row.sectionPath,
     bbox: row.bbox,
     charStart: row.charStart,
-    charEnd: row.charEnd
+    charEnd: row.charEnd,
+    page: row.page
+      ? {
+          pageNumber: row.page.pageNumber,
+          widthPt: row.page.widthPt,
+          heightPt: row.page.heightPt,
+          rotation: row.page.rotation,
+          textSource: row.page.textSource
+        }
+      : null
   };
 }
 

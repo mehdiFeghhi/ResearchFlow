@@ -15,7 +15,11 @@
 import { Prisma } from "@prisma/client";
 import { normalizeLexicalQuery } from "@paper-viewer/core/lexical-normalization";
 import type { RetrievalV2Db } from "./scope";
-import { RETRIEVAL_V2_LEXICAL_DEPTH, type RetrievalV2Filters } from "./types";
+import {
+  RETRIEVAL_V2_LEXICAL_DEPTH,
+  RETRIEVAL_V2_MAX_SCOPE_PAPERS,
+  type RetrievalV2Filters
+} from "./types";
 
 export type LexicalCandidate = {
   chunkId: string;
@@ -24,7 +28,13 @@ export type LexicalCandidate = {
 
 export type LexicalSearchInput = {
   workspaceId: string;
-  chunkSetIds: readonly string[];
+  /**
+   * Server-resolved authorized paper ids. M4 bounds this list by the same
+   * 1,000-paper scope ceiling instead of passing a `chunkSetId` list that grows
+   * with eligible documents. The SQL still re-asserts currentness and the
+   * active chunk-set/run pointers.
+   */
+  paperIds: readonly string[];
   query: string;
   filters?: RetrievalV2Filters;
   depth?: number;
@@ -43,8 +53,8 @@ function blockKindFilter(filters: RetrievalV2Filters | undefined): Prisma.Sql {
 }
 
 /**
- * Run one bounded lexical query. It only returns ids from the caller-supplied
- * active chunk sets and re-asserts current pointers in SQL, so a version that
+ * Run one bounded lexical query. It only returns chunks from the caller-supplied
+ * authorized paper set and re-asserts current pointers in SQL, so a version that
  * changed between eligibility resolution and this query cannot leak an old
  * chunk into the candidate list.
  */
@@ -52,8 +62,13 @@ export async function searchLexical(
   input: LexicalSearchInput,
   db: RetrievalV2Db
 ): Promise<LexicalCandidate[]> {
-  const chunkSetIds = [...new Set(input.chunkSetIds.filter((id) => id.length > 0))];
-  if (chunkSetIds.length === 0) return [];
+  const paperIds = [...new Set(input.paperIds.filter((id) => id.length > 0))];
+  if (paperIds.length === 0) return [];
+  if (paperIds.length > RETRIEVAL_V2_MAX_SCOPE_PAPERS) {
+    // The scope resolver caps authorized papers; an over-limit list is a
+    // programming error, not a reason to build an unbounded SQL predicate.
+    throw new RangeError("Lexical paper scope exceeds the operational ceiling.");
+  }
   const normalizedQuery = normalizeLexicalQuery(input.query);
   if (normalizedQuery.length === 0) return [];
   const depth = Math.max(1, Math.min(input.depth ?? RETRIEVAL_V2_LEXICAL_DEPTH, RETRIEVAL_V2_LEXICAL_DEPTH));
@@ -79,7 +94,7 @@ export async function searchLexical(
       AND er."documentVersionId" = c."documentVersionId"
     CROSS JOIN LATERAL (SELECT websearch_to_tsquery('simple', ${normalizedQuery}) AS q) t
     WHERE c."workspaceId" = ${input.workspaceId}
-      AND c."chunkSetId" IN (${Prisma.join(chunkSetIds)})
+      AND dv."paperId" IN (${Prisma.join(paperIds)})
       AND d."currentVersionId" = c."documentVersionId"
       AND dv."status" = 'READY'
       AND dv."activeChunkSetId" = c."chunkSetId"

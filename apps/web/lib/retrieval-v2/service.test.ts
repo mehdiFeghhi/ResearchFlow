@@ -84,8 +84,13 @@ function chunk(overrides: Partial<CanonicalChunk> & Pick<CanonicalChunk, "id">):
     documentId: overrides.documentId ?? "doc-a",
     documentVersionId: overrides.documentVersionId ?? "version-1",
     documentVersion: overrides.documentVersion ?? 1,
+    documentSha256: overrides.documentSha256 ?? "sha-doc",
+    documentPageCount: overrides.documentPageCount ?? 1,
     chunkSetId: overrides.chunkSetId ?? "set-1",
     extractionRunId: overrides.extractionRunId ?? "run-1",
+    extractionEngine: overrides.extractionEngine ?? "test",
+    extractionEngineVersion: overrides.extractionEngineVersion ?? "1",
+    chunkerVersion: overrides.chunkerVersion ?? "t3-3.1",
     ord: overrides.ord ?? 0,
     text: overrides.text ?? `${overrides.id} body`,
     blockKind: overrides.blockKind ?? "PARAGRAPH",
@@ -94,7 +99,14 @@ function chunk(overrides: Partial<CanonicalChunk> & Pick<CanonicalChunk, "id">):
     sectionPath: overrides.sectionPath ?? "1 Introduction",
     bbox: overrides.bbox ?? null,
     charStart: overrides.charStart ?? 0,
-    charEnd: overrides.charEnd ?? 10
+    charEnd: overrides.charEnd ?? 10,
+    page: overrides.page ?? {
+      pageNumber: overrides.pageNumber ?? 1,
+      widthPt: 600,
+      heightPt: 800,
+      rotation: 0,
+      textSource: "DIRECT_TEXT"
+    }
   };
 }
 
@@ -711,5 +723,161 @@ describe("canonical hybrid retrieval service", () => {
         revalidatePapers: async () => new Set(["paper-a"])
       })
     ).rejects.toMatchObject({ code: "RETRIEVAL_TIMEOUT", status: 504 });
+  });
+
+  it("paginates the fused list with a signed cursor and no duplicates", async () => {
+    const chunks = new Map(
+      Array.from({ length: 5 }, (_, index) => {
+        const id = `c${index}`;
+        return [id, chunk({ id, paperId: "paper-a", ord: index })] as const;
+      })
+    );
+    const dependencies = {
+      cursorSecret: "service-test-cursor-secret",
+      resolveEligibility: async () =>
+        eligibility({
+          scope: { kind: "paper", id: "paper-a" },
+          papers: [{ id: "paper-a", title: "Paper A" }],
+          eligibleDocuments: [eligibility().eligibleDocuments[0]!],
+          generations: []
+        }),
+      lexicalSearch: async () => lexical([...chunks.keys()]),
+      loadChunks: async () => chunks,
+      revalidatePapers: async () => new Set(["paper-a"])
+    };
+    const request = {
+      ...BASE,
+      scope: "paper" as const,
+      scopeId: "paper-a",
+      limit: 2
+    };
+
+    const first = await retrieveCanonicalV2(request, DB, dependencies);
+    expect(first.items.map((item) => item.chunkId)).toEqual(["c0", "c1"]);
+    expect(first.pagination).toMatchObject({ limit: 2, hasMore: true, window: { truncated: false } });
+    expect(first.pagination.nextCursor).toBeTruthy();
+
+    const second = await retrieveCanonicalV2(
+      { ...request, cursor: first.pagination.nextCursor! },
+      DB,
+      dependencies
+    );
+    expect(second.items.map((item) => item.chunkId)).toEqual(["c2", "c3"]);
+
+    const third = await retrieveCanonicalV2(
+      { ...request, cursor: second.pagination.nextCursor! },
+      DB,
+      dependencies
+    );
+    expect(third.items.map((item) => item.chunkId)).toEqual(["c4"]);
+    expect(third.pagination.hasMore).toBe(false);
+    expect(third.pagination.nextCursor).toBeNull();
+  });
+
+  it("rejects a cursor reused across a different scope or viewer", async () => {
+    const chunks = new Map([["c1", chunk({ id: "c1" })]]);
+    const dependencies = {
+      cursorSecret: "service-test-cursor-secret",
+      resolveEligibility: async () => eligibility({ generations: [] }),
+      lexicalSearch: async () => lexical(["c1", "c2"]),
+      loadChunks: async () => new Map([...chunks, ["c2", chunk({ id: "c2", ord: 1 })]]),
+      revalidatePapers: async () => new Set(["paper-a"])
+    };
+    const workspacePage = await retrieveCanonicalV2(
+      { ...BASE, limit: 1 },
+      DB,
+      dependencies
+    );
+    const cursor = workspacePage.pagination.nextCursor!;
+    expect(cursor).toBeTruthy();
+
+    await expect(
+      retrieveCanonicalV2(
+        { ...BASE, scope: "paper", scopeId: "paper-a", limit: 1, cursor },
+        DB,
+        dependencies
+      )
+    ).rejects.toMatchObject({ code: "INVALID_CURSOR", status: 400 });
+
+    await expect(
+      retrieveCanonicalV2(
+        { ...BASE, viewerId: "user-2", limit: 1, cursor },
+        DB,
+        { ...dependencies, resolveEligibility: async () => eligibility({ generations: [] }) }
+      )
+    ).rejects.toMatchObject({ code: "INVALID_CURSOR", status: 400 });
+  });
+
+  it("rejects malformed and tampered cursors before database work", async () => {
+    const resolveEligibility = vi.fn();
+    await expect(
+      retrieveCanonicalV2({ ...BASE, cursor: "not-a-cursor" }, DB, { resolveEligibility })
+    ).rejects.toMatchObject({ code: "INVALID_CURSOR", status: 400 });
+    await expect(
+      retrieveCanonicalV2({ ...BASE, cursor: "a".repeat(3_000) }, DB, { resolveEligibility })
+    ).rejects.toMatchObject({ code: "INVALID_CURSOR", status: 400 });
+    expect(resolveEligibility).not.toHaveBeenCalled();
+  });
+
+  it("reports a truncated candidate window instead of claiming completeness", async () => {
+    const chunks = new Map(
+      Array.from({ length: 100 }, (_, index) => {
+        const id = `c${String(index).padStart(3, "0")}`;
+        return [id, chunk({ id, paperId: "paper-a", ord: index })] as const;
+      })
+    );
+    const dependencies = {
+      cursorSecret: "service-test-cursor-secret",
+      resolveEligibility: async () =>
+        eligibility({
+          scope: { kind: "paper", id: "paper-a" },
+          papers: [{ id: "paper-a", title: "Paper A" }],
+          eligibleDocuments: [eligibility().eligibleDocuments[0]!],
+          generations: []
+        }),
+      lexicalSearch: async () => lexical([...chunks.keys()]),
+      loadChunks: async () => chunks,
+      revalidatePapers: async () => new Set(["paper-a"])
+    };
+    const request = {
+      ...BASE,
+      scope: "paper" as const,
+      scopeId: "paper-a",
+      limit: 50
+    };
+    const first = await retrieveCanonicalV2(request, DB, dependencies);
+    expect(first.pagination.hasMore).toBe(true);
+    expect(first.pagination.window.truncated).toBe(false);
+    const second = await retrieveCanonicalV2(
+      { ...request, cursor: first.pagination.nextCursor! },
+      DB,
+      dependencies
+    );
+    expect(second.items).toHaveLength(50);
+    expect(second.pagination.hasMore).toBe(false);
+    expect(second.pagination.window.truncated).toBe(true);
+    expect(second.retrieval.degraded).toContainEqual({
+      code: "pagination-window-truncated",
+      retriever: "scope"
+    });
+  });
+
+  it("includes a typed canonical citation for every item", async () => {
+    const chunks = new Map([["c1", chunk({ id: "c1", bbox: { x: 1, y: 2, w: 3, h: 4 } })]]);
+    const result = await retrieveCanonicalV2(BASE, DB, {
+      resolveEligibility: async () => eligibility({ generations: [] }),
+      lexicalSearch: async () => lexical(["c1"]),
+      loadChunks: async () => chunks,
+      revalidatePapers: async () => new Set(["paper-a"])
+    });
+    expect(result.items[0]!.citation).toMatchObject({
+      chunkId: "c1",
+      documentVersion: { id: "version-1", version: 1, current: true, sha256: "sha-doc" },
+      extraction: { runId: "run-1", chunkSetId: "set-1", chunkerVersion: "t3-3.1" },
+      locator: { pageNumber: 1, endPage: 1, pageRange: { from: 1, to: 1 } },
+      geometry: { bbox: { x: 1, y: 2, w: 3, h: 4 }, status: "available" },
+      section: { path: "1 Introduction", headingLevel: null }
+    });
+    expect(result.items[0]!.bbox).toEqual({ x: 1, y: 2, w: 3, h: 4 });
   });
 });
