@@ -11,6 +11,7 @@ import {
   computeConfigFingerprint,
   uuidV5
 } from "@paper-viewer/db/embedding-identity";
+import { normalizeLexicalText } from "@paper-viewer/core/lexical-normalization";
 
 /**
  * T3-7 canonical retrieval — disposable-PostgreSQL integration coverage.
@@ -99,6 +100,14 @@ async function createPaper(input: {
       state: input.resourceState ?? "ACTIVE"
     }
   });
+}
+
+function lexicalFields(text: string) {
+  const normalized = normalizeLexicalText(text);
+  return {
+    searchText: normalized.text,
+    searchNormalizationVersion: normalized.version
+  };
 }
 
 async function createCanonicalDocument(input: {
@@ -192,6 +201,7 @@ async function createCanonicalDocument(input: {
       pageId: pageIdByNumber.get(chunk.pageNumber)!,
       ord: chunk.ord,
       text: chunk.text,
+      ...lexicalFields(chunk.text),
       blockKind: chunk.blockKind,
       pageNumber: chunk.pageNumber,
       endPage: chunk.pageNumber,
@@ -309,6 +319,7 @@ async function createInactiveVersion(input: {
       pageId: page.id,
       ord: chunk.ord,
       text: chunk.text,
+      ...lexicalFields(chunk.text),
       blockKind: chunk.blockKind,
       pageNumber: 1,
       endPage: 1,
@@ -565,6 +576,55 @@ describeDb("T3-7 canonical retrieval over PostgreSQL", () => {
           pageNumber: 3,
           blockKind: "PARAGRAPH",
           text: "Unrelated biology notes about cells."
+        }
+      ]
+    });
+
+    paperIds.multilingual = `${run}-paper-multilingual`;
+    await createPaper({
+      workspaceId: WS1,
+      paperId: paperIds.multilingual,
+      title: "Multilingual Retrieval Paper",
+      ownerId: U1
+    });
+    await createCanonicalDocument({
+      workspaceId: WS1,
+      paperId: paperIds.multilingual,
+      chunks: [
+        {
+          key: "en",
+          ord: 0,
+          pageNumber: 1,
+          blockKind: "PARAGRAPH",
+          text: "Machine learning improves retrieval quality."
+        },
+        {
+          key: "fa",
+          ord: 1,
+          pageNumber: 1,
+          blockKind: "PARAGRAPH",
+          text: "یادگیری ماشین کیفیت بازیابی را بهبود می‌دهد."
+        },
+        {
+          key: "ar",
+          ord: 2,
+          pageNumber: 1,
+          blockKind: "PARAGRAPH",
+          text: "تعلم الآلة يحسن جودة الاسترجاع."
+        },
+        {
+          key: "zh",
+          ord: 3,
+          pageNumber: 1,
+          blockKind: "PARAGRAPH",
+          text: "机器学习提高检索质量。"
+        },
+        {
+          key: "mixed",
+          ord: 4,
+          pageNumber: 1,
+          blockKind: "PARAGRAPH",
+          text: "Transformer مدل یادگیری ماشین برای بازیابی."
         }
       ]
     });
@@ -921,6 +981,38 @@ describeDb("T3-7 canonical retrieval over PostgreSQL", () => {
     expect(archivedDirect.items.map((item) => item.chunkId)).toContain(
       chunkIds.get(`${paperIds.archived}:archived`)
     );
+  });
+
+  it("retrieves English, Persian, Arabic, CJK and mixed-language content", async () => {
+    const cases = [
+      { query: "machine learning retrieval", key: "en" },
+      { query: "یادگیری ماشین", key: "fa" },
+      { query: "تعلم الآلة", key: "ar" },
+      { query: "机器学习", key: "zh" },
+      { query: "Transformer یادگیری", key: "mixed" }
+    ] as const;
+
+    const ranks: number[] = [];
+    for (const entry of cases) {
+      const result = await retrieveCanonicalV2(
+        baseRequest({ query: entry.query, limit: 10 }),
+        prisma
+      );
+      const expectedId = chunkIds.get(`${paperIds.multilingual}:${entry.key}`);
+      expect(expectedId).toBeDefined();
+      const rank = result.items.findIndex((item) => item.chunkId === expectedId) + 1;
+      ranks.push(rank);
+      expect(rank).toBeGreaterThan(0);
+      expect(rank).toBeLessThanOrEqual(3);
+    }
+
+    const recallAt3 = ranks.filter((rank) => rank > 0 && rank <= 3).length / ranks.length;
+    const mrr = ranks.reduce((sum, rank) => sum + 1 / rank, 0) / ranks.length;
+    // Fixture-level evidence only; not a production quality threshold.
+    console.info(
+      `M2 multilingual fixture: Recall@3=${recallAt3.toFixed(2)} MRR=${mrr.toFixed(2)}`
+    );
+    expect(recallAt3).toBe(1);
   });
 
   it("allows reads in an archived Workspace", async () => {

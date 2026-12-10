@@ -908,6 +908,15 @@ describeDb("T3-3 chunk persistence (PostgreSQL)", () => {
       WHERE "id" = ${chunk!.id}
     `;
     expect(rows[0]).toMatchObject({ matches: true, notNull: true });
+
+    const lexical = await prisma.documentChunk.findUniqueOrThrow({
+      where: { workspaceId_id: { workspaceId: seeded.workspaceId, id: chunk!.id } },
+      select: { searchText: true, searchNormalizationVersion: true }
+    });
+    expect(lexical).toEqual({
+      searchText: "alpha beta gamma",
+      searchNormalizationVersion: "m2-v1"
+    });
   });
 
   it("serializes identical concurrent builds into one READY generation", async () => {

@@ -1,16 +1,19 @@
 /**
- * T3-7 — canonical PostgreSQL lexical retrieval.
+ * T3-7/M2 — canonical PostgreSQL lexical retrieval.
  *
- * The only lexical corpus is `DocumentChunk`. The existing `searchVector`
- * trigger builds a `simple` tsvector; this module queries it with
- * `websearch_to_tsquery` and ranks with `ts_rank_cd`.
+ * The only lexical corpus is `DocumentChunk`. The GIN-indexed `searchVector` is
+ * built from the M2 application-normalized `searchText` when present (new
+ * chunks), falling back to canonical `text` for pre-M2 chunks until they are
+ * re-chunked. Queries use the same normalization contract before
+ * `websearch_to_tsquery` and `ts_rank_cd`.
  *
- * V1 is deliberately exact-token/case-folded: no stemming, accent folding or
- * CJK segmentation is claimed. The SQL is parameterized and bounded; only ids
- * and a rank score leave the database.
+ * The SQL is parameterized and bounded; only ids and a rank score leave the
+ * database. Authorization and currentness remain canonical SQL predicates,
+ * never lexical-ranking side effects.
  */
 
 import { Prisma } from "@prisma/client";
+import { normalizeLexicalQuery } from "@paper-viewer/core/lexical-normalization";
 import type { RetrievalV2Db } from "./scope";
 import { RETRIEVAL_V2_LEXICAL_DEPTH, type RetrievalV2Filters } from "./types";
 
@@ -51,6 +54,8 @@ export async function searchLexical(
 ): Promise<LexicalCandidate[]> {
   const chunkSetIds = [...new Set(input.chunkSetIds.filter((id) => id.length > 0))];
   if (chunkSetIds.length === 0) return [];
+  const normalizedQuery = normalizeLexicalQuery(input.query);
+  if (normalizedQuery.length === 0) return [];
   const depth = Math.max(1, Math.min(input.depth ?? RETRIEVAL_V2_LEXICAL_DEPTH, RETRIEVAL_V2_LEXICAL_DEPTH));
   const timeoutMs = Math.max(1, Math.trunc(input.timeoutMs));
 
@@ -72,7 +77,7 @@ export async function searchLexical(
       ON er."workspaceId" = c."workspaceId"
       AND er."id" = c."extractionRunId"
       AND er."documentVersionId" = c."documentVersionId"
-    CROSS JOIN LATERAL (SELECT websearch_to_tsquery('simple', ${input.query}) AS q) t
+    CROSS JOIN LATERAL (SELECT websearch_to_tsquery('simple', ${normalizedQuery}) AS q) t
     WHERE c."workspaceId" = ${input.workspaceId}
       AND c."chunkSetId" IN (${Prisma.join(chunkSetIds)})
       AND d."currentVersionId" = c."documentVersionId"

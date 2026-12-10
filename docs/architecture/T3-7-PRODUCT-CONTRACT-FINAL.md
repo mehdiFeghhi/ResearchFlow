@@ -8,6 +8,7 @@
 **Supersedes for decision status:** `T3-7-PRODUCT-AND-TECHNICAL-CONTRACT-PROPOSAL.md`
 **Inputs:** T3-7 readiness audit, T3-7 implementation record, independent remediation re-audit, canonical decision register, actual implementation at the baseline above.
 **M1 implementation update (2026-12-10):** the paper-scope cap is now scope-aware; project-scope final revalidation checks the current `WorkspacePaper.projectId`; dense validation and embedding-config reads are statement-timeout bounded; the legacy `/api/w/[workspaceId]/retrieval` route has been removed; Document Intelligence V1 is direct-text only and OCR is out of scope. D-31 is implemented as canonical-only.
+**M2 implementation update (2026-12-10):** multilingual lexical normalization `m2-v1` is implemented: NFKC/case/accent folding, Persian/Arabic variant/diacritic/tatweel normalization, CJK bigram segmentation, and identical query/document normalization. New chunks persist `searchText`/`searchNormalizationVersion`; pre-M2 chunks keep the legacy text fallback until re-chunked. No extension, external service, public API change, or dense/Qdrant change was introduced.
 
 > **Authority and approval notice.** This document is the single authoritative
 > T3-7 product and technical contract. It consolidates the earlier proposal,
@@ -56,10 +57,10 @@ as not approved.
 - The T3-7 V1 **technical** contract (scope, eligibility, lexical, dense, fusion,
   API, DTO, security, failure behavior, deadline guarantees) is frozen as
   `ENGINEERING_FINALIZED`.
-- The **product** contract is not fully frozen. D-31 and the paper-scope cap
-  behavior are implemented by M1; the lexical language contract, production
-  embedding model, V1 filter/DTO acceptance, pagination, rate limiting, and the
-  Qdrant version remain `PROPOSED` or `BLOCKED`.
+- The **product** contract is not fully frozen. D-31, the paper-scope cap
+  behavior (M1) and the multilingual lexical contract (M2) are implemented;
+  the production embedding model, V1 filter/DTO acceptance, pagination, rate
+  limiting, and the Qdrant version remain `PROPOSED` or `BLOCKED`.
 - Implementation freeze for Level 2 verification may proceed on the technical
   contract. Final T3-7 acceptance may not proceed until the product decisions
   and Level 2 evidence in §7 are resolved.
@@ -130,7 +131,7 @@ remain separate user decisions.
 | ID | Decision | Status | Owner | Current implementation | Acceptance impact |
 |---|---|---|---|---|---|
 | `D-31` / `D-T37C-01` | Legacy `PaperFileExtract` disposition: canonical-only V1 (Option A) vs bounded legacy bridge (Option B) | `APPROVED` (M1) | Product Owner | Canonical `/retrieval/v2` is the only HTTP retrieval route; legacy `/retrieval` route removed. `PaperFileExtract` data is not a canonical retrieval source. | Resolved for M1; final table retirement remains separate |
-| `D-T37C-02` | Lexical language contract: minimal `simple` FTS, Chinese dense-only, no stemming/accent/CJK | `PROPOSED` | Product + engineering | `simple` FTS implemented; no extensions/migration | Blocks final lexical product acceptance |
+| `D-T37C-02` | Multilingual lexical language contract (M2): normalized Persian/Arabic, CJK bigrams, Latin folding, mixed-language queries | `APPROVED` (M2) | Product + engineering | `m2-v1` normalization; new chunks persist normalized text; legacy chunks fall back until re-chunked | Implemented; production quality thresholds remain separate |
 | `D-T37C-03` | Production embedding provider/model/revision/dimensions/metric/normalization packet | `BLOCKED` | Product + ops | Parameterized; no production model selected | Blocks production vectors and dense quality acceptance |
 | `D-T37C-04` | Query/document input asymmetry, prefixes/instructions, and token/truncation policy | `BLOCKED` | Product + engineering | Symmetric client today; no input-type/prefix | Blocks production model packet |
 | `D-T37C-06` | V1 filter set: `paperIds`, `pageRange`, `blockKinds`; project via `scope=project` | `PROPOSED` | Product + engineering | Implemented as specified | Blocks final DTO/filter acceptance |
@@ -169,7 +170,7 @@ remain separate user decisions.
 |---|---|---|---|
 | `D-T37C-11` | `documentIds`, `documentVersionIds`, `researchTaskId` filters | `DEFERRED` | Would conflict with D-25 or create access ambiguity |
 | `D-T37C-12` | Superseded-generation rollback/reactivation | `DEFERRED` | Code never reactivates `SUPERSEDED`; D-38 rollback wording is not a T3-7 capability |
-| `D-T37C-16` | Enhanced multilingual lexical support (CJK/unaccent/Persian-Arabic) | `DEFERRED` | Requires separate additive migration/reindex/benchmark |
+| `D-T37C-16` | Enhanced multilingual lexical support (CJK/Persian-Arabic/Unicode folding) | `IMPLEMENTED` (M2) | `m2-v1` additive migration; no extension or external tokenizer |
 | — | Historical-version retrieval | `DEFERRED` | D-25; T3-8 citations resolve separately |
 | — | Learned reranker / cross-encoder | `DEFERRED` | New architecture decision required |
 | — | Server-side retrieval cache | `DEFERRED` | No cache in V1 |
@@ -182,8 +183,9 @@ remain separate user decisions.
   approval is granted here.
 - **APPROVED by M1:** D-31 canonical-only legacy removal and the scope-aware
   paper cap.
-- **PROPOSED:** lexical contract, V1 filters, V1 DTO, pagination, rate limiting,
-  evaluation thresholds.
+- **APPROVED by M2:** `m2-v1` multilingual lexical normalization.
+- **PROPOSED:** V1 filters, V1 DTO, pagination, rate limiting, evaluation
+  thresholds.
 - **BLOCKED:** production embedding model, query/document input packet, Qdrant
   version/API, Level 2, Level 3.
 - **ENGINEERING_FINALIZED:** the technical contract in §5.
@@ -207,22 +209,20 @@ decision requested.
 to v2. Final retirement of the legacy `PaperFileExtract` table is a separate
 cleanup, not a retrieval compatibility requirement.
 
-### 4.2 Lexical language contract (`PROPOSED`)
+### 4.2 Lexical language contract (`APPROVED`; M2 implemented)
 
-**Question:** Approve the minimal `simple` FTS contract (exact-token,
-case-folded; no stemming, accent folding, or CJK segmentation; Chinese and
-semantic variants served by dense retrieval), or authorize an additive
-multilingual lexical migration?
+**Decision:** Use the versioned `m2-v1` application-side normalization contract
+for lexical retrieval:
 
-**Recommendation:** Approve the minimal V1 contract; defer enhanced multilingual
-support.
+- Unicode NFKC, lowercasing and combining-mark folding;
+- Persian/Arabic variant, diacritic and tatweel normalization;
+- overlapping CJK bigrams;
+- identical normalization for indexed chunk text and incoming queries;
+- mixed-script input split at script boundaries.
 
-**Exact wording requested:**
-
-> Approve the minimal V1 lexical contract: `simple` FTS, exact-token/case-folded
-> matching, no CJK segmentation or accent folding, and dense retrieval as the
-> Chinese/semantic path. Defer enhanced multilingual lexical support to a
-> separate additive migration.
+New chunks persist `searchText` and `searchNormalizationVersion`. Existing
+chunks retain the legacy text fallback until deliberately re-chunked. No
+PostgreSQL extension, external tokenizer, or new service is required.
 
 ### 4.3 Production embedding model packet (`BLOCKED`)
 
@@ -354,8 +354,11 @@ Recall/Precision/MRR/nDCG/latency thresholds after the Level 2 baseline.
 ### 5.2 Lexical retrieval
 
 - Corpus: canonical `DocumentChunk` only.
-- Query: trimmed; 1–2,000 characters; `websearch_to_tsquery('simple', $query)`;
+- Query: trimmed; 1–2,000 characters; normalized with `m2-v1`; empty normalized
+  queries return no candidates; `websearch_to_tsquery('simple', $normalized)`;
   parameterized SQL.
+- Indexed representation: `searchVector` from `searchText` when present,
+  otherwise legacy `text`; new chunks persist the normalized representation.
 - Ranking: `ts_rank_cd(searchVector, tsquery)` descending.
 - Deterministic tie-break: `paperId` asc, `pageNumber` asc, `ord` asc,
   `chunkId` asc.
@@ -363,9 +366,9 @@ Recall/Precision/MRR/nDCG/latency thresholds after the Level 2 baseline.
 - SQL re-asserts current version, READY version/chunk set, active chunk-set/run
   pointers, `ExtractionRun.status = SUCCEEDED`, Workspace, and the authorized
   active chunk-set set.
-- No stemming, accent folding, CJK segmentation, or Persian/Arabic
-  normalization is claimed. Chinese lexical retrieval is not viable; dense is
-  the V1 path.
+- `m2-v1` provides Latin accent folding, Persian/Arabic normalization and CJK
+  bigrams. It does not provide stemming, lemmatization or linguistic word
+  segmentation.
 
 ### 5.3 Dense retrieval
 
@@ -699,7 +702,7 @@ authoritative.
 |---|---|---|
 | Technical contract accepted | This document accepted as the working contract | Pending user acknowledgment |
 | Level 1 code/contract | Unit, route, mocked transport, disposable-PostgreSQL, security tests | **PASS** (implementation record + independent re-audit) |
-| Product decisions | Lexical, V1 filters/DTO, pagination, rate limiting, thresholds | **PENDING** (D-31 and paper-scope cap resolved by M1) |
+| Product decisions | V1 filters/DTO, pagination, rate limiting, thresholds | **PENDING** (D-31/paper-scope cap resolved by M1; lexical contract resolved by M2) |
 | Production model packet | Provider/model/revision/dimensions/metric/normalization/input policy | **BLOCKED** |
 | Level 2 dense | Live Qdrant + real embedding endpoint; collection/search/stale/race tests | **BLOCKED** |
 | Level 3 operational | Production deployment/model/performance/monitoring/recovery | **BLOCKED** |
@@ -717,8 +720,9 @@ authoritative.
 - Final T3-7 acceptance.
 - Live Qdrant or real-model verification.
 - Production readiness.
-- Product approval of the lexical contract, the model, the DTO/filters,
-  pagination, or rate limiting. D-31 and the paper-scope cap are resolved by M1.
+- Product approval of the production model, the DTO/filters, pagination, or
+  rate limiting. D-31 and the paper-scope cap are resolved by M1; the lexical
+  contract is implemented by M2.
 - That `SUPERSEDED` rollback exists.
 - That the deadline is a universal hard-cancellation guarantee.
 
@@ -738,8 +742,10 @@ authoritative.
 
 ### 8.2 Known limitations to publish
 
-- Lexical `simple` FTS is exact-token; no stemming/accent/CJK/Persian-Arabic
-  normalization. Chinese lexical fallback is not viable.
+- Lexical retrieval uses `m2-v1` normalization: Latin folding, Persian/Arabic
+  variant handling and CJK bigrams. It does not provide stemming, lemmatization
+  or linguistic word segmentation; pre-M2 chunks keep the legacy text fallback
+  until re-chunked.
 - Canonical coverage excludes unbackfilled, PRIVATE, archived, and digest-only
   papers. M1 removes the legacy route; coverage completion remains a separate
   milestone, not a compatibility bridge.
@@ -758,11 +764,11 @@ authoritative.
 - The T3-7 V1 technical and security contract is frozen for implementation and
   Level 2 verification. M1 implements the scope-aware paper cap, project
   revalidation, bounded dense/config reads, legacy-route removal, and the
-  direct-text-only Document Intelligence V1 scope.
-- The remaining product contract is **not** approved. The lexical language
-  contract, production model/query-input packet, V1 filter/DTO acceptance,
-  pagination, rate limiting, evaluation thresholds, and the Qdrant version
-  remain `PROPOSED` or `BLOCKED`.
+  direct-text-only Document Intelligence V1 scope. M2 implements `m2-v1`
+  multilingual lexical normalization.
+- The remaining product contract is **not** approved. The production
+  model/query-input packet, V1 filter/DTO acceptance, pagination, rate limiting,
+  evaluation thresholds, and the Qdrant version remain `PROPOSED` or `BLOCKED`.
 - T3-7 remains `CONDITIONAL PASS` overall. This document does not promote it to
   PASS and does not authorize commit, push, merge, publication, or final
   acceptance.
@@ -777,7 +783,7 @@ verification, and a final independent acceptance audit against this contract.
 | # | Decision | Status | Owner | Approved? |
 |---|---|---|---|---|
 | 1 | D-31 Option A vs B | `APPROVED` (M1) | Product Owner | ☑ |
-| 2 | Lexical `simple` V1 contract | `PROPOSED` | Product + engineering | ☐ |
+| 2 | Multilingual lexical contract (`m2-v1`) | `APPROVED` (M2) | Product + engineering | ☑ |
 | 3 | Production embedding model packet | `BLOCKED` | Product + ops | ☐ |
 | 4 | Query/document input asymmetry | `BLOCKED` | Product + engineering | ☐ |
 | 5 | V1 filters and DTO | `PROPOSED` | Product + engineering | ☐ |
