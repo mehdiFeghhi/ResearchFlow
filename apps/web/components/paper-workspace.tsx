@@ -383,18 +383,19 @@ export function PaperWorkspace({
   }, []);
 
   /**
-   * M6 — one-shot jump to a canonical citation page. `onOutline` fires after
-   * the PDF document has loaded (it always resolves, even to an empty array),
-   * so it is the signal that the reader is ready to scroll. A changed `?page=`
-   * re-applies; an unchanged one is a no-op so the 30s annotation poll cannot
-   * yank the reader back.
+   * M6/M7 — jump to a canonical citation page. `onOutline` fires after the PDF
+   * document has loaded (it always resolves, even to an empty array), so it is
+   * the signal that the reader is ready to scroll. It fires again when the
+   * reader swaps in its final document, which is why this re-applies rather
+   * than guarding on a one-shot ref. It never runs on the annotation poll.
    */
-  const appliedInitialPage = useRef<number | null>(null);
   useEffect(() => {
     if (initialPage == null || initialPage <= 0) return;
-    if (appliedInitialPage.current === initialPage) return;
     if (!outline) return;
-    appliedInitialPage.current = initialPage;
+    // `outline` changes again when the reader swaps in its final document
+    // (React dev StrictMode loads it twice), so re-apply the citation page to
+    // the new viewer. The effect only re-runs when the page or the document
+    // changes, never on the annotation poll, so a reader's own scroll is safe.
     const timer = setTimeout(() => scrollToPage.current?.(initialPage), 0);
     return () => clearTimeout(timer);
   }, [initialPage, outline]);

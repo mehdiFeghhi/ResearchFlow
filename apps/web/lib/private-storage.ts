@@ -11,6 +11,7 @@ import {
   putPdfObject
 } from "@paper-viewer/storage/pdf-storage";
 import { getEnv, getS3Config } from "./env";
+import type { ByteRange } from "./pdf-http";
 import { createLogger } from "./logging/logger";
 import { LOG_EVENTS } from "./logging/types";
 
@@ -488,6 +489,204 @@ export async function readWorkspacePdf(params: {
     log.error(LOG_EVENTS.STORAGE_DOWNLOAD_FAILED, {
       ...base,
       message: "Private PDF read failed",
+      durationMs: Date.now() - startedAt,
+      error
+    });
+    throw error;
+  }
+}
+
+/**
+ * M7 — resolve the canonical source for a workspace-owned paper PDF without
+ * reading its bytes. The row is always filtered by `ownerWorkspaceId`; the
+ * content-addressed key is re-checked against the same workspace before it can
+ * be used. A legacy Blob fallback is read once here so its length is known.
+ */
+export type WorkspacePdfSource =
+  | {
+      backend: "s3";
+      fileName: string;
+      byteLength: number;
+      sha256: string;
+      objectKey: string;
+    }
+  | {
+      backend: "blob";
+      fileName: string;
+      byteLength: number;
+      reference: string;
+      bytes?: Uint8Array;
+    };
+
+export async function resolveWorkspacePdfSource(
+  params: {
+    workspaceId: string;
+    paperId: string;
+  },
+  db: typeof prisma = prisma
+): Promise<WorkspacePdfSource | null> {
+  const file = await db.paperFile.findFirst({
+    where: { ownerWorkspaceId: params.workspaceId, paperId: params.paperId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: {
+      objectKey: true,
+      fileName: true,
+      byteLength: true,
+      sha256: true
+    }
+  });
+  if (file) {
+    try {
+      assertReferenceInWorkspace(file.objectKey, params.workspaceId);
+    } catch (error) {
+      log.warn(LOG_EVENTS.STORAGE_DOWNLOAD_FAILED, {
+        workspaceId: params.workspaceId,
+        resourceType: "Paper",
+        resourceId: params.paperId,
+        operation: "resolveWorkspacePdfSource",
+        message: "Rejected a non-private or cross-workspace storage reference",
+        error
+      });
+      return null;
+    }
+    return {
+      backend: "s3",
+      fileName: file.fileName,
+      byteLength: file.byteLength,
+      sha256: file.sha256,
+      objectKey: file.objectKey
+    };
+  }
+
+  const link = await db.workspacePaper.findUnique({
+    where: {
+      workspaceId_paperId: { workspaceId: params.workspaceId, paperId: params.paperId }
+    },
+    select: { blobUrl: true }
+  });
+  if (!link?.blobUrl) return null;
+
+  try {
+    const bytes = await readBlobPdf(link.blobUrl, params.workspaceId);
+    if (!bytes) return null;
+    return {
+      backend: "blob",
+      fileName: `${params.paperId}.pdf`,
+      byteLength: bytes.byteLength,
+      reference: link.blobUrl,
+      bytes
+    };
+  } catch (error) {
+    if (
+      error instanceof LegacyPublicUrlError ||
+      error instanceof CrossWorkspaceReferenceError
+    ) {
+      log.warn(LOG_EVENTS.STORAGE_DOWNLOAD_FAILED, {
+        workspaceId: params.workspaceId,
+        resourceType: "Paper",
+        resourceId: params.paperId,
+        operation: "resolveWorkspacePdfSource",
+        message: "Rejected a non-private or cross-workspace storage reference",
+        error
+      });
+      return null;
+    }
+    throw error;
+  }
+}
+
+export type OpenedWorkspacePdf = {
+  stream: ReadableStream<Uint8Array>;
+  fileName: string;
+  totalLength: number;
+  range?: ByteRange;
+};
+
+/**
+ * M7 — open the resolved private object for delivery, optionally only one
+ * inclusive byte range. Authorization and range validation happen in the
+ * route before this is called; this function performs the storage read and
+ * returns a web stream so a large PDF is not buffered in application memory.
+ */
+export async function openWorkspacePdf(params: {
+  workspaceId: string;
+  paperId: string;
+  source: WorkspacePdfSource;
+  range?: ByteRange;
+}): Promise<OpenedWorkspacePdf | null> {
+  const startedAt = Date.now();
+  const base = {
+    workspaceId: params.workspaceId,
+    resourceType: "Paper",
+    resourceId: params.paperId,
+    operation: "openWorkspacePdf"
+  };
+
+  try {
+    if (params.source.backend === "s3") {
+      const s3 = getS3Config();
+      if (!s3) return null;
+      const object = await getPdfObject({
+        client: createS3Client(s3),
+        bucket: s3.bucket,
+        key: params.source.objectKey,
+        ...(params.range
+          ? { range: `bytes=${params.range.start}-${params.range.end}` }
+          : {})
+      });
+      const body = object.Body;
+      if (!body) return null;
+      log.info(LOG_EVENTS.STORAGE_DOWNLOAD_COMPLETED, {
+        ...base,
+        message: "Private PDF opened from S3",
+        durationMs: Date.now() - startedAt,
+        metadata: {
+          backend: "s3",
+          byteLength: params.source.byteLength,
+          partial: Boolean(params.range)
+        }
+      });
+      return {
+        stream: body.transformToWebStream() as ReadableStream<Uint8Array>,
+        fileName: params.source.fileName,
+        totalLength: params.source.byteLength,
+        ...(params.range ? { range: params.range } : {})
+      };
+    }
+
+    const bytes =
+      params.source.bytes ??
+      (await readBlobPdf(params.source.reference, params.workspaceId));
+    if (!bytes) return null;
+    const slice = params.range
+      ? bytes.subarray(params.range.start, params.range.end + 1)
+      : bytes;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(slice);
+        controller.close();
+      }
+    });
+    log.info(LOG_EVENTS.STORAGE_DOWNLOAD_COMPLETED, {
+      ...base,
+      message: "Private PDF opened from Blob",
+      durationMs: Date.now() - startedAt,
+      metadata: {
+        backend: "vercel-blob",
+        byteLength: bytes.byteLength,
+        partial: Boolean(params.range)
+      }
+    });
+    return {
+      stream,
+      fileName: params.source.fileName,
+      totalLength: bytes.byteLength,
+      ...(params.range ? { range: params.range } : {})
+    };
+  } catch (error) {
+    log.error(LOG_EVENTS.STORAGE_DOWNLOAD_FAILED, {
+      ...base,
+      message: "Private PDF open failed",
       durationMs: Date.now() - startedAt,
       error
     });
