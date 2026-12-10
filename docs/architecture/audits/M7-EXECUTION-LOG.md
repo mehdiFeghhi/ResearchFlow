@@ -469,7 +469,33 @@ The test Workspace, Paper, user and object were then deleted.
 
 ---
 
-## 9. Cleanup
+## 9. Git delivery record
+
+- Feature branch: `feat/m7-private-pdf-storage`.
+- Feature commit: `b600e3643b36643a0a6efc6861050181dafd144f`
+  (`feat(storage): deliver private PDFs with range support and cited-page
+  rendering`).
+- Feature push: `origin/feat/m7-private-pdf-storage` verified at the same SHA.
+- Integration branch before merge: `main` =
+  `1724894f65a00b4e926dbd5cac91013d2f92a671`.
+- Merge strategy: `git merge --no-ff`.
+- Merge commit: `a3023aec6236cf5cdc6ccd7cfa7889070b572544`.
+- Post-merge tree equality: feature and `main` trees are both
+  `57b79b1d3d1c5db44bcebd28ad95842c1cf4a5ff`.
+- Post-merge checks: `pnpm -r lint` PASS; full web suite with disposable
+  PostgreSQL and real MinIO PASS (1499 passed / 366 skipped); `git diff
+  --check` PASS.
+- Remote `main` after merge: `a3023aec6236cf5cdc6ccd7cfa7889070b572544`.
+- A delivery-record documentation commit follows on `main`; the final report
+  records the resulting remote SHA.
+- No force-push, reset, clean, broad restore, stash or broad add was used.
+- The original dirty worktree `/home/mehd/Researcher_Lab/paper-viewer` remains
+  on `feat/m2-multilingual-lexical` at `ff0436b` with its 14 unrelated changes
+  preserved.
+
+---
+
+## 10. Cleanup
 
 - MinIO and the dev server were stopped after verification.
 - The disposable `m7_e2e_test` / `m7_app_test` databases and the MinIO data

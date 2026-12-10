@@ -280,12 +280,19 @@ reaches the private-file path and passes. This corrects the M6 limitation note.
 
 - Feature branch: `feat/m7-private-pdf-storage`
 - Baseline `main`: `1724894f65a00b4e926dbd5cac91013d2f92a671`
-- Feature commit: recorded after commit
-- Feature push verification: recorded after push
+- Feature commit: `b600e3643b36643a0a6efc6861050181dafd144f`
+- Feature push verification: `git ls-remote origin
+  refs/heads/feat/m7-private-pdf-storage` returned the same SHA.
 - Merge strategy: `git merge --no-ff`
-- Merge commit: recorded after merge
-- Post-merge checks: recorded after merge
-- Final remote `main`: recorded after push
+- Merge commit: `a3023aec6236cf5cdc6ccd7cfa7889070b572544`
+- Post-merge tree equality: feature and `main` trees are both
+  `57b79b1d3d1c5db44bcebd28ad95842c1cf4a5ff`
+- Post-merge checks: `pnpm -r lint` PASS; full web suite with disposable
+  PostgreSQL and real MinIO PASS (1499 passed / 366 skipped); `git diff
+  --check` PASS.
+- Remote `main` after merge: `a3023aec6236cf5cdc6ccd7cfa7889070b572544`
+- A delivery-record documentation commit follows on `main`; the final response
+  records the resulting remote SHA.
 - No force-push, reset, clean, broad restore, stash or broad add was used.
 - The original dirty worktree at `/home/mehd/Researcher_Lab/paper-viewer`
   remains on `feat/m2-multilingual-lexical` at `ff0436b` with its 14 unrelated
