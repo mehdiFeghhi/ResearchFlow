@@ -458,3 +458,24 @@ working records so far:
 8. Multi-page chunk geometry is represented honestly as incomplete; current
    T3-3 chunks are single-page.
 9. No rate limiter, cache, learned reranker or historical-version retrieval.
+
+---
+
+## 13. Git delivery record
+
+- Feature branch: `feat/m4-scale-safe-retrieval`.
+- Feature commit: `570f21edbb5254a37bccb8895a7c73ef2a011929`.
+- Feature push: `origin/feat/m4-scale-safe-retrieval` verified at the same SHA.
+- Integration branch before merge: `main` =
+  `770f66cfcfaaa1e1455248e2b46068360129959a`.
+- Merge strategy: `git merge --no-ff`.
+- Merge commit: `4c1d8295bae1c3578d741f1f346002bae55dc511`.
+- Post-merge tree equality: feature and `main` trees are both
+  `27185c893714c3546875e4637d5c1040b4cfa430`.
+- Post-merge checks: `pnpm -r lint` PASS; focused 81-test retrieval suite PASS;
+  `git diff --check` PASS.
+- Remote `main`: recorded in the delivery-record commit after the merge push.
+- No force-push, reset, clean, stash or destructive restore was used.
+- Original dirty worktree `/home/mehd/Researcher_Lab/paper-viewer` remains on
+  `feat/m2-multilingual-lexical` at `ff0436b` with unrelated Docling/OCR work
+  preserved.
