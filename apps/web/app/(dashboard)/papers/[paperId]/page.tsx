@@ -17,6 +17,7 @@ import {
 } from "@/lib/library-access";
 import { hasStoredPdf, isPreprintPdf } from "@/lib/paper-pdf";
 import { listProjects } from "@/lib/projects";
+import { parsePaperTab, parsePositivePage } from "@/lib/retrieval-source-link";
 import { ensurePdfSnapshot } from "@/lib/pdf-snapshot";
 import { canRunDeferredWorkspaceWrite } from "@/lib/background/workspace-guard";
 
@@ -25,7 +26,13 @@ export default async function PaperPage({
   searchParams
 }: {
   params: Promise<{ paperId: string }>;
-  searchParams: Promise<{ workspaceId?: string; artifact?: string; artifactId?: string }>;
+  searchParams: Promise<{
+    workspaceId?: string;
+    artifact?: string;
+    artifactId?: string;
+    page?: string;
+    tab?: string;
+  }>;
 }) {
   const context = await getWorkspaceContext({ allowSessionDefault: true });
   if (!context.ok) notFound();
@@ -33,7 +40,13 @@ export default async function PaperPage({
   const { paperId } = await params;
   // P3-T07: the T06 deep-link convention. Invalid/mismatched values are ignored;
   // a valid target that cannot be resolved yields one neutral notice below.
-  const initialSelection = parseDeepLinkParams(await searchParams, user.workspaceId);
+  const resolvedSearchParams = await searchParams;
+  const initialSelection = parseDeepLinkParams(resolvedSearchParams, user.workspaceId);
+  // M6 — a retrieval result links here with the canonical citation page. The
+  // reader scrolls to it once the document has loaded; an invalid value is
+  // ignored rather than guessed.
+  const initialPage = parsePositivePage(resolvedSearchParams.page);
+  const initialTab = parsePaperTab(resolvedSearchParams.tab);
   const tDeepLink = await getTranslations("deepLink");
 
   // findFirst rather than findUnique on (workspaceId, paperId): an archived row
@@ -324,6 +337,8 @@ export default async function PaperPage({
     <PaperWorkspace
       viewMode={viewMode}
       initialSelection={initialSelection}
+      initialPage={initialPage}
+      initialTab={initialTab}
       paper={{
         id: paper.id,
         workspaceId: user.workspaceId,

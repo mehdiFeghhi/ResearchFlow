@@ -110,18 +110,28 @@ const SIDEBAR_TABS = ["analysis", "annotations", "comments", "chat"] as const;
 export function PaperWorkspace({
   paper,
   viewMode,
-  initialSelection
+  initialSelection,
+  initialPage,
+  initialTab
 }: {
   paper: PaperData;
   viewMode: ViewMode;
   /** Validated T06 deep link; the selection is applied once data is loaded. */
   initialSelection?: DeepLinkSelection | null;
+  /**
+   * M6 — canonical citation page from a retrieval result. The existing reader
+   * scrolls to it once the document has loaded; an invalid/absent value is
+   * ignored. No highlight or geometry is fabricated.
+   */
+  initialPage?: number | null;
+  /** M6 — open the reader on a specific sidebar tab (e.g. the saved evidence). */
+  initialTab?: SidebarTab | null;
 }) {
   const t = useTranslations("workspace");
   const tCommon = useTranslations("common");
   const tDeepLink = useTranslations("deepLink");
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<SidebarTab>("analysis");
+  const [activeTab, setActiveTab] = useState<SidebarTab>(initialTab ?? "analysis");
   const [annotations, setAnnotations] = useState<AnnotationView[]>([]);
   const [annotationsLoaded, setAnnotationsLoaded] = useState(false);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
@@ -371,6 +381,23 @@ export function PaperWorkspace({
   const registerScrollToPage = useCallback((fn: (page: number) => void) => {
     scrollToPage.current = fn;
   }, []);
+
+  /**
+   * M6 — one-shot jump to a canonical citation page. `onOutline` fires after
+   * the PDF document has loaded (it always resolves, even to an empty array),
+   * so it is the signal that the reader is ready to scroll. A changed `?page=`
+   * re-applies; an unchanged one is a no-op so the 30s annotation poll cannot
+   * yank the reader back.
+   */
+  const appliedInitialPage = useRef<number | null>(null);
+  useEffect(() => {
+    if (initialPage == null || initialPage <= 0) return;
+    if (appliedInitialPage.current === initialPage) return;
+    if (!outline) return;
+    appliedInitialPage.current = initialPage;
+    const timer = setTimeout(() => scrollToPage.current?.(initialPage), 0);
+    return () => clearTimeout(timer);
+  }, [initialPage, outline]);
 
   // Triage accelerators: j/k step through the library order, 1–4 switch the
   // sidebar tabs. Anything typed into a field never reaches these.
