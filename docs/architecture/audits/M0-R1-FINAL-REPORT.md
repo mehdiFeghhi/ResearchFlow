@@ -283,7 +283,8 @@ find apps/web/app -path '*agent*'
 | Merge commit | `633a2bf656518490e88b267b5e1d7d2effa02fdc` |
 | Post-merge tree equality | `80deb4c8c1d169d2f5a6b167658daac38b9f9031` (feature and `main`) |
 | Remote `main` after merge | `633a2bf656518490e88b267b5e1d7d2effa02fdc` |
-| Delivery-record commit | recorded after this documentation commit; final remote SHA verified below |
+| Delivery-record commit | `0074b9082a5946a7815ac311b907d97b917d32f0` |
+| Final remote `main` at delivery-record commit | `0074b9082a5946a7815ac311b907d97b917d32f0` (verified with `git ls-remote`; the final metadata-only record commit is reported in the final response) |
 
 Post-merge checks: `git diff --check` PASS; working tree contains only documentation; no application code, schema, migration, dependency, environment file or runtime behavior was changed.
 
