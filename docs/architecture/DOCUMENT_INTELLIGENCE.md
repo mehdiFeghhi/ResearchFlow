@@ -1,6 +1,7 @@
 # Document Intelligence — PDF Processing Pipeline
 
 **Status:** Proposed design (hierarchy/enrichment/indexing not implemented), extended by the approved 2026-11-30 hierarchical paper-intelligence requirement. The only Phase 3 implementation is the T3-1 Workspace-owned document tenancy schema; extraction, chunking, embeddings and Qdrant are not implemented.
+**T3-4a status addendum (2026-12-10):** T3-1/T3-2/T3-3 and the T3-4a page-aware `unpdf` worker + Docling `STRUCTURED` parser are implemented. **Document Intelligence V1 is direct-text only.** OCR, VLM OCR and scanned/image-only PDFs are out of scope: there is no OCR strategy, OCR fallback or OCR retry path. A document with no usable direct text terminates as `NO_EXTRACTABLE_TEXT`. Embeddings, Qdrant, hybrid retrieval and citations remain unimplemented; see `T3-4A-OCR-INTEGRATION-IMPLEMENTATION-REPORT.md` for historical context.
 **Scope:** How a PDF becomes page- and region-aware, structurally represented, hierarchically enriched, chunked/represented, embedded, indexed and verifiable.
 **Companion docs:** `DATA_MODEL.md` (entities and §12 proposed hierarchy/agent models), `AI_RAG_ARCHITECTURE.md` (retrieval), `QDRANT_ALIGNMENT.md` (vector store and derived-index responsibilities), `AGENT_RUNTIME_ARCHITECTURE.md` (agent tools), `ARCHITECTURAL_DECISIONS.md` (ADR-002 Docling sidecar, ADR-003 queue, ADR-008 PaperFile compatibility, ADR-029–ADR-032).
 
@@ -37,7 +38,7 @@
 
 **Non-goals**
 - **Do not trust Docling's bboxes as exact highlight coordinates.** They are layout-model estimates. See §4.
-- No OCR quality guarantees for scanned papers in v1 (Docling handles them best-effort).
+- **No OCR in V1.** Scanned/image-only PDFs are unsupported; they terminate as `NO_EXTRACTABLE_TEXT` rather than remaining in `PROCESSING` or entering an OCR retry loop.
 - No document-format expansion beyond PDF in v1.
 - No cross-paper Knowledge Graph extraction here; document-level relationships are separate (see §3B.4).
 - No fixed ontology or fixed-depth tree; the element taxonomy is illustrative and extensible.
@@ -96,6 +97,31 @@ Validation (extend the existing `validatePdfUpload` in `packages/core`):
 > **L1a implementation note (2026-12-02):** the delivered upload/save path also creates a Workspace-owned `LibraryResource` (`WORKSPACE` scope only) as catalog/access metadata over `WorkspacePaper`. It is not a `Document`/`DocumentVersion` and does not change document tenancy. `PRIVATE` is not activated and `TASK_PARTICIPANTS` is not implemented.
 
 Why content-addressed **within a Workspace**: the key is Workspace-scoped, so identical bytes are deduplicated only inside the owning Workspace. Extraction reuse is also **Workspace-local only**: an `ExtractionRun` from Workspace A must never be read, copied or cached into Workspace B, even for the same global `Paper` or identical `sha256` (`D-06c`/`D-22`). Cross-Workspace byte or derived-data dedupe remains deferred (`D-30`) and is not implied by content addressing.
+
+### Stage 2A — Extraction strategies and Docling (T3-4a extension; V1 scope 2026-12-10)
+
+Document Intelligence V1 has two non-overlapping components (ADR-043):
+
+1. **unpdf — FAST_TEXT.** The local page-aware direct-text extractor. It remains the default, requires no external service, and is regression-tested unchanged.
+2. **Docling — STRUCTURED.** A bounded Python sidecar (`services/docling`) parses the pinned PDF into reading order, headings, paragraphs, lists, tables, figures, page associations and validated geometry. It runs with OCR disabled. It has no ResearchFlow domain state, queue, database, tenant, chunking or activation logic.
+
+Extraction strategy is deployment-scoped and explicit: `FAST_TEXT` (default) or `STRUCTURED` (Docling, OCR disabled). **`STRUCTURED_WITH_OCR` is not a V1 strategy.** The Node application never sends an OCR backend, never invokes OCR, and never retries an OCR failure. A deployment that still supplies the retired value fails explicitly rather than silently switching parsers.
+
+Both strategies converge on the same canonical contract:
+
+- `ExtractionRun.engine`/`engineVersion` record `unpdf` or `docling@<version>`.
+- `ExtractedPage.textSource` records `DIRECT_TEXT` or `NO_TEXT`. The schema retains historical OCR labels for compatibility, but V1 treats any OCR/OCR_FAILED page as unavailable evidence and does not chunk its text.
+- `ExtractionBlock` records reading order (`ord`), `kind`, `sectionPath`, heading depth, validated-or-NULL bbox, exact page offsets and bounded table grid metadata.
+- Empty and whitespace-only pages follow one usable-text policy. No usable direct text anywhere → terminal `NO_EXTRACTABLE_TEXT`, no chunk set, no lingering `PROCESSING`, and no retry loop. Mixed documents with usable direct text continue through normal chunking/activation.
+
+Security and limits:
+
+- Docling is server-side and operator-controlled. There is no Workspace/member endpoint configuration.
+- Public endpoints require HTTPS. Private/loopback endpoints require both an explicit private-network switch and an exact trusted-host allowlist; link-local/cloud-metadata destinations remain blocked.
+- Requests are redirect-refusing, timeout-bounded, response-size capped, and retried only on transient failures. Credentials, PDF bytes and extracted text are never logged.
+- No OCR-specific queue, worker, persistence, chunking, activation or tenant model exists in V1.
+
+The historical direct-page OCR adapter (ADR-042) and the T3-4a VLM/OCR extension are not part of the V1 product execution path. Scanned/image-only PDFs are a documented unsupported case, not a degraded OCR mode.
 
 ### Stage 3 — Background job creation (`web`)
 
@@ -331,7 +357,7 @@ The Agent must **not** load the whole paper into context by default. Retrieval c
 |---|---|
 | Sidecar cold start / timeout | Retry with backoff; chat continues on `unpdf` text |
 | Malformed Docling output | Job fails, `lastError` recorded; no partial cutover |
-| Empty extraction (scanned PDF) | Mark `ready` with figure/caption blocks only; chat falls back to abstract/title |
+| Empty extraction (scanned/image-only PDF) | Terminal `NO_EXTRACTABLE_TEXT`; no chunk set, no OCR fallback, no retry loop. Chat may fall back to abstract/title. |
 | Embedding endpoint 429/5xx | `adaptive-pool.ts` handles 429; then retry; lexical retrieval still active |
 | Object storage miss | 4-channel `loadPdfBytes` fallback (existing) tries `blobUrl`/arXiv |
 | Byte drift vs. pinned snapshot | Citations/annotations may misalign; snapshot pinning prevents this by design |

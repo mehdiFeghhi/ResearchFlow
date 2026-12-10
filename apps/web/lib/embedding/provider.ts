@@ -44,6 +44,18 @@ function assertFinite(vector: unknown, dimensions: number, position: number): nu
   });
 }
 
+function assertNonZeroNorm(vector: readonly number[], position: number): void {
+  let sum = 0;
+  for (const value of vector) sum += value * value;
+  const norm = Math.sqrt(sum);
+  if (!Number.isFinite(norm) || norm === 0) {
+    throw new EmbeddingError(
+      "invalid-response",
+      `Embedding ${position} has zero or non-finite norm.`
+    );
+  }
+}
+
 /** L2-normalize a finite vector. A zero vector is rejected, never silently kept. */
 export function l2Normalize(vector: readonly number[]): number[] {
   let sum = 0;
@@ -73,15 +85,22 @@ export function validateAndNormalizeVectors(
   }
   return vectors.map((vector, position) => {
     const numbers = assertFinite(vector, input.dimensions, position);
+    // A zero vector carries no direction under any normalization mode. It is
+    // never a valid query or document embedding, so "provider" and "none" must
+    // reject it exactly like "l2".
+    assertNonZeroNorm(numbers, position);
     return normalization === "l2" ? l2Normalize(numbers) : numbers;
   });
 }
 
 /** Production provider factory. Rejects an unsupported wire format. */
-export function createEmbeddingProvider(config: EmbeddingRuntimeConfig): EmbeddingProviderAdapter {
+export function createEmbeddingProvider(
+  config: EmbeddingRuntimeConfig,
+  options: { retryDelaysMs?: readonly number[] } = {}
+): EmbeddingProviderAdapter {
   if (config.provider === "openai-compatible") {
-    const client = createEmbeddingClient(config);
-    return { embedBatch: (texts, options) => client.embedBatch(texts, options) };
+    const client = createEmbeddingClient(config, options);
+    return { embedBatch: (texts, batchOptions) => client.embedBatch(texts, batchOptions) };
   }
   throw new EmbeddingError("not-configured", "Unsupported embedding provider.");
 }

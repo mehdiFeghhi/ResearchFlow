@@ -1318,6 +1318,12 @@ model DocumentChunk {
   tokenCount        Int
   /// Deterministic reproducibility helper; NOT the citation identity.
   chunkKey          String
+  /// M2 — application-normalized lexical representation. NULL for chunks
+  /// created before M2; those retain the legacy text-derived vector until
+  /// re-chunked. Canonical `text` is never modified.
+  searchText        String?
+  /// Explicit `LexicalNormalizationVersion` this chunk was indexed with.
+  searchNormalizationVersion String?
   searchVector      Unsupported("tsvector")?
   createdAt         DateTime                 @default(now())
 

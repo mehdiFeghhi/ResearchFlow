@@ -52,11 +52,11 @@ const envSchema = z.object({
   // to `decryptSecret` via a lookup when rotating.
   LLM_KEY_ENCRYPTION_VERSION: blankAsUndefined(z.coerce.number().int().positive().optional()),
   // T3-4a — explicit extraction strategy. FAST_TEXT keeps the local unpdf path
-  // and needs no external infrastructure. STRUCTURED uses the Docling sidecar.
-  // STRUCTURED_WITH_OCR uses Docling's VLM pipeline against a self-hosted
-  // OpenAI-compatible inference endpoint (for example vLLM).
+  // and needs no external infrastructure. STRUCTURED uses the Docling sidecar
+  // with OCR disabled. Document Intelligence V1 is direct-text only; OCR is not
+  // a supported strategy or fallback.
   DOCUMENT_EXTRACTION_STRATEGY: blankAsUndefined(
-    z.enum(["FAST_TEXT", "STRUCTURED", "STRUCTURED_WITH_OCR"]).default("FAST_TEXT").catch("FAST_TEXT")
+    z.enum(["FAST_TEXT", "STRUCTURED"]).default("FAST_TEXT")
   ),
   // Docling sidecar. The URL is validated (HTTPS, or an explicitly trusted
   // internal host) immediately before use, so an invalid value fails the
@@ -72,27 +72,8 @@ const envSchema = z.object({
   ),
   /** Comma-separated exact hostnames; works only with ALLOW_PRIVATE_NETWORK. */
   DOCLING_TRUSTED_HOSTS: blankAsUndefined(z.string().optional()),
-  // T3-4a OCR extension — optional self-hosted OCR/VLM inference backend used
-  // by the Docling VLM pipeline. No browser-visible or member-configurable
-  // settings exist. Invalid configuration disables OCR instead of failing the
-  // direct/FAST_TEXT path.
-  OCR_ENABLED: blankAsUndefined(z.enum(["true", "false"]).default("false").catch("false")),
-  OCR_SERVICE_URL: blankAsUndefined(z.string().optional()),
-  OCR_API_KEY: blankAsUndefined(z.string().min(1).optional()),
-  OCR_TIMEOUT_MS: blankAsUndefined(
-    z.coerce.number().int().min(1_000).max(600_000).default(120_000).catch(120_000)
-  ),
-  OCR_MAX_RETRIES: blankAsUndefined(z.coerce.number().int().min(0).max(5).default(1).catch(1)),
-  OCR_PROVIDER: blankAsUndefined(z.string().min(1).default("vllm")),
-  /** Docling VLM preset, e.g. granite_docling, smoldocling, chandra. */
-  OCR_PRESET: blankAsUndefined(z.string().min(1).default("granite_docling")),
-  OCR_MODEL: blankAsUndefined(z.string().min(1).default("ibm-granite/granite-docling-258M")),
-  OCR_MODEL_REVISION: blankAsUndefined(z.string().min(1).optional()),
-  OCR_ALLOW_PRIVATE_NETWORK: blankAsUndefined(
-    z.enum(["true", "false"]).default("false").catch("false")
-  ),
-  /** Comma-separated exact hostnames; works only with ALLOW_PRIVATE_NETWORK. */
-  OCR_TRUSTED_HOSTS: blankAsUndefined(z.string().optional())
+  // Document Intelligence V1 is direct-text only. OCR/VLM endpoint settings are
+  // deliberately absent; a scanned/image-only document is unsupported.
 });
 
 type Env = z.infer<typeof envSchema>;

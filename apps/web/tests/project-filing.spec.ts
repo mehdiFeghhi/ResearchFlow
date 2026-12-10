@@ -259,7 +259,7 @@ test("cross-workspace project ids are 404 and never enumerated or rendered", asy
 
 test("invalid project scope is rejected rather than falling back to workspace scope", async ({ page }) => {
   await signIn(page, ownerEmail);
-  const response = await api(page, "POST", `/api/w/${ws1}/retrieval`, {
+  const response = await api(page, "POST", `/api/w/${ws1}/retrieval/v2`, {
     scope: "project",
     scopeId: `missing-${run}`,
     query: "paper"
@@ -281,16 +281,14 @@ test("archived project stays readable, rejects new filings, and is visible in th
   expect(read.status()).toBe(200);
   expect((await read.json()).project.archived).toBe(true);
 
-  const retrieval = await api(page, "POST", `/api/w/${ws1}/retrieval`, {
+  const retrieval = await api(page, "POST", `/api/w/${ws1}/retrieval/v2`, {
     scope: "project",
     scopeId: archivedProject,
     query: "archived"
   });
   expect(retrieval.status()).toBe(200);
   expect(await retrieval.json()).toMatchObject({
-    scope: "project",
-    scopeId: archivedProject,
-    paperCount: 1
+    scope: { kind: "project", id: archivedProject }
   });
 
   const file = await api(page, "PATCH", `/api/w/${ws1}/papers/${paper2}/project`, {

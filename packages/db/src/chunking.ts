@@ -15,6 +15,7 @@ import {
   type ChunkDraft,
   type ChunkingOptions
 } from "@paper-viewer/core/chunking";
+import { normalizeLexicalText } from "@paper-viewer/core/lexical-normalization";
 import { sanitizeExtractionError } from "@paper-viewer/core/extraction-lifecycle";
 
 /**
@@ -108,6 +109,19 @@ export type ChunkLifecycleEvent = {
 };
 
 export type ChunkLifecycleObserver = (event: ChunkLifecycleEvent) => void;
+
+type LexicalChunkFields = {
+  searchText: string;
+  searchNormalizationVersion: string;
+};
+
+function lexicalChunkFields(text: string): LexicalChunkFields {
+  const normalized = normalizeLexicalText(text);
+  return {
+    searchText: normalized.text,
+    searchNormalizationVersion: normalized.version
+  };
+}
 
 function emit(observer: ChunkLifecycleObserver | undefined, event: ChunkLifecycleEvent): void {
   if (!observer) return;
@@ -285,6 +299,7 @@ export async function insertDocumentChunks(
       pageId: chunk.pageId,
       ord: chunk.ord,
       text: chunk.text,
+      ...lexicalChunkFields(chunk.text),
       blockKind: chunk.blockKind,
       pageNumber: chunk.pageNumber,
       endPage: chunk.endPage,
@@ -672,6 +687,7 @@ export async function buildChunkSetFromExtractionRun(
         pageId: chunk.pageId,
         ord: chunk.ord,
         text: chunk.text,
+        ...lexicalChunkFields(chunk.text),
         blockKind: chunk.blockKind,
         pageNumber: chunk.pageNumber,
         endPage: chunk.endPage,

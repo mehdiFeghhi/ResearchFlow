@@ -12,13 +12,11 @@ import {
   DOCUMENT_HANDLERS,
   DocumentTaskHashMismatchError,
   DocumentTaskNotFoundError,
-  DocumentTaskOcrError,
   createDocumentChunkTaskHandler,
   createDocumentExtractTaskHandler
 } from "./document-task-handlers";
 import type { ExtractedPageDraft } from "./page-extraction";
 import type { DoclingBlock, DoclingPage, DoclingResponse, DoclingRuntimeConfig } from "./docling/types";
-import type { OcrBackendConfig } from "./ocr/types";
 import type { ResolvedExtractionPipeline } from "./extraction-strategy";
 
 /**
@@ -511,7 +509,7 @@ describeDb("document.extract + document.chunk", () => {
     });
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(false),
+      resolvePipeline: () => doclingPipeline(),
       extract: async () => {
         unpdfCalls += 1;
         return extractionWithPages([directPage(1, "should not be used")]);
@@ -574,7 +572,7 @@ describeDb("document.extract + document.chunk", () => {
     expect(version.extractor).toBe("docling@2.157.0");
   });
 
-  it("STRUCTURED_WITH_OCR trusts Docling direct pages and never consults unpdf", async () => {
+  it("STRUCTURED consumes only Docling direct pages and never consults unpdf", async () => {
     const seeded = await seedDocument();
     let unpdfCalls = 0;
     const task = await seedTask(seeded, DOCUMENT_EXTRACT_TASK_TYPE, {
@@ -584,7 +582,7 @@ describeDb("document.extract + document.chunk", () => {
     });
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(true),
+      resolvePipeline: () => doclingPipeline(),
       extract: async () => {
         unpdfCalls += 1;
         return extractionWithPages([emptyPage(1), emptyPage(2)]);
@@ -622,36 +620,30 @@ describeDb("document.extract + document.chunk", () => {
     });
     expect(pages.map((page) => page.textSource)).toEqual(["DIRECT_TEXT", "OCR"]);
     expect(pages[0]!.text).toBe("docling direct text");
-    expect(pages[1]!.text).toBe("vlm text");
+    // V1 must not consume OCR text even if the sidecar returns it.
+    expect(pages[1]!.text).toBe("");
+    expect(
+      await db.extractionBlock.count({
+        where: { workspaceId: seeded.workspaceId, pageId: pages[1]!.id }
+      })
+    ).toBe(0);
   });
 
-  it("STRUCTURED_WITH_OCR classifies OCR pages and persists model provenance", async () => {
+  it("does not request OCR from the Docling adapter", async () => {
     const seeded = await seedDocument();
     const task = await seedTask(seeded, DOCUMENT_EXTRACT_TASK_TYPE, {
       paperId: seeded.paperId,
       documentId: seeded.documentId,
       documentVersionId: seeded.documentVersionId
     });
+    let observed: { strategy?: string; ocr?: unknown } = {};
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(true),
-      convertWithDocling: async () =>
-        doclingResponse(
-          [
-            doclingPage(1, [doclingBlock(0, "direct page")]),
-            doclingPage(2, [doclingBlock(1, "ocr page")], "OCR")
-          ],
-          {
-            parser: { name: "docling", version: "2.157.0", pipeline: "HYBRID" },
-            ocr: {
-              enabled: true,
-              provider: "vllm",
-              providerVersion: "0.11.0",
-              model: "ibm-granite/granite-docling-258M",
-              modelVersion: "untied"
-            }
-          }
-        ),
+      resolvePipeline: () => doclingPipeline(),
+      convertWithDocling: async (input) => {
+        observed = { strategy: input.strategy, ocr: input.ocr };
+        return doclingResponse([doclingPage(1, [doclingBlock(0, "direct page")])]);
+      },
       readPinnedPdf: async () => ({
         bytes: seeded.bytes,
         sha256: seeded.sha256,
@@ -659,29 +651,10 @@ describeDb("document.extract + document.chunk", () => {
       })
     });
     expect((await handler(context(task, seeded.workspaceId))).outcome).toBe("EXTRACTED");
-
-    const chunkTask = await db.backgroundTask.findFirstOrThrow({
-      where: { workspaceId: seeded.workspaceId, type: DOCUMENT_CHUNK_TASK_TYPE }
-    });
-    expect(
-      (await createDocumentChunkTaskHandler({ db })(context(chunkTask, seeded.workspaceId))).outcome
-    ).toBe("CHUNKS_ACTIVATED");
-
-    const pages = await db.extractedPage.findMany({
-      where: { workspaceId: seeded.workspaceId },
-      orderBy: { pageNumber: "asc" }
-    });
-    expect(pages.map((page) => page.textSource)).toEqual(["DIRECT_TEXT", "OCR"]);
-    expect(pages[1]).toMatchObject({
-      ocrProvider: "vllm",
-      ocrProviderVersion: "0.11.0",
-      ocrModel: "ibm-granite/granite-docling-258M",
-      ocrModelVersion: "untied",
-      ocrConfidence: null
-    });
+    expect(observed).toEqual({ strategy: "STRUCTURED", ocr: null });
   });
 
-  it("keeps direct pages when OCR fails for an additional scanned page", async () => {
+  it("keeps direct pages and ignores an OCR-failed page without retrying", async () => {
     const seeded = await seedDocument();
     const task = await seedTask(seeded, DOCUMENT_EXTRACT_TASK_TYPE, {
       paperId: seeded.paperId,
@@ -690,7 +663,7 @@ describeDb("document.extract + document.chunk", () => {
     });
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(true),
+      resolvePipeline: () => doclingPipeline(),
       convertWithDocling: async () =>
         doclingResponse(
           [
@@ -716,7 +689,9 @@ describeDb("document.extract + document.chunk", () => {
       })
     });
     const result = await handler(context(task, seeded.workspaceId));
-    expect(result.outcome).toBe("EXTRACTED_PARTIAL_OCR");
+    // The page failure is reported as a partial extraction; it is not retried
+    // as an OCR failure.
+    expect(result.outcome).toBe("EXTRACTED_PARTIAL");
 
     const chunkTask = await db.backgroundTask.findFirstOrThrow({
       where: { workspaceId: seeded.workspaceId, type: DOCUMENT_CHUNK_TASK_TYPE }
@@ -742,7 +717,7 @@ describeDb("document.extract + document.chunk", () => {
     expect(version.status).toBe("READY");
   });
 
-  it("fails retryably when no usable text exists and OCR failed", async () => {
+  it("terminates a no-text OCR page as NO_EXTRACTABLE_TEXT without retrying", async () => {
     const seeded = await seedDocument();
     const task = await seedTask(seeded, DOCUMENT_EXTRACT_TASK_TYPE, {
       paperId: seeded.paperId,
@@ -751,7 +726,7 @@ describeDb("document.extract + document.chunk", () => {
     });
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(true),
+      resolvePipeline: () => doclingPipeline(),
       convertWithDocling: async () =>
         doclingResponse([doclingPage(1, [], "OCR_FAILED")], {
           parser: { name: "docling", version: "2.157.0", pipeline: "HYBRID" },
@@ -770,19 +745,19 @@ describeDb("document.extract + document.chunk", () => {
         byteLength: seeded.bytes.byteLength
       })
     });
-    await expect(handler(context(task, seeded.workspaceId))).rejects.toBeInstanceOf(
-      DocumentTaskOcrError
-    );
+    const result = await handler(context(task, seeded.workspaceId));
+    expect(result.outcome).toBe("NO_EXTRACTABLE_TEXT");
     const run = await db.extractionRun.findFirstOrThrow({
       where: { workspaceId: seeded.workspaceId }
     });
-    expect(run.status).toBe("FAILED");
+    expect(run.status).toBe("SUCCEEDED");
     const version = await db.documentVersion.findUniqueOrThrow({
       where: { id: seeded.documentVersionId }
     });
-    expect(version.status).toBe("FAILED");
-    expect(version.activeExtractionRunId).toBeNull();
+    expect(version.status).toBe("NO_EXTRACTABLE_TEXT");
+    expect(version.activeExtractionRunId).not.toBeNull();
     expect(version.activeChunkSetId).toBeNull();
+    expect(await db.chunkSet.count({ where: { workspaceId: seeded.workspaceId } })).toBe(0);
   });
 
   it("uses NO_EXTRACTABLE_TEXT for a scanned PDF when OCR is disabled", async () => {
@@ -794,7 +769,7 @@ describeDb("document.extract + document.chunk", () => {
     });
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(false),
+      resolvePipeline: () => doclingPipeline(),
       convertWithDocling: async () =>
         doclingResponse([doclingPage(1, [], "NO_TEXT")], {
           parser: { name: "docling", version: "2.157.0", pipeline: "STANDARD" }
@@ -824,7 +799,7 @@ describeDb("document.extract + document.chunk", () => {
     });
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(false),
+      resolvePipeline: () => doclingPipeline(),
       convertWithDocling: async () =>
         doclingResponse([doclingPage(1, [doclingBlock(0, "   \n\t")], "NO_TEXT")]),
       readPinnedPdf: async () => ({
@@ -854,7 +829,7 @@ describeDb("document.extract + document.chunk", () => {
     });
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(false),
+      resolvePipeline: () => doclingPipeline(),
       convertWithDocling: async () => {
         throw new Error("docling unavailable");
       },
@@ -877,7 +852,7 @@ describeDb("document.extract + document.chunk", () => {
     expect(version.status).toBe("FAILED");
   });
 
-  it("processes a fully scanned PDF through Docling VLM/OCR into the same pipeline", async () => {
+  it("terminates a fully scanned OCR-only PDF as NO_EXTRACTABLE_TEXT", async () => {
     const seeded = await seedDocument();
     const task = await seedTask(seeded, DOCUMENT_EXTRACT_TASK_TYPE, {
       paperId: seeded.paperId,
@@ -886,7 +861,7 @@ describeDb("document.extract + document.chunk", () => {
     });
     const handler = createDocumentExtractTaskHandler({
       db,
-      resolvePipeline: () => doclingPipeline(true),
+      resolvePipeline: () => doclingPipeline(),
       convertWithDocling: async () =>
         doclingResponse(
           [
@@ -910,25 +885,25 @@ describeDb("document.extract + document.chunk", () => {
         byteLength: seeded.bytes.byteLength
       })
     });
-    expect((await handler(context(task, seeded.workspaceId))).outcome).toBe("EXTRACTED");
-
-    const chunkTask = await db.backgroundTask.findFirstOrThrow({
-      where: { workspaceId: seeded.workspaceId, type: DOCUMENT_CHUNK_TASK_TYPE }
-    });
-    expect(
-      (await createDocumentChunkTaskHandler({ db })(context(chunkTask, seeded.workspaceId))).outcome
-    ).toBe("CHUNKS_ACTIVATED");
+    const result = await handler(context(task, seeded.workspaceId));
+    expect(result.outcome).toBe("NO_EXTRACTABLE_TEXT");
 
     const pages = await db.extractedPage.findMany({
       where: { workspaceId: seeded.workspaceId },
       orderBy: { pageNumber: "asc" }
     });
     expect(pages.map((page) => page.textSource)).toEqual(["OCR", "OCR"]);
-    expect(pages.map((page) => page.text)).toEqual(["ocr page 1", "ocr page 2"]);
+    expect(pages.map((page) => page.text)).toEqual(["", ""]);
+    expect(
+      await db.backgroundTask.count({
+        where: { workspaceId: seeded.workspaceId, type: DOCUMENT_CHUNK_TASK_TYPE }
+      })
+    ).toBe(0);
     const version = await db.documentVersion.findUniqueOrThrow({
       where: { id: seeded.documentVersionId }
     });
-    expect(version.status).toBe("READY");
+    expect(version.status).toBe("NO_EXTRACTABLE_TEXT");
+    expect(version.activeChunkSetId).toBeNull();
   });
 
   it("reuses one succeeded run and one chunk generation on duplicate execution", async () => {
@@ -1046,37 +1021,19 @@ const fakeDoclingConfig: DoclingRuntimeConfig = {
   fingerprint: "docling-test"
 };
 
-const fakeOcrConfig: OcrBackendConfig = {
-  serviceUrl: "https://vllm.example.com/v1/chat/completions",
-  apiKey: null,
-  provider: "vllm",
-  model: "ibm-granite/granite-docling-258M",
-  modelRevision: "untied",
-  preset: "granite_docling",
-  timeoutMs: 120_000,
-  maxRetries: 1,
-  allowPrivateNetwork: false,
-  trustedHosts: [],
-  fingerprint: "ocr-test"
-};
-
 function fastTextPipeline(): ResolvedExtractionPipeline {
   return {
     requestedStrategy: "FAST_TEXT",
     strategy: "FAST_TEXT",
-    docling: null,
-    ocr: null,
-    ocrDowngraded: false
+    docling: null
   };
 }
 
-function doclingPipeline(withOcr: boolean): ResolvedExtractionPipeline {
+function doclingPipeline(): ResolvedExtractionPipeline {
   return {
-    requestedStrategy: withOcr ? "STRUCTURED_WITH_OCR" : "STRUCTURED",
-    strategy: withOcr ? "STRUCTURED_WITH_OCR" : "STRUCTURED",
-    docling: fakeDoclingConfig,
-    ocr: withOcr ? fakeOcrConfig : null,
-    ocrDowngraded: false
+    requestedStrategy: "STRUCTURED",
+    strategy: "STRUCTURED",
+    docling: fakeDoclingConfig
   };
 }
 

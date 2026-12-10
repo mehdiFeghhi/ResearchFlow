@@ -62,6 +62,18 @@ describe("validateAndNormalizeVectors", () => {
     expect(vector).toEqual([0.6, 0.8]);
     expect(() => l2Normalize([0, 0])).toThrow(/zero/i);
   });
+
+  it("rejects a zero-norm vector under every normalization mode", () => {
+    for (const normalization of ["provider", "l2", "none"] as const) {
+      expect(() =>
+        validateAndNormalizeVectors([[0, 0, 0]], {
+          expectedCount: 1,
+          dimensions: 3,
+          normalization
+        })
+      ).toThrow(/zero or non-finite norm/i);
+    }
+  });
 });
 
 describe("deterministic provider", () => {
