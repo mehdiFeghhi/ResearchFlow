@@ -266,7 +266,8 @@ No application source, Prisma schema, migration, dependency, environment file or
 | Merge commit | `f7fc5a05c57a49b8ebeafa36ee66c2d7b834b3b9` |
 | Post-merge tree equality | `668f1cdcd986a8bcbc87ae32596f4ad85ed328c7` (feature and `main`) |
 | Remote `main` after merge | `f7fc5a05c57a49b8ebeafa36ee66c2d7b834b3b9` |
-| Delivery-record commit | recorded after this documentation commit; final remote SHA verified below |
+| Delivery-record commit | `152df9f385c5aae11ffbf1585d8ad65a07a6620b` |
+| Final remote `main` at delivery-record commit | `152df9f385c5aae11ffbf1585d8ad65a07a6620b` (verified with `git ls-remote`; the final metadata-only record commit is reported in the final response) |
 
 Post-merge checks: `git diff --check` PASS; working tree contains only documentation; no application code, schema, migration, dependency, environment file or runtime behavior was changed.
 
