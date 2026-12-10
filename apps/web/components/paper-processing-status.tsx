@@ -26,6 +26,16 @@ type VersionSummary = { id: string; version: number; status: string };
 type RunSummary = { status: string };
 type TaskSummary = { status: string };
 
+type EmbeddingSummary = {
+  activeGenerationId: string | null;
+  status: string | null;
+  configFingerprint: string | null;
+  expectedChunks: number;
+  embeddedChunks: number;
+  syncedChunks: number;
+  current: boolean;
+};
+
 type ProcessingStatus = {
   documentId: string | null;
   paperId: string;
@@ -35,8 +45,43 @@ type ProcessingStatus = {
   latestVersion: VersionSummary | null;
   latestExtractionRun?: RunSummary | null;
   latestTask?: TaskSummary | null;
+  embedding?: EmbeddingSummary | null;
   permissions?: { canReprocess?: boolean };
 };
+
+type EmbeddingView = {
+  key: string;
+  tone: "ready" | "pending" | "failed" | "muted";
+  progress?: { embedded: number; synced: number; expected: number };
+};
+
+/**
+ * M6 — extraction readiness and search readiness are different facts. A
+ * document can be READY to read while its embedding generation is still
+ * pending, failed or missing. This derives the second fact from the existing
+ * `embedding` summary; it does not introduce a new status field.
+ */
+function embeddingView(status: ProcessingStatus): EmbeddingView | null {
+  if (status.state !== "READY") return null;
+  const embedding = status.embedding;
+  if (!embedding) return { key: "embeddingNotIndexed", tone: "muted" };
+  if (embedding.status === "READY") {
+    return embedding.current
+      ? { key: "embeddingReady", tone: "ready" }
+      : { key: "embeddingStale", tone: "muted" };
+  }
+  if (embedding.status === "FAILED") return { key: "embeddingFailed", tone: "failed" };
+  if (embedding.status === "SUPERSEDED") return { key: "embeddingNotIndexed", tone: "muted" };
+  return {
+    key: "embeddingPending",
+    tone: "pending",
+    progress: {
+      embedded: embedding.embeddedChunks,
+      synced: embedding.syncedChunks,
+      expected: embedding.expectedChunks
+    }
+  };
+}
 
 const IN_PROGRESS: ReadonlySet<ProcessingState> = new Set([
   "QUEUED",
@@ -195,6 +240,7 @@ export function PaperProcessingStatus({
   const showFailedHint = latestAttemptFailed(status);
   const showNoTextHint = latestAttemptNoText(status);
   const attemptInProgress = latestAttemptInProgress(status);
+  const embedding = embeddingView(status);
   const badgeClass =
     status.state === "READY"
       ? "border-success-border bg-success-surface text-success"
@@ -224,6 +270,27 @@ export function PaperProcessingStatus({
       status.latestVersion.id !== status.currentVersion.id ? (
         <span className="text-muted">
           {t("latestVersion", { version: status.latestVersion.version })}
+        </span>
+      ) : null}
+      {embedding ? (
+        <span
+          className={
+            embedding.tone === "ready"
+              ? "text-success"
+              : embedding.tone === "failed"
+                ? "text-danger"
+                : "text-muted"
+          }
+          data-testid="processing-embedding"
+          data-state={embedding.key}
+        >
+          {t(embedding.key)}
+          {embedding.progress && embedding.progress.expected > 0
+            ? ` ${t("embeddingProgress", {
+                embedded: embedding.progress.embedded,
+                expected: embedding.progress.expected
+              })}`
+            : null}
         </span>
       ) : null}
       {showFailedHint ? (

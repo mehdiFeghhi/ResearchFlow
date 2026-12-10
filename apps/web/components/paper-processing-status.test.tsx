@@ -198,4 +198,118 @@ describe("PaperProcessingStatus", () => {
     });
     expect(screen.queryByTestId("reprocess-button")).toBeNull();
   });
+
+  it("distinguishes searchable from merely extracted", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        ...ready,
+        embedding: {
+          activeGenerationId: "gen-1",
+          status: "READY",
+          configFingerprint: "fp",
+          expectedChunks: 3,
+          embeddedChunks: 3,
+          syncedChunks: 3,
+          current: true
+        }
+      })
+    );
+
+    render(<PaperProcessingStatus paperId="p-1" workspaceId="ws-1" canReprocess />);
+
+    const embedding = await screen.findByTestId("processing-embedding");
+    expect(embedding.textContent).toContain("Searchable");
+    expect(embedding.getAttribute("data-state")).toBe("embeddingReady");
+  });
+
+  it("shows indexing progress while embedding is pending", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        ...ready,
+        embedding: {
+          activeGenerationId: "gen-1",
+          status: "EMBEDDING",
+          configFingerprint: "fp",
+          expectedChunks: 10,
+          embeddedChunks: 4,
+          syncedChunks: 2,
+          current: false
+        }
+      })
+    );
+
+    render(<PaperProcessingStatus paperId="p-1" workspaceId="ws-1" canReprocess />);
+
+    const embedding = await screen.findByTestId("processing-embedding");
+    expect(embedding.textContent).toContain("Indexing for search");
+    expect(embedding.textContent).toContain("4/10");
+    expect(embedding.getAttribute("data-state")).toBe("embeddingPending");
+  });
+
+  it("surfaces a failed search index distinctly from a failed extraction", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        ...ready,
+        embedding: {
+          activeGenerationId: "gen-1",
+          status: "FAILED",
+          configFingerprint: "fp",
+          expectedChunks: 10,
+          embeddedChunks: 4,
+          syncedChunks: 2,
+          current: false
+        }
+      })
+    );
+
+    render(<PaperProcessingStatus paperId="p-1" workspaceId="ws-1" canReprocess />);
+
+    const embedding = await screen.findByTestId("processing-embedding");
+    expect(embedding.textContent).toContain("Search indexing failed");
+    expect(embedding.getAttribute("data-state")).toBe("embeddingFailed");
+    // The extraction badge itself remains Ready.
+    expect(screen.getByTestId("processing-badge").textContent).toContain("Ready");
+  });
+
+  it("flags a search index that belongs to an older version", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        ...ready,
+        embedding: {
+          activeGenerationId: "gen-1",
+          status: "READY",
+          configFingerprint: "fp",
+          expectedChunks: 3,
+          embeddedChunks: 3,
+          syncedChunks: 3,
+          current: false
+        }
+      })
+    );
+
+    render(<PaperProcessingStatus paperId="p-1" workspaceId="ws-1" canReprocess />);
+
+    const embedding = await screen.findByTestId("processing-embedding");
+    expect(embedding.textContent).toContain("older version");
+    expect(embedding.getAttribute("data-state")).toBe("embeddingStale");
+  });
+
+  it("does not claim a search state before extraction is usable", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        ...ready,
+        usable: false,
+        state: "PROCESSING",
+        currentVersion: null,
+        latestVersion: { id: "v-1", version: 1, status: "PROCESSING" }
+      })
+    );
+
+    render(<PaperProcessingStatus paperId="p-1" workspaceId="ws-1" canReprocess />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("processing-badge").textContent).toContain("Processing");
+    });
+    expect(screen.queryByTestId("processing-embedding")).toBeNull();
+  });
 });

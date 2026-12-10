@@ -28,6 +28,9 @@ export async function AppShell({
     { href: "/conferences", label: t("conferences") },
     { href: "/researchers", label: t("researchers") },
     { href: "/library", label: t("library") },
+    // M6 — retrieval discoverability. The page uses the session Workspace and
+    // the existing canonical retrieval API; it is not a second pipeline.
+    { href: "/search", label: t("search") },
     {
       href: workspace ? `/w/${workspace.id}/projects` : "/projects",
       label: t("projects")
