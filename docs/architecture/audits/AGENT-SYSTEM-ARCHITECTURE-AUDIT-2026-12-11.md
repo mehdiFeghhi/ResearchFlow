@@ -15,7 +15,9 @@
 
 > This report is deliberately independent of the prior Hermes recommendation. It verifies what exists, evaluates alternatives, and makes a clear recommendation. It does not silently overturn approved decisions; where it disagrees with an approved direction, it says so and identifies the product-owner approval required.
 >
-> **Post-M0 note:** The discovery recommendations below were inputs to M0, not the final decisions. Where this report and the M0 decision record differ, the M0 record governs. The most important changes are: Personal Agents only for the first release; three memory scopes (`USER`, `USER_WORKSPACE`, `WORKSPACE`); M9-B is read-only and writes move to M9-D; and Hermes adoption is deferred while the ResearchFlow-owned runtime is the implementation baseline. See §“M0 reconciliation” near the end.
+> **Post-M0 note:** The discovery recommendations below were inputs to M0, not the final decisions. Where this report and the M0 decision record differ, the M0 record governs. The most important changes are: Personal Agents only for the first release; three memory scopes (`USER`, `USER_WORKSPACE`, `WORKSPACE`); M9-B is read-only and writes move to M9-D; and Hermes adoption was deferred in M0 (superseded by M0-R1). See §“M0 reconciliation” near the end.
+>
+> **M0-R1 correction (2026-12-11):** The M0 D10 deferral of Hermes is **superseded**. ResearchFlow adopts Hermes Agent v1.0.0 as the runtime, deployed as a per-user isolated service behind the ResearchFlow Tool Gateway. The M0 reconciliation table below remains historical for D1–D9/D11; its Hermes row is superseded by `audits/M0-R1-HERMES-ASSESSMENT.md` and `HERMES-INTEGRATION-ARCHITECTURE.md`. The audit’s evidence and gap analysis remain valid.
 
 ---
 
@@ -43,6 +45,8 @@ It does **not** have an Agent runtime. There is no Agent identity, conversation,
 ### A.2 Recommendation in one paragraph
 
 Build a **lightweight, ResearchFlow-owned, bounded Agent runtime** on the existing stack. Persist Agent identity, conversations, runs, steps, tool calls, approvals, memory and skills in PostgreSQL. Execute long or resumable runs through the existing `BackgroundTask` lease mechanism. Expose tools as typed, server-authorized functions that call existing domain services, never as direct database or Qdrant access. Use the model for planning, tool selection and synthesis inside a deterministic envelope with hard step/tool/time/token budgets. Require human approval for persistent writes in the first release. Keep the approved Hermes adapter boundary, but **do not adopt Hermes for the first usable version**; defer that decision until the D-40 source-level assessment and a security/ licensing spike exist. The smallest useful release is a read-only, cited, workspace-scoped research copilot with persistent run traces.
+
+> **Historical note (M0-R1, 2026-12-11):** This paragraph is the original M0 recommendation and is **superseded**. ResearchFlow now adopts Hermes Agent v1.0.0 as the runtime. See `HERMES-INTEGRATION-ARCHITECTURE.md` and `audits/M0-R1-HERMES-ASSESSMENT.md`.
 
 ### A.3 Audit verdict
 
@@ -207,7 +211,7 @@ The repository dependencies are intentionally small: `next`, `react`, `@prisma/c
 
 | Document | What it says | Implementation reality |
 |---|---|---|
-| `docs/architecture/AGENT_RUNTIME_ARCHITECTURE.md` | Approved direction: adapt Hermes Agent Core behind a ResearchFlow boundary; per-user identity; private skills; hybrid memory; server-side runtime; provider abstraction; tool authorization | Not implemented. D-40/D-44/D-45/D-46/D-47 are still `DECISION REQUIRED`; no runtime, schema, route, or worker handler |
+| `docs/architecture/AGENT_RUNTIME_ARCHITECTURE.md` | Approved direction: adapt Hermes Agent Core behind a ResearchFlow boundary; per-user identity; private skills; hybrid memory; server-side runtime; provider abstraction; tool authorization | Not implemented. **M0-R1:** D-40 resolved for v1; D-44/D-45/D-46/D-47 details still `DECISION REQUIRED`; no runtime, schema, route, or worker handler |
 | `docs/architecture/P0-product-decisions.md` §0E | D-33–D-47: approved requirements/directions, with open decisions | Requirements are approved; implementation is not authorized |
 | `docs/architecture/DATA_MODEL.md` §12 | Proposed `AgentIdentity`, `AgentSession`, `AgentMemory`, `AgentSkill`, `AgentMemoryPromotion` | Explicitly `PROPOSED TECHNICAL DESIGN — NOT APPROVED SCHEMA`; no Prisma models, no migration |
 | `docs/architecture/AI_RAG_ARCHITECTURE.md` §7–§9 | Context construction, streaming, `Conversation`/`ConversationMessage`, citation events | Proposed; actual chat is `PaperChatMessage` + full-text prompt; no retrieval integration in chat |
@@ -1246,7 +1250,7 @@ The milestones are ordered by dependency and risk. Do not skip the foundation to
 - Approve the memory policy (retention, promotion, review).
 - Approve the skill policy (prompt skills only; no code execution).
 - Approve the Agent activity representation (separate from human time).
-- Approve the runtime choice (internal bounded runtime; Hermes deferred).
+- Approve the runtime choice (internal bounded runtime; Hermes deferred). **Historical M0 — superseded by M0-R1: Hermes v1.0.0 adopted.**
 - Write ADRs for the above.
 
 **Acceptance:** A signed decision record exists; the first milestone has no unresolved blocking decision.
@@ -1548,7 +1552,7 @@ These are expensive to retrofit:
 - No agent framework dependencies.
 
 **Recommendations (this report):**
-- Build a lightweight internal runtime; defer Hermes.
+- Build a lightweight internal runtime; defer Hermes. **Historical M0 — superseded by M0-R1.**
 - User-owned personal + workspace-owned shared Agent model.
 - PostgreSQL-first memory; no Qdrant memory in v1.
 - Prompt skills, no code execution.
@@ -1691,7 +1695,7 @@ It establishes the irreversible foundations (ownership, run state, tool authoriz
 - No memory or skills.
 - No Workspace Agents.
 - No scheduled/autonomous runs.
-- No Hermes.
+- No Hermes. **Historical M0 — superseded by M0-R1: Hermes is the runtime.**
 - No multi-Agent.
 - No code execution, browser/OS control or arbitrary HTTP.
 - No Agent time in the Activity Journal.
@@ -1713,7 +1717,7 @@ It establishes the irreversible foundations (ownership, run state, tool authoriz
 A workspace-grounded research collaborator that understands the current Workspace/Project/Task/Paper context, answers from authorized cited evidence, uses typed tools, proposes (not silently performs) canonical writes, and keeps a traceable run history. Not a general chatbot, not an autonomous employee.
 
 **2. Existing runtime or lightweight internal runtime?**
-Build a lightweight internal runtime. Reuse the existing LLM client, retrieval/citations, background worker, domain services and audit. Keep the Hermes adapter boundary, but defer Hermes adoption until D-40 and a security/licensing spike. Do not make a general agent framework the core.
+Build a lightweight internal runtime. Reuse the existing LLM client, retrieval/citations, background worker, domain services and audit. Keep the Hermes adapter boundary, but defer Hermes adoption until D-40 and a security/licensing spike. Do not make a general agent framework the core. **Historical M0 — superseded by M0-R1: Hermes v1.0.0 is the runtime; see `HERMES-INTEGRATION-ARCHITECTURE.md`.**
 
 **3. Ownership model?**
 User-owned personal Agents by default, with an optional Workspace-owned shared Agent type later. Use a discriminated owner (`USER | WORKSPACE | SYSTEM`), not a single workspace FK. Every run has a human `runAsUserId`; the Agent never has independent authority. Ship personal-only first.
@@ -1745,6 +1749,8 @@ M9-A as defined in §L. Begin only after the Milestone 0 product decisions are a
 
 The M0 decision phase resolved the ambiguities and conflicts identified by this audit. The audit remains the repository evidence record; the M0 decision record is the implementation baseline.
 
+> **M0-R1 correction (2026-12-11):** The M0 D10 decision and the “Hermes deferred” row in this reconciliation table are **superseded**. ResearchFlow adopts Hermes Agent v1.0.0 as the runtime. The D1–D9/D11 rows remain valid; the Hermes row is replaced by `audits/M0-R1-HERMES-ASSESSMENT.md` and `HERMES-INTEGRATION-ARCHITECTURE.md`.
+
 | Audit recommendation / ambiguity | M0 final decision | Canonical reference |
 |---|---|---|
 | Personal + Workspace Agents in the model | Personal Agents only for the first release; Workspace Agents are a later distinct owner type | `AGENT-ARCHITECTURE-DECISIONS.md` D1 |
@@ -1753,8 +1759,8 @@ The M0 decision phase resolved the ambiguities and conflicts identified by this 
 | No Agent in `TaskAssignment` | Confirmed: `AgentRun.taskId`; contributions via canonical outputs; no new task model | `AGENT-ARCHITECTURE-DECISIONS.md` D4 |
 | Read-only first release | Confirmed: M9-B read-only; M9-D approval-gated writes; autonomy deferred | `AGENT-ARCHITECTURE-DECISIONS.md` D5; roadmap |
 | Draft → approval → canonical domain write | Confirmed; `AgentArtifact` + approval + existing domain services; no impersonation | `AGENT-ARCHITECTURE-DECISIONS.md` D6 |
-| Prompt skills, no code execution | Confirmed; built-in + user-owned prompt skills; Workspace skills deferred | `AGENT-ARCHITECTURE-DECISIONS.md` D7 |
-| Internal runtime; Hermes deferred | Confirmed as implementation baseline; D-39 adapter boundary retained; D-40 still open | `AGENT-ARCHITECTURE-DECISIONS.md` D10; ADR-047 |
+| Prompt skills, no code execution | Confirmed for curated prompt-only skills; user-authored Hermes skills deferred because they can execute Python | `AGENT-ARCHITECTURE-DECISIONS.md` D7 |
+| Internal runtime; Hermes deferred | **Superseded by M0-R1:** Hermes v1.0.0 is the runtime; D-40 resolved for v1 | `AGENT-ARCHITECTURE-DECISIONS.md` D10; ADR-052 |
 | Defer multi-Agent/autonomy | Confirmed | `AGENT-ARCHITECTURE-DECISIONS.md` D11 |
 | Milestone naming in the audit’s final recommendation | Superseded: M9-A core, M9-B read-only, M9-C1/C2 memory/skills, M9-D writes, M10 Journey | `AGENT-IMPLEMENTATION-ROADMAP.md` |
 

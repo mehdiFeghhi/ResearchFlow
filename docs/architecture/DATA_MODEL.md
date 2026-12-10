@@ -1454,6 +1454,16 @@ Sharing and publication keep the two-log `CONTENT_SHARED` / `CONTENT_PUBLISHED` 
 >
 > This remains **not an approved schema**. The final conceptual model is in `audits/M0-FINAL-REPORT.md` §7 and `AGENT-IMPLEMENTATION-ROADMAP.md` M9-A/M9-C.
 
+> **M0-R1 Hermes adoption (2026-12-11).** ResearchFlow adopts Hermes Agent v1.0.0 as the runtime. The canonical Agent entities above remain ResearchFlow-owned in PostgreSQL. Hermes adds **runtime-local** SQLite tables (`sessions`, `messages`, FTS5, leases, compression locks) that are **not** canonical and are **not** modeled in Prisma. The integration adds mapping fields to the conceptual model:
+>
+> - `AgentConversation.hermesSessionId` — unique; maps to the Hermes session.
+> - `AgentRun.hermesRunId`, `runtimeVersion`, `runtimeStatus`, `retryOfRunId` — runtime correlation/recovery.
+> - `AgentStep.hermesStepId?`, `AgentToolCall.hermesToolCallId?`, `gatewayRequestId?`, `idempotencyKey`.
+> - `AgentRunEvent.source` (`HERMES`/`RESEARCHFLOW`), `hermesEventSeq?`, `eventType` — append-only mirror.
+> - `AgentMemory`/`AgentSkill` remain ResearchFlow canonical; Hermes built-in memory is disabled and skills are curated prompt-only.
+>
+> Hermes SQLite is per-user, runtime-local, rebuildable from PostgreSQL canonical history, and never read directly by ResearchFlow services. The final integration model is in `HERMES-INTEGRATION-ARCHITECTURE.md` §7–§9.
+
 ### 12.1 Ownership summary
 
 | Data | Owner | Scope | Notes |

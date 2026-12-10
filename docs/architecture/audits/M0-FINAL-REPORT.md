@@ -5,6 +5,7 @@
 **Repository:** `/home/mehd/Researcher_Lab/paper-viewer-m4`
 **Phase:** M0 — Agent Product Decisions & Architecture Freeze
 **Implementation status:** **Not started.** Documentation only.
+**Historical note (M0-R1, 2026-12-11):** This report records the original M0 freeze. The M0 D10 decision (ResearchFlow-owned runtime; Hermes deferred) is **superseded** by M0-R1: ResearchFlow adopts Hermes Agent v1.0.0 as the runtime. See `audits/M0-R1-HERMES-ASSESSMENT.md`, `HERMES-INTEGRATION-ARCHITECTURE.md`, `HERMES-CUSTOMIZATION-STRATEGY.md` and `audits/M0-R1-FINAL-REPORT.md`. D1–D9 and D11 remain in force; D7/D8/D9 are amended as recorded in the M0-R1 decision record.
 
 **Canonical package:**
 
@@ -64,7 +65,7 @@ Code was verified for names and capabilities: tenancy, permissions, library/pape
 | **D7** | Built-in code skills + user-owned versioned prompt skills; no code execution; Workspace skills/marketplace deferred; skills cannot grant permissions. |
 | **D8** | Reuse existing provider infrastructure behind an Agent provider port; bounded steps/tools/tokens/time; no model control of identity/authorization; no new model selection. |
 | **D9** | One Personal Agent + one Workspace per conversation; no silent movement; revalidate every run/tool; history ≠ memory; revocation stops access. |
-| **D10** | ResearchFlow-owned bounded runtime is the implementation baseline; Hermes and large frameworks deferred until a documented assessment; adapter boundary retained. |
+| **D10** | **Superseded by M0-R1:** ResearchFlow-owned bounded runtime was the original M0 baseline; Hermes Agent v1.0.0 is now the runtime. |
 | **D11** | Multi-Agent, delegation, autonomy, unattended writes, browser/OS control, arbitrary HTTP and code execution deferred. |
 
 Full rationale, alternatives, consequences and uncertainty: `AGENT-ARCHITECTURE-DECISIONS.md`.
@@ -77,7 +78,7 @@ Full rationale, alternatives, consequences and uncertainty: `AGENT-ARCHITECTURE-
 |---|---|
 | D-41 user-owned Agent vs future Workspace Agents | Personal-only v1; Workspace Agents are a distinct later owner type; no personal `workspaceId` ownership column. |
 | D-43 “Workspace research memory” ambiguity | Renamed to `USER_WORKSPACE`; added shared `WORKSPACE` scope (deferred). |
-| D-39/ADR-033 Hermes vs audit internal-runtime recommendation | Internal runtime baseline; Hermes deferred behind the retained adapter; D-39 not revoked. |
+| D-39/ADR-033 Hermes vs audit internal-runtime recommendation | **Superseded by M0-R1:** Hermes v1.0.0 is the runtime; D-39 direction adopted; ADR-047 superseded by ADR-052. |
 | ADR-014/D-44 cross-Workspace sessions vs D-47 isolation | V1 conversations Workspace-bound; cross-Workspace display deferred. |
 | `DATA_MODEL.md` `AgentSession`/`AgentTurn` vs implementation needs | Final names: `AgentConversation`, `AgentMessage`, `AgentRun`, `AgentStep`, `AgentToolCall`, `AgentApproval`, `AgentArtifact`, `AgentRunEvent`. |
 | `AI_RAG_ARCHITECTURE.md` stale “no retrieval implementation” header | Status corrected; actual retrieval v2/M6 code governs. |
@@ -87,7 +88,7 @@ Full rationale, alternatives, consequences and uncertainty: `AGENT-ARCHITECTURE-
 | Phase 9 Workspace AI vs Agent Runtime | Phase 9 is the product surface; Agent Runtime is the platform; M10 integrates. |
 | D-44–D-47 open policies | V1 policies frozen in `AGENT-SECURITY-CONTRACT.md`; cost/local-model details deferred non-blocking. |
 | D-42 private skills vs Workspace skills | User-private skills v1; Workspace skills deferred. |
-| D-40 licensing/security | Hermes deferred; not blocking the internal runtime. |
+| D-40 licensing/security | **Superseded by M0-R1:** Hermes v1.0.0 adopted; D-40 resolved for v1 (MIT, per-user sandbox, Tool Gateway, no fork). |
 | M8 human time vs Agent execution | Separate records; no Agent time in human reports. |
 
 ---

@@ -292,6 +292,8 @@ If a required policy is not defined, record **DECISION REQUIRED**; do not invent
 ---
 
 > **M0 Agent security contract (2026-12-11).** The twelve invariants above remain mandatory. The implementation baseline and normative enforcement details are frozen in `AGENT-SECURITY-CONTRACT.md` (identity, `runAsUserId`, tool allowlisting, ActorContext injection, strict schemas, prompt-injection boundaries, citation validation, approval binding, cross-Workspace isolation, membership revocation, cancellation/recovery, idempotency, secrets and audit). Where §11 is high-level, the M0 contract is the acceptance checklist. Memory scopes are `USER`, `USER_WORKSPACE` and `WORKSPACE` (shared deferred); Agent execution is recorded in `AgentRun`, never human `ActivitySession`. No implementation is authorized by this note.
+>
+> **M0-R1 Hermes boundary (2026-12-11).** The runtime is Hermes Agent v1.0.0. Hermes is single-tenant; its own policy states the only security boundary is OS-level isolation and profiles are not tenants. ResearchFlow therefore runs one Hermes sandbox per user, exposes only ResearchFlow tools, disables terminal/browser/file/code/MCP/cron/delegation, keeps provider keys in the ResearchFlow LLM Proxy, and authorizes every tool call in the ResearchFlow Tool Gateway. Hermes never receives ResearchFlow DB credentials, workspace provider keys or user tokens. The normative controls are `AGENT-SECURITY-CONTRACT.md` §2.2 and §25; the architecture is `HERMES-INTEGRATION-ARCHITECTURE.md`. No implementation is authorized by this note.
 
 ## 12. Research Library access-scope security (L1a, 2026-12-02)
 

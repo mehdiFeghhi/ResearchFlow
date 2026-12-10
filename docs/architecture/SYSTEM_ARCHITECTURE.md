@@ -44,7 +44,7 @@
 | P5 | **`PARTIAL`**; Citation/Conversation substrate absent; citation attachment/resolution and AI-answer publishing **BLOCKED**; T5-5 gated/partial |
 | Research Library L1a | **`PASS` for WORKSPACE-only**; `PRIVATE` **not activated**; `TASK_PARTICIPANTS` **not implemented**; L1b **NOT STARTED** |
 | Qdrant | `D-37` approved direction; `D-38` **`DECISION REQUIRED`**; **not implemented** |
-| Agent Runtime / Hermes | Approved direction/requirements; `D-40`/`D-44`–`D-47` details **`DECISION REQUIRED`**; **no runtime implemented** |
+| Agent Runtime / Hermes | Approved direction/requirements; `D-40` **resolved for v1 by M0-R1**; `D-44`–`D-47` details **`DECISION REQUIRED`**; **no runtime implemented** |
 | Knowledge Graph | `D-12`–`D-19` **`PROPOSED`**; no graph database or generic `KnowledgeNode` |
 | Research lineage | `D-21`/ADR-021 **`REGISTERED — NOT APPROVED`**; no `DERIVED_FROM` schema/UI |
 | Time Tracking / Solidtime | Assessment only; `UD1`–`UD13` unresolved; **no implementation** |

@@ -6,7 +6,9 @@
 
 > **Status discipline.** This document distinguishes **APPROVED PRODUCT REQUIREMENT**, **APPROVED ARCHITECTURAL DIRECTION**, **PROPOSED TECHNICAL DESIGN**, **DECISION REQUIRED** and **DEFERRED**. It does not implement or authorize runtime code, schema, migrations, APIs, UI, workers, Hermes code extraction/vendoring, agent execution, memory persistence, Skill execution or Qdrant integration.
 
-> **M0 freeze (2026-12-11).** The implementation baseline is now frozen in `AGENT-ARCHITECTURE-DECISIONS.md`, `AGENT-IMPLEMENTATION-ROADMAP.md` and `AGENT-SECURITY-CONTRACT.md`. Where this conceptual document differs, the M0 decisions govern. Key clarifications: (1) the first release is user-owned Personal Agents only; Workspace Agents are deferred; (2) memory has three scopes — `USER`, `USER_WORKSPACE` (user-private, workspace-contextual) and `WORKSPACE` (shared, deferred); the old “User + Workspace research memory” wording means `USER_WORKSPACE`, not shared memory; (3) Agent execution is recorded in `AgentRun`/`AgentStep`/`AgentToolCall`, never in human `ActivitySession`; (4) the implementation baseline is a ResearchFlow-owned bounded runtime; Hermes adoption is deferred behind the retained adapter boundary until D-40 and a security/licensing assessment; (5) the first usable release (M9-A + M9-B) is read-only; writes are M9-D and approval-gated. No code is authorized by this note.
+> **M0 freeze (2026-12-11).** The implementation baseline is now frozen in `AGENT-ARCHITECTURE-DECISIONS.md`, `AGENT-IMPLEMENTATION-ROADMAP.md` and `AGENT-SECURITY-CONTRACT.md`. Where this conceptual document differs, the M0 decisions govern. Key clarifications: (1) the first release is user-owned Personal Agents only; Workspace Agents are deferred; (2) memory has three scopes — `USER`, `USER_WORKSPACE` (user-private, workspace-contextual) and `WORKSPACE` (shared, deferred); the old “User + Workspace research memory” wording means `USER_WORKSPACE`, not shared memory; (3) Agent execution is recorded in `AgentRun`/`AgentStep`/`AgentToolCall`, never in human `ActivitySession`; (4) **[superseded by M0-R1 — see below]** the original M0 baseline was a ResearchFlow-owned bounded runtime; (5) the first usable release (M9-A + M9-B) is read-only; writes are M9-D and approval-gated. No code is authorized by this note.
+>
+> **M0-R1 correction (2026-12-11).** Point (4) above is superseded. ResearchFlow **adopts Hermes Agent v1.0.0** as the Agent runtime and does not build a parallel runtime. Hermes runs as a separately deployed, per-user isolated service; ResearchFlow owns identity, Workspace authorization, domain tools, canonical persistence, approvals, audit and UI. The integration architecture is `HERMES-INTEGRATION-ARCHITECTURE.md`; customization/upgrade is `HERMES-CUSTOMIZATION-STRATEGY.md`; the source assessment is `audits/M0-R1-HERMES-ASSESSMENT.md`. Points (1), (2), (3) and (5) remain in force. No code is authorized by this note.
 
 ---
 
@@ -20,16 +22,16 @@ ResearchFlow needs a personal research Agent that can:
 - Reason over authorized Workspace papers using hierarchical document intelligence and evidence retrieval.
 - Use ResearchFlow tools for papers, document structure, tables/figures/equations, citations, Workspace knowledge, research tasks, reports and findings.
 - Maintain conversations and memory across sessions without violating Workspace isolation.
-- Load and use user-owned Skills.
+- Load and use curated ResearchFlow Skills (user-authored skills deferred in v1).
 
-The approved product direction is to build this on an **adapted Hermes Agent Core** behind a ResearchFlow-owned boundary (`D-39`, ADR-033).
+The approved product direction is to use **Hermes Agent** as the runtime, deployed as a separately managed, per-user isolated service behind a ResearchFlow-owned integration layer (`D-39`, ADR-033, amended by M0-R1/ADR-052).
 
 ### 1.2 Non-goals (current scope)
 
 - Integrating the whole Hermes product.
 - Hermes CLI as the ResearchFlow UI.
 - Telegram, Discord, Hermes gateway, Hermes desktop or the Hermes scheduler.
-- A dedicated OS process/container per user by assumption.
+- Sharing one Hermes process across users as a security boundary (M0-R1 requires per-user isolation).
 - Automatic Skill sharing/publishing.
 - Automatic memory promotion or cross-Workspace memory synchronization.
 - Cross-paper Knowledge Graph expansion or Research Lineage.
@@ -80,7 +82,7 @@ ResearchFlow Agent Runtime
               +---- Reports and Findings
 ```
 
-This is a **conceptual model**, not a mandate to build every component immediately. The ownership and security boundaries are normative; component decomposition is `PROPOSED` and depends on `D-40`.
+This is a **conceptual model**, not a mandate to build every component immediately. The ownership and security boundaries are normative; component decomposition is `PROPOSED` and was resolved for v1 by the M0-R1 Hermes assessment.
 
 ### 2.1 Layer responsibilities
 
@@ -139,6 +141,8 @@ Every tool invocation must enforce ResearchFlow's **server-side** authorization 
 
 ## 4. Private Skills
 
+> **M0-R1 amendment (2026-12-11):** V1 does **not** support user-authored Hermes skills. Hermes skills can execute arbitrary Python at import time; v1 ships only curated, reviewed, prompt-only ResearchFlow skills. The D-42 privacy requirement remains the long-term model; a future user-authored feature must be a ResearchFlow prompt-template record, not a Hermes skill directory. See `AGENT-ARCHITECTURE-DECISIONS.md` D7.
+
 **APPROVED PRODUCT REQUIREMENT (`D-42`).** Skills created or customized by a user are private to that user.
 
 - They are **not** automatically shared with other users, Workspace members or other Agents.
@@ -163,6 +167,8 @@ Exact schema, versioning, portability, import/export and deletion semantics are 
 ---
 
 ## 5. Hybrid personal and Workspace memory (Option C)
+
+> **M0-R1 clarification (2026-12-11):** The implementation uses three explicit scopes: `USER`, `USER_WORKSPACE` (the “Workspace-scoped research memory” below, user-private) and `WORKSPACE` (shared, deferred). Hermes built-in memory is disabled; ResearchFlow provides memory through a `MemoryProvider`. See `AGENT-ARCHITECTURE-DECISIONS.md` D2.
 
 **APPROVED PRODUCT REQUIREMENT (`D-43`) — mandatory.** Each user Agent has two distinct memory scopes.
 
@@ -210,60 +216,64 @@ The promotion UX, consent record, retention/deletion, audit, encryption and revi
 
 ---
 
-## 6. Hermes Agent Core boundary
+## 6. Hermes Agent runtime boundary (M0-R1)
 
-### 6.1 Approved direction
+### 6.1 Adopted direction
 
-**APPROVED ARCHITECTURAL DIRECTION (`D-39`, ADR-033).** Extract and adapt required Agent Core components into a dedicated ResearchFlow Agent Runtime. Do not integrate the entire Hermes product.
+**ADOPTED (M0-R1; supersedes the M0 D10 deferral).** ResearchFlow uses **Hermes Agent v1.0.0** (Nous Research, MIT, commit `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`) as the Agent runtime.
 
-### 6.2 Components to assess (`D-40`, DECISION REQUIRED)
+Hermes runs as a **separately deployed, per-user isolated service**. ResearchFlow does not build a parallel loop, tool dispatcher or provider transport. ResearchFlow owns identity, Workspace authorization, domain tools, canonical persistence, approvals, audit and UI.
 
-| Component | Assessment question | Current status |
-|---|---|---|
-| Agent execution loop | Reuse, adapt, or independent equivalent? Coupling? | `DECISION REQUIRED` |
-| Tool registry and invocation | Can it be wrapped by ResearchFlow authorization? | `DECISION REQUIRED` |
-| Model/provider abstraction | Compatible with local/self-hosted and multiple providers? | `DECISION REQUIRED` |
-| Context management | Can it enforce hierarchy-aware retrieval and memory scoping? | `DECISION REQUIRED` |
-| Skill loading/execution | Can ownership/privacy be enforced outside prompts? | `DECISION REQUIRED` |
-| Memory mechanisms | Can User/Workspace scopes be enforced at data layer? | `DECISION REQUIRED` |
-| Session management | Can sessions respect Workspace boundaries? | `DECISION REQUIRED` |
-| Subagents | Are they needed? Isolation/cost implications? | `DECISION REQUIRED` |
-| Extensibility/plugin interfaces | Stable enough to adapt behind our boundary? | `DECISION REQUIRED` |
+The full architecture is in `HERMES-INTEGRATION-ARCHITECTURE.md`; the customization/upgrade strategy is in `HERMES-CUSTOMIZATION-STRATEGY.md`; the source assessment is in `audits/M0-R1-HERMES-ASSESSMENT.md`.
 
-For each component the assessment must document: (1) reusable, (2) adapt, (3) ResearchFlow independent equivalent, (4) dependencies/coupling, (5) security/multi-tenant implications, (6) upstream licensing/attribution, (7) maintenance/upgrade strategy.
-
-### 6.3 Adapter boundary
+### 6.2 Integration boundary
 
 ```text
-ResearchFlow Agent Runtime (owned interface)
+ResearchFlow Agent API / AgentRun (PostgreSQL canonical)
         |
-        +-- AgentLoopPort
-        +-- ToolRegistryPort
-        +-- ContextBuilderPort
-        +-- ModelProviderPort
-        +-- SkillPort
-        +-- MemoryPort
-        +-- SessionPort
+        +-- Hermes Supervisor (per-user sandbox lifecycle)
+        +-- ResearchFlow Tool Gateway (authorization + domain tools)
+        +-- ResearchFlow LLM Proxy (workspace provider config)
+        +-- Event Bridge (Hermes SSE → AgentRunEvent mirror)
         |
         v
-Hermes Core Adapter (replaceable)
+Hermes runtime sandbox (pinned v1.0.0)
+        |
+        +-- AIAgent loop / provider transport
+        +-- ResearchFlow plugin (tools + memory provider)
+        +-- SQLite runtime session store
         |
         v
-Upstream Hermes Agent Core (pinned version, notices preserved)
+ResearchFlow domain services / retrieval / audit
 ```
 
 Rules:
 
-- Domain logic depends on ResearchFlow-owned interfaces, not Hermes internals.
-- Upstream upgrades are isolated behind the adapter and validated by contract tests.
-- Upstream license notices and attribution are preserved.
-- No Hermes product surface (CLI/Telegram/Discord/gateway/desktop/scheduler) is adopted by implication.
-- Pin/record the upstream version and maintain a compatibility/upgrade log.
-- If a component is unstable or unsafe, implement an independent equivalent rather than coupling deeply.
+- ResearchFlow code depends on the ResearchFlow Tool Gateway/LLM Proxy/event contract, not Hermes internals.
+- Hermes exposes only the ResearchFlow toolset; dangerous toolsets are disabled.
+- Hermes receives no ResearchFlow DB credentials, workspace provider keys or user tokens.
+- Upstream upgrades are isolated by the pinned image and contract tests.
+- Upstream license notices and attribution are preserved; no long-lived fork.
+- No Hermes product surface (CLI/Telegram/Discord/gateway/desktop/scheduler) is adopted.
+
+### 6.3 Component decisions
+
+| Component | Decision |
+|---|---|
+| Agent loop | Reuse Hermes. |
+| Provider abstraction | Reuse Hermes, pointed at the ResearchFlow LLM Proxy. |
+| Tool registry/dispatch | Reuse Hermes, restricted to the ResearchFlow plugin toolset. |
+| Tool authorization | ResearchFlow Tool Gateway. |
+| Session persistence | Hermes SQLite runtime-local; PostgreSQL canonical mirror. |
+| Skills | Curated prompt-only only; user-authored skills deferred. |
+| Memory | ResearchFlow `MemoryProvider`; built-in memory disabled. |
+| Streaming/cancellation/recovery | Reuse Hermes Runs API and statuses. |
+| Approvals | ResearchFlow two-phase approvals; not Hermes shell approval. |
+| Cron/delegation/browser/terminal/code/MCP | Disabled. |
 
 ### 6.4 Licensing/attribution
 
-The source-level assessment must record the upstream license and obligations before code is copied or adapted. This is **DECISION REQUIRED** (`D-40`) and is separate from the repository's own AGPL-3.0 licensing question.
+MIT; preserve the copyright/permission notice and the no-OAuth-client-reuse notice. Do not reuse Nous Research’s Google OAuth client. Track third-party dependency licenses in the image SBOM/NOTICE. D-40 is resolved for v1 by `audits/M0-R1-HERMES-ASSESSMENT.md`.
 
 ---
 
@@ -394,7 +404,7 @@ Phase 10 in `DEVELOPMENT_ROADMAP.md` is the proposed delivery track. It does not
 | ID | Open question | Status |
 |---|---|---|
 | D-38 | Qdrant topology/sync/rebuild + ADR-010/D-27 retirement | `DECISION REQUIRED` |
-| D-40 | Hermes component reuse/licensing/maintenance boundaries | `DECISION REQUIRED` |
+| D-40 | Hermes component reuse/licensing/maintenance boundaries | `RESOLVED FOR v1` (M0-R1; see `audits/M0-R1-HERMES-ASSESSMENT.md`; ongoing upgrade strategy) |
 | D-44 | Memory promotion/consent/retention/deletion/audit/session boundary | `DECISION REQUIRED` |
 | D-45 | Shared-runtime isolation mechanism/quotas/secrets | `DECISION REQUIRED` |
 | D-46 | Model-selection and local-model transport policy | `DECISION REQUIRED` |
