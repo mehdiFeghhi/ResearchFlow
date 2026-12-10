@@ -468,3 +468,49 @@
 | UD13 | Privacy/employee monitoring | Legal review; default user-owned data with approved admin visibility |
 
 No `TimeEntry`/time-tracking schema, API, UI, Solidtime deployment or code extraction is approved. The assessment's effort estimate is planning input only.
+
+---
+
+## M0 Agent Decision Freeze ADRs (2026-12-11)
+
+> **Status:** `FROZEN FOR IMPLEMENTATION`; no implementation is authorized. Canonical documents: `AGENT-ARCHITECTURE-DECISIONS.md`, `AGENT-IMPLEMENTATION-ROADMAP.md`, `AGENT-SECURITY-CONTRACT.md`. These ADRs clarify/interpret ADR-033–ADR-038 and D-39–D-47 for the implementation baseline.
+
+### ADR-047 — The Agent implementation baseline is a ResearchFlow-owned bounded runtime; Hermes adoption is deferred
+
+- **Context:** D-39/ADR-033 approved adapting Hermes Agent Core behind a ResearchFlow-owned boundary, but D-40 (source-level reuse/adapt/licensing/security/maintenance) is unresolved. The discovery audit found no Hermes dependency, no runtime, and strong existing primitives (LLM client, retrieval/citations, durable worker, domain services, audit).
+- **Decision:** Build the first implementation as a ResearchFlow-owned bounded runtime: PostgreSQL-canonical run state, `BackgroundTask` leases, typed server-authorized tools, provider port, memory/skill ports and an event log. Keep the Hermes adapter boundary; do **not** extract/vendor Hermes or adopt a large framework until D-40 and a documented security/licensing/capability/ops assessment pass.
+- **Consequences:** Lower coupling and faster first release; the team owns the loop, tool protocol and recovery; Hermes can be adopted later behind the same ports.
+- **Alternatives:** Hermes now (rejected: D-40 unresolved, coupling/security risk); general framework (rejected: duplicates existing stack, framework-owned state); pure workflow (rejected: too rigid).
+- **Status:** `FROZEN`; D-39 direction preserved; D-40 remains open. See `AGENT-ARCHITECTURE-DECISIONS.md` D10.
+
+### ADR-048 — First release uses user-owned Personal Agents; Workspace Agents are a later distinct owner type; conversations are Workspace-bound
+
+- **Context:** D-41 requires a User-owned Agent identity, not a Workspace-owned one. The product may later need shared Workspace Agents. The audit/roadmap must not conflate ownership with Workspace authorization or let a conversation cross Workspaces silently.
+- **Decision:** First release: `Agent.ownerType=USER`, `ownerUserId` required, no Workspace ownership column; only the owner configures/invokes; every run is bound to one Workspace and revalidates active membership. Workspace Agents are a later `ownerType=WORKSPACE` with OWNER/ADMIN management and a human `runAsUserId`. Every conversation belongs to one Agent and one Workspace in v1; no silent movement; a new Workspace creates a new conversation.
+- **Consequences:** Personal continuity without cross-Workspace leakage; Workspace sharing is deferred; the discriminated owner type avoids a later migration.
+- **Alternatives:** Workspace-only (rejected: loses personal continuity); personal Agent with a `workspaceId` owner (rejected: conflates ownership/authorization); cross-Workspace conversations (rejected: D-47 risk).
+- **Status:** `FROZEN`; D-41 preserved; Workspace Agents/cross-Workspace conversations deferred. See `AGENT-ARCHITECTURE-DECISIONS.md` D1/D9.
+
+### ADR-049 — Agent memory has three scopes: `USER`, `USER_WORKSPACE`, `WORKSPACE`
+
+- **Context:** D-43 describes “general personal memory” and “Workspace research memory (User + Workspace)”. The latter is ambiguous: a `(userId, workspaceId)` row is user-private within a Workspace, not shared Workspace memory. Conflating them risks cross-user leakage.
+- **Decision:** Three scopes: `USER` (user-owned, cross-Workspace), `USER_WORKSPACE` (user-private, workspace-contextual), `WORKSPACE` (shared, Workspace-owned, deferred). D-43's “Workspace research memory” is implemented as `USER_WORKSPACE`. No automatic promotion; no cross-Workspace union; `WORKSPACE → USER` promotion prohibited in v1; explicit `AgentMemoryPromotion` for `USER_WORKSPACE → USER`.
+- **Consequences:** Clear isolation and naming; shared memory needs a later permission/approval model; existing D-43 substance is preserved.
+- **Alternatives:** Two scopes literal (rejected: ambiguous/leak-prone); treat `(userId, workspaceId)` as shared (rejected: cross-user leak); Qdrant-first memory (rejected: derived store cannot be canonical).
+- **Status:** `FROZEN`; D-43 clarified; shared `WORKSPACE` memory deferred. See `AGENT-ARCHITECTURE-DECISIONS.md` D2.
+
+### ADR-050 — Agent execution is separate from human ActivitySession and human time
+
+- **Context:** M8 `ActivitySession` tracks human work time with tracked/confirmed semantics. `ActivityActorType.AGENT` exists but the service writes `HUMAN` only. Reusing it for Agent execution would inflate human reports and confuse review.
+- **Decision:** Agent execution is canonical in `AgentRun`/`AgentStep`/`AgentToolCall`/`AgentApproval`. Agent runs are never written to `ActivitySession` and never counted in human tracked/confirmed/reported time. Workspace-visible Agent milestones may emit labeled `Activity` events; security-relevant actions and writes emit `AuditEvent`. Agent duration/usage is operational telemetry, not human time.
+- **Consequences:** Clean human-time semantics; Agent activity has its own timeline; a future Agent-time report can be added separately.
+- **Alternatives:** Reuse `ActivitySession` with `actorType=AGENT` (rejected: pollutes human time); logs only (rejected: no recovery/audit); full chain-of-thought (rejected: privacy/noise).
+- **Status:** `FROZEN`. See `AGENT-ARCHITECTURE-DECISIONS.md` D3.
+
+### ADR-051 — Agent-generated outputs require human approval and canonical domain writes; the Agent never impersonates a human
+
+- **Context:** ResearchFlow has canonical `ReadingReport`, `ResearchFinding`, `TaskDeliverable`, `Discussion`, `Activity` and `AuditEvent`. Agent output must integrate without parallel models, impersonation or unreviewed writes.
+- **Decision:** Agent output is an `AgentArtifact` draft (`PROPOSED`). A human approves (`AgentApproval`, bound to run/tool call/payload hash/expiry). The existing domain service writes the canonical row and records Agent origin + human approval (`createdByAgentRunId`/`authorType`/`AI_ASSISTED` as applicable). Rejection/expiry creates no canonical row. The Agent cannot publish/share/archive/delete/assign beyond the human's authority and never sets `authorId` to an Agent.
+- **Consequences:** Human review and provenance; no parallel Agent research models; additional approval UI and attribution columns; write tools are M9-D, not M9-B.
+- **Alternatives:** Direct Agent writes with a flag (rejected: no review, D-47 risk); parallel Agent tables (rejected: duplicates canonical models); impersonation (rejected: untraceable).
+- **Status:** `FROZEN`; M9-D implements it. See `AGENT-ARCHITECTURE-DECISIONS.md` D6 and `AGENT-SECURITY-CONTRACT.md` §12/§20.

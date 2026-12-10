@@ -1,10 +1,12 @@
 # Agent Runtime Architecture — Hermes Boundary, Identity, Skills and Memory
 
-**Status:** Architecture direction approved (2026-11-30); implementation not authorized.
+**Status:** Architecture direction approved (2026-11-30); **M0 decision freeze applied (2026-12-11)**; implementation not authorized.
 **Scope:** ResearchFlow Agent Runtime, Hermes Agent Core boundary, per-user Agent identity, private Skills, hybrid memory, server-side deployment, tool authorization and tenant isolation.
-**Companion docs:** `P0-product-decisions.md` §0E (`D-33`–`D-47`), `ARCHITECTURAL_DECISIONS.md` ADR-033–ADR-038, `SECURITY_DESIGN.md` §11, `DATA_MODEL.md` §12, `DEVELOPMENT_ROADMAP.md` Phase 10, `QDRANT_ALIGNMENT.md`, `DOCUMENT_INTELLIGENCE.md`, `AI_RAG_ARCHITECTURE.md`.
+**Companion docs:** `P0-product-decisions.md` §0E (`D-33`–`D-47`), `ARCHITECTURAL_DECISIONS.md` ADR-033–ADR-038 and ADR-047–ADR-051, `SECURITY_DESIGN.md` §11, `DATA_MODEL.md` §12, `DEVELOPMENT_ROADMAP.md` Phase 10, `QDRANT_ALIGNMENT.md`, `DOCUMENT_INTELLIGENCE.md`, `AI_RAG_ARCHITECTURE.md`.
 
 > **Status discipline.** This document distinguishes **APPROVED PRODUCT REQUIREMENT**, **APPROVED ARCHITECTURAL DIRECTION**, **PROPOSED TECHNICAL DESIGN**, **DECISION REQUIRED** and **DEFERRED**. It does not implement or authorize runtime code, schema, migrations, APIs, UI, workers, Hermes code extraction/vendoring, agent execution, memory persistence, Skill execution or Qdrant integration.
+
+> **M0 freeze (2026-12-11).** The implementation baseline is now frozen in `AGENT-ARCHITECTURE-DECISIONS.md`, `AGENT-IMPLEMENTATION-ROADMAP.md` and `AGENT-SECURITY-CONTRACT.md`. Where this conceptual document differs, the M0 decisions govern. Key clarifications: (1) the first release is user-owned Personal Agents only; Workspace Agents are deferred; (2) memory has three scopes — `USER`, `USER_WORKSPACE` (user-private, workspace-contextual) and `WORKSPACE` (shared, deferred); the old “User + Workspace research memory” wording means `USER_WORKSPACE`, not shared memory; (3) Agent execution is recorded in `AgentRun`/`AgentStep`/`AgentToolCall`, never in human `ActivitySession`; (4) the implementation baseline is a ResearchFlow-owned bounded runtime; Hermes adoption is deferred behind the retained adapter boundary until D-40 and a security/licensing assessment; (5) the first usable release (M9-A + M9-B) is read-only; writes are M9-D and approval-gated. No code is authorized by this note.
 
 ---
 

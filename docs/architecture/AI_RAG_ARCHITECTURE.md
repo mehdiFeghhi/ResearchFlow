@@ -7,6 +7,8 @@
 > **Phase 3 decision status (2026-11-30):** this remains design input; **no Phase 3 retrieval implementation exists** (only the T3-1 Workspace-owned document tenancy schema is implemented). The Product Owner approved **D-22** (chunks/embeddings are Workspace-owned; `Paper` remains global identity), **D-10b** (Option C: persisted per-Workspace embeddings, independent lexical + dense retrieval, RRF, lexical fallback), **D-25** (normal retrieval uses only the active version/run/chunk set; historical citations resolve separately and stay pinned), **D-26** (dependency-based retention) and **D-32** (assisted re-anchoring with mandatory user confirmation). **D-23** is an approved technical citation-coordinate standard. The current T4-1 recovery is lexical-first reranking, not independent dense retrieval, and is not completed by D-10b. **The intended vector store is Qdrant (`D-37`)**; pgvector (`D-27`/ADR-010) is superseded in direction and not approved. Collection topology/sync/re-index and formal retirement are **DECISION REQUIRED** (`D-38`). **Hierarchical paper retrieval and structure-aware representations are approved directions (`D-33`–`D-36`)**; schema/selection remain proposed. `D-21`/`D-30` remain deferred. See `PHASE-3-ARCHITECTURE-DECISION-REPORT.md` §0.1/§7–§9, P0 §0D and §0E, and `QDRANT_ALIGNMENT.md`.
 >
 > **Delivery status (2026-12-02):** Research Library L1a is **`PASS` for WORKSPACE-only**; `PRIVATE` is not activated and `TASK_PARTICIPANTS` is not implemented (L1b not ready/not authorized pending a finalized `TaskManager` representation). P4 is **`CLOSED WITH DOCUMENTED GATE`** (T06 decision-gated/not started). Roadmap Phase 5 (Reading Reports/Findings/Discussions) is **`PARTIAL`**: the Citation/Conversation substrate is absent, so citation attachment/resolution and AI-answer publishing remain blocked. The cross-paper Knowledge Graph (`D-12`–`D-19`) remains **`PROPOSED`** and unimplemented. Nothing in this RAG design is implemented by those statuses.
+>
+> **M0 status correction (2026-12-11).** The “no Phase 3 retrieval implementation exists” sentence in the historical paragraph above is stale. The current codebase implements canonical hybrid retrieval (`apps/web/lib/retrieval-v2/`), Qdrant integration, document extraction/chunking/embeddings and the M6 end-to-end search workflow. This document remains the design reference; actual code and the M0 decision package govern where they differ. The Agent conversation model is now `AgentConversation`/`AgentMessage`/`AgentRun` (not the illustrative `Conversation`/`ConversationMessage` below); see `AGENT-ARCHITECTURE-DECISIONS.md` D9 and `AGENT-IMPLEMENTATION-ROADMAP.md`.
 
 ---
 
@@ -198,6 +200,8 @@ user:     <question>
 - Last-20-message history is loaded per conversation; older messages remain persisted but are not re-sent (existing behavior).
 
 ---
+
+> **M0 note (2026-12-11).** The illustrative `Conversation`/`ConversationMessage` names in this section are superseded for implementation by `AgentConversation`/`AgentMessage`/`AgentRun`. V1 conversations are bound to one Personal Agent and one Workspace; cross-Workspace conversation display is deferred. `PaperChatMessage` remains the legacy paper-chat table and is not the Agent model. Conversation history is not memory; memory scopes are `USER`, `USER_WORKSPACE` and `WORKSPACE` (shared deferred). See `AGENT-ARCHITECTURE-DECISIONS.md` D2/D9.
 
 ## 10. Degradation matrix
 
