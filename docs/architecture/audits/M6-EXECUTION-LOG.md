@@ -404,10 +404,21 @@ pre-existing environment limitations, not M6 changes.
 ## 10. Git delivery record
 
 - Feature branch: `feat/m6-e2e-workflow`.
-- Feature commit: recorded after commit.
-- Feature push: recorded after push.
-- Merge commit: recorded after merge.
-- Remote `main`: recorded after push.
+- Feature commit: `d1e51848eaa7aa0b9a7a867c1dffb6849cab1722`
+  (`feat(retrieval): connect end-to-end research search workflow`).
+- Feature push: `origin/feat/m6-e2e-workflow` verified at the same SHA.
+- Integration branch before merge: `main` =
+  `7836a3f6094fe39876e3097c352b58aa69bbeae5`.
+- Merge strategy: `git merge --no-ff`.
+- Merge commit: `f68148a03d94e681b939719c6225fb373eac3a61`.
+- Post-merge tree equality: feature and `main` trees are both
+  `267a4c0d3ec57348b3c147b9297eebc12456bdf1`.
+- Post-merge checks: `pnpm -r lint` PASS; full web suite with disposable
+  PostgreSQL, real BGE-M3 service and real Qdrant PASS
+  (1484 passed / 357 skipped); `git diff --check` PASS.
+- Remote `main` after merge: `f68148a03d94e681b939719c6225fb373eac3a61`.
+- A delivery-record documentation commit follows on `main`; the final report
+  records the resulting remote SHA.
 - No force-push, reset, clean, stash or broad add was used.
 - Original dirty worktree `/home/mehd/Researcher_Lab/paper-viewer` remains on
   `feat/m2-multilingual-lexical` at `ff0436b` with unrelated work preserved.
