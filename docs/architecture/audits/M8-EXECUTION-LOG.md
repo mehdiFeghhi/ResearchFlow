@@ -469,15 +469,21 @@ git diff --check:  PASS
 
 ## Git delivery record
 
-_(recorded after commit/merge; see M8-FINAL-VERIFICATION.md for the final SHAs)_
-
 - Feature branch: `feat/m8-time-tracking`
 - Baseline `main`: `11a784580ec14edebf3cb48f20ed0bb9fa1b8a5e`
-- Feature commit: recorded after commit
-- Feature remote SHA: recorded after push
+- Feature commit: `c134b375a1cdad883a991747205e785c2bb9091c`
+  (`feat(activity): add context-aware research work journal`)
+- Feature remote SHA: `c134b375a1cdad883a991747205e785c2bb9091c`
+  (`origin/feat/m8-time-tracking`, verified with `git ls-remote`)
 - Merge strategy: `git merge --no-ff`
-- Merge commit: recorded after merge
-- Final remote `main`: recorded after push
+- Merge commit: `62b12de2c46e76d333e1c6e690520eca402c60d6`
+- Post-merge tree equality: feature and `main` trees are both
+  `34a67ea96aadd807fac428e03799697845850a2e`
+- Post-merge checks: `pnpm -r lint` PASS; full web suite PASS
+  (1449 passed / 443 skipped); core 223 passed; `git diff --check` PASS.
+- Remote `main` after merge: `62b12de2c46e76d333e1c6e690520eca402c60d6`
+- A delivery-record documentation commit follows on `main`; the final response
+  records the resulting remote SHA.
 
 No force-push, reset, clean, broad restore, stash or broad add was used.
 
