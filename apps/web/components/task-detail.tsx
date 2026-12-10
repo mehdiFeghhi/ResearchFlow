@@ -11,6 +11,7 @@ import type {
   ResearchTaskDto
 } from "@/lib/research-tasks";
 import type { DeliverableAnchorOptions } from "@/lib/research-task-ui";
+import { TaskActivitySummary } from "./activity/task-activity-summary";
 import { DiscussionThread } from "./discussion-thread";
 import { ResearchTaskActivity } from "./research-task-activity";
 import { TaskDeliverables } from "./task-deliverables";
@@ -113,6 +114,13 @@ export async function TaskDetail({
         workspaceActive={workspaceActive}
         members={members}
         projects={projects}
+      />
+
+      <TaskActivitySummary
+        workspaceId={workspaceId}
+        taskId={task.id}
+        viewerId={viewerId}
+        role={role}
       />
 
       <section className="space-y-2 border-t border-border pt-3" aria-labelledby="task-detail-work">

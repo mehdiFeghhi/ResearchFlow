@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { prisma } from "@paper-viewer/db";
 import { canManageProjects } from "@paper-viewer/core/permissions";
 import { ProjectActivity } from "@/components/project-activity";
+import { ProjectActivitySummary } from "@/components/activity/project-activity-summary";
 import { ProjectDetailActions } from "@/components/project-detail-actions";
 import {
   getProjectOverview,
@@ -134,6 +135,13 @@ export default async function WorkspaceProjectDetailPage({
             </dl>
             <p className="mt-2 text-[11px] text-muted">{t("derivedProgressHint")}</p>
           </section>
+
+          <ProjectActivitySummary
+            workspaceId={workspaceId}
+            projectId={project.id}
+            viewerId={context.user.id}
+            role={context.role}
+          />
 
           <section className="rounded border border-border bg-white p-3 shadow-card">
             <div className="flex flex-wrap items-center justify-between gap-2">

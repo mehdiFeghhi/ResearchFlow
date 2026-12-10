@@ -16,6 +16,7 @@
     "./page-extraction": "./src/page-extraction.ts",
     "./chunking": "./src/chunking.ts",
     "./research-tasks": "./src/research-tasks.ts",
+    "./activity-tracking": "./src/activity-tracking.ts",
     "./projects": "./src/projects.ts",
     "./journey": "./src/journey.ts",
     "./topic-backfill": "./src/topic-backfill.ts",

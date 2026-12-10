@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
+import { ActivityProvider } from "@/components/activity/activity-provider";
+import { ActivityTimerBar } from "@/components/activity/activity-timer-bar";
 import { Avatar } from "@/components/avatar";
 import { MobileNav } from "@/components/mobile-nav";
 import { TopNav } from "@/components/top-nav";
@@ -38,13 +40,15 @@ export async function AppShell({
     { href: "/topics", label: t("topics") },
     { href: "/contributions", label: t("contributions") },
     { href: "/reports", label: t("reports") },
+    // M8 — the research work journal and context-aware tracker.
+    ...(workspace ? [{ href: `/w/${workspace.id}/activity`, label: t("activity") }] : []),
     // WF-3A — the Workspace-authoritative Task surface. The legacy `/tasks`
     // route remains the fallback for contexts without a resolved Workspace.
     { href: workspace ? `/w/${workspace.id}/work/tasks` : "/tasks", label: t("tasks") },
     { href: "/settings", label: t("settings") }
   ];
 
-  return (
+  const shell = (
     <div className="min-h-screen">
       {/* Sticky: on a long digest or a scrolled PDF the tabs stay reachable. */}
       <header className="sticky top-0 z-30 border-b border-border bg-white">
@@ -63,6 +67,7 @@ export async function AppShell({
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2.5 text-sm text-muted">
+            {workspace ? <ActivityTimerBar /> : null}
             <Avatar name={user.name} email={user.email} size="md" />
             {/* Avatar only once the header is in hamburger mode — the menu
                 panel names the user, so the header does not have to. */}
@@ -81,5 +86,11 @@ export async function AppShell({
       </header>
       <main className="mx-auto max-w-7xl px-6 py-6">{children}</main>
     </div>
+  );
+
+  return workspace ? (
+    <ActivityProvider workspaceId={workspace.id}>{shell}</ActivityProvider>
+  ) : (
+    shell
   );
 }
