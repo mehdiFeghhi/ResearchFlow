@@ -88,6 +88,33 @@ export type RetrievalEligibility = {
 
 const READY_GENERATION_STATUS: EmbeddingGenerationStatus = "READY";
 
+/**
+ * M4 — keep every `IN` predicate bounded. The scope ceiling already caps the
+ * authorized paper set, but batching also prevents a single statement from
+ * receiving a large parameter list when the ceiling is raised later.
+ */
+const IN_BATCH_SIZE = 250;
+
+function batchIds(values: readonly string[], size = IN_BATCH_SIZE): string[][] {
+  const unique = [...new Set(values.filter((value) => value.length > 0))];
+  const batches: string[][] = [];
+  for (let index = 0; index < unique.length; index += size) {
+    batches.push(unique.slice(index, index + size));
+  }
+  return batches;
+}
+
+async function loadInBatches<TRow>(
+  values: readonly string[],
+  load: (batch: readonly string[]) => Promise<TRow[]>
+): Promise<TRow[]> {
+  const rows: TRow[] = [];
+  for (const batch of batchIds(values)) {
+    rows.push(...(await load(batch)));
+  }
+  return rows;
+}
+
 export type ScopeListing = {
   papers: AuthorizedPaper[];
   complete: boolean;
@@ -367,14 +394,16 @@ async function resolveEligibleDocuments(
   }
   const titleById = new Map(papers.map((paper) => [paper.id, paper.title] as const));
 
-  const documents = await db.document.findMany({
-    where: {
-      workspaceId,
-      paperId: { in: papers.map((paper) => paper.id) },
-      currentVersionId: { not: null }
-    },
-    select: { id: true, paperId: true, currentVersionId: true }
-  });
+  const documents = await loadInBatches(papers.map((paper) => paper.id), (batch) =>
+    db.document.findMany({
+      where: {
+        workspaceId,
+        paperId: { in: [...batch] },
+        currentVersionId: { not: null }
+      },
+      select: { id: true, paperId: true, currentVersionId: true }
+    })
+  );
   if (documents.length === 0) {
     return { eligibleDocuments: [], generations: [] };
   }
@@ -386,47 +415,47 @@ async function resolveEligibleDocuments(
     return { eligibleDocuments: [], generations: [] };
   }
 
-  const versions = await db.documentVersion.findMany({
-    where: { workspaceId, id: { in: versionIds } },
-    select: {
-      id: true,
-      documentId: true,
-      paperId: true,
-      version: true,
-      status: true,
-      activeChunkSetId: true,
-      activeExtractionRunId: true
-    }
-  });
+  const versions = await loadInBatches(versionIds, (batch) =>
+    db.documentVersion.findMany({
+      where: { workspaceId, id: { in: [...batch] } },
+      select: {
+        id: true,
+        documentId: true,
+        paperId: true,
+        version: true,
+        status: true,
+        activeChunkSetId: true,
+        activeExtractionRunId: true
+      }
+    })
+  );
   const versionById = new Map(versions.map((version) => [version.id, version] as const));
 
   const chunkSetIds = versions
     .map((version) => version.activeChunkSetId)
     .filter((id): id is string => typeof id === "string" && id.length > 0);
-  const chunkSets =
-    chunkSetIds.length === 0
-      ? []
-      : await db.chunkSet.findMany({
-          where: { workspaceId, id: { in: chunkSetIds } },
-          select: {
-            id: true,
-            documentVersionId: true,
-            extractionRunId: true,
-            status: true
-          }
-        });
+  const chunkSets = await loadInBatches(chunkSetIds, (batch) =>
+    db.chunkSet.findMany({
+      where: { workspaceId, id: { in: [...batch] } },
+      select: {
+        id: true,
+        documentVersionId: true,
+        extractionRunId: true,
+        status: true
+      }
+    })
+  );
   const chunkSetById = new Map(chunkSets.map((chunkSet) => [chunkSet.id, chunkSet] as const));
 
   const runIds = chunkSets
     .map((chunkSet) => chunkSet.extractionRunId)
     .filter((id): id is string => typeof id === "string" && id.length > 0);
-  const runs =
-    runIds.length === 0
-      ? []
-      : await db.extractionRun.findMany({
-          where: { workspaceId, id: { in: runIds } },
-          select: { id: true, documentVersionId: true, status: true }
-        });
+  const runs = await loadInBatches(runIds, (batch) =>
+    db.extractionRun.findMany({
+      where: { workspaceId, id: { in: [...batch] } },
+      select: { id: true, documentVersionId: true, status: true }
+    })
+  );
   const runById = new Map(runs.map((run) => [run.id, run] as const));
 
   const eligible: Array<{
@@ -479,26 +508,30 @@ async function resolveEligibleDocuments(
 
   let generationByVersion = new Map<string, DenseGeneration>();
   if (activeContract && activeFingerprint) {
-    const rows = await db.embeddingGeneration.findMany({
-      where: {
-        workspaceId,
-        documentVersionId: { in: eligible.map((document) => document.documentVersionId) },
-        configFingerprint: activeFingerprint,
-        representationType: activeContract.representationType,
-        status: READY_GENERATION_STATUS
-      },
-      select: {
-        id: true,
-        documentVersionId: true,
-        chunkSetId: true,
-        collectionName: true,
-        dimensions: true,
-        distanceMetric: true,
-        normalization: true,
-        configFingerprint: true,
-        qdrantSyncedAt: true
-      }
-    });
+    const rows = await loadInBatches(
+      eligible.map((document) => document.documentVersionId),
+      (batch) =>
+        db.embeddingGeneration.findMany({
+          where: {
+            workspaceId,
+            documentVersionId: { in: [...batch] },
+            configFingerprint: activeFingerprint,
+            representationType: activeContract.representationType,
+            status: READY_GENERATION_STATUS
+          },
+          select: {
+            id: true,
+            documentVersionId: true,
+            chunkSetId: true,
+            collectionName: true,
+            dimensions: true,
+            distanceMetric: true,
+            normalization: true,
+            configFingerprint: true,
+            qdrantSyncedAt: true
+          }
+        })
+    );
     generationByVersion = chooseGeneration(rows);
   }
 

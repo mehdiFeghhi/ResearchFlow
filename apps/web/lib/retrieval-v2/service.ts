@@ -25,13 +25,19 @@ import { resolveQdrantConfig } from "../qdrant/config";
 import { createLogger } from "../logging/logger";
 import { LOG_EVENTS } from "../logging/types";
 import { loadCanonicalChunks, matchesChunkFilters, type CanonicalChunk } from "./canonical";
+import { buildRetrievalCitation } from "./citation";
+import {
+  decodeRetrievalCursor,
+  encodeRetrievalCursor,
+  type RetrievalCursorBinding
+} from "./cursor";
 import { createRetrievalDeadline } from "./deadline";
 import {
   searchDense,
   validateDenseHits,
   type DenseCandidate
 } from "./dense";
-import { fuseRetrievalCandidates } from "./fusion";
+import { fuseRetrievalCandidates, fusedCandidateCursorKey } from "./fusion";
 import { searchLexical, type LexicalCandidate } from "./lexical";
 import { embedRetrievalQuery, QueryEmbeddingError } from "./query-embedding";
 import {
@@ -46,6 +52,8 @@ import {
   RETRIEVAL_V2_DENSE_SEARCH_LIMIT,
   RETRIEVAL_V2_DENSE_VALIDATED_DEPTH,
   RETRIEVAL_V2_LEXICAL_BUDGET_MS,
+  RETRIEVAL_V2_LEXICAL_DEPTH,
+  RETRIEVAL_V2_MAX_CURSOR_LENGTH,
   RETRIEVAL_V2_MAX_PAPER_FILTERS,
   RETRIEVAL_V2_MAX_QUERY_LENGTH,
   RETRIEVAL_V2_MAX_SCOPE_ID_LENGTH,
@@ -61,6 +69,7 @@ import {
   type RetrievalV2DegradationCode,
   type RetrievalV2Filters,
   type RetrievalV2Mode,
+  type RetrievalV2Pagination,
   type RetrievalV2Request,
   type RetrievalV2Result
 } from "./types";
@@ -86,6 +95,8 @@ export type RetrievalV2Dependencies = {
   now?: () => number;
   /** Test seam; production always uses the published overall budget. */
   overallBudgetMs?: number;
+  /** Test seam; production resolves `AUTH_SECRET`. */
+  cursorSecret?: string;
 };
 
 function defaultQdrantClient(): { client: QdrantClient | null; configurationError: boolean } {
@@ -106,7 +117,11 @@ function invalid(code: "INVALID_QUERY" | "QUERY_TOO_LONG" | "INVALID_SCOPE" | "I
   throw new RetrievalV2Error(code, message, 400);
 }
 
-function validateRequest(request: RetrievalV2ServiceRequest): { query: string; limit: number } {
+function validateRequest(request: RetrievalV2ServiceRequest): {
+  query: string;
+  limit: number;
+  cursor: string | null;
+} {
   if (!(RETRIEVAL_V2_SCOPES as readonly string[]).includes(String(request.scope))) {
     invalid("INVALID_SCOPE", "Invalid retrieval scope.");
   }
@@ -130,6 +145,18 @@ function validateRequest(request: RetrievalV2ServiceRequest): { query: string; l
   }
   if (scopeId && scopeId.length > RETRIEVAL_V2_MAX_SCOPE_ID_LENGTH) {
     invalid("INVALID_SCOPE", "Invalid scope id.");
+  }
+
+  let cursor: string | null = null;
+  if (request.cursor !== undefined && request.cursor !== null) {
+    if (
+      typeof request.cursor !== "string" ||
+      request.cursor.length === 0 ||
+      request.cursor.length > RETRIEVAL_V2_MAX_CURSOR_LENGTH
+    ) {
+      throw new RetrievalV2Error("INVALID_CURSOR", "Invalid retrieval cursor.", 400);
+    }
+    cursor = request.cursor;
   }
 
   const filters = request.filters;
@@ -180,7 +207,7 @@ function validateRequest(request: RetrievalV2ServiceRequest): { query: string; l
     }
   }
 
-  return { query, limit: clampRetrievalLimit(request.limit) };
+  return { query, limit: clampRetrievalLimit(request.limit), cursor };
 }
 
 function mapEmbeddingFailure(error: QueryEmbeddingError): RetrievalV2Degradation {
@@ -218,6 +245,8 @@ type DenseOutcome =
       ok: true;
       candidates: DenseCandidate[];
       rawCandidateCount: number;
+      /** Number of canonical-validated candidates before the depth slice. */
+      validatedTotal: number;
       staleHitsDropped: number;
       crossWorkspaceHitsDropped: number;
       durationMs: number;
@@ -267,8 +296,27 @@ export async function retrieveCanonicalV2(
 ): Promise<RetrievalV2Result> {
   const now = dependencies.now ?? Date.now;
   const startedAt = now();
-  const { query, limit } = validateRequest(request);
+  const { query, limit, cursor } = validateRequest(request);
   const filters: RetrievalV2Filters | undefined = request.filters;
+  const scopeId = request.scopeId?.trim() ?? null;
+  const cursorBinding: RetrievalCursorBinding = {
+    workspaceId: request.workspaceId,
+    viewerId: request.viewerId,
+    scope: request.scope,
+    scopeId,
+    query,
+    ...(filters ? { filters } : {})
+  };
+  // Decode before any database work: an invalid, tampered or cross-scope
+  // cursor fails fast and never reaches eligibility or Qdrant.
+  const after =
+    cursor === null
+      ? undefined
+      : decodeRetrievalCursor(
+          cursor,
+          cursorBinding,
+          dependencies.cursorSecret
+        );
   const resolveEligibility = dependencies.resolveEligibility ?? resolveRetrievalEligibility;
   const lexicalSearch = dependencies.lexicalSearch ?? searchLexical;
   const embedQuery = dependencies.embedQuery ?? embedRetrievalQuery;
@@ -354,7 +402,7 @@ export async function retrieveCanonicalV2(
         const candidates = await lexicalSearch(
           {
             workspaceId: eligibility.workspaceId,
-            chunkSetIds: eligibility.chunkSetIds,
+            paperIds: eligibility.papers.map((paper) => paper.id),
             query,
             ...(filters ? { filters } : {}),
             timeoutMs: Math.max(1, lexicalBudgetMs)
@@ -520,6 +568,7 @@ export async function retrieveCanonicalV2(
           ok: true,
           candidates: validated.candidates.slice(0, RETRIEVAL_V2_DENSE_VALIDATED_DEPTH),
           rawCandidateCount: hits.length,
+          validatedTotal: validated.candidates.length,
           staleHitsDropped: validated.staleHitsDropped,
           crossWorkspaceHitsDropped: validated.crossWorkspaceHitsDropped,
           durationMs: elapsed(stageStart, now)
@@ -654,13 +703,47 @@ export async function retrieveCanonicalV2(
     // hard maximum of five chunks. Keep the cap for list scopes only.
     const perPaperCap =
       eligibility.scope.kind === "paper" ? undefined : RETRIEVAL_V2_PER_PAPER_CAP;
-    const fused = fuseRetrievalCandidates({
+    // Fetch one extra fused item to distinguish "last page" from "more exists"
+    // without a second retrieval pass.
+    const fusedPage = fuseRetrievalCandidates({
       lexical: validLexicalIds,
       dense: validDenseIds,
       chunks: validChunks,
-      limit,
-      ...(perPaperCap !== undefined ? { perPaperCap } : {})
+      limit: limit + 1,
+      ...(perPaperCap !== undefined ? { perPaperCap } : {}),
+      ...(after ? { after } : {})
     });
+    const page = fusedPage.slice(0, limit);
+    const hasMore = fusedPage.length > limit;
+
+    // A channel that returned exactly its configured depth may have more
+    // canonical matches that were never fetched. If the fused page is also the
+    // last page, completeness cannot be claimed; surface the bounded window.
+    const lexicalSaturated =
+      lexicalOutcome.ok && lexicalOutcome.candidates.length >= RETRIEVAL_V2_LEXICAL_DEPTH;
+    const denseSaturated =
+      denseOutcome.ok && denseOutcome.validatedTotal >= RETRIEVAL_V2_DENSE_VALIDATED_DEPTH;
+    const windowTruncated = !hasMore && (lexicalSaturated || denseSaturated);
+
+    const last = page[page.length - 1];
+    const nextCursor =
+      hasMore && last
+        ? encodeRetrievalCursor(
+            fusedCandidateCursorKey(last),
+            cursorBinding,
+            dependencies.cursorSecret
+          )
+        : null;
+    const pagination: RetrievalV2Pagination = {
+      limit,
+      hasMore,
+      nextCursor,
+      window: {
+        lexicalDepth: RETRIEVAL_V2_LEXICAL_DEPTH,
+        denseDepth: RETRIEVAL_V2_DENSE_VALIDATED_DEPTH,
+        truncated: windowTruncated
+      }
+    };
 
     const mode: RetrievalV2Mode =
       lexicalOutcome.ok && denseOutcome.ok
@@ -683,6 +766,9 @@ export async function retrieveCanonicalV2(
     }
     if (coverage.dense.status === "partial") {
       degradations.push({ code: "dense-partial", retriever: "dense" });
+    }
+    if (windowTruncated) {
+      degradations.push({ code: "pagination-window-truncated", retriever: "scope" });
     }
 
     if (!lexicalOutcome.ok && !denseOutcome.ok) {
@@ -719,14 +805,20 @@ export async function retrieveCanonicalV2(
         coverage
       },
       limit,
-      items: fused.map((candidate) => {
+      pagination,
+      items: page.map((candidate) => {
         const text = truncateRetrievalText(candidate.chunk.text);
+        const paperTitle =
+          eligibility.papers.find((paper) => paper.id === candidate.chunk.paperId)?.title ?? "";
+        const citation = buildRetrievalCitation({
+          chunk: candidate.chunk,
+          paperTitle
+        });
         return {
           chunkId: candidate.chunk.id,
           paper: {
             id: candidate.chunk.paperId,
-            title:
-              eligibility.papers.find((paper) => paper.id === candidate.chunk.paperId)?.title ?? ""
+            title: paperTitle
           },
           document: { id: candidate.chunk.documentId },
           documentVersion: {
@@ -739,7 +831,7 @@ export async function retrieveCanonicalV2(
           endPage: candidate.chunk.endPage,
           sectionPath: candidate.chunk.sectionPath,
           blockKind: candidate.chunk.blockKind,
-          bbox: candidate.chunk.bbox ?? null,
+          bbox: citation.geometry.bbox,
           charStart: candidate.chunk.charStart,
           charEnd: candidate.chunk.charEnd,
           text: text.text,
@@ -747,7 +839,8 @@ export async function retrieveCanonicalV2(
           retrieval: candidate.retrieval,
           lexicalRank: candidate.lexicalRank === null ? null : candidate.lexicalRank + 1,
           denseRank: candidate.denseRank === null ? null : candidate.denseRank + 1,
-          rrfScore: candidate.score
+          rrfScore: candidate.score,
+          citation
         };
       })
     };
@@ -776,7 +869,10 @@ export async function retrieveCanonicalV2(
           lexicalLatencyMs: lexicalOutcome.durationMs,
           denseLatencyMs: denseOutcome.durationMs,
           configFingerprint: eligibility.activeFingerprint,
-          rrfK: 60
+          rrfK: 60,
+          hasMore: pagination.hasMore,
+          windowTruncated: pagination.window.truncated,
+          cursorProvided: cursor !== null
         }
       }
     );

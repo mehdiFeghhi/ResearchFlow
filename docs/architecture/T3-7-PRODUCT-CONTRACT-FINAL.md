@@ -60,9 +60,10 @@ as not approved.
   API, DTO, security, failure behavior, deadline guarantees) is frozen as
   `ENGINEERING_FINALIZED`.
 - The **product** contract is not fully frozen. D-31, the paper-scope cap
-  behavior (M1) and the multilingual lexical contract (M2) are implemented;
-  the production embedding model, V1 filter/DTO acceptance, pagination, rate
-  limiting, and the Qdrant version remain `PROPOSED` or `BLOCKED`.
+  behavior (M1), the multilingual lexical contract (M2) and the scale-safe
+  cursor/citation engineering contract (M4) are implemented; product acceptance
+  of the V1 filter/DTO and pagination UX, rate limiting, the production
+  embedding model, and the Qdrant version remain `PROPOSED` or `BLOCKED`.
 - Implementation freeze for Level 2 verification may proceed on the technical
   contract. Final T3-7 acceptance may not proceed until the product decisions
   and Level 2 evidence in §7 are resolved.
@@ -155,6 +156,8 @@ remain separate user decisions.
 | `D-T37C-10` | PostgreSQL/app authorization, pre-similarity filters, canonical validation of every dense hit, fail-closed taxonomy | `ENGINEERING_FINALIZED` | D-47 and Library L1a policy |
 | `D-T37C-13` | Evaluation metric set and baseline process | `ENGINEERING_FINALIZED` | No numeric target invented |
 | `D-T37C-21` | Scope keyset pagination `(createdAt desc, paperId asc)`, page size 100, ceiling 1,000 | `ENGINEERING_FINALIZED` | Remediation F-01; ceiling value is `PROPOSED` |
+| `D-T37C-21b` (M4) | Fused-result signed keyset cursor: RRF/paper/page/ord/chunk ordering, binding to Workspace/viewer/scope/query/filters, `INVALID_CURSOR` fail-closed, bounded candidate window reported as `pagination-window-truncated` | `ENGINEERING_FINALIZED` | M4 implementation; product pagination UX remains `PROPOSED` |
+| `D-T37C-21c` (M4) | Typed canonical citation DTO (document version SHA-256/page count, extraction run/chunker, page range/geometry/rotation/text source, geometry status, section path) | `ENGINEERING_FINALIZED` | M4 implementation; no Qdrant metadata |
 | `D-T37C-22` | Dense coverage semantics (`full`/`partial`/`none`/`empty`) and `dense-partial` | `ENGINEERING_FINALIZED` | Remediation F-02 |
 | `D-T37C-23` | Request-scoped deadline, stage budgets, PostgreSQL statement timeout, Qdrant/embedding transport cancellation | `ENGINEERING_FINALIZED` | Remediation F-05; M1 adds bounds to dense validation and embedding-config reads, plus a pre-return deadline check |
 | `D-T37C-24` | Final membership/Workspace/resource revalidation before materialization, including current project filing for project scope | `ENGINEERING_FINALIZED` | Remediation F-03; M1 adds `WorkspacePaper.projectId` revalidation |
@@ -186,8 +189,11 @@ remain separate user decisions.
 - **APPROVED by M1:** D-31 canonical-only legacy removal and the scope-aware
   paper cap.
 - **APPROVED by M2:** `m2-v1` multilingual lexical normalization.
-- **PROPOSED:** V1 filters, V1 DTO, pagination, rate limiting, evaluation
-  thresholds.
+- **ENGINEERING_IMPLEMENTED by M4:** scale-safe scope predicates, signed cursor
+  pagination, and typed citation DTOs. This is an engineering contract, not
+  product acceptance.
+- **PROPOSED:** product acceptance of V1 filters, V1 DTO and pagination UX,
+  rate limiting, evaluation thresholds.
 - **BLOCKED:** production embedding model, query/document input packet, Qdrant
   version/API, Level 2, Level 3.
 - **ENGINEERING_FINALIZED:** the technical contract in §5.
@@ -425,6 +431,9 @@ Recall/Precision/MRR/nDCG/latency thresholds after the Level 2 baseline.
 - Per-paper cap 5 after ordering for workspace/project scopes, then global limit
   1–50 (default 10). Paper scope has no artificial 5-chunk cap; it honors the
   requested limit.
+- M4: the ordering is a cursor-stable keyset. String tie-breaks use code-point
+  comparison, not locale-dependent comparison. The per-paper cap is applied to
+  the full fused list before the cursor, so page boundaries are stable.
 - Duplicate dense chunk ids collapse to the best occurrence.
 - `mode` reflects channel completion: `hybrid` when both channels complete,
   `lexical` when only lexical completes, `dense` when only dense completes.
@@ -454,6 +463,10 @@ Validation:
 - `scopeId` required for paper/project, forbidden for workspace, max 200.
 - `query` trimmed, 1–2,000 characters.
 - `limit` integer 1–50; default 10.
+- M4: optional `cursor` string ≤ 2,048 characters. It is an opaque signed keyset
+  position returned by the previous page; it is bound to the Workspace, viewer,
+  scope, query and filters. A malformed, tampered or differently bound cursor is
+  `400 INVALID_CURSOR`.
 - `paperIds` max 25 entries; trimmed, deduplicated, sorted; duplicates count
   toward the request bound.
 - `pageRange` positive integers, `from <= to`, inclusive overlap.
@@ -531,6 +544,21 @@ Field rules:
 - Responses use `Cache-Control: private, no-store, max-age=0` and
   `Pragma: no-cache`, including errors.
 
+#### M4 additions (additive)
+
+- `schemaVersion` is `2`.
+- `pagination: { limit, hasMore, nextCursor, window: { lexicalDepth,
+  denseDepth, truncated } }` is returned. `nextCursor` is null on the last page.
+  `window.truncated = true` means a channel was saturated at its configured
+  depth; completeness is not claimed.
+- `items[].citation` is a typed canonical citation (paper/document/version,
+  extraction run and chunker, page range, page geometry, geometry status,
+  section path). See `docs/architecture/M4-SCALE-PAGINATION-CITATIONS-CONTRACT.md`.
+- `items[].bbox` is the validated `{ x, y, w, h }` PDF-point rectangle or null.
+  Invalid stored geometry is reported as `citation.geometry.status = "invalid"`,
+  never coerced.
+- Existing flat item fields remain for backward compatibility.
+
 ### 5.7 Coverage and degradation codes
 
 Emitted codes:
@@ -547,6 +575,8 @@ Emitted codes:
 - `embeddings-not-configured`
 - `lexical-unavailable`
 - `scope-truncated`
+- `pagination-window-truncated` (M4: a channel was saturated at its depth and the
+  fused list was exhausted; more matches may exist beyond the window)
 
 `deadline-exceeded` exists in the TypeScript union but is **not emitted** by the
 current implementation. Deadline expiry is `504 RETRIEVAL_TIMEOUT`. The code is
@@ -657,6 +687,27 @@ Remaining TOCTOU windows (documented, not security bypasses):
 | Missing/foreign/PRIVATE paper | `404 PAPER_NOT_FOUND` |
 | Missing/foreign project | `404 PROJECT_NOT_FOUND` |
 | Both channels complete with no candidates | Valid empty `200` |
+
+### 5.10.1 M4 pagination and citation contract
+
+- Cursor: opaque `base64url(envelope).HMAC-SHA256` keyset position in the final
+  fused ordering. It is bound to Workspace, viewer, scope, query and filters.
+  Invalid/tampered/cross-scope cursors are `400 INVALID_CURSOR` before any
+  database or Qdrant work.
+- The cursor is stateless. It has no time-based expiry and provides no snapshot
+  consistency. Data changes between pages may skip or repeat items.
+- Pagination is applied after RRF fusion and after the per-paper cap, never
+  independently inside the lexical and dense lists.
+- `pagination.window.truncated` and `pagination-window-truncated` report a
+  saturated candidate window instead of silently claiming completeness.
+- Citations are built only from canonically revalidated rows. Qdrant payloads
+  never supply citation metadata. Missing geometry is `status = "missing"`;
+  malformed geometry is `status = "invalid"` with `bbox = null`.
+- Geometry is PDF points with a top-left origin on the unrotated page, using the
+  canonical `{ x, y, w, h }` shape.
+- `schemaVersion` is `2`; the change is additive and existing flat item fields
+  remain.
+- Full contract: `docs/architecture/M4-SCALE-PAGINATION-CITATIONS-CONTRACT.md`.
 
 ### 5.11 Observability
 

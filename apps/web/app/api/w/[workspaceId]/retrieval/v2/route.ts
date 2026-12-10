@@ -3,6 +3,7 @@ import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { retrieveCanonicalV2 } from "@/lib/retrieval-v2/service";
 import {
   RETRIEVAL_V2_BLOCK_KINDS,
+  RETRIEVAL_V2_MAX_CURSOR_LENGTH,
   RETRIEVAL_V2_MAX_LIMIT,
   RETRIEVAL_V2_MAX_PAPER_FILTERS,
   RETRIEVAL_V2_MAX_QUERY_LENGTH,
@@ -45,6 +46,7 @@ const bodySchema = z
     scopeId: z.string().trim().min(1).max(RETRIEVAL_V2_MAX_SCOPE_ID_LENGTH).nullish(),
     query: z.string().trim().min(1).max(RETRIEVAL_V2_MAX_QUERY_LENGTH),
     limit: z.number().int().min(1).max(RETRIEVAL_V2_MAX_LIMIT).optional(),
+    cursor: z.string().trim().min(1).max(RETRIEVAL_V2_MAX_CURSOR_LENGTH).optional(),
     filters: filtersSchema.optional()
   })
   .strict()
@@ -84,6 +86,10 @@ function invalidInputResponse(error: z.ZodError): Response {
   if (scopeIssue) {
     return withNoStore(Response.json({ error: "Invalid scope.", code: "INVALID_SCOPE" }, { status: 400 }));
   }
+  const cursorIssue = error.issues.find((issue) => issue.path[0] === "cursor");
+  if (cursorIssue) {
+    return withNoStore(Response.json({ error: "Invalid retrieval cursor.", code: "INVALID_CURSOR" }, { status: 400 }));
+  }
   const filterIssue = error.issues.find((issue) => issue.path[0] === "filters");
   if (filterIssue) {
     return withNoStore(Response.json({ error: "Invalid filters.", code: "INVALID_FILTER" }, { status: 400 }));
@@ -117,6 +123,7 @@ export async function POST(request: Request, { params }: Params) {
       scopeId: parsed.data.scopeId ?? null,
       query: parsed.data.query,
       ...(parsed.data.limit !== undefined ? { limit: parsed.data.limit } : {}),
+      ...(parsed.data.cursor !== undefined ? { cursor: parsed.data.cursor } : {}),
       ...(filters ? { filters } : {}),
       signal: request.signal
     });

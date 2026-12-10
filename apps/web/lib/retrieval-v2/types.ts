@@ -6,9 +6,14 @@
  * dependency so route tests and pure fusion tests can import it directly.
  */
 
-import type { BlockKind } from "@prisma/client";
+import type { BlockKind, PageTextSource } from "@prisma/client";
 
-export const RETRIEVAL_V2_SCHEMA_VERSION = 1;
+/**
+ * M4 bumps the response contract. The change is additive: `pagination` and
+ * `items[].citation` are new, and the existing flat item fields remain for
+ * backward compatibility. Clients must tolerate unknown fields.
+ */
+export const RETRIEVAL_V2_SCHEMA_VERSION = 2;
 
 export const RETRIEVAL_V2_SCOPES = ["paper", "project", "workspace"] as const;
 export type RetrievalV2Scope = (typeof RETRIEVAL_V2_SCOPES)[number];
@@ -19,6 +24,10 @@ export const RETRIEVAL_V2_MAX_QUERY_LENGTH = 2_000;
 export const RETRIEVAL_V2_MAX_SCOPE_ID_LENGTH = 200;
 export const RETRIEVAL_V2_MAX_PAPER_FILTERS = 25;
 
+/** M4 — fused-result keyset cursor. */
+export const RETRIEVAL_V2_CURSOR_VERSION = 1;
+export const RETRIEVAL_V2_MAX_CURSOR_LENGTH = 2_048;
+
 /**
  * Workspace/Project scope is resolved with deterministic keyset pagination, not
  * a silent fixed window. The page size bounds each database round trip; the
@@ -28,6 +37,12 @@ export const RETRIEVAL_V2_MAX_PAPER_FILTERS = 25;
  */
 export const RETRIEVAL_V2_SCOPE_PAGE_SIZE = 100;
 export const RETRIEVAL_V2_MAX_SCOPE_PAPERS = 1_000;
+
+/**
+ * M4 — a dense Qdrant filter is bounded by the same ceiling as the authorized
+ * paper set. An over-limit filter is rejected instead of sent.
+ */
+export const RETRIEVAL_V2_MAX_DENSE_FILTER_VALUES = RETRIEVAL_V2_MAX_SCOPE_PAPERS;
 
 /** Independent candidate depths. These are initial, tunable defaults. */
 export const RETRIEVAL_V2_LEXICAL_DEPTH = 100;
@@ -68,6 +83,8 @@ export type RetrievalV2Request = {
   scopeId?: string | null;
   query: string;
   limit?: number;
+  /** M4 — opaque keyset cursor returned by the previous page. */
+  cursor?: string | null;
   filters?: RetrievalV2Filters;
 };
 
@@ -77,6 +94,7 @@ export type RetrievalV2ErrorCode =
   | "QUERY_TOO_LONG"
   | "INVALID_SCOPE"
   | "INVALID_FILTER"
+  | "INVALID_CURSOR"
   | "AUTHENTICATION_REQUIRED"
   | "WORKSPACE_NOT_FOUND"
   | "PAPER_NOT_FOUND"
@@ -113,6 +131,7 @@ export type RetrievalV2DegradationCode =
   | "embeddings-not-configured"
   | "lexical-unavailable"
   | "scope-truncated"
+  | "pagination-window-truncated"
   | "deadline-exceeded";
 
 export type RetrievalV2Retriever = "lexical" | "dense" | "scope";
@@ -157,6 +176,92 @@ export type RetrievalV2Counts = {
   invalidCandidatesDropped: number;
 };
 
+/**
+ * M4 — page-relative rectangle in PDF points with a top-left origin on the
+ * unrotated page. This is the canonical `ExtractionBlock.bbox` shape (`w`/`h`),
+ * not a screen-space rectangle.
+ */
+export type RetrievalV2BBox = { x: number; y: number; w: number; h: number };
+
+export type RetrievalV2GeometryStatus = "available" | "missing" | "invalid";
+
+export type RetrievalV2CitationPage = {
+  pageNumber: number;
+  widthPt: number | null;
+  heightPt: number | null;
+  rotation: 0 | 90 | 180 | 270 | null;
+  textSource: PageTextSource | null;
+};
+
+/**
+ * Typed citation for one canonical `DocumentChunk`.
+ *
+ * Every field is derived from PostgreSQL rows that were already revalidated as
+ * current. No field comes from a Qdrant payload. Unavailable geometry is
+ * explicit (`status = "missing"`) and malformed geometry is explicit
+ * (`status = "invalid"`) rather than fabricated.
+ */
+export type RetrievalV2Citation = {
+  chunkId: string;
+  paper: { id: string; title: string };
+  document: { id: string };
+  documentVersion: {
+    id: string;
+    version: number;
+    current: true;
+    /** SHA-256 of the pinned PDF bytes. */
+    sha256: string | null;
+    pageCount: number | null;
+  };
+  extraction: {
+    runId: string;
+    chunkSetId: string;
+    chunkerVersion: string;
+    engine: string | null;
+    engineVersion: string | null;
+  };
+  locator: {
+    pageNumber: number;
+    endPage: number;
+    /** Inclusive page range; equal values for a single-page chunk. */
+    pageRange: { from: number; to: number };
+    /** Known page geometry for the covered range. */
+    pages: RetrievalV2CitationPage[];
+    /** True when every page in the range has canonical geometry. */
+    pagesComplete: boolean;
+  };
+  geometry: {
+    bbox: RetrievalV2BBox | null;
+    status: RetrievalV2GeometryStatus;
+    coordinateSystem: "pdf-points-top-left-unrotated";
+  };
+  section: {
+    path: string | null;
+    /**
+     * `DocumentChunk` does not persist a structured heading depth in V1. The
+     * field is explicit so callers do not infer one from the display path.
+     */
+    headingLevel: number | null;
+  };
+};
+
+export type RetrievalV2Pagination = {
+  limit: number;
+  hasMore: boolean;
+  /** Opaque, signed keyset cursor for the next page; null on the last page. */
+  nextCursor: string | null;
+  window: {
+    lexicalDepth: number;
+    denseDepth: number;
+    /**
+     * True when a retrieval channel was saturated at its configured depth and
+     * the fused list was exhausted. More canonical matches may exist beyond the
+     * candidate window; they are not silently claimed as complete.
+     */
+    truncated: boolean;
+  };
+};
+
 export type RetrievalV2ResultItem = {
   chunkId: string;
   paper: { id: string; title: string };
@@ -167,7 +272,7 @@ export type RetrievalV2ResultItem = {
   endPage: number;
   sectionPath: string | null;
   blockKind: RetrievalV2BlockKind;
-  bbox: unknown | null;
+  bbox: RetrievalV2BBox | null;
   charStart: number | null;
   charEnd: number | null;
   text: string;
@@ -176,6 +281,8 @@ export type RetrievalV2ResultItem = {
   lexicalRank: number | null;
   denseRank: number | null;
   rrfScore: number;
+  /** M4 — typed, canonical citation metadata. */
+  citation: RetrievalV2Citation;
 };
 
 export type RetrievalV2Result = {
@@ -190,6 +297,7 @@ export type RetrievalV2Result = {
     coverage: RetrievalV2Coverage;
   };
   limit: number;
+  pagination: RetrievalV2Pagination;
   items: RetrievalV2ResultItem[];
 };
 

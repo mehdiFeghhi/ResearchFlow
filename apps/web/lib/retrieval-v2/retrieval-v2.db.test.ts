@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PrismaClient, type BlockKind } from "@prisma/client";
+import { PrismaClient, Prisma, type BlockKind } from "@prisma/client";
 import { retrieveCanonicalV2 } from "./service";
 import {
   listAuthorizedProjectPapers,
@@ -18,6 +18,7 @@ import {
 import { buildDensePayloadV2 } from "../qdrant/payload";
 import { createQdrantClient } from "../qdrant/client";
 import { normalizeLexicalText } from "@paper-viewer/core/lexical-normalization";
+import { encodeRetrievalCursor } from "./cursor";
 
 /**
  * T3-7 canonical retrieval — disposable-PostgreSQL integration coverage.
@@ -58,9 +59,11 @@ type ChunkDef = {
   key: string;
   ord: number;
   pageNumber: number;
+  endPage?: number;
   blockKind: BlockKind;
   text: string;
   sectionPath?: string;
+  bbox?: unknown;
 };
 
 let prisma: PrismaClient;
@@ -122,6 +125,10 @@ async function createCanonicalDocument(input: {
   workspaceId: string;
   paperId: string;
   chunks: ChunkDef[];
+  pageWidthPt?: number;
+  pageHeightPt?: number;
+  pageRotation?: number;
+  pageTextSource?: "DIRECT_TEXT" | "OCR" | "NO_TEXT" | "OCR_FAILED";
 }) {
   const paperFile = await prisma.paperFile.create({
     data: {
@@ -176,10 +183,12 @@ async function createCanonicalDocument(input: {
         workspaceId: input.workspaceId,
         extractionRunId: extractionRun.id,
         pageNumber,
-        widthPt: 600,
-        heightPt: 800,
+        widthPt: input.pageWidthPt ?? 600,
+        heightPt: input.pageHeightPt ?? 800,
+        rotation: input.pageRotation ?? 0,
         text: `page ${pageNumber}`,
-        textSha256: `sha-page-${input.paperId}-${pageNumber}`
+        textSha256: `sha-page-${input.paperId}-${pageNumber}`,
+        ...(input.pageTextSource ? { textSource: input.pageTextSource } : {})
       }
     });
     pageIdByNumber.set(pageNumber, page.id);
@@ -212,8 +221,9 @@ async function createCanonicalDocument(input: {
       ...lexicalFields(chunk.text),
       blockKind: chunk.blockKind,
       pageNumber: chunk.pageNumber,
-      endPage: chunk.pageNumber,
+      endPage: chunk.endPage ?? chunk.pageNumber,
       sectionPath: chunk.sectionPath ?? null,
+      ...(chunk.bbox !== undefined ? { bbox: chunk.bbox as Prisma.InputJsonValue } : {}),
       charStart: 0,
       charEnd: chunk.text.length,
       tokenCount: chunk.text.split(/\s+/).length,
@@ -1245,6 +1255,337 @@ describeDb("T3-7 canonical retrieval over PostgreSQL", () => {
       projectFull?.papers.map((paper) => paper.id)
     );
     expect(projectPaged?.papers.length).toBeGreaterThan(25);
+  });
+
+  it("bounds a large authorized scope with an observable ceiling", async () => {
+    const capped = await listAuthorizedWorkspacePapers(
+      prisma,
+      { workspaceId: WS1, viewerId: U2 },
+      { pageSize: 4, maxPapers: 10 }
+    );
+    expect(capped.complete).toBe(false);
+    expect(capped.papers).toHaveLength(10);
+    expect(new Set(capped.papers.map((paper) => paper.id)).size).toBe(10);
+  });
+
+  it("paginates fused retrieval with a signed cursor across multiple pages", async () => {
+    const paperId = `${run}-m4-pagination`;
+    await createPaper({ workspaceId: WS1, paperId, title: "M4 Pagination", ownerId: U1 });
+    await createCanonicalDocument({
+      workspaceId: WS1,
+      paperId,
+      chunks: Array.from({ length: 7 }, (_, index) => ({
+        key: `page-${index}`,
+        ord: index,
+        pageNumber: 1,
+        blockKind: "PARAGRAPH" as const,
+        text: "m4paginationtoken alpha"
+      }))
+    });
+
+    const request = {
+      workspaceId: WS1,
+      viewerId: U1,
+      scope: "paper" as const,
+      scopeId: paperId,
+      query: "m4paginationtoken",
+      limit: 3
+    };
+    const first = await retrieveCanonicalV2(request, prisma);
+    expect(first.items).toHaveLength(3);
+    expect(first.pagination).toMatchObject({ limit: 3, hasMore: true });
+    expect(first.pagination.nextCursor).toBeTruthy();
+
+    const second = await retrieveCanonicalV2(
+      { ...request, cursor: first.pagination.nextCursor! },
+      prisma
+    );
+    const secondAgain = await retrieveCanonicalV2(
+      { ...request, cursor: first.pagination.nextCursor! },
+      prisma
+    );
+    expect(secondAgain.items.map((item) => item.chunkId)).toEqual(
+      second.items.map((item) => item.chunkId)
+    );
+    const third = await retrieveCanonicalV2(
+      { ...request, cursor: second.pagination.nextCursor! },
+      prisma
+    );
+    expect(third.pagination.hasMore).toBe(false);
+    expect(third.pagination.nextCursor).toBeNull();
+
+    const pagedIds = [...first.items, ...second.items, ...third.items].map((item) => item.chunkId);
+    expect(pagedIds).toHaveLength(7);
+    expect(new Set(pagedIds).size).toBe(7);
+
+    const onePage = await retrieveCanonicalV2({ ...request, limit: 50 }, prisma);
+    expect(onePage.items.map((item) => item.chunkId)).toEqual(pagedIds);
+  });
+
+  it("revalidates authorization on every page after a concurrent access change", async () => {
+    const paperId = `${run}-m4-cursor-authz`;
+    await createPaper({
+      workspaceId: WS1,
+      paperId,
+      title: "M4 Cursor Authz",
+      ownerId: U2,
+      accessScope: "WORKSPACE"
+    });
+    await createCanonicalDocument({
+      workspaceId: WS1,
+      paperId,
+      chunks: Array.from({ length: 4 }, (_, index) => ({
+        key: `authz-${index}`,
+        ord: index,
+        pageNumber: 1,
+        blockKind: "PARAGRAPH" as const,
+        text: "m4authztoken alpha"
+      }))
+    });
+    const request = {
+      workspaceId: WS1,
+      viewerId: U1,
+      scope: "workspace" as const,
+      scopeId: null,
+      query: "m4authztoken",
+      limit: 2
+    };
+    const first = await retrieveCanonicalV2(request, prisma);
+    expect(first.items).toHaveLength(2);
+    const cursor = first.pagination.nextCursor!;
+    expect(cursor).toBeTruthy();
+
+    // The paper becomes PRIVATE to U2 while U1 holds a valid cursor.
+    await prisma.libraryResource.updateMany({
+      where: { workspaceId: WS1, paperId },
+      data: { accessScope: "PRIVATE" }
+    });
+
+    const second = await retrieveCanonicalV2({ ...request, cursor }, prisma);
+    expect(second.items).toEqual([]);
+    expect(second.pagination).toMatchObject({ hasMore: false, nextCursor: null });
+  });
+
+  it("rejects a cursor reused across scope, query and filters", async () => {
+    const paperId = `${run}-m4-cursor-scope`;
+    await createPaper({ workspaceId: WS1, paperId, title: "M4 Cursor Scope", ownerId: U1 });
+    await createCanonicalDocument({
+      workspaceId: WS1,
+      paperId,
+      chunks: Array.from({ length: 4 }, (_, index) => ({
+        key: `scope-${index}`,
+        ord: index,
+        pageNumber: 1,
+        blockKind: "PARAGRAPH" as const,
+        text: "m4scopetoken alpha"
+      }))
+    });
+    const request = {
+      workspaceId: WS1,
+      viewerId: U1,
+      scope: "paper" as const,
+      scopeId: paperId,
+      query: "m4scopetoken",
+      limit: 2
+    };
+    const first = await retrieveCanonicalV2(request, prisma);
+    const cursor = first.pagination.nextCursor!;
+    expect(cursor).toBeTruthy();
+
+    await expect(
+      retrieveCanonicalV2(
+        { ...request, scope: "workspace", scopeId: null, cursor },
+        prisma
+      )
+    ).rejects.toMatchObject({ code: "INVALID_CURSOR", status: 400 });
+    await expect(
+      retrieveCanonicalV2({ ...request, query: "m4scopetoken other", cursor }, prisma)
+    ).rejects.toMatchObject({ code: "INVALID_CURSOR", status: 400 });
+    await expect(
+      retrieveCanonicalV2(
+        { ...request, filters: { pageRange: { from: 1, to: 1 } }, cursor },
+        prisma
+      )
+    ).rejects.toMatchObject({ code: "INVALID_CURSOR", status: 400 });
+    await expect(
+      retrieveCanonicalV2({ ...request, viewerId: U2, cursor }, prisma)
+    ).rejects.toMatchObject({ code: "INVALID_CURSOR", status: 400 });
+  });
+
+  it("returns an empty page for a cursor at the end of the fused list", async () => {
+    const paperId = `${run}-m4-cursor-end`;
+    await createPaper({ workspaceId: WS1, paperId, title: "M4 Cursor End", ownerId: U1 });
+    await createCanonicalDocument({
+      workspaceId: WS1,
+      paperId,
+      chunks: Array.from({ length: 3 }, (_, index) => ({
+        key: `end-${index}`,
+        ord: index,
+        pageNumber: 1,
+        blockKind: "PARAGRAPH" as const,
+        text: "m4endtoken alpha"
+      }))
+    });
+    const request = {
+      workspaceId: WS1,
+      viewerId: U1,
+      scope: "paper" as const,
+      scopeId: paperId,
+      query: "m4endtoken",
+      limit: 2
+    };
+    const first = await retrieveCanonicalV2(request, prisma);
+    const second = await retrieveCanonicalV2(
+      { ...request, cursor: first.pagination.nextCursor! },
+      prisma
+    );
+    expect(second.items).toHaveLength(1);
+    expect(second.pagination.hasMore).toBe(false);
+
+    const last = second.items[0]!;
+    const row = await prisma.documentChunk.findUniqueOrThrow({
+      where: { id: last.chunkId },
+      select: { ord: true }
+    });
+    const secret = "m4-db-cursor-secret";
+    const endCursor = encodeRetrievalCursor(
+      {
+        score: last.rrfScore,
+        paperId: last.paper.id,
+        pageNumber: last.pageNumber,
+        ord: row.ord,
+        chunkId: last.chunkId
+      },
+      {
+        workspaceId: WS1,
+        viewerId: U1,
+        scope: "paper",
+        scopeId: paperId,
+        query: "m4endtoken"
+      },
+      secret
+    );
+    const empty = await retrieveCanonicalV2(
+      { ...request, cursor: endCursor },
+      prisma,
+      { cursorSecret: secret }
+    );
+    expect(empty.items).toEqual([]);
+    expect(empty.pagination).toMatchObject({ hasMore: false, nextCursor: null });
+  });
+
+  it("returns typed canonical citation metadata with page geometry", async () => {
+    const paperId = `${run}-m4-citation`;
+    await createPaper({ workspaceId: WS1, paperId, title: "M4 Citation", ownerId: U1 });
+    await createCanonicalDocument({
+      workspaceId: WS1,
+      paperId,
+      pageWidthPt: 612,
+      pageHeightPt: 792,
+      pageRotation: 90,
+      pageTextSource: "OCR",
+      chunks: [
+        {
+          key: "citation",
+          ord: 0,
+          pageNumber: 2,
+          blockKind: "TABLE",
+          text: "m4citationtoken alpha",
+          sectionPath: "3 Results > 3.1 Tables",
+          bbox: { x: 10, y: 20, w: 100, h: 50 }
+        }
+      ]
+    });
+    const result = await retrieveCanonicalV2(
+      {
+        workspaceId: WS1,
+        viewerId: U1,
+        scope: "paper",
+        scopeId: paperId,
+        query: "m4citationtoken",
+        limit: 10
+      },
+      prisma
+    );
+    const item = result.items[0]!;
+    expect(item.bbox).toEqual({ x: 10, y: 20, w: 100, h: 50 });
+    expect(item.citation).toMatchObject({
+      chunkId: item.chunkId,
+      paper: { id: paperId, title: "M4 Citation" },
+      documentVersion: { version: 1, current: true },
+      extraction: { chunkerVersion: "t3-3.1", engine: "test", engineVersion: "1" },
+      locator: {
+        pageNumber: 2,
+        endPage: 2,
+        pageRange: { from: 2, to: 2 },
+        pagesComplete: true,
+        pages: [
+          {
+            pageNumber: 2,
+            widthPt: 612,
+            heightPt: 792,
+            rotation: 90,
+            textSource: "OCR"
+          }
+        ]
+      },
+      geometry: {
+        bbox: { x: 10, y: 20, w: 100, h: 50 },
+        status: "available",
+        coordinateSystem: "pdf-points-top-left-unrotated"
+      },
+      section: { path: "3 Results > 3.1 Tables", headingLevel: null }
+    });
+    expect(item.citation.documentVersion.sha256).toBe(`sha-${paperId}`);
+  });
+
+  it("represents missing and invalid citation geometry honestly", async () => {
+    const paperId = `${run}-m4-geometry`;
+    await createPaper({ workspaceId: WS1, paperId, title: "M4 Geometry", ownerId: U1 });
+    await createCanonicalDocument({
+      workspaceId: WS1,
+      paperId,
+      chunks: [
+        {
+          key: "missing",
+          ord: 0,
+          pageNumber: 1,
+          blockKind: "PARAGRAPH",
+          text: "m4geometrytoken missing"
+        },
+        {
+          key: "invalid",
+          ord: 1,
+          pageNumber: 2,
+          blockKind: "PARAGRAPH",
+          text: "m4geometrytoken invalid",
+          bbox: { x: "not-a-number", y: 2, w: 3, h: 4 }
+        }
+      ]
+    });
+    const result = await retrieveCanonicalV2(
+      {
+        workspaceId: WS1,
+        viewerId: U1,
+        scope: "paper",
+        scopeId: paperId,
+        query: "m4geometrytoken",
+        limit: 10
+      },
+      prisma
+    );
+    const byChunk = new Map(result.items.map((item) => [item.chunkId, item]));
+    const missingId = chunkIds.get(`${paperId}:missing`)!;
+    const invalidId = chunkIds.get(`${paperId}:invalid`)!;
+    expect(byChunk.get(missingId)!.citation.geometry).toMatchObject({
+      bbox: null,
+      status: "missing"
+    });
+    expect(byChunk.get(invalidId)!.citation.geometry).toMatchObject({
+      bbox: null,
+      status: "invalid"
+    });
+    expect(byChunk.get(invalidId)!.bbox).toBeNull();
   });
 
   it("reports partial dense coverage without claiming the whole eligible scope", async () => {

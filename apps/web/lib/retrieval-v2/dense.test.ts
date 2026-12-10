@@ -142,6 +142,28 @@ describe("dense retrieval payload and filter contract", () => {
     expect(() => buildDenseFilter({ ...base, configFingerprint: "" })).toThrow();
   });
 
+  it("rejects a filter that exceeds the authorized-scope ceiling", () => {
+    const base = {
+      workspaceId: "ws-1",
+      paperIds: ["paper-1"],
+      generationIds: ["gen-1"],
+      configFingerprint: "sha256:abc"
+    };
+    const tooMany = Array.from({ length: 1_001 }, (_, index) => `paper-${index}`);
+    expect(() => buildDenseFilter({ ...base, paperIds: tooMany })).toThrowError(
+      expect.objectContaining({ code: "invalid-request" })
+    );
+    expect(() =>
+      buildDenseFilter({ ...base, generationIds: tooMany })
+    ).toThrowError(expect.objectContaining({ code: "invalid-request" }));
+
+    const atCeiling = Array.from({ length: 1_000 }, (_, index) => `paper-${index}`);
+    expect(buildDenseFilter({ ...base, paperIds: atCeiling }).must[1]).toEqual({
+      key: "paperId",
+      match: { any: atCeiling.sort() }
+    });
+  });
+
   it("sends the mandatory filter and orders higher-is-better metrics descending", async () => {
     const search = vi.fn(async () => [hit({ id: "point-2", score: 0.5 }), hit()]);
     const client = { search } as unknown as QdrantClient;

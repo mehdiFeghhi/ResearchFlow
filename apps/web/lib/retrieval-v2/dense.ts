@@ -19,7 +19,7 @@ import {
 } from "../qdrant/payload";
 import { withBoundedTransaction } from "./bounded-db";
 import type { RetrievalV2Db, DenseGeneration } from "./scope";
-import type { RetrievalV2Filters } from "./types";
+import { RETRIEVAL_V2_MAX_DENSE_FILTER_VALUES, type RetrievalV2Filters } from "./types";
 
 export type DenseSearchInput = {
   collectionName: string;
@@ -111,6 +111,14 @@ export function buildDenseFilter(input: {
   }
   if (generationIds.length === 0) {
     throw new QdrantError("invalid-request", "Dense search requires an active embedding generation.");
+  }
+  if (
+    paperIds.length > RETRIEVAL_V2_MAX_DENSE_FILTER_VALUES ||
+    generationIds.length > RETRIEVAL_V2_MAX_DENSE_FILTER_VALUES
+  ) {
+    // Fail closed rather than emit an unbounded filter. The scope resolver
+    // already caps authorized papers; this is a defence-in-depth guard.
+    throw new QdrantError("invalid-request", "Dense search filter exceeds the operational ceiling.");
   }
   if (!fingerprint) {
     throw new QdrantError("invalid-request", "Dense search requires an active embedding fingerprint.");
