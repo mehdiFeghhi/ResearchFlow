@@ -11,3 +11,7 @@ playwright-report/
 logs/
 **/logs/
 .audit-spool/
+
+# Python bytecode (Hermes plugin)
+__pycache__/
+*.pyc

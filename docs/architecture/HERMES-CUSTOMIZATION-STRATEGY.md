@@ -327,3 +327,96 @@ The only acceptable fork trigger is a documented capability gap that cannot be c
 ---
 
 *End of customization strategy.*
+
+---
+
+## 10. M9-A implementation record (2026-12-11)
+
+This section records what the implementation actually found, including places
+where the pinned source differs from the design assumption. It does not change
+the selected strategy (configuration + standalone plugin, no fork).
+
+### 10.1 Verified plugin contract
+
+- General plugins are directories with `__init__.py` exposing `register(ctx)`
+  and an optional `plugin.yaml`; the loader calls `register(ctx)`
+  (`hermes_cli/plugins_loader.py`).
+- `ctx.register_tool(...)` signature in v1.0.0:
+  `name, toolset, schema, handler, check_fn, requires_env, is_async,
+  description, emoji, override, default_platforms`.
+- `schema` is the inner function object (`name`, `description`, `parameters`);
+  the registry wraps it as `{"type": "function", "function": ...}`.
+- `ctx.register_memory_provider(provider)` accepts a `MemoryProvider` instance;
+  activation is owned by the memory-provider surface (`memory.provider`).
+
+**Deviation:** `ToolEntry` has `execution_timeout` and
+`max_result_size_chars`, but `register_tool()` does not expose them. The plugin
+cannot set per-tool bounds through the published API. Resolution: the plugin
+enforces a 30 s client timeout and a 64 KiB result cap, and the ResearchFlow
+Tool Gateway enforces the authoritative per-run timeout, tool-call count and
+result-byte budget. No upstream modification is needed.
+
+### 10.2 Verified provider contract
+
+`ProviderProfile` is registered with `register_provider(profile)` from a
+directory under `$HERMES_HOME/plugins/model-providers/<name>/`. Fields used:
+`name`, `aliases`, `display_name`, `description`, `env_vars`, `base_url`,
+`auth_type="api_key"`, `api_mode="chat_completions"`, `fallback_models`. The
+supervisor writes this profile into each sandbox home; the API key env var is
+the scoped sandbox token, and the base URL is the ResearchFlow LLM Proxy.
+
+### 10.3 Verified Runs API/SSE contract
+
+- `POST /v1/runs` accepts `input`, `session_id`, `instructions`,
+  `conversation_history`; `Idempotency-Key` is honored durably.
+- `GET /v1/runs/{id}/events` emits SSE with a monotonic `id`/payload `seq`,
+  supports `Last-Event-ID`/`last_seq` replay, and emits `replay.truncated` when
+  the retained backlog no longer covers the requested sequence.
+- Event types observed: `run.started`, `message.delta`, `message.interim`,
+  `tool.started`, `tool.completed`, `tool.failed`, `run.completed`,
+  `run.failed`, `run.cancelled`, `run.interrupted`, `approval.request`,
+  `clarify.request`.
+- `POST /v1/runs/{id}/stop` returns `{"status":"stopping"}`; the terminal state
+  arrives as `run.cancelled`.
+- `POST /v1/runs/{id}/resolve-unknown` requires `admission_id` and
+  `execution_generation`.
+- `GET /v1/runs/{id}` reports `interrupted` (terminal) or `unknown`
+  (non-terminal, requires resolution).
+
+The event bridge uses the SSE sequence for idempotency and replay, and
+reconciles through `GET /v1/runs/{id}` when the socket closes early. It never
+replays a run whose outcome is unknown.
+
+### 10.4 Verified configuration keys
+
+| Key | Verified | Notes |
+|---|---|---|
+| `agent.max_turns` | yes | Default 500 upstream; ResearchFlow sets 12 |
+| `agent.disabled_toolsets` | yes | Used to remove dangerous toolsets |
+| `platform_toolsets.api_server` | yes | Set to `[researchflow]` only |
+| `memory.memory_enabled` / `memory.user_profile_enabled` | yes | Both false |
+| `plugins.isolation` | yes | `host` |
+| `approvals.mode` / `unattended_mode` / `cron_mode` | yes | `off` / `deny` / `deny` |
+| `model.provider` / `model.base_url` | yes | Point at the proxy profile |
+| `API_SERVER_ENABLED` / `API_SERVER_HOST` / `API_SERVER_PORT` / `API_SERVER_KEY` | yes | Per-sandbox env |
+
+The process driver writes this baseline; the external/container deployment must
+apply the same baseline to the image's `HERMES_HOME`.
+
+### 10.5 Environment constraints in the authoring environment
+
+- No Docker/Podman: the container image was authored but not built or run.
+- Python 3.12 and `uv` are available; the pinned Hermes install was attempted
+  for real contract testing. If it does not complete, the plugin contract is
+  verified against a stub context plus the source-level signature above, and the
+  final report records the limitation explicitly.
+- The process driver is refused unless `AGENT_ALLOW_INSECURE_LOCAL_SANDBOX=true`
+  and is never enabled in production.
+
+### 10.6 What remains deferred
+
+- Full read-only research tool catalog (M9-B).
+- `USER`/`USER_WORKSPACE` memory activation and curated skills (M9-C).
+- Two-phase write tools and approvals (M9-D).
+- User-authored skills (requires a separate security design; Hermes skills
+  execute Python at import time).

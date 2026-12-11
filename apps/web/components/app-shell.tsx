@@ -42,6 +42,7 @@ export async function AppShell({
     { href: "/reports", label: t("reports") },
     // M8 — the research work journal and context-aware tracker.
     ...(workspace ? [{ href: `/w/${workspace.id}/activity`, label: t("activity") }] : []),
+    ...(workspace ? [{ href: `/w/${workspace.id}/agent`, label: t("agent") }] : []),
     // WF-3A — the Workspace-authoritative Task surface. The legacy `/tasks`
     // route remains the fallback for contexts without a resolved Workspace.
     { href: workspace ? `/w/${workspace.id}/work/tasks` : "/tasks", label: t("tasks") },

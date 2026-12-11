@@ -15,7 +15,8 @@
     "signOut": "Sign out",
     "reports": "Reports",
     "search": "Search",
-    "activity": "Activity"
+    "activity": "Activity",
+    "agent": "Agent"
   },
   "settingsNav": {
     "general": "General",
@@ -1521,5 +1522,28 @@
     "loadFailed": "Could not load activity.",
     "actionFailed": "The action could not be completed.",
     "useContextLabel": "Start as context-assisted"
+  },
+  "agent": {
+    "title": "Research Agent",
+    "description": "A Workspace-grounded research collaborator. This milestone is the secure Hermes integration foundation; the read-only research toolset arrives in the next milestone.",
+    "disabled": "The Agent is not enabled for this deployment.",
+    "newConversation": "New conversation",
+    "noConversations": "No conversations yet.",
+    "emptyConversation": "Start with a message. Research tools are not enabled in this milestone, so the Agent can only describe its current context.",
+    "placeholder": "Ask the Agent…",
+    "send": "Send",
+    "sending": "Sending…",
+    "cancel": "Cancel run",
+    "cancelling": "Cancelling…",
+    "runHistory": "Run history",
+    "noRuns": "No runs yet.",
+    "status": "Status",
+    "loading": "Loading…",
+    "loadFailed": "Could not load the Agent.",
+    "actionFailed": "The action could not be completed.",
+    "assistant": "Agent",
+    "you": "You",
+    "context": "Workspace context",
+    "cancelRequested": "Cancellation requested."
   }
 }

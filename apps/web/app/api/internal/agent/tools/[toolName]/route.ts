@@ -1,0 +1,78 @@
+import { prisma } from "@paper-viewer/db";
+import { getAgentConfig } from "@/lib/agent/config";
+import { agentErrorResponse, AgentError } from "@/lib/agent/errors";
+import { authenticateSandboxRequest, executeToolCall } from "@/lib/agent/tool-gateway";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ toolName: string }> };
+
+const MAX_BODY_BYTES = 262_144;
+
+function bearer(request: Request): string | null {
+  const header = request.headers.get("authorization") ?? "";
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  return match?.[1] ?? null;
+}
+
+export async function POST(request: Request, { params }: Params) {
+  const config = getAgentConfig();
+  if (!config.enabled) {
+    return Response.json({ ok: false, error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });
+  }
+  const token = bearer(request);
+  if (!token) {
+    return Response.json({ ok: false, error: { code: "UNAUTHENTICATED", message: "Missing sandbox credential" } }, { status: 401 });
+  }
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return Response.json({ ok: false, error: { code: "INVALID_ARGUMENT", message: "Body too large" } }, { status: 400 });
+  }
+  const { toolName } = await params;
+  const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!raw || typeof raw !== "object") {
+    return Response.json({ ok: false, error: { code: "INVALID_ARGUMENT", message: "Invalid body" } }, { status: 400 });
+  }
+  const sessionId = typeof raw.session_id === "string" ? raw.session_id : "";
+  const args =
+    raw.args && typeof raw.args === "object" && !Array.isArray(raw.args)
+      ? (raw.args as Record<string, unknown>)
+      : {};
+  if (!sessionId) {
+    return Response.json({ ok: false, error: { code: "INVALID_ARGUMENT", message: "session_id is required" } }, { status: 400 });
+  }
+  const requestIdHeader = request.headers.get("x-request-id");
+  const requestId =
+    typeof raw.requestId === "string"
+      ? raw.requestId
+      : requestIdHeader ?? undefined;
+
+  try {
+    const identity = await authenticateSandboxRequest({ token, db: prisma, config });
+    const result = await executeToolCall({
+      db: prisma,
+      config,
+      identity,
+      sessionId,
+      toolName,
+      args,
+      requestId
+    });
+    return Response.json({
+      ok: true,
+      data: result.data,
+      citations: [],
+      truncated: result.truncated,
+      usage: result.usage
+    });
+  } catch (error) {
+    if (error instanceof AgentError) {
+      return Response.json(
+        { ok: false, error: { code: error.code, message: error.message } },
+        { status: error.status }
+      );
+    }
+    return agentErrorResponse(error);
+  }
+}

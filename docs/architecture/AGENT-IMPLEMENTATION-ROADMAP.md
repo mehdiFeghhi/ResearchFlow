@@ -73,6 +73,8 @@ M9-C is not a prerequisite for writes, but personal memory improves the experien
 
 ### 3.1 Objective
 
+> **Implementation record (2026-12-11):** M9-A is implemented on the M9-A feature branch. The canonical data layer, supervisor, Tool Gateway, LLM Proxy, event bridge, worker, API, minimal UI and plugin are in place. Two Definition-of-Done items (container image build and a real Hermes runtime run) are deployment-pipeline gates because the authoring environment has no container runtime; see `audits/M9-A-FINAL-REPORT.md`.
+
 Adopt Hermes Agent v1.0.0 as the runtime and establish the minimum, secure integration boundary: pinned sandbox image, ResearchFlow plugin, Tool Gateway, LLM Proxy, session/run mapping, event mirror, cancellation/recovery and security controls.
 
 **This milestone does not build an Agent loop.** Hermes owns the loop. M9-A proves that ResearchFlow can start, observe, authorize, cancel and recover a Hermes run without leaking identity, data or secrets.
@@ -692,7 +694,7 @@ Each milestone updates:
 |---|---|---|---|---|---|
 | M0 | `COMPLETE` (historical) | No | No | No | No |
 | M0-R1 | `COMPLETE` (Hermes adoption correction) | No | No | No | No |
-| M9-A | `READY TO START` after approval | Foundation | No | No | No |
+| M9-A | `IMPLEMENTED` (2026-12-11); deployment-pipeline gates documented in `audits/M9-A-FINAL-REPORT.md` | Foundation | No | No | No |
 | M9-B | `PLANNED` | **Yes** | No | No | No |
 | M9-C | `PLANNED` | No | No | Personal + curated | No |
 | M9-C2 | `DEFERRED` | No | No | Shared | No |

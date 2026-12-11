@@ -1,0 +1,28 @@
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { getAgentConfig } from "@/lib/agent/config";
+import { agentErrorResponse } from "@/lib/agent/errors";
+import { getRun } from "@/lib/agent/service";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ workspaceId: string; runId: string }> };
+
+export async function GET(_request: Request, { params }: Params) {
+  const { workspaceId, runId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) return resolved.error;
+  if (!getAgentConfig().enabled) {
+    return Response.json({ error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });
+  }
+  try {
+    const result = await getRun({
+      runId,
+      userId: resolved.context.user.id,
+      workspaceId: resolved.context.workspaceId
+    });
+    return Response.json(result);
+  } catch (error) {
+    return agentErrorResponse(error);
+  }
+}
