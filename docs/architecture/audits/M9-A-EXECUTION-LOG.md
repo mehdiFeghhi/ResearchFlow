@@ -182,3 +182,23 @@ with all migrations applied.
 No M9-B research tool catalog, M9-C memory/skills product features, M9-D write
 tools, External Research, Vane or Perplexica work was started. No Hermes core
 source was modified.
+
+
+---
+
+## 8. Git delivery
+
+| Item | Value |
+|---|---|
+| Feature branch | `feat/m9a-hermes-foundation` |
+| Feature commit | `439b82cd87f10b874f7c1e34a94ff15580e417af` |
+| Remote feature | `439b82cd87f10b874f7c1e34a94ff15580e417af` |
+| Merge strategy | `git merge --no-ff` |
+| Merge commit | `40710c6bb05eb804b9794a1b276d2dc3cc0a407a` |
+| Post-merge tree equality | `032ccb619fc3e3674a41adef544faf3a77188372` (feature and `main`) |
+| Remote `main` after merge | `40710c6bb05eb804b9794a1b276d2dc3cc0a407a` |
+
+No force push, reset, clean, broad restore, unsafe stash or `git add .`/`-A` was
+used. The unrelated `paper-viewer` worktree was preserved.
+
+*End of execution log.*

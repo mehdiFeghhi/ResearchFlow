@@ -323,19 +323,34 @@ No unrelated application code was changed.
 
 ## 21. Commit SHA
 
-`PENDING — recorded after the feature commit.`
+`439b82cd87f10b874f7c1e34a94ff15580e417af` — `feat(agent): implement M9-A Hermes integration foundation`.
 
 ## 22. Feature branch and remote SHA
 
-`PENDING — recorded after push.`
+| Item | Value |
+|---|---|
+| Branch | `feat/m9a-hermes-foundation` |
+| Feature commit | `439b82cd87f10b874f7c1e34a94ff15580e417af` |
+| Remote feature | `439b82cd87f10b874f7c1e34a94ff15580e417af` (`origin/feat/m9a-hermes-foundation`) |
 
 ## 23. Merge commit and integration branch SHA
 
-`PENDING — recorded after the `--no-ff` merge.`
+| Item | Value |
+|---|---|
+| Merge strategy | `git merge --no-ff` |
+| Merge commit | `40710c6bb05eb804b9794a1b276d2dc3cc0a407a` |
+| Integration branch | `main` |
+| Post-merge tree equality | `032ccb619fc3e3674a41adef544faf3a77188372` (feature and `main`) |
 
 ## 24. Remote verification evidence
 
-`PENDING — `git ls-remote` output recorded after delivery.`
+```text
+$ git ls-remote origin refs/heads/main refs/heads/feat/m9a-hermes-foundation
+439b82cd87f10b874f7c1e34a94ff15580e417af	refs/heads/feat/m9a-hermes-foundation
+40710c6bb05eb804b9794a1b276d2dc3cc0a407a	refs/heads/main
+```
+
+The final metadata-only commit that records these SHAs is reported in the delivery response; `main` is verified again after it.
 
 ## 25. Scope confirmation
 
