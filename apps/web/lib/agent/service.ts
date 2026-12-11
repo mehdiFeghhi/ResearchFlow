@@ -122,7 +122,10 @@ export async function listConversations(input: {
   const db = input.db ?? defaultPrisma;
   return db.agentConversation.findMany({
     where: { userId: input.userId, workspaceId: input.workspaceId, status: "ACTIVE" },
-    orderBy: [{ lastMessageAt: "desc" }, { createdAt: "desc" }],
+    orderBy: [
+      { lastMessageAt: { sort: "desc", nulls: "last" } },
+      { createdAt: "desc" }
+    ],
     take: Math.min(Math.max(input.limit ?? 30, 1), 100)
   });
 }
@@ -239,41 +242,49 @@ export async function createMessageAndRun(input: {
     );
   }
 
-  const lastMessage = await db.agentMessage.aggregate({
-    where: { conversationId: conversation.id },
-    _max: { seq: true }
-  });
-  const messageSeq = (lastMessage._max.seq ?? -1) + 1;
-  const message = await db.agentMessage.create({
-    data: {
-      conversationId: conversation.id,
-      role: "USER",
-      status: "COMPLETE",
-      content,
-      seq: messageSeq
-    }
-  });
-
   let run: AgentRun;
+  let messageId: string;
   try {
-    run = await db.agentRun.create({
-      data: {
-        conversationId: conversation.id,
-        agentId: conversation.agentId,
-        workspaceId: conversation.workspaceId,
-        runAsUserId: input.userId,
-        status: "QUEUED",
-        hermesSessionId: conversation.hermesSessionId,
-        idempotencyKey,
-        inputMessageId: message.id
-      }
+    // Message + run creation is atomic: the partial unique live-run index
+    // rejects a concurrent second run and rolls back its message, so a rejected
+    // send can never leave an orphan user message in canonical history.
+    const created = await db.$transaction(async (tx) => {
+      const lastMessage = await tx.agentMessage.aggregate({
+        where: { conversationId: conversation.id },
+        _max: { seq: true }
+      });
+      const messageSeq = (lastMessage._max.seq ?? -1) + 1;
+      const message = await tx.agentMessage.create({
+        data: {
+          conversationId: conversation.id,
+          role: "USER",
+          status: "COMPLETE",
+          content,
+          seq: messageSeq
+        }
+      });
+      const newRun = await tx.agentRun.create({
+        data: {
+          conversationId: conversation.id,
+          agentId: conversation.agentId,
+          workspaceId: conversation.workspaceId,
+          runAsUserId: input.userId,
+          status: "QUEUED",
+          hermesSessionId: conversation.hermesSessionId,
+          idempotencyKey,
+          inputMessageId: message.id
+        }
+      });
+      return { message, run: newRun };
     });
+    run = created.run;
+    messageId = created.message.id;
   } catch (error) {
     const code = typeof error === "object" && error !== null ? (error as { code?: string }).code : undefined;
     if (code === "P2002") {
       const existing = await db.agentRun.findUnique({ where: { idempotencyKey } });
-      if (existing) return { run: existing, messageId: message.id };
-      throw new AgentError("CONFLICT", "A run is already active for this conversation");
+      if (existing) return { run: existing, messageId: existing.inputMessageId ?? "" };
+      throw new AgentError("CONFLICT", "A run is already active for this conversation or agent");
     }
     throw error;
   }
@@ -302,7 +313,7 @@ export async function createMessageAndRun(input: {
     idempotencyKey: `agent.run:${run.id}`,
     maxAttempts: 1
   });
-  return { run, messageId: message.id };
+  return { run, messageId };
 }
 
 export async function getRun(input: {

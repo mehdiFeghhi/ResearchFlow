@@ -87,22 +87,41 @@ function fakeClient(options: {
   events?: HermesRunEvent[];
   createError?: Error;
   finalStatus?: string;
+  streamError?: Error;
+  getRunError?: Error;
+  hangStream?: boolean;
+  stopCalls?: string[];
 }): HermesClient {
   return {
     createRun: async () => {
       if (options.createError) throw options.createError;
       return { runId: "hermes-run-1", status: "started" };
     },
-    streamEvents: async function* () {
+    streamEvents: async function* (_runId: string, streamOptions?: { signal?: AbortSignal }) {
+      if (options.streamError) throw options.streamError;
+      if (options.hangStream) {
+        await new Promise<never>((_resolve, reject) => {
+          const signal = streamOptions?.signal;
+          if (!signal) return;
+          if (signal.aborted) reject(new Error("aborted"));
+          signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        });
+      }
       for (const event of options.events ?? []) yield event;
     },
-    getRun: async () => ({
-      runId: "hermes-run-1",
-      status: (options.finalStatus ?? "completed") as never,
-      output: "done",
-      raw: {}
-    }),
-    stopRun: async () => ({ status: "stopping" }),
+    getRun: async () => {
+      if (options.getRunError) throw options.getRunError;
+      return {
+        runId: "hermes-run-1",
+        status: (options.finalStatus ?? "completed") as never,
+        output: "done",
+        raw: {}
+      };
+    },
+    stopRun: async (runId: string) => {
+      options.stopCalls?.push(runId);
+      return { status: "stopping" };
+    },
     resolveUnknown: async () => ({ status: "interrupted" }),
     health: async () => true
   } as unknown as HermesClient;
@@ -141,7 +160,10 @@ describeDb("agent.run worker", () => {
 
   it("does not start a second worker for an already-running run", async () => {
     const seeded = await seedQueuedRun();
-    await prisma.agentRun.update({ where: { id: seeded.run.id }, data: { status: "RUNNING" } });
+    await prisma.agentRun.update({
+      where: { id: seeded.run.id },
+      data: { status: "RUNNING", lastHeartbeatAt: new Date() }
+    });
     const handler = createAgentRunHandler({
       db: prisma,
       config,
@@ -181,6 +203,71 @@ describeDb("agent.run worker", () => {
     const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
     expect(run.status).toBe("PAUSED");
     expect(run.errorCode).toBe("runtime_unknown");
+  });
+
+  it("pauses promptly when the runtime disappears while the SSE socket is open", async () => {
+    const seeded = await seedQueuedRun();
+    const stopCalls: string[] = [];
+    const handler = createAgentRunHandler({
+      db: prisma,
+      config,
+      supervisor: supervisor(),
+      monitorIntervalMs: 100,
+      clientFactory: () =>
+        fakeClient({
+          hangStream: true,
+          getRunError: new Error("ECONNREFUSED"),
+          stopCalls
+        })
+    });
+    const result = await handler(context(seeded.run, seeded.workspaceId));
+    expect(result.status).toBe("PAUSED");
+    expect(stopCalls).toEqual(["hermes-run-1"]);
+    const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
+    expect(run.status).toBe("PAUSED");
+    expect(run.errorCode).toBe("runtime_unknown");
+  });
+
+  it("pauses and stops an execution when the event stream fails after creation", async () => {
+    const seeded = await seedQueuedRun();
+    const stopCalls: string[] = [];
+    const handler = createAgentRunHandler({
+      db: prisma,
+      config,
+      supervisor: supervisor(),
+      clientFactory: () => fakeClient({ streamError: new Error("socket closed"), getRunError: new Error("status unavailable"), stopCalls })
+    });
+    const result = await handler(context(seeded.run, seeded.workspaceId));
+    expect(result.status).toBe("PAUSED");
+    expect(stopCalls).toEqual(["hermes-run-1"]);
+    const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
+    expect(run.status).toBe("PAUSED");
+    expect(run.errorCode).toBe("runtime_unknown");
+  });
+
+  it("pauses a stale RUNNING run instead of replaying it after a worker restart", async () => {
+    const seeded = await seedQueuedRun();
+    await prisma.agentRun.update({
+      where: { id: seeded.run.id },
+      data: {
+        status: "RUNNING",
+        startedAt: new Date(Date.now() - 120_000),
+        lastHeartbeatAt: new Date(Date.now() - 120_000)
+      }
+    });
+    const handler = createAgentRunHandler({
+      db: prisma,
+      config,
+      supervisor: supervisor(),
+      staleRunMs: 1_000,
+      clientFactory: () => fakeClient({ events: successEvents })
+    });
+    const result = await handler(context(seeded.run, seeded.workspaceId));
+    expect(result.status).toBe("PAUSED");
+    expect(result.errorCode).toBe("runtime_worker_lost");
+    const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
+    expect(run.status).toBe("PAUSED");
+    expect(run.errorCode).toBe("runtime_worker_lost");
   });
 
   it("fails safely on a Hermes session conflict", async () => {

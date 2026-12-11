@@ -94,6 +94,9 @@ describe("Hermes config baseline", () => {
     }
     expect(yaml).toContain("api_server:");
     expect(yaml).toContain("- researchflow");
+    expect(yaml).toContain("plugins:");
+    expect(yaml).toContain("enabled:");
+    expect(yaml).toContain("researchflow_hermes");
     expect(yaml).toContain("memory_enabled: false");
     expect(yaml).toContain("user_profile_enabled: false");
     expect(yaml).toContain("max_turns: 12");

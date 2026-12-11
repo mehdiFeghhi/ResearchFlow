@@ -40,7 +40,7 @@ def _token() -> str:
     return token
 
 
-def call_gateway(tool_name: str, session_id: str, args: dict[str, Any], timeout: float = DEFAULT_TIMEOUT) -> str:
+def call_gateway(tool_name: str, session_id: str, args: dict[str, Any], timeout: float = DEFAULT_TIMEOUT, tool_call_id: str | None = None) -> str:
     """POST one tool call to the gateway and return a bounded JSON string.
 
     Hermes tools return strings; returning JSON keeps the result structured for
@@ -50,7 +50,10 @@ def call_gateway(tool_name: str, session_id: str, args: dict[str, Any], timeout:
         return json.dumps(
             {"ok": False, "error": {"code": "NO_SESSION", "message": "Hermes did not provide a session id"}}
         )
-    body = json.dumps({"session_id": session_id, "args": args or {}}).encode("utf-8")
+    payload_body: dict[str, Any] = {"session_id": session_id, "args": args or {}}
+    if tool_call_id:
+        payload_body["hermes_tool_call_id"] = tool_call_id
+    body = json.dumps(payload_body).encode("utf-8")
     request = urllib.request.Request(
         f"{_base_url()}/{tool_name}",
         data=body,
