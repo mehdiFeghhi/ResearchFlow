@@ -2879,6 +2879,7 @@ model AgentRun {
   events       AgentRunEvent[]
   approvals    AgentApproval[]
   artifacts    AgentArtifact[]
+  evidence     AgentEvidence[]
 
   @@unique([agentId, hermesRunId])
   @@unique([workspaceId, id])
@@ -3007,6 +3008,47 @@ model AgentArtifact {
   run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@index([runId, createdAt])
+}
+
+/// M9-B — one canonical, authorized evidence item retrieved during a run.
+///
+/// This is the citation-integrity ledger: a final answer may only cite an
+/// evidence handle that exists here for the same run. The row stores stable
+/// canonical pointers (paper/document/version/chunk/page) plus a bounded
+/// excerpt, never whole documents. Access is revalidated at retrieval time and
+/// again before a citation is presented.
+model AgentEvidence {
+  id                String   @id @default(cuid())
+  runId             String
+  /// Human/model-facing handle within the run: `E1`, `E2`, …
+  ordinal           Int
+  paperId           String
+  documentId        String
+  documentVersionId String
+  chunkSetId        String
+  chunkId           String
+  pageNumber        Int
+  endPage           Int
+  sectionPath       String?
+  charStart         Int?
+  charEnd           Int?
+  bbox              Json?
+  /// Bounded excerpt used for display; the chunk remains canonical.
+  excerpt           String
+  retrievalMethod   String
+  rrfScore          Float?
+  lexicalRank       Int?
+  denseRank         Int?
+  cited             Boolean  @default(false)
+  validatedAt       DateTime?
+  createdAt         DateTime @default(now())
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, ordinal])
+  @@unique([runId, chunkId])
+  @@index([runId, paperId])
+  @@index([runId, cited])
 }
 
 /// Per-user Hermes runtime descriptor. `agentId`/`userId` are unique: a

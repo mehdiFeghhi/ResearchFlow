@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { AgentActivityTimeline, type AgentActivityItem } from "./agent-activity-timeline";
+import { AgentResearchMessage, type AgentMessageView } from "./agent-research-message";
 
 type Conversation = {
   id: string;
@@ -10,22 +12,16 @@ type Conversation = {
   createdAt: string;
 };
 
-type Message = {
-  id: string;
-  role: string;
-  status: string;
-  content: string;
-  seq: number;
-  createdAt: string;
-  runId: string | null;
-};
+type Message = AgentMessageView;
 
 type Run = {
   id: string;
   status: string;
   hermesRunId: string | null;
   errorCode: string | null;
+  errorMessage?: string | null;
   createdAt: string;
+  finishedAt?: string | null;
 };
 
 type ConversationDetail = {
@@ -34,12 +30,53 @@ type ConversationDetail = {
   runs: Run[];
 };
 
+type RunActivityResponse = {
+  run: Run;
+  steps: Array<{
+    id: string;
+    seq: number;
+    kind: string;
+    status: string;
+    title: string | null;
+    latencyMs: number | null;
+  }>;
+  toolCalls: Array<{
+    id: string;
+    toolName: string;
+    status: string;
+    authorization: string | null;
+    latencyMs: number | null;
+    errorCode: string | null;
+  }>;
+};
+
+const TOOL_LABEL_KEYS: Record<string, string> = {
+  search_papers: "toolSearchPapers",
+  get_paper: "toolGetPaper",
+  search_evidence: "toolSearchEvidence",
+  read_evidence: "toolReadEvidence",
+  list_topics: "toolListTopics",
+  get_topic: "toolGetTopic",
+  list_projects: "toolListProjects",
+  get_project_context: "toolGetProjectContext",
+  list_research_tasks: "toolListResearchTasks",
+  get_task_context: "toolGetTaskContext",
+  list_library: "toolListLibrary",
+  get_run_context: "toolGetRunContext",
+  list_allowed_tools: "toolListAllowedTools"
+};
+
 function eventData(event: Event): Record<string, unknown> {
   try {
     return JSON.parse((event as MessageEvent).data) as Record<string, unknown>;
   } catch {
     return {};
   }
+}
+
+function toolSegment(name: string): string {
+  const parts = name.split(".");
+  return parts[parts.length - 1] ?? name;
 }
 
 export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; enabled: boolean }) {
@@ -53,13 +90,67 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
   const [streamingText, setStreamingText] = useState("");
   const [streamingRunId, setStreamingRunId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [activity, setActivity] = useState<AgentActivityItem[]>([]);
   const sourceRef = useRef<EventSource | null>(null);
+  const activeIdRef = useRef<string | null>(null);
   const completedRunsRef = useRef<Set<string>>(new Set());
+
+  const toolLabel = useCallback(
+    (name: string): string => {
+      const segment = toolSegment(name);
+      const key = TOOL_LABEL_KEYS[segment];
+      return key ? t(key) : name;
+    },
+    [t]
+  );
+
+  const selectConversation = useCallback((conversationId: string | null) => {
+    // Keep a synchronous reference so an immediate Send after "New
+    // conversation" cannot target the previously active conversation while
+    // React state is still settling.
+    activeIdRef.current = conversationId;
+    setActiveId(conversationId);
+  }, []);
 
   const closeStream = useCallback(() => {
     sourceRef.current?.close();
     sourceRef.current = null;
   }, []);
+
+  const loadActivity = useCallback(
+    async (runId: string) => {
+      try {
+        const response = await fetch(`/api/w/${workspaceId}/agent/runs/${runId}`, {
+          cache: "no-store"
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as RunActivityResponse;
+        const items: AgentActivityItem[] =
+          data.steps.length > 0
+            ? data.steps.map((step) => ({
+                id: step.id,
+                label:
+                  step.kind === "TOOL" && step.title
+                    ? toolLabel(step.title)
+                    : step.kind === "MODEL"
+                      ? t("assistant")
+                      : step.kind,
+                status: step.status,
+                latencyMs: step.latencyMs
+              }))
+            : data.toolCalls.map((call) => ({
+                id: call.id,
+                label: toolLabel(call.toolName),
+                status: call.status === "ALLOWED" || call.status === "RUNNING" ? "RUNNING" : call.status,
+                latencyMs: call.latencyMs
+              }));
+        setActivity(items);
+      } catch {
+        // Activity is an inspection surface; a failed fetch must not break chat.
+      }
+    },
+    [t, toolLabel, workspaceId]
+  );
 
   const loadDetail = useCallback(
     async (conversationId: string) => {
@@ -69,9 +160,11 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
       if (!response.ok) throw new Error("load failed");
       const data = (await response.json()) as ConversationDetail;
       setDetail(data);
+      const latest = data.runs[0];
+      if (latest) void loadActivity(latest.id);
       return data;
     },
-    [workspaceId]
+    [loadActivity, workspaceId]
   );
 
   const createConversation = useCallback(async () => {
@@ -83,10 +176,11 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
     if (!response.ok) throw new Error("create failed");
     const data = (await response.json()) as { conversation: Conversation };
     setConversations((current) => [data.conversation, ...current]);
-    setActiveId(data.conversation.id);
+    selectConversation(data.conversation.id);
+    setActivity([]);
     await loadDetail(data.conversation.id);
     return data.conversation;
-  }, [loadDetail, workspaceId]);
+  }, [loadDetail, selectConversation, workspaceId]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -100,7 +194,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         setConversations(data.conversations);
         const first = data.conversations[0];
         if (first) {
-          setActiveId(first.id);
+          selectConversation(first.id);
           await loadDetail(first.id);
         } else {
           await createConversation();
@@ -133,17 +227,18 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
       setStreamingRunId(null);
       setBusy(false);
       setCancelling(false);
-      if (activeId) {
-        void loadDetail(activeId).catch(() => undefined);
+      const conversationId = activeIdRef.current;
+      if (conversationId) {
+        void loadDetail(conversationId).catch(() => undefined);
         // The worker persists the assistant message just after the bridge
         // writes the terminal event; refetch once more so the UI cannot get
         // stuck on a pre-persistence snapshot.
         window.setTimeout(() => {
-          void loadDetail(activeId).catch(() => undefined);
+          void loadDetail(conversationId).catch(() => undefined);
         }, 1_000);
       }
     },
-    [activeId, closeStream, loadDetail]
+    [closeStream, loadDetail]
   );
 
   const subscribe = useCallback(
@@ -151,6 +246,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
       closeStream();
       setStreamingRunId(runId);
       setStreamingText("");
+      setActivity([]);
       const source = new EventSource(`/api/w/${workspaceId}/agent/runs/${runId}/events`);
       sourceRef.current = source;
       const on = (type: string, handler: (data: Record<string, unknown>) => void) => {
@@ -160,6 +256,49 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         const payload = (data.payload ?? {}) as Record<string, unknown>;
         const delta = typeof payload.delta === "string" ? payload.delta : "";
         if (delta) setStreamingText((current) => current + delta);
+      });
+      on("tool.started", (data) => {
+        const payload = (data.payload ?? {}) as Record<string, unknown>;
+        const name = typeof payload.tool === "string" ? payload.tool : "tool";
+        const key =
+          typeof payload.tool_call_id === "string" && payload.tool_call_id.length > 0
+            ? payload.tool_call_id
+            : `seq-${String(data.seq ?? Date.now())}`;
+        setActivity((current) => [
+          ...current,
+          { id: key, label: toolLabel(name), status: "RUNNING" }
+        ]);
+      });
+      on("tool.completed", (data) => {
+        const payload = (data.payload ?? {}) as Record<string, unknown>;
+        const name = typeof payload.tool === "string" ? payload.tool : "tool";
+        const key =
+          typeof payload.tool_call_id === "string" && payload.tool_call_id.length > 0
+            ? payload.tool_call_id
+            : null;
+        const failed = payload.error === true;
+        const duration = typeof payload.duration === "number" ? Math.round(payload.duration * 1000) : null;
+        setActivity((current) => {
+          const index = key ? current.findIndex((item) => item.id === key) : -1;
+          if (index >= 0) {
+            const next = [...current];
+            next[index] = {
+              ...next[index]!,
+              status: failed ? "FAILED" : "SUCCEEDED",
+              latencyMs: duration
+            };
+            return next;
+          }
+          return [
+            ...current,
+            {
+              id: key ?? `done-${Date.now()}`,
+              label: toolLabel(name),
+              status: failed ? "FAILED" : "SUCCEEDED",
+              latencyMs: duration
+            }
+          ];
+        });
       });
       on("run.completed", (data) => {
         const payload = (data.payload ?? {}) as Record<string, unknown>;
@@ -187,7 +326,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         // in the canonical view, otherwise let it reconnect.
       };
     },
-    [closeStream, finishRun, workspaceId]
+    [closeStream, finishRun, toolLabel, workspaceId]
   );
 
   // Resume the canonical event stream after a refresh or a navigation back to
@@ -202,13 +341,14 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
 
   const send = useCallback(async () => {
     const content = input.trim();
-    if (!content || busy || !activeId) return;
+    const conversationId = activeIdRef.current;
+    if (!content || busy || !conversationId) return;
     setBusy(true);
     setError(null);
     setStreamingText("");
     try {
       const response = await fetch(
-        `/api/w/${workspaceId}/agent/conversations/${activeId}/messages`,
+        `/api/w/${workspaceId}/agent/conversations/${conversationId}/messages`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -218,13 +358,13 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
       if (!response.ok) throw new Error("send failed");
       const data = (await response.json()) as { run: Run };
       setInput("");
-      await loadDetail(activeId);
+      await loadDetail(conversationId);
       subscribe(data.run.id);
     } catch {
       setBusy(false);
       setError(t("actionFailed"));
     }
-  }, [activeId, busy, input, loadDetail, subscribe, t, workspaceId]);
+  }, [busy, input, loadDetail, subscribe, t, workspaceId]);
 
   const cancel = useCallback(async () => {
     if (!activeRun) return;
@@ -254,7 +394,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
   const showStreaming = streamingRunId !== null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)_280px]">
       <aside className="space-y-2 rounded-lg border border-border bg-surface p-3">
         <button
           type="button"
@@ -272,7 +412,8 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveId(conversation.id);
+                    selectConversation(conversation.id);
+                    setActivity([]);
                     void loadDetail(conversation.id).catch(() => setError(t("loadFailed")));
                   }}
                   className={`w-full truncate rounded-md px-2 py-1.5 text-left text-sm ${
@@ -287,19 +428,24 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         )}
       </aside>
 
-      <section className="flex min-h-[480px] flex-col rounded-lg border border-border bg-surface">
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      <section
+        className="flex min-h-[480px] flex-col rounded-lg border border-border bg-surface"
+        data-active-conversation={activeId ?? ""}
+      >
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {messages.length === 0 && !showStreaming ? (
             <p className="text-sm text-muted">{t("emptyConversation")}</p>
           ) : null}
-          {messages.map((message) => (
-            <article key={message.id} className="space-y-1">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted">
-                {message.role === "USER" ? t("you") : t("assistant")}
-              </p>
-              <div className="whitespace-pre-wrap text-sm">{message.content}</div>
-            </article>
-          ))}
+          {messages.map((message) =>
+            message.role === "USER" ? (
+              <article key={message.id} className="space-y-1">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted">{t("you")}</p>
+                <div className="whitespace-pre-wrap text-sm">{message.content}</div>
+              </article>
+            ) : (
+              <AgentResearchMessage key={message.id} message={message} />
+            )
+          )}
           {showStreaming ? (
             <article className="space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-muted">{t("assistant")}</p>
@@ -347,23 +493,26 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         </div>
       </section>
 
-      <section className="rounded-lg border border-border bg-surface p-3 lg:col-span-2">
-        <h2 className="mb-2 text-sm font-semibold">{t("runHistory")}</h2>
-        {detail?.runs.length ? (
-          <ul className="space-y-1 text-xs">
-            {detail.runs.map((run) => (
-              <li key={run.id} className="flex flex-wrap items-center gap-2">
-                <span className="font-mono">{run.id.slice(0, 10)}</span>
-                <span className="rounded bg-muted/10 px-1.5 py-0.5">{run.status}</span>
-                {run.errorCode ? <span className="text-red-600">{run.errorCode}</span> : null}
-                <span className="text-muted">{new Date(run.createdAt).toLocaleString()}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xs text-muted">{t("noRuns")}</p>
-        )}
-      </section>
+      <div className="space-y-4">
+        <AgentActivityTimeline items={activity} />
+        <section className="rounded-lg border border-border bg-surface p-3">
+          <h2 className="mb-2 text-sm font-semibold">{t("runHistory")}</h2>
+          {detail?.runs.length ? (
+            <ul className="space-y-1 text-xs">
+              {detail.runs.map((run) => (
+                <li key={run.id} className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono">{run.id.slice(0, 10)}</span>
+                  <span className="rounded bg-muted/10 px-1.5 py-0.5">{run.status}</span>
+                  {run.errorCode ? <span className="text-red-600">{run.errorCode}</span> : null}
+                  <span className="text-muted">{new Date(run.createdAt).toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-muted">{t("noRuns")}</p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

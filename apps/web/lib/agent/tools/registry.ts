@@ -1,51 +1,40 @@
 /**
- * M9-A — ResearchFlow tool registry (integration/probe tools only).
+ * M9-B — ResearchFlow read-only tool catalog.
  *
- * M9-B adds the read-only research catalog. M9-A registers the minimum tools
- * that prove the Tool Gateway contract: identity resolution, workspace
- * revalidation and bounded results. Every tool is READ-only.
+ * Every tool is domain-oriented, READ-only, strict-schema validated and
+ * authorized against the server-resolved execution context. The catalog reuses
+ * the existing Library/Paper/Topic/Project/Task services and the canonical
+ * hybrid retrieval pipeline; it never exposes SQL, Qdrant, storage or internal
+ * HTTP to the model.
  */
 import { z } from "zod";
-import type { AgentConversation, AgentRun } from "@prisma/client";
+import { emptySchema, type AgentToolManifest, type ToolExecutionContext } from "./types";
+import { paperTools } from "./paper-tools";
+import { evidenceTools } from "./evidence-tools";
+import { contextTools } from "./context-tools";
 
-export type ToolExecutionContext = {
-  run: AgentRun;
-  conversation: AgentConversation;
-  workspaceId: string;
-  userId: string;
-  remainingToolCalls: number;
-};
+export type { AgentToolManifest, ToolExecutionContext, ResearchToolLimits } from "./types";
 
-export type AgentToolManifest = {
-  name: string;
-  version: string;
-  description: string;
-  inputSchema: z.ZodType<Record<string, unknown>>;
-  sideEffect: "READ";
-  timeoutMs: number;
-  maxResultBytes: number;
-  execute(context: ToolExecutionContext, args: Record<string, unknown>): Promise<unknown>;
-};
-
-const emptySchema = z.object({}).strict();
-
-export const AGENT_TOOLS: Readonly<Record<string, AgentToolManifest>> = {
+const CORE_TOOLS: Record<string, AgentToolManifest> = {
   "research.get_run_context": {
     name: "research.get_run_context",
     version: "1.0.0",
     description:
-      "Return the authorized ResearchFlow run/Workspace context for this session. Read-only; identity is server-injected.",
-    inputSchema: emptySchema,
+      "Return the authorized ResearchFlow run/Workspace context for this session. Identity and Workspace are server-injected; read-only.",
+    inputSchema: emptySchema as unknown as z.ZodType<Record<string, unknown>>,
     sideEffect: "READ",
     timeoutMs: 10_000,
     maxResultBytes: 16_384,
-    async execute(context) {
+    activityLabel: "Checking research context",
+    async execute(context: ToolExecutionContext) {
       return {
         runId: context.run.id,
         conversationId: context.conversation.id,
         agentId: context.run.agentId,
         workspaceId: context.workspaceId,
+        workspaceName: context.workspaceName,
         status: context.run.status,
+        role: context.userRole,
         context: {
           projectId: context.conversation.projectId,
           taskId: context.conversation.taskId,
@@ -54,6 +43,7 @@ export const AGENT_TOOLS: Readonly<Record<string, AgentToolManifest>> = {
         },
         toolPolicy: {
           remainingToolCalls: context.remainingToolCalls,
+          maxEvidence: context.research.maxEvidence,
           readOnly: true
         }
       };
@@ -62,25 +52,34 @@ export const AGENT_TOOLS: Readonly<Record<string, AgentToolManifest>> = {
   "research.list_allowed_tools": {
     name: "research.list_allowed_tools",
     version: "1.0.0",
-    description: "List the ResearchFlow tools available to this run. Read-only.",
-    inputSchema: emptySchema,
+    description: "List the read-only ResearchFlow tools available to this run.",
+    inputSchema: emptySchema as unknown as z.ZodType<Record<string, unknown>>,
     sideEffect: "READ",
     timeoutMs: 10_000,
     maxResultBytes: 16_384,
+    activityLabel: "Listing research tools",
     async execute() {
       return {
         tools: Object.values(AGENT_TOOLS).map((tool) => ({
           name: tool.name,
           version: tool.version,
           description: tool.description,
-          sideEffect: tool.sideEffect
+          sideEffect: tool.sideEffect,
+          activityLabel: tool.activityLabel
         }))
       };
     }
   }
 };
 
-export const AGENT_TOOL_NAMES = Object.keys(AGENT_TOOLS);
+export const AGENT_TOOLS: Readonly<Record<string, AgentToolManifest>> = Object.freeze({
+  ...CORE_TOOLS,
+  ...paperTools,
+  ...evidenceTools,
+  ...contextTools
+});
+
+export const AGENT_TOOL_NAMES = Object.freeze(Object.keys(AGENT_TOOLS));
 
 export function getAgentTool(name: string): AgentToolManifest | null {
   return AGENT_TOOLS[name] ?? null;

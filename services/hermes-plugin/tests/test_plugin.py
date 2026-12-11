@@ -63,13 +63,49 @@ class PluginContractTests(unittest.TestCase):
     def test_registers_only_researchflow_toolset(self) -> None:
         self.assertEqual(
             sorted(self.ctx.tools),
-            ["research_get_run_context", "research_list_allowed_tools"],
+            [
+                "research_get_paper",
+                "research_get_project_context",
+                "research_get_run_context",
+                "research_get_task_context",
+                "research_get_topic",
+                "research_list_allowed_tools",
+                "research_list_library",
+                "research_list_projects",
+                "research_list_research_tasks",
+                "research_list_topics",
+                "research_read_evidence",
+                "research_search_evidence",
+                "research_search_papers",
+            ],
         )
         for name, entry in self.ctx.tools.items():
             self.assertEqual(entry["toolset"], "researchflow", name)
             self.assertEqual(entry["schema"]["parameters"]["additionalProperties"], False, name)
             self.assertNotIn("terminal", name)
             self.assertNotIn("browser", name)
+            self.assertNotIn("write", name)
+            self.assertNotIn("delete", name)
+
+    def test_no_tool_schema_accepts_identity_fields(self) -> None:
+        forbidden = {
+            "userId",
+            "workspaceId",
+            "membershipId",
+            "ownerId",
+            "role",
+            "permission",
+            "accessScope",
+            "runAsUserId",
+        }
+        for name, entry in self.ctx.tools.items():
+            properties = entry["schema"]["parameters"].get("properties", {})
+            self.assertEqual(forbidden.intersection(properties), set(), name)
+
+    def test_search_evidence_requires_query(self) -> None:
+        schema = self.ctx.tools["research_search_evidence"]["schema"]["parameters"]
+        self.assertEqual(schema.get("required"), ["query"])
+        self.assertFalse(schema["additionalProperties"])
 
     def test_memory_provider_is_inert(self) -> None:
         self.assertIsInstance(self.ctx.memory_provider, ResearchFlowMemoryProvider)

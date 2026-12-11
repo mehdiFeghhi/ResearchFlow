@@ -1,12 +1,25 @@
 name: researchflow_hermes
-version: 1.0.0
+version: 1.1.0
 kind: standalone
 description: >-
-  ResearchFlow integration plugin. Registers the `researchflow` toolset, whose
-  handlers call the ResearchFlow Tool Gateway with the server-injected Hermes
-  session id. No terminal, file, browser, code, delegation, cron or MCP tool is
-  provided by this plugin.
+  ResearchFlow research-copilot plugin. Registers the read-only `researchflow`
+  toolset, whose handlers call the ResearchFlow Tool Gateway with the
+  server-injected Hermes session id and tool-call id. Paper discovery, document
+  evidence retrieval, citations, Topics, Projects, ResearchTasks and Library
+  inspection are all read-only. No terminal, file, browser, code, delegation,
+  cron, memory-write or MCP tool is provided by this plugin.
 author: ResearchFlow
 provides_tools:
   - research_get_run_context
   - research_list_allowed_tools
+  - research_search_papers
+  - research_get_paper
+  - research_search_evidence
+  - research_read_evidence
+  - research_list_topics
+  - research_get_topic
+  - research_list_projects
+  - research_get_project_context
+  - research_list_research_tasks
+  - research_get_task_context
+  - research_list_library

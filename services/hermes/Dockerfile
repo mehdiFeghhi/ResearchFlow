@@ -24,6 +24,7 @@ ARG HERMES_SOURCE_SHA256=""
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120 \
     PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_HTTP_TIMEOUT=600 \
@@ -34,7 +35,7 @@ COPY services/hermes/fetch_source.py /opt/researchflow/fetch_source.py
 # Upstream v1.0.0 supports Python 3.14 in its lock (`supported-markers`) and
 # must be installed with uv so its lockfile overrides are honored. pip cannot
 # resolve the pinned browser-harness/Pillow conflict.
-RUN python -m pip install --no-cache-dir uv==0.13.14 \
+RUN python -m pip install --no-cache-dir --retries 5 --timeout 120 uv==0.13.14 \
     && python /opt/researchflow/fetch_source.py \
     && test -f /opt/hermes/pyproject.toml \
     && test -f /opt/hermes/uv.lock
