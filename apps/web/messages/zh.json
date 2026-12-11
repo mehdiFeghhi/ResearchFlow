@@ -15,7 +15,8 @@
     "signOut": "退出登录",
     "reports": "报告",
     "search": "搜索",
-    "activity": "活动"
+    "activity": "活动",
+    "agent": "智能体"
   },
   "settingsNav": {
     "general": "通用",
@@ -1521,5 +1522,28 @@
     "loadFailed": "无法加载活动。",
     "actionFailed": "操作未能完成。",
     "useContextLabel": "以上下文辅助方式开始"
+  },
+  "agent": {
+    "title": "研究智能体",
+    "description": "以工作区为依据的研究协作助手。本阶段是安全的 Hermes 集成基础；只读研究工具将在下一阶段提供。",
+    "disabled": "当前部署未启用智能体。",
+    "newConversation": "新建对话",
+    "noConversations": "还没有对话。",
+    "emptyConversation": "发送一条消息开始。本阶段未启用研究工具，智能体只能描述当前上下文。",
+    "placeholder": "向智能体提问…",
+    "send": "发送",
+    "sending": "发送中…",
+    "cancel": "取消运行",
+    "cancelling": "正在取消…",
+    "runHistory": "运行历史",
+    "noRuns": "还没有运行记录。",
+    "status": "状态",
+    "loading": "加载中…",
+    "loadFailed": "无法加载智能体。",
+    "actionFailed": "操作未能完成。",
+    "assistant": "智能体",
+    "you": "你",
+    "context": "工作区上下文",
+    "cancelRequested": "已请求取消。"
   }
 }

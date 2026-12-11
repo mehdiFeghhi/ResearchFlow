@@ -1,0 +1,145 @@
+/**
+ * M9-A — Hermes Agent configuration.
+ *
+ * Read directly from `process.env` rather than the global `getEnv()` schema so
+ * the Agent foundation stays disabled (and harmless) unless an operator
+ * explicitly turns it on. Nothing here falls back to an insecure shared
+ * runtime: an enabled deployment must name a driver and a secret.
+ */
+
+export type AgentSandboxDriverName = "external" | "process";
+
+export type AgentConfig = {
+  readonly enabled: boolean;
+  readonly sandboxDriver: AgentSandboxDriverName;
+  readonly sandboxRoot: string;
+  readonly hermesCommand: string;
+  readonly hermesVersion: string;
+  readonly hermesCommit: string;
+  /** Single-sandbox development endpoint; production uses the AgentSandbox row. */
+  readonly hermesExternalBaseUrl: string | null;
+  /** HMAC secret for sandbox service tokens. Never sent to the browser. */
+  readonly internalSecret: string;
+  /** Explicit opt-in required for the non-container process driver. */
+  readonly allowInsecureLocalSandbox: boolean;
+  /** Hosts the sandbox may reach (LLM proxy + tool gateway). */
+  readonly egressAllowlist: readonly string[];
+  readonly maxTurns: number;
+  readonly maxToolCalls: number;
+  readonly runTimeoutMs: number;
+  readonly toolTimeoutMs: number;
+  readonly toolMaxResultBytes: number;
+  readonly llmProxyBaseUrl: string;
+  readonly toolGatewayBaseUrl: string;
+  readonly sandboxReadyTimeoutMs: number;
+  readonly sandboxStopGraceMs: number;
+  readonly llmRequestsPerMinute: number;
+};
+
+export const HERMES_PINNED_COMMIT = "2e0157dd930767521e3f9ed1a7f61a7b59a0576d";
+export const HERMES_PINNED_VERSION = "1.0.0";
+export const AGENT_RUN_TASK_TYPE = "agent.run";
+
+function intFromEnv(
+  env: Record<string, string | undefined>,
+  name: string,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  const raw = env[name];
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be an integer between ${min} and ${max}`);
+  }
+  return value;
+}
+
+function boolFromEnv(env: Record<string, string | undefined>, name: string, fallback = false): boolean {
+  const raw = env[name];
+  if (raw === undefined || raw.trim() === "") return fallback;
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  throw new Error(`${name} must be "true" or "false"`);
+}
+
+function listFromEnv(env: Record<string, string | undefined>, name: string): readonly string[] {
+  const raw = env[name];
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
+}
+
+function stripTrailingSlash(value: string): string {
+  return value.endsWith("/") ? value.slice(0, -1) : value;
+}
+
+export function readAgentConfig(env: Record<string, string | undefined> = process.env): AgentConfig {
+  const enabled = boolFromEnv(env, "AGENT_ENABLED", false);
+  const driverRaw = (env.AGENT_SANDBOX_DRIVER ?? "external").trim();
+  if (driverRaw !== "external" && driverRaw !== "process") {
+    throw new Error('AGENT_SANDBOX_DRIVER must be "external" or "process"');
+  }
+  const appUrl = stripTrailingSlash(env.APP_URL ?? "http://localhost:3000");
+  // The sandbox reaches ResearchFlow through these internal URLs. They are
+  // configuration, not model input, and are never returned to the browser.
+  const llmProxyBaseUrl = stripTrailingSlash(
+    env.AGENT_LLM_PROXY_BASE_URL ?? `${appUrl}/api/internal/agent/llm/v1`
+  );
+  const toolGatewayBaseUrl = stripTrailingSlash(
+    env.AGENT_TOOL_GATEWAY_BASE_URL ?? `${appUrl}/api/internal/agent/tools`
+  );
+
+  const internalSecret = env.AGENT_INTERNAL_SECRET ?? env.AUTH_SECRET ?? "";
+  if (enabled && internalSecret.length < 32) {
+    throw new Error("AGENT_INTERNAL_SECRET (or AUTH_SECRET) must be at least 32 characters when the Agent is enabled");
+  }
+  if (enabled && env.NODE_ENV === "production" && !env.AGENT_INTERNAL_SECRET) {
+    // Never derive sandbox service tokens from the session-signing secret in
+    // production: a leaked sandbox token must not be able to forge sessions.
+    throw new Error("AGENT_INTERNAL_SECRET must be set explicitly in production");
+  }
+
+  const hermesExternalBaseUrlRaw = env.AGENT_HERMES_BASE_URL?.trim();
+  const hermesExternalBaseUrl = hermesExternalBaseUrlRaw
+    ? stripTrailingSlash(hermesExternalBaseUrlRaw)
+    : null;
+
+  return {
+    enabled,
+    sandboxDriver: driverRaw,
+    sandboxRoot: env.AGENT_SANDBOX_ROOT ?? "/tmp/researchflow-agent",
+    hermesCommand: env.AGENT_HERMES_COMMAND ?? "hermes",
+    hermesVersion: env.AGENT_HERMES_VERSION ?? HERMES_PINNED_VERSION,
+    hermesCommit: env.AGENT_HERMES_COMMIT ?? HERMES_PINNED_COMMIT,
+    hermesExternalBaseUrl,
+    internalSecret,
+    allowInsecureLocalSandbox: boolFromEnv(env, "AGENT_ALLOW_INSECURE_LOCAL_SANDBOX", false),
+    egressAllowlist: listFromEnv(env, "AGENT_EGRESS_ALLOWLIST"),
+    maxTurns: intFromEnv(env, "AGENT_MAX_TURNS", 12, 1, 100),
+    maxToolCalls: intFromEnv(env, "AGENT_MAX_TOOL_CALLS", 24, 1, 200),
+    runTimeoutMs: intFromEnv(env, "AGENT_RUN_TIMEOUT_MS", 300_000, 10_000, 1_800_000),
+    toolTimeoutMs: intFromEnv(env, "AGENT_TOOL_TIMEOUT_MS", 30_000, 1_000, 300_000),
+    toolMaxResultBytes: intFromEnv(env, "AGENT_TOOL_MAX_RESULT_BYTES", 65_536, 1_024, 1_048_576),
+    llmProxyBaseUrl,
+    toolGatewayBaseUrl,
+    sandboxReadyTimeoutMs: intFromEnv(env, "AGENT_SANDBOX_READY_TIMEOUT_MS", 60_000, 5_000, 600_000),
+    sandboxStopGraceMs: intFromEnv(env, "AGENT_SANDBOX_STOP_GRACE_MS", 10_000, 1_000, 120_000),
+    llmRequestsPerMinute: intFromEnv(env, "AGENT_LLM_REQUESTS_PER_MINUTE", 120, 1, 10_000)
+  };
+}
+
+let cached: AgentConfig | undefined;
+
+export function getAgentConfig(): AgentConfig {
+  if (!cached) cached = readAgentConfig();
+  return cached;
+}
+
+/** Test seam: forget the memoized config after changing process.env. */
+export function resetAgentConfigForTests(): void {
+  cached = undefined;
+}

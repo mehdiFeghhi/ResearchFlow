@@ -74,6 +74,18 @@ enum AuditAction {
   ACTIVITY_SESSION_DELETED
   /// Reading the append-only audit trail is itself an audited action.
   AUDIT_VIEWED
+  /// M9-A — Hermes Agent foundation. Agent execution is audited separately from
+  /// human Activity rows; these events never imply human time tracking.
+  AGENT_CREATED
+  AGENT_CONVERSATION_CREATED
+  AGENT_RUN_STARTED
+  AGENT_RUN_COMPLETED
+  AGENT_RUN_FAILED
+  AGENT_RUN_CANCELLED
+  AGENT_TOOL_CALLED
+  AGENT_TOOL_DENIED
+  AGENT_APPROVAL_DECIDED
+  AGENT_SANDBOX_PROVISIONED
 }
 
 /// Observability v1 — outcome of an audited action. Audit rows remain
@@ -495,6 +507,13 @@ model User {
   activityCategories        ActivityCategory[]     @relation("ActivityCategoryCreatedBy")
   activityPresence          ActivityPresence[]
   activityPreference        ActivityPreference?
+  /// M9-A — Personal Agent (one per user in v1) and its runtime records.
+  agent                     Agent?                 @relation("AgentOwner")
+  agentConversations        AgentConversation[]    @relation("AgentConversationOwner")
+  agentRuns                 AgentRun[]             @relation("AgentRunAsUser")
+  agentSandbox              AgentSandbox?          @relation("AgentSandboxUser")
+  agentApprovalsRequested   AgentApproval[]        @relation("AgentApprovalRequestedBy")
+  agentApprovalsDecided     AgentApproval[]        @relation("AgentApprovalDecidedBy")
 }
 
 /**
@@ -567,6 +586,9 @@ model Workspace {
   activityCategories     ActivityCategory[]
   activityPresence       ActivityPresence[]
   createdBy       User?                 @relation("WorkspaceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  /// M9-A — Agent conversations/runs are Workspace-scoped for authorization.
+  agentConversations AgentConversation[]
+  agentRuns          AgentRun[]
 
   @@index([status, deletedAt])
 }
@@ -2622,4 +2644,391 @@ model ActivityPreference {
   updatedAt             DateTime           @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/**
+ * ============================================================================
+ * M9-A — Hermes Agent foundation (canonical ResearchFlow state)
+ * PostgreSQL is canonical for everything below. Hermes' own SQLite session
+ * store is runtime-local and is never read by ResearchFlow services; the
+ * event bridge mirrors Hermes run events into `AgentRunEvent`.
+ * Agent execution is deliberately separate from human Activity/ActivitySession
+ * records (D3/ADR-050). No row here is human time tracking.
+ * ==========================================================================
+ */
+
+/// M9-A — only `USER` is implemented in v1. `WORKSPACE`/`SYSTEM` are reserved
+/// owner types (D1/D-41); a CHECK constraint in the migration enforces that a
+/// `USER` agent has an owner.
+enum AgentOwnerType {
+  USER
+  WORKSPACE
+  SYSTEM
+}
+
+enum AgentStatus {
+  ACTIVE
+  DISABLED
+  ARCHIVED
+}
+
+enum AgentConversationStatus {
+  ACTIVE
+  ARCHIVED
+  DELETED
+}
+
+enum AgentMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+enum AgentMessageStatus {
+  COMPLETE
+  PARTIAL
+  FAILED
+}
+
+enum AgentRunStatus {
+  QUEUED
+  RUNNING
+  CANCELLING
+  CANCELLED
+  SUCCEEDED
+  FAILED
+  PAUSED
+  WAITING_APPROVAL
+}
+
+enum AgentStepKind {
+  MODEL
+  TOOL
+  SYSTEM
+}
+
+enum AgentStepStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum AgentToolCallStatus {
+  PROPOSED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  DENIED
+  UNKNOWN
+}
+
+enum AgentAuthorizationOutcome {
+  ALLOWED
+  DENIED
+}
+
+enum AgentRunEventSource {
+  HERMES
+  RESEARCHFLOW
+}
+
+enum AgentApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum AgentArtifactStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  EXECUTED
+  FAILED
+}
+
+enum AgentSandboxStatus {
+  PROVISIONING
+  READY
+  STOPPING
+  STOPPED
+  FAILED
+}
+
+enum AgentSandboxDriver {
+  EXTERNAL
+  PROCESS
+}
+
+/// One Personal Agent per user in v1. The Agent has no independent authority:
+/// every run has a human `runAsUserId` and every tool call is authorized by
+/// the ResearchFlow Tool Gateway.
+model Agent {
+  id          String         @id @default(cuid())
+  ownerType   AgentOwnerType @default(USER)
+  ownerUserId String?        @unique
+  name        String
+  status      AgentStatus    @default(ACTIVE)
+  config      Json?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  ownerUser     User?               @relation("AgentOwner", fields: [ownerUserId], references: [id], onDelete: Cascade)
+  conversations AgentConversation[]
+  runs          AgentRun[]
+  sandbox       AgentSandbox?
+
+  @@unique([ownerType, ownerUserId])
+  @@index([ownerUserId])
+}
+
+/// One conversation is bound to one Agent, one owner and one Workspace. It
+/// cannot move between Workspaces; switching Workspace creates a new
+/// conversation and a new Hermes session (D9/M0-R1).
+model AgentConversation {
+  id              String                  @id @default(cuid())
+  agentId         String
+  userId          String
+  workspaceId     String
+  title           String?
+  status          AgentConversationStatus @default(ACTIVE)
+  /// The ResearchFlow conversation id is sent to Hermes as `session_id`.
+  hermesSessionId String                  @unique
+  projectId       String?
+  taskId          String?
+  paperId         String?
+  topicId         String?
+  lastMessageAt   DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  deletedAt       DateTime?
+
+  agent     Agent          @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  user      User           @relation("AgentConversationOwner", fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages  AgentMessage[]
+  runs      AgentRun[]
+
+  @@unique([workspaceId, id])
+  @@index([agentId, createdAt])
+  @@index([userId, workspaceId])
+}
+
+/// Product-visible conversation messages. Hermes' SQLite transcript is
+/// runtime-local; this table is the canonical history shown to the user.
+model AgentMessage {
+  id             String             @id @default(cuid())
+  conversationId String
+  runId          String?
+  role           AgentMessageRole
+  status         AgentMessageStatus @default(COMPLETE)
+  content        String             @default("")
+  contentJson    Json?
+  citations      Json?
+  usage          Json?
+  seq            Int
+  createdAt      DateTime           @default(now())
+
+  conversation AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  run          AgentRun?         @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@unique([conversationId, seq])
+  @@index([conversationId, createdAt])
+  @@index([runId])
+}
+
+/// Canonical execution record. `runAsUserId` is the human on whose behalf the
+/// Agent acts; it is never model-supplied. `hermesRunId` correlates the run
+/// with the Hermes runtime.
+model AgentRun {
+  id              String         @id @default(cuid())
+  conversationId  String
+  agentId         String
+  workspaceId     String
+  runAsUserId     String
+  status          AgentRunStatus @default(QUEUED)
+  runtimeVersion  String?
+  hermesRunId     String?
+  hermesSessionId String
+  idempotencyKey  String         @unique
+  inputMessageId  String?
+  request         Json?
+  budget          Json?
+  usage           Json?
+  errorCode       String?
+  errorMessage    String?
+  attempt         Int            @default(0)
+  retryOfRunId    String?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  lastHeartbeatAt DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  conversation AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  agent        Agent             @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  runAsUser    User              @relation("AgentRunAsUser", fields: [runAsUserId], references: [id], onDelete: Cascade)
+  messages     AgentMessage[]
+  steps        AgentStep[]
+  toolCalls    AgentToolCall[]
+  events       AgentRunEvent[]
+  approvals    AgentApproval[]
+  artifacts    AgentArtifact[]
+
+  @@unique([agentId, hermesRunId])
+  @@unique([workspaceId, id])
+  @@index([conversationId, createdAt])
+  @@index([status, updatedAt])
+  @@index([runAsUserId, createdAt])
+}
+
+/// Derived execution step for display/audit. Hermes does not expose a
+/// first-class step id; the bridge derives step boundaries from run/tool
+/// lifecycle events. A step is a product abstraction, not a Hermes record.
+model AgentStep {
+  id         String          @id @default(cuid())
+  runId      String
+  seq        Int
+  kind       AgentStepKind
+  status     AgentStepStatus @default(PENDING)
+  title      String?
+  summary    String?
+  startedAt  DateTime?
+  finishedAt DateTime?
+  latencyMs  Int?
+  errorCode  String?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  run       AgentRun        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  toolCalls AgentToolCall[]
+
+  @@unique([runId, seq])
+  @@index([runId, createdAt])
+}
+
+/// Authoritative tool-call record. The ResearchFlow Tool Gateway creates and
+/// finalizes this row; the event bridge only updates runtime status/preview.
+model AgentToolCall {
+  id               String                     @id @default(cuid())
+  runId            String
+  stepId           String?
+  toolName         String
+  toolVersion      String?
+  status           AgentToolCallStatus        @default(PROPOSED)
+  authorization    AgentAuthorizationOutcome?
+  inputHash        String?
+  inputPreview     Json?
+  outputPreview    Json?
+  resultBytes      Int?
+  latencyMs        Int?
+  idempotencyKey   String?
+  gatewayRequestId String?
+  hermesToolCallId String?
+  errorCode        String?
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  run       AgentRun        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  step      AgentStep?      @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  approvals AgentApproval[]
+
+  @@unique([runId, idempotencyKey])
+  @@unique([runId, gatewayRequestId])
+  @@index([runId, createdAt])
+  @@index([runId, toolName])
+}
+
+/// Append-only mirror of Hermes run events plus ResearchFlow control events.
+/// `seq` is canonical and monotonic per run; ingestion is idempotent on
+/// `(runId, seq)` and on `(runId, source, hermesEventSeq)` when Hermes supplies
+/// an event id.
+model AgentRunEvent {
+  id             String              @id @default(cuid())
+  runId          String
+  seq            Int
+  source         AgentRunEventSource
+  eventType      String
+  hermesEventSeq Int?
+  payload        Json?
+  createdAt      DateTime            @default(now())
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, seq])
+  @@unique([runId, source, hermesEventSeq])
+  @@index([runId, createdAt])
+}
+
+/// Approval foundation. M9-A does not expose write-capable domain tools; the
+/// table is created so M9-D can add two-phase approvals without a schema
+/// migration that breaks run history.
+model AgentApproval {
+  id                String              @id @default(cuid())
+  runId             String
+  toolCallId        String?
+  status            AgentApprovalStatus @default(PENDING)
+  payloadHash       String
+  payload           Json?
+  requestedByUserId String
+  decidedByUserId   String?
+  expiresAt         DateTime
+  decidedAt         DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  run         AgentRun       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  toolCall    AgentToolCall? @relation(fields: [toolCallId], references: [id], onDelete: SetNull)
+  requestedBy User           @relation("AgentApprovalRequestedBy", fields: [requestedByUserId], references: [id], onDelete: Cascade)
+  decidedBy   User?          @relation("AgentApprovalDecidedBy", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([runId, status])
+  @@index([expiresAt])
+}
+
+/// Proposed output. M9-A persists the structure only; M9-D links it to a
+/// canonical domain row after human approval.
+model AgentArtifact {
+  id            String              @id @default(cuid())
+  runId         String
+  kind          String
+  status        AgentArtifactStatus @default(PROPOSED)
+  payload       Json?
+  canonicalType String?
+  canonicalId   String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt])
+}
+
+/// Per-user Hermes runtime descriptor. `agentId`/`userId` are unique: a
+/// sandbox is never shared across users. The sandbox token is derived from a
+/// server secret, never stored in plaintext here.
+model AgentSandbox {
+  id             String             @id @default(cuid())
+  agentId        String             @unique
+  userId         String             @unique
+  driver         AgentSandboxDriver
+  status         AgentSandboxStatus @default(PROVISIONING)
+  endpoint       String?
+  homePath       String?
+  runtimeVersion String?
+  pid            Int?
+  lastHealthyAt  DateTime?
+  lastError      String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  user  User  @relation("AgentSandboxUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }

@@ -1,0 +1,380 @@
+/**
+ * M9-A — ResearchFlow Tool Gateway.
+ *
+ * The only path from a Hermes sandbox to ResearchFlow data. It authenticates
+ * the sandbox service token, resolves the Hermes `session_id` to an active
+ * canonical run, revalidates Workspace membership, rejects model-supplied
+ * identity, enforces the tool allowlist and bounds, and records both the
+ * tool-call trace and an audit event.
+ */
+import type { Agent, AgentConversation, AgentRun, AgentSandbox, Prisma, PrismaClient, WorkspaceMembership } from "@prisma/client";
+import { recordAuditSafe } from "../audit";
+import { sanitizeError } from "../background/sanitize";
+import type { AgentConfig } from "./config";
+import { AgentError } from "./errors";
+import {
+  assertNoIdentityFields,
+  boundToolResult,
+  boundedPreview,
+  hashPayload,
+  redactText,
+  verifySandboxToken
+} from "./security";
+import { getAgentTool } from "./tools/registry";
+
+const ACTIVE_RUN_STATUSES = ["QUEUED", "RUNNING", "CANCELLING", "WAITING_APPROVAL"] as const;
+
+type Db = PrismaClient;
+
+export type SandboxIdentity = {
+  sandbox: AgentSandbox;
+  agent: Agent;
+  user: { id: string; name: string | null };
+};
+
+export async function authenticateSandboxRequest(input: {
+  token: string;
+  db: Db;
+  config: AgentConfig;
+}): Promise<SandboxIdentity> {
+  const sandboxId = verifySandboxToken(input.token, input.config.internalSecret);
+  if (!sandboxId) {
+    throw new AgentError("UNAUTHENTICATED", "Invalid sandbox credential");
+  }
+  const sandbox = await input.db.agentSandbox.findUnique({
+    where: { id: sandboxId },
+    include: { agent: true, user: { select: { id: true, name: true } } }
+  });
+  if (!sandbox) {
+    throw new AgentError("UNAUTHENTICATED", "Unknown sandbox");
+  }
+  if (sandbox.status !== "READY") {
+    throw new AgentError("FORBIDDEN", "Sandbox is not ready");
+  }
+  return { sandbox, agent: sandbox.agent, user: sandbox.user };
+}
+
+export type ResolvedToolContext = {
+  identity: SandboxIdentity;
+  run: AgentRun;
+  conversation: AgentConversation;
+  workspace: { id: string; name: string; status: string; deletedAt: Date | null };
+  membership: WorkspaceMembership;
+};
+
+export async function resolveRunForSession(input: {
+  db: Db;
+  identity: SandboxIdentity;
+  sessionId: string;
+}): Promise<ResolvedToolContext> {
+  if (!input.sessionId || input.sessionId.length > 128) {
+    throw new AgentError("INVALID_ARGUMENT", "Invalid session");
+  }
+  const conversation = await input.db.agentConversation.findUnique({
+    where: { hermesSessionId: input.sessionId }
+  });
+  if (
+    !conversation ||
+    conversation.agentId !== input.identity.agent.id ||
+    conversation.userId !== input.identity.user.id ||
+    conversation.status !== "ACTIVE"
+  ) {
+    throw new AgentError("NOT_FOUND", "Session not found");
+  }
+  const run = await input.db.agentRun.findFirst({
+    where: {
+      conversationId: conversation.id,
+      agentId: input.identity.agent.id,
+      runAsUserId: input.identity.user.id,
+      status: { in: [...ACTIVE_RUN_STATUSES] }
+    },
+    orderBy: { createdAt: "desc" }
+  });
+  if (!run) {
+    throw new AgentError("NOT_FOUND", "No active run for this session");
+  }
+  const workspace = await input.db.workspace.findUnique({
+    where: { id: run.workspaceId },
+    select: { id: true, name: true, status: true, deletedAt: true }
+  });
+  if (!workspace || workspace.status !== "ACTIVE" || workspace.deletedAt !== null) {
+    throw new AgentError("FORBIDDEN", "Workspace is not available");
+  }
+  const membership = await input.db.workspaceMembership.findUnique({
+    where: { workspaceId_userId: { workspaceId: run.workspaceId, userId: run.runAsUserId } }
+  });
+  if (!membership || membership.status !== "ACTIVE") {
+    throw new AgentError("FORBIDDEN", "Workspace membership is no longer active");
+  }
+  return { identity: input.identity, run, conversation, workspace, membership };
+}
+
+async function deny(input: {
+  db: Db;
+  identity: SandboxIdentity;
+  toolName: string;
+  reason: string;
+  run?: AgentRun | undefined;
+  workspaceId?: string | undefined;
+  workspaceName?: string | undefined;
+}): Promise<void> {
+  if (input.run) {
+    await input.db.agentToolCall
+      .create({
+        data: {
+          runId: input.run.id,
+          toolName: input.toolName.slice(0, 100),
+          status: "DENIED",
+          authorization: "DENIED",
+          errorCode: input.reason.slice(0, 80)
+        }
+      })
+      .catch(() => undefined);
+  }
+  await recordAuditSafe({
+    workspaceId: input.workspaceId ?? null,
+    workspaceName: input.workspaceName ?? "ResearchFlow Agent",
+    actor: { id: input.identity.user.id, name: input.identity.user.name },
+    action: "AGENT_TOOL_DENIED",
+    targetType: "AgentTool",
+    targetId: input.run?.id ?? input.toolName,
+    outcome: "DENIED",
+    errorCode: input.reason.slice(0, 80),
+    metadata: { tool: input.toolName.slice(0, 100), reason: input.reason.slice(0, 120) }
+  });
+}
+
+function errorCodeOf(error: unknown, fallback: string): string {
+  return error instanceof AgentError ? error.code : fallback;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<T>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new AgentError("UNAVAILABLE", message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+export type ToolGatewayResult = {
+  ok: true;
+  data: unknown;
+  truncated: boolean;
+  replayed: boolean;
+  toolCallId: string;
+  usage: { resultBytes: number };
+};
+
+export async function executeToolCall(input: {
+  db: Db;
+  config: AgentConfig;
+  identity: SandboxIdentity;
+  sessionId: string;
+  toolName: string;
+  args: Record<string, unknown>;
+  requestId?: string | undefined;
+}): Promise<ToolGatewayResult> {
+  const manifest = getAgentTool(input.toolName);
+  if (!manifest) {
+    await deny({
+      db: input.db,
+      identity: input.identity,
+      toolName: input.toolName,
+      reason: "unknown_tool"
+    });
+    throw new AgentError("NOT_FOUND", "Unknown tool");
+  }
+
+  const context = await resolveRunForSession({
+    db: input.db,
+    identity: input.identity,
+    sessionId: input.sessionId
+  }).catch(async (error: unknown) => {
+    await deny({
+      db: input.db,
+      identity: input.identity,
+      toolName: input.toolName,
+      reason: errorCodeOf(error, "context_denied")
+    });
+    throw error;
+  });
+
+  if (context.run.status === "CANCELLING") {
+    await deny({
+      db: input.db,
+      identity: input.identity,
+      toolName: input.toolName,
+      reason: "run_cancelling",
+      run: context.run,
+      workspaceId: context.workspace.id,
+      workspaceName: context.workspace.name
+    });
+    throw new AgentError("CONFLICT", "Run is cancelling");
+  }
+
+  try {
+    assertNoIdentityFields(input.args);
+  } catch (error) {
+    await deny({
+      db: input.db,
+      identity: input.identity,
+      toolName: input.toolName,
+      reason: "identity_field",
+      run: context.run,
+      workspaceId: context.workspace.id,
+      workspaceName: context.workspace.name
+    });
+    throw new AgentError("INVALID_ARGUMENT", error instanceof Error ? error.message : "Invalid arguments");
+  }
+
+  const parsed = manifest.inputSchema.safeParse(input.args);
+  if (!parsed.success) {
+    await deny({
+      db: input.db,
+      identity: input.identity,
+      toolName: input.toolName,
+      reason: "invalid_arguments",
+      run: context.run,
+      workspaceId: context.workspace.id,
+      workspaceName: context.workspace.name
+    });
+    throw new AgentError("INVALID_ARGUMENT", "Tool arguments are invalid");
+  }
+
+  const used = await input.db.agentToolCall.count({ where: { runId: context.run.id } });
+  if (used >= input.config.maxToolCalls) {
+    await deny({
+      db: input.db,
+      identity: input.identity,
+      toolName: input.toolName,
+      reason: "tool_budget_exceeded",
+      run: context.run,
+      workspaceId: context.workspace.id,
+      workspaceName: context.workspace.name
+    });
+    throw new AgentError("BUDGET_EXCEEDED", "Tool-call budget exceeded");
+  }
+
+  const inputHash = hashPayload(parsed.data);
+  const idempotencyKey = (input.requestId ?? `${input.toolName}:${inputHash}`).slice(0, 200);
+
+  const existing = await input.db.agentToolCall.findFirst({
+    where: { runId: context.run.id, idempotencyKey }
+  });
+  if (existing && existing.status === "SUCCEEDED") {
+    return {
+      ok: true,
+      data: existing.outputPreview,
+      truncated: false,
+      replayed: true,
+      toolCallId: existing.id,
+      usage: { resultBytes: existing.resultBytes ?? 0 }
+    };
+  }
+
+  let toolCall = existing;
+  if (!toolCall) {
+    const create: Prisma.AgentToolCallUncheckedCreateInput = {
+      runId: context.run.id,
+      toolName: manifest.name,
+      toolVersion: manifest.version,
+      status: "RUNNING",
+      authorization: "ALLOWED",
+      inputHash,
+      idempotencyKey
+    };
+    const preview = boundedPreview(parsed.data);
+    if (preview !== null) create.inputPreview = preview;
+    if (input.requestId) create.gatewayRequestId = input.requestId.slice(0, 200);
+    try {
+      toolCall = await input.db.agentToolCall.create({ data: create });
+    } catch (error) {
+      if (typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002") {
+        toolCall = await input.db.agentToolCall.findFirst({
+          where: { runId: context.run.id, idempotencyKey }
+        });
+      }
+      if (!toolCall) throw error;
+    }
+  }
+
+  const startedAt = Date.now();
+  try {
+    const result = await withTimeout(
+      manifest.execute(
+        {
+          run: context.run,
+          conversation: context.conversation,
+          workspaceId: context.workspace.id,
+          userId: context.identity.user.id,
+          remainingToolCalls: Math.max(0, input.config.maxToolCalls - used)
+        },
+        parsed.data
+      ),
+      Math.min(manifest.timeoutMs, input.config.toolTimeoutMs),
+      "Tool execution timed out"
+    );
+    const maxBytes = Math.min(manifest.maxResultBytes, input.config.toolMaxResultBytes);
+    const originalBytes = Buffer.byteLength(JSON.stringify(result ?? null), "utf8");
+    const bounded = boundToolResult(result, maxBytes);
+    await input.db.agentToolCall.update({
+      where: { id: toolCall.id },
+      data: {
+        status: "SUCCEEDED",
+        outputPreview: bounded.value,
+        resultBytes: bounded.bytes,
+        latencyMs: Date.now() - startedAt
+      }
+    });
+    await recordAuditSafe({
+      workspaceId: context.workspace.id,
+      workspaceName: context.workspace.name,
+      actor: { id: context.identity.user.id, name: context.identity.user.name },
+      action: "AGENT_TOOL_CALLED",
+      targetType: "AgentToolCall",
+      targetId: toolCall.id,
+      metadata: {
+        tool: manifest.name,
+        runId: context.run.id,
+        resultBytes: bounded.bytes,
+        latencyMs: Date.now() - startedAt
+      }
+    });
+    return {
+      ok: true,
+      data: bounded.value,
+      truncated: originalBytes > maxBytes,
+      replayed: false,
+      toolCallId: toolCall.id,
+      usage: { resultBytes: bounded.bytes }
+    };
+  } catch (error) {
+    const message = error instanceof AgentError ? error.message : sanitizeError(error);
+    await input.db.agentToolCall
+      .update({
+        where: { id: toolCall.id },
+        data: {
+          status: "FAILED",
+          errorCode: errorCodeOf(error, "TOOL_FAILED"),
+          latencyMs: Date.now() - startedAt
+        }
+      })
+      .catch(() => undefined);
+    await recordAuditSafe({
+      workspaceId: context.workspace.id,
+      workspaceName: context.workspace.name,
+      actor: { id: context.identity.user.id, name: context.identity.user.name },
+      action: "AGENT_TOOL_CALLED",
+      targetType: "AgentToolCall",
+      targetId: toolCall.id,
+      outcome: "FAILURE",
+      errorCode: errorCodeOf(error, "TOOL_FAILED"),
+      metadata: { tool: manifest.name, runId: context.run.id, error: redactText(message, 160) }
+    });
+    throw error instanceof AgentError
+      ? error
+      : new AgentError("UNAVAILABLE", "Tool execution failed");
+  }
+}

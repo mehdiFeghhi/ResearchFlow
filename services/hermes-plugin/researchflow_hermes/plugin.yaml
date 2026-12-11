@@ -1,0 +1,8 @@
+name: researchflow_hermes
+version: 1.0.0
+description: >-
+  ResearchFlow integration plugin. Registers the `researchflow` toolset, whose
+  handlers call the ResearchFlow Tool Gateway with the server-injected Hermes
+  session id. No terminal, file, browser, code, delegation, cron or MCP tool is
+  provided by this plugin.
+author: ResearchFlow

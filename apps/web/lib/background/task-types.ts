@@ -49,7 +49,11 @@ export const TASK_WORKSPACE_POLICY: Readonly<Record<string, TaskWorkspacePolicy>
    *  member. The Workspace itself is still revalidated at execution time. */
   "embedding.index": { workspaceContext: "REQUIRED", ownership: "SYSTEM" },
   /** T3-5a/D-38 — reconcile PostgreSQL metadata against Qdrant. */
-  "embedding.reconcile": { workspaceContext: "REQUIRED", ownership: "SYSTEM" }
+  "embedding.reconcile": { workspaceContext: "REQUIRED", ownership: "SYSTEM" },
+  /** M9-A — durable Hermes run supervision. User-owned: the runAs user's
+   *  membership is revalidated at execution; the run itself is re-checked in
+   *  the handler. No research tool or domain write is involved. */
+  "agent.run": REQUIRED_USER
 };
 
 /** Fail closed: unknown/unregistered types get the strictest policy. */
