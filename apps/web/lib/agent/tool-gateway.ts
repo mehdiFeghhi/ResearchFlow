@@ -175,6 +175,7 @@ export async function executeToolCall(input: {
   toolName: string;
   args: Record<string, unknown>;
   requestId?: string | undefined;
+  hermesToolCallId?: string | undefined;
 }): Promise<ToolGatewayResult> {
   const manifest = getAgentTool(input.toolName);
   if (!manifest) {
@@ -259,11 +260,40 @@ export async function executeToolCall(input: {
 
   const inputHash = hashPayload(parsed.data);
   const idempotencyKey = (input.requestId ?? `${input.toolName}:${inputHash}`).slice(0, 200);
+  const hermesToolCallId = input.hermesToolCallId?.slice(0, 200) ?? null;
 
-  const existing = await input.db.agentToolCall.findFirst({
-    where: { runId: context.run.id, idempotencyKey }
-  });
-  if (existing && existing.status === "SUCCEEDED") {
+  // Hermes emits tool.started before the plugin executes, so the event bridge
+  // may have already created the projection row. Adopt it instead of creating a
+  // second AgentToolCall for the same Hermes tool call.
+  const normalized = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const projected = hermesToolCallId
+    ? await input.db.agentToolCall.findFirst({
+        where: { runId: context.run.id, hermesToolCallId }
+      })
+    : null;
+  // If the plugin did not receive Hermes' tool_call_id, adopt the event
+  // projection row instead of creating a second record for the same call.
+  const unattributed = projected
+    ? null
+    : (
+        await input.db.agentToolCall.findMany({
+          where: {
+            runId: context.run.id,
+            authorization: null,
+            hermesToolCallId: { not: null },
+            status: { in: ["RUNNING", "SUCCEEDED"] }
+          },
+          orderBy: { createdAt: "desc" },
+          take: 10
+        })
+      ).find((row) => normalized(row.toolName) === normalized(manifest.name)) ?? null;
+  const existing =
+    projected ??
+    unattributed ??
+    (await input.db.agentToolCall.findFirst({
+      where: { runId: context.run.id, idempotencyKey }
+    }));
+  if (existing && existing.status === "SUCCEEDED" && existing.authorization === "ALLOWED") {
     return {
       ok: true,
       data: existing.outputPreview,
@@ -275,7 +305,23 @@ export async function executeToolCall(input: {
   }
 
   let toolCall = existing;
-  if (!toolCall) {
+  if (toolCall) {
+    const preview = boundedPreview(parsed.data);
+    toolCall = await input.db.agentToolCall.update({
+      where: { id: toolCall.id },
+      data: {
+        toolName: manifest.name,
+        toolVersion: manifest.version,
+        status: "RUNNING",
+        authorization: "ALLOWED",
+        inputHash,
+        idempotencyKey,
+        ...(preview !== null ? { inputPreview: preview } : {}),
+        ...(hermesToolCallId ? { hermesToolCallId } : {}),
+        ...(input.requestId ? { gatewayRequestId: input.requestId.slice(0, 200) } : {})
+      }
+    });
+  } else {
     const create: Prisma.AgentToolCallUncheckedCreateInput = {
       runId: context.run.id,
       toolName: manifest.name,
@@ -285,6 +331,7 @@ export async function executeToolCall(input: {
       inputHash,
       idempotencyKey
     };
+    if (hermesToolCallId) create.hermesToolCallId = hermesToolCallId;
     const preview = boundedPreview(parsed.data);
     if (preview !== null) create.inputPreview = preview;
     if (input.requestId) create.gatewayRequestId = input.requestId.slice(0, 200);

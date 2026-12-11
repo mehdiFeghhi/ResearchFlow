@@ -8,12 +8,14 @@ imports ResearchFlow application code.
 | Surface | M9-A |
 |---|---|
 | Toolset `researchflow` | `research_get_run_context`, `research_list_allowed_tools` |
+| Manifest | `kind: standalone` and explicit `provides_tools` (so Hermes does not auto-detect it as an exclusive memory provider) |
 | Memory provider | Inert stub (built-in memory disabled; M9-C activates scopes) |
 | Provider profile | Written by the supervisor into `$HERMES_HOME/plugins/model-providers/researchflow/` |
 
-Every tool handler receives the Hermes-injected `session_id`, posts
-`{session_id, args}` to the ResearchFlow Tool Gateway with the scoped sandbox
-token, and returns bounded JSON. The model cannot supply identity.
+Every tool handler receives the Hermes-injected `session_id` and
+`tool_call_id`, posts `{session_id, hermes_tool_call_id, args}` to the
+ResearchFlow Tool Gateway with the scoped sandbox token, and returns bounded
+JSON. The model cannot supply identity.
 
 ## Install into a sandbox home
 

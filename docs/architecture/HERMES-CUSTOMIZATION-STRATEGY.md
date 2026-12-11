@@ -420,3 +420,13 @@ apply the same baseline to the image's `HERMES_HOME`.
 - Two-phase write tools and approvals (M9-D).
 - User-authored skills (requires a separate security design; Hermes skills
   execute Python at import time).
+
+### 10.7 M9-A.1 runtime findings (2026-12-11)
+
+- **Python 3.14 only.** `uv.lock` declares `supported-markers = ["python_full_version >= '3.14'"]`; the Python 3.11–3.13 ranges only keep legacy installs updatable. A Python 3.12 image installs the package but none of its runtime dependencies. The ResearchFlow image now uses Python 3.14 and `uv sync --frozen`.
+- **Install method.** Upstream v1.0.0 `setup.py` intentionally rejects wheel/sdist builds outside Nix, and its lockfile contains an override that plain pip cannot resolve (`Pillow`/`browser-harness`). The image must use the pinned source plus `uv.lock`.
+- **Plugin manifest.** Hermes auto-detects a plugin that imports `MemoryProvider` as `kind: exclusive` and skips it in the general loader. The ResearchFlow plugin now declares `kind: standalone` and `provides_tools`; the sandbox config also sets `plugins.enabled: [researchflow_hermes]`.
+- **Plugin placement.** Installing the plugin package is not sufficient for discovery. The container entrypoint copies it into `$HERMES_HOME/plugins/researchflow_hermes` after the per-user volume is mounted.
+- **Build context.** The image must be built from the repository root because it copies `services/hermes-plugin`; the earlier `services/hermes` context could never build.
+- **Tool-call identity.** Hermes injects `tool_call_id` into plugin handlers. Forwarding it lets the Tool Gateway adopt the event-projection row instead of creating a duplicate `AgentToolCall`.
+- **Interruption semantics.** `run.interrupted` and a lost runtime map to `PAUSED`, not a terminal success. They remain explicitly recoverable.

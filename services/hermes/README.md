@@ -11,7 +11,7 @@ application code that supervises it lives in `apps/web/lib/agent/`.
 | Release | v1.0.0 |
 | Commit | `2e0157dd930767521e3f9ed1a7f61a7b59a0576d` |
 | License | MIT (Copyright 2025 Nous Research) |
-| Python | 3.11–3.14 (image uses 3.12) |
+| Python | **3.14 only** (`uv.lock` supported-markers; image uses 3.14.11) |
 
 Do not build from `main`. Do not patch the upstream source. The ResearchFlow
 plugin is installed as a separate package.
@@ -19,21 +19,37 @@ plugin is installed as a separate package.
 ## Build
 
 ```bash
-docker build \
-  --build-arg HERMES_COMMIT=2e0157dd930767521e3f9ed1a7f61a7b59a0576d \
+docker build -f services/hermes/Dockerfile \
+  --build-arg HERMES_SOURCE_SHA256=<sha256-of-source-archive> \
   -t researchflow/hermes-agent:1.0.0-rf.1 \
-  services/hermes
+  .
 ```
 
-The image writes `pip freeze` output to `/opt/researchflow/sbom.txt` and copies
+Build from the repository root: the image copies `services/hermes-plugin`.
+Hermes v1.0.0 is installed with `uv sync --frozen` because its lockfile
+contains overrides that a plain `pip install` cannot resolve. The wheel/sdist
+build guard in upstream `setup.py` also forbids a normal `pip install .`.
+
+The image writes `uv pip freeze` output to `/opt/researchflow/sbom.txt` and copies
 the upstream license to `/opt/researchflow/HERMES-LICENSE`. Archive both with
 the image digest.
 
-> **Verification status:** the M9-A authoring environment has no container
-> runtime, so this image was not built there. The pinned install, plugin
-> package and contract tests were verified with Python 3.12. Building and
-> running the image is a deployment-pipeline step and must be verified before
-> production traffic.
+> **Verification status:** the M9-A.1 validation environment built this image
+> with Podman/Buildah chroot isolation and ran the resulting root filesystem
+> under a bubblewrap sandbox.
+>
+> | Item | Verified value |
+> |---|---|
+> | Image ID | `558618634f77f4a731352966827ff8b10792daa8899c1def5d8b7d46158cc8bd` |
+> | Image digest | `sha256:23faa6d72152659bfbd9813881ed89f51350b73497e387f093ce21a8a9164b45` |
+> | Python | 3.14.11 |
+> | SBOM | 78 packages in `/opt/researchflow/sbom.txt` |
+> | Plugin doctor | `researchflow_hermes 1.0.0 (standalone)`, 2 tools, 0 hooks |
+> | Plugin tests | 5/5 inside the image |
+>
+> The OCI container itself was not started: this host has no setuid
+> `newuidmap`, so only the single host-mapped UID exists. See
+> `docs/architecture/audits/M9-A1-FINAL-REPORT.md` for that explicit gate.
 
 ## Per-user provisioning contract
 
@@ -84,11 +100,17 @@ verify it and resolve the sandbox's single active run.
 - `platform_toolsets.api_server: [researchflow]`
 - `memory.memory_enabled: false`, `memory.user_profile_enabled: false`
 - `plugins.isolation: host`
+- `plugins.enabled: [researchflow_hermes]` (standalone plugins are opt-in)
 - `approvals.mode: off`, `unattended_mode: deny`, `cron_mode: deny`
 - `model.provider: researchflow`, `model.base_url: <LLM proxy>`
 
 The `researchflow` provider profile is written to
 `$HERMES_HOME/plugins/model-providers/researchflow/` and points at the proxy.
+
+`/opt/researchflow/entrypoint.sh` runs after the per-user home volume is
+mounted. It copies the installed `researchflow_hermes` plugin into
+`$HERMES_HOME/plugins/researchflow_hermes`, writes the provider profile, and
+writes a safe baseline `config.yaml` only when one does not already exist.
 
 ## Plugin
 
@@ -115,7 +137,10 @@ container.
 
 ## Known limitations (documented, non-blocking for M9-A)
 
-- Container build/run is unverified in the authoring environment (no Docker).
+- The M9-A.1 host has no setuid `newuidmap`, so OCI UID mapping other than a
+  single host-mapped UID is unavailable. The runtime was verified under
+  bubblewrap with real namespaces and non-root UID 10001; an OCI runtime start
+  remains a deployment-pipeline gate.
 - Hermes v1.0.0 `PluginContext.register_tool()` does not expose
   `execution_timeout` or `max_result_size_chars`; the Tool Gateway enforces the
   real bounds.

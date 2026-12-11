@@ -149,6 +149,8 @@ services:
       - "@paper-viewer/db"
       - exec
       - tsx
+      - --tsconfig
+      - ../../apps/web/tsconfig.json
       - ../../apps/web/scripts/task-worker.ts
     restart: unless-stopped
 

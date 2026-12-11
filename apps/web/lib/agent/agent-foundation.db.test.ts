@@ -4,6 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import {
   appendRunEvent,
   applyHermesEvent,
+  loadBridgeState,
   persistAssistantMessage,
   type BridgeState
 } from "./event-bridge";
@@ -164,6 +165,62 @@ describeDb("M9-A canonical foundation", () => {
         content: "Second"
       })
     ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("does not leave an orphan message when concurrent sends are rejected", async () => {
+    const a = await seed();
+    const conversation = await createConversation({ userId: a.userId, workspaceId: a.workspaceId });
+    const results = await Promise.allSettled([
+      createMessageAndRun({
+        conversationId: conversation.id,
+        userId: a.userId,
+        workspaceId: a.workspaceId,
+        content: "concurrent one"
+      }),
+      createMessageAndRun({
+        conversationId: conversation.id,
+        userId: a.userId,
+        workspaceId: a.workspaceId,
+        content: "concurrent two"
+      })
+    ]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((result) => result.status === "rejected");
+    expect(rejected && rejected.status === "rejected" ? rejected.reason : null).toMatchObject({
+      code: "CONFLICT"
+    });
+    expect(await prisma.agentMessage.count({ where: { conversationId: conversation.id } })).toBe(1);
+    expect(await prisma.agentRun.count({ where: { conversationId: conversation.id } })).toBe(1);
+  });
+
+  it("maps an interrupted Hermes run to recoverable PAUSED", async () => {
+    const a = await seed();
+    const conversation = await createConversation({ userId: a.userId, workspaceId: a.workspaceId });
+    const created = await createMessageAndRun({
+      conversationId: conversation.id,
+      userId: a.userId,
+      workspaceId: a.workspaceId,
+      content: "Interrupted"
+    });
+    const run = await prisma.agentRun.update({
+      where: { id: created.run.id },
+      data: { status: "RUNNING" }
+    });
+    const state: BridgeState = { assistantText: "", nextStepSeq: 0, lastHermesSeq: null };
+    const terminal = await applyHermesEvent({
+      db: prisma,
+      run,
+      event: {
+        seq: 4,
+        type: "run.interrupted",
+        data: { seq: 4, error: "gateway stopped" }
+      },
+      state
+    });
+    expect(terminal.status).toBe("PAUSED");
+    const fresh = await prisma.agentRun.findUniqueOrThrow({ where: { id: run.id } });
+    expect(fresh.status).toBe("PAUSED");
+    expect(fresh.errorCode).toBe("runtime_interrupted");
   });
 
   it("enforces ownership on conversation and run reads", async () => {
@@ -354,6 +411,112 @@ describeDb("M9-A canonical foundation", () => {
       where: { runId: run.id, role: "ASSISTANT" }
     });
     expect(assistant?.content).toBe("Final answer");
+  });
+
+
+
+  it("is idempotent for repeated non-terminal SSE frames", async () => {
+    const a = await seed();
+    const conversation = await createConversation({ userId: a.userId, workspaceId: a.workspaceId });
+    const created = await createMessageAndRun({
+      conversationId: conversation.id,
+      userId: a.userId,
+      workspaceId: a.workspaceId,
+      content: "Duplicate frames"
+    });
+    const run = await prisma.agentRun.update({
+      where: { id: created.run.id },
+      data: { status: "RUNNING" }
+    });
+    const state: BridgeState = { assistantText: "", nextStepSeq: 0, lastHermesSeq: null };
+    const toolStarted = {
+      seq: 1,
+      type: "tool.started",
+      data: { seq: 1, tool: "research_get_run_context", tool_call_id: "dup-call" }
+    };
+    await applyHermesEvent({ db: prisma, run, event: toolStarted, state });
+    await applyHermesEvent({ db: prisma, run, event: toolStarted, state });
+    expect(await prisma.agentStep.count({ where: { runId: run.id } })).toBe(1);
+    expect(await prisma.agentToolCall.count({ where: { runId: run.id } })).toBe(1);
+
+    const delta = { seq: 2, type: "message.delta", data: { seq: 2, delta: "hello " } };
+    await applyHermesEvent({ db: prisma, run, event: delta, state });
+    await applyHermesEvent({ db: prisma, run, event: delta, state });
+    expect(state.assistantText).toBe("hello ");
+    const restored = await loadBridgeState(prisma, run.id);
+    expect(restored.assistantText).toBe("hello ");
+    expect(restored.lastHermesSeq).toBe(2);
+  });
+
+  it("merges the event projection into the authoritative gateway tool row", async () => {
+    const a = await seed();
+    const conversation = await createConversation({ userId: a.userId, workspaceId: a.workspaceId });
+    const created = await createMessageAndRun({
+      conversationId: conversation.id,
+      userId: a.userId,
+      workspaceId: a.workspaceId,
+      content: "Tool merge"
+    });
+    const run = await prisma.agentRun.update({
+      where: { id: created.run.id },
+      data: { status: "RUNNING" }
+    });
+    const gatewayRow = await prisma.agentToolCall.create({
+      data: {
+        runId: run.id,
+        toolName: "research.get_run_context",
+        toolVersion: "1.0.0",
+        status: "SUCCEEDED",
+        authorization: "ALLOWED",
+        resultBytes: 309,
+        outputPreview: { workspaceId: a.workspaceId }
+      }
+    });
+    const state: BridgeState = { assistantText: "", nextStepSeq: 0, lastHermesSeq: null };
+    await applyHermesEvent({
+      db: prisma,
+      run,
+      event: { seq: 1, type: "tool.started", data: { seq: 1, tool: "research_get_run_context", tool_call_id: "merge-call" } },
+      state
+    });
+    await applyHermesEvent({
+      db: prisma,
+      run,
+      event: { seq: 2, type: "tool.completed", data: { seq: 2, tool: "research_get_run_context", tool_call_id: "merge-call", duration: 0.1, error: false } },
+      state
+    });
+    const rows = await prisma.agentToolCall.findMany({ where: { runId: run.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.id).toBe(gatewayRow.id);
+    expect(rows[0]?.toolName).toBe("research.get_run_context");
+    expect(rows[0]?.hermesToolCallId).toBe("merge-call");
+    expect(rows[0]?.stepId).not.toBeNull();
+    expect(await prisma.agentStep.count({ where: { runId: run.id } })).toBe(1);
+  });
+
+  it("never overwrites a cancelled run with a late successful completion", async () => {
+    const a = await seed();
+    const conversation = await createConversation({ userId: a.userId, workspaceId: a.workspaceId });
+    const created = await createMessageAndRun({
+      conversationId: conversation.id,
+      userId: a.userId,
+      workspaceId: a.workspaceId,
+      content: "Cancel then late success"
+    });
+    const run = await prisma.agentRun.update({
+      where: { id: created.run.id },
+      data: { status: "CANCELLED", finishedAt: new Date() }
+    });
+    const state: BridgeState = { assistantText: "", nextStepSeq: 0, lastHermesSeq: null };
+    const terminal = await applyHermesEvent({
+      db: prisma,
+      run,
+      event: { seq: 9, type: "run.completed", data: { seq: 9, output: "late success" } },
+      state
+    });
+    expect(terminal.status).toBe("CANCELLED");
+    const fresh = await prisma.agentRun.findUniqueOrThrow({ where: { id: run.id } });
+    expect(fresh.status).toBe("CANCELLED");
   });
 
   it("does not create human ActivitySession rows", async () => {

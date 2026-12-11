@@ -8,7 +8,7 @@
  * isolation boundary by itself.
  */
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer } from "node:net";
 import { AgentError } from "../errors";
@@ -75,6 +75,8 @@ export function renderHermesConfig(input: {
     "  user_profile_enabled: false",
     "plugins:",
     "  isolation: host",
+    "  enabled:",
+    "    - researchflow_hermes",
     "approvals:",
     "  mode: off",
     "  unattended_mode: deny",
@@ -250,6 +252,18 @@ export class ProcessSandboxDriver implements SandboxDriver {
     await mkdir(join(home, "plugins", "model-providers", "researchflow"), {
       recursive: true,
       mode: 0o700
+    });
+    try {
+      await access(join(this.config.hermesPluginPath, "__init__.py"));
+    } catch {
+      throw new AgentError(
+        "UNAVAILABLE",
+        "The ResearchFlow Hermes plugin source is missing; set AGENT_HERMES_PLUGIN_PATH"
+      );
+    }
+    await cp(this.config.hermesPluginPath, join(home, "plugins", "researchflow_hermes"), {
+      recursive: true,
+      force: true
     });
     await writeFile(
       join(home, "config.yaml"),

@@ -1,3 +1,5 @@
+> **M9-A.1 addendum (2026-12-11):** this report was produced before runtime validation. The M9-A.1 milestone built the real pinned image, ran Hermes in two isolated sandboxes, exercised the plugin/Tool Gateway/LLM Proxy/PostgreSQL/SSE/cancellation/recovery paths and browser E2E, and fixed the defects recorded in `M9-A1-EXECUTION-LOG.md`. Use `M9-A1-FINAL-REPORT.md` for current evidence and remaining production gates.
+
 # M9-A — Hermes Adoption & Integration Foundation — Final Report
 
 **Status:** `PASS WITH DOCUMENTED LIMITATIONS`

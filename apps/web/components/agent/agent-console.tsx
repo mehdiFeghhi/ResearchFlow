@@ -54,6 +54,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
   const [streamingRunId, setStreamingRunId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const sourceRef = useRef<EventSource | null>(null);
+  const completedRunsRef = useRef<Set<string>>(new Set());
 
   const closeStream = useCallback(() => {
     sourceRef.current?.close();
@@ -116,8 +117,34 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
 
   const activeRun = useMemo(() => {
     const runs = detail?.runs ?? [];
-    return runs.find((run) => ["QUEUED", "RUNNING", "CANCELLING", "WAITING_APPROVAL"].includes(run.status)) ?? null;
-  }, [detail]);
+    return (
+      runs.find(
+        (run) =>
+          ["QUEUED", "RUNNING", "CANCELLING", "WAITING_APPROVAL"].includes(run.status) &&
+          !completedRunsRef.current.has(run.id)
+      ) ?? null
+    );
+  }, [detail, streamingRunId]);
+
+  const finishRun = useCallback(
+    (runId: string) => {
+      completedRunsRef.current.add(runId);
+      closeStream();
+      setStreamingRunId(null);
+      setBusy(false);
+      setCancelling(false);
+      if (activeId) {
+        void loadDetail(activeId).catch(() => undefined);
+        // The worker persists the assistant message just after the bridge
+        // writes the terminal event; refetch once more so the UI cannot get
+        // stuck on a pre-persistence snapshot.
+        window.setTimeout(() => {
+          void loadDetail(activeId).catch(() => undefined);
+        }, 1_000);
+      }
+    },
+    [activeId, closeStream, loadDetail]
+  );
 
   const subscribe = useCallback(
     (runId: string) => {
@@ -139,13 +166,15 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         if (typeof payload.output === "string" && payload.output.length > 0) {
           setStreamingText(payload.output);
         }
+        // Fallback for a dropped `done` frame. Only the stream that is still
+        // current may finish; a delayed callback from a previous run must not
+        // close a newer run's subscription.
+        window.setTimeout(() => {
+          if (sourceRef.current === source) finishRun(runId);
+        }, 500);
       });
       const finish = () => {
-        closeStream();
-        setStreamingRunId(null);
-        setBusy(false);
-        setCancelling(false);
-        if (activeId) void loadDetail(activeId).catch(() => undefined);
+        if (sourceRef.current === source) finishRun(runId);
       };
       on("done", finish);
       on("timeout", finish);
@@ -158,8 +187,18 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         // in the canonical view, otherwise let it reconnect.
       };
     },
-    [activeId, closeStream, loadDetail, workspaceId]
+    [closeStream, finishRun, workspaceId]
   );
+
+  // Resume the canonical event stream after a refresh or a navigation back to
+  // an active run. The server replays from sequence 0 and the bridge/DB remain
+  // authoritative, so the client never invents missing deltas.
+  useEffect(() => {
+    if (!enabled || !activeRun || !activeId) return;
+    if (streamingRunId === activeRun.id) return;
+    if (completedRunsRef.current.has(activeRun.id)) return;
+    subscribe(activeRun.id);
+  }, [activeId, activeRun, enabled, streamingRunId, subscribe]);
 
   const send = useCallback(async () => {
     const content = input.trim();
@@ -299,7 +338,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
             <button
               type="button"
               onClick={() => void send()}
-              disabled={busy || input.trim().length === 0}
+              disabled={busy || !activeId || input.trim().length === 0}
               className="self-end rounded-md bg-accent px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
               {busy ? t("sending") : t("send")}

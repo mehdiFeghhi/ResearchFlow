@@ -5,6 +5,8 @@
 no M9-C memory/skills product features, no M9-D writes.
 **Canonical decisions:** `AGENT-ARCHITECTURE-DECISIONS.md`, `HERMES-INTEGRATION-ARCHITECTURE.md`, `AGENT-SECURITY-CONTRACT.md`.
 **Runtime artifact:** `services/hermes/` and `services/hermes-plugin/`.
+**M9-A.1 validation:** real image build, live Hermes runs, plugin/tool correlation,
+SSE replay, cancellation and recovery. See `audits/M9-A1-FINAL-REPORT.md`.
 
 ---
 
@@ -129,6 +131,9 @@ Invariants enforced in `tool-gateway.ts`:
 6. Per-run tool-call budget (`AGENT_MAX_TOOL_CALLS`).
 7. Bound result (`AGENT_TOOL_MAX_RESULT_BYTES`), redact secrets.
 8. Record `AgentToolCall` + `AuditEvent`; idempotent replay by request id/input hash.
+
+Hermes `tool_call_id` is forwarded by the plugin and correlated with the
+event projection; one `AgentToolCall` row represents one real tool call.
 
 M9-A tools are read-only probes:
 
@@ -303,7 +308,9 @@ migrations applied, including the new M9-A migration.
 
 ## 15. Upgrade and rollback
 
-- Pin the image to the upstream commit; no runtime `pip install`.
+- Pin the image to the upstream commit; no runtime `pip install`. The image
+  uses Python 3.14 and `uv sync --frozen`, because v1.0.0 supports only Python
+  3.14 in its lock and rejects wheel/sdist builds.
 - Run the plugin contract, DB, proxy and worker suites against the candidate.
 - Canary with a disposable user/Workspace.
 - Promote by image tag; keep the previous tag.

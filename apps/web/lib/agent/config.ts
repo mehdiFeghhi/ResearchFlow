@@ -6,6 +6,7 @@
  * explicitly turns it on. Nothing here falls back to an insecure shared
  * runtime: an enabled deployment must name a driver and a secret.
  */
+import { join } from "node:path";
 
 export type AgentSandboxDriverName = "external" | "process";
 
@@ -14,6 +15,8 @@ export type AgentConfig = {
   readonly sandboxDriver: AgentSandboxDriverName;
   readonly sandboxRoot: string;
   readonly hermesCommand: string;
+  /** Source directory for the ResearchFlow Hermes plugin in the dev driver. */
+  readonly hermesPluginPath: string;
   readonly hermesVersion: string;
   readonly hermesCommit: string;
   /** Single-sandbox development endpoint; production uses the AgentSandbox row. */
@@ -113,6 +116,8 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
     sandboxDriver: driverRaw,
     sandboxRoot: env.AGENT_SANDBOX_ROOT ?? "/tmp/researchflow-agent",
     hermesCommand: env.AGENT_HERMES_COMMAND ?? "hermes",
+    hermesPluginPath:
+      env.AGENT_HERMES_PLUGIN_PATH ?? join(process.cwd(), "services/hermes-plugin/researchflow_hermes"),
     hermesVersion: env.AGENT_HERMES_VERSION ?? HERMES_PINNED_VERSION,
     hermesCommit: env.AGENT_HERMES_COMMIT ?? HERMES_PINNED_COMMIT,
     hermesExternalBaseUrl,

@@ -92,13 +92,14 @@ class PluginContractTests(unittest.TestCase):
             os.environ["RESEARCHFLOW_TOOL_GATEWAY_URL"] = f"http://127.0.0.1:{port}"
             os.environ["RESEARCHFLOW_TOOL_GATEWAY_TOKEN"] = "rf1.test.token"
             handler = self.ctx.tools["research_get_run_context"]["handler"]
-            result = json.loads(handler({}, session_id="session-123"))
+            result = json.loads(handler({}, session_id="session-123", tool_call_id="call-abc"))
             self.assertEqual(result, {"hello": "world"})
             captured = GatewayHandler.captured
             self.assertEqual(captured["path"], "/research.get_run_context")
             self.assertEqual(captured["authorization"], "Bearer rf1.test.token")
             self.assertEqual(captured["body"]["session_id"], "session-123")
             self.assertEqual(captured["body"]["args"], {})
+            self.assertEqual(captured["body"]["hermes_tool_call_id"], "call-abc")
         finally:
             server.shutdown()
             server.server_close()

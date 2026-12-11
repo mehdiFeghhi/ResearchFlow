@@ -18,6 +18,7 @@ import { buildRunInstructions } from "./context";
 import { persistAssistantMessage, consumeRunEvents } from "./event-bridge";
 import { AgentError } from "./errors";
 import { HermesApiError, HermesClient } from "./hermes/client";
+import { TERMINAL_HERMES_STATUSES } from "./hermes/types";
 import { createSandboxSupervisor, type SandboxSupervisor } from "./sandbox/supervisor";
 import { createSandboxDriver } from "./sandbox/driver";
 
@@ -28,6 +29,10 @@ export type AgentRunHandlerOptions = {
   config?: AgentConfig;
   supervisor?: SandboxSupervisor;
   clientFactory?: (endpoint: string, token: string) => HermesClient;
+  /** Runtime heartbeat interval; tests shorten it. */
+  monitorIntervalMs?: number;
+  /** A RUNNING run with no heartbeat for this long requires explicit recovery. */
+  staleRunMs?: number;
 };
 
 async function workspaceName(db: Db, workspaceId: string): Promise<string> {
@@ -46,6 +51,8 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
   const clientFactory =
     options.clientFactory ??
     ((endpoint: string, token: string) => new HermesClient({ baseUrl: endpoint, token }));
+  const monitorIntervalMs = options.monitorIntervalMs ?? 5_000;
+  const staleRunMs = options.staleRunMs ?? 60_000;
 
   return async (context: TaskHandlerContext): Promise<Record<string, unknown>> => {
     const runId = typeof context.payload.runId === "string" ? context.payload.runId : "";
@@ -76,7 +83,9 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
       }
     });
     if (claimed.count === 0) {
-      // Another worker owns it, or it was cancelled between read and claim.
+      // Another worker owns it, it was cancelled between read and claim, or a
+      // previous worker died. A stale RUNNING run is never replayed: it is
+      // paused for explicit recovery.
       const fresh = await db.agentRun.findUnique({ where: { id: run.id } });
       if (fresh?.status === "CANCELLING") {
         await db.agentRun.updateMany({
@@ -84,6 +93,21 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
           data: { status: "CANCELLED", finishedAt: new Date() }
         });
         return { status: "CANCELLED" };
+      }
+      if (fresh?.status === "RUNNING") {
+        const last = fresh.lastHeartbeatAt?.getTime() ?? 0;
+        if (last === 0 || Date.now() - last > staleRunMs) {
+          await db.agentRun.updateMany({
+            where: { id: run.id, status: "RUNNING" },
+            data: {
+              status: "PAUSED",
+              finishedAt: new Date(),
+              errorCode: "runtime_worker_lost",
+              errorMessage: "The worker or runtime stopped without a terminal event; explicit recovery is required."
+            }
+          });
+          return { status: "PAUSED", errorCode: "runtime_worker_lost" };
+        }
       }
       return { status: fresh?.status ?? "UNKNOWN", skipped: true };
     }
@@ -100,12 +124,16 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
     });
 
     let monitor: NodeJS.Timeout | undefined;
+    let client: HermesClient | undefined;
+    let hermesRunId: string | undefined;
+    const streamAbort = new AbortController();
     try {
       const sandbox = await supervisor.ensureSandbox({
         userId: run.runAsUserId,
         agentId: run.agentId
       });
-      const client = clientFactory(sandbox.descriptor.endpoint, sandbox.descriptor.token);
+      const activeClient = clientFactory(sandbox.descriptor.endpoint, sandbox.descriptor.token);
+      client = activeClient;
 
       const message = run.inputMessageId
         ? await db.agentMessage.findUnique({ where: { id: run.inputMessageId } })
@@ -124,6 +152,7 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
         },
         { idempotencyKey: run.id }
       );
+      hermesRunId = created.runId;
       await db.agentRun.update({
         where: { id: run.id },
         data: {
@@ -140,16 +169,37 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
             select: { status: true }
           });
           if (current?.status === "CANCELLING") {
-            await client.stopRun(created.runId).catch(() => undefined);
+            await activeClient.stopRun(created.runId).catch(() => undefined);
+            return;
           }
-        })();
-      }, 2_000);
+          try {
+            const runtime = await activeClient.getRun(created.runId);
+            if (TERMINAL_HERMES_STATUSES.has(runtime.status)) {
+              // Let the SSE stream persist its terminal frame; if it is already
+              // gone, the consumer's reconciliation path handles it.
+              return;
+            }
+            await db.agentRun
+              .updateMany({
+                where: { id: run.id, status: { in: ["QUEUED", "RUNNING"] } },
+                data: { lastHeartbeatAt: new Date() }
+              })
+              .catch(() => undefined);
+          } catch {
+            // The runtime is gone or unreachable. Abort the half-open SSE
+            // socket so the worker can persist PAUSED instead of waiting for
+            // the full run timeout.
+            streamAbort.abort();
+          }
+        })().catch(() => undefined);
+      }, monitorIntervalMs);
 
       const result = await consumeRunEvents({
         db,
         run,
         hermesRunId: created.runId,
-        client,
+        client: activeClient,
+        signal: streamAbort.signal,
         timeoutMs: config.runTimeoutMs
       });
 
@@ -179,11 +229,15 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
       });
       return { status: result.status, interrupted: result.interrupted };
     } catch (error) {
+      if (hermesRunId && client) {
+        // Stop an execution we can no longer observe. Its outcome is uncertain,
+        // so the run is paused rather than retried/replayed.
+        await client.stopRun(hermesRunId).catch(() => undefined);
+      }
       const fresh = await db.agentRun.findUnique({ where: { id: run.id } });
       const unknown =
-        !fresh?.hermesRunId &&
-        !(error instanceof HermesApiError) &&
-        !(error instanceof AgentError);
+        hermesRunId !== undefined ||
+        (!fresh?.hermesRunId && !(error instanceof HermesApiError) && !(error instanceof AgentError));
       const status = unknown ? "PAUSED" : "FAILED";
       const code =
         error instanceof HermesApiError

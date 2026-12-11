@@ -9,7 +9,7 @@
  * The bridge never persists raw prompts, document text, secrets or reasoning.
  * Only bounded, redacted previews are stored.
  */
-import type { AgentRun, AgentRunStatus, Prisma, PrismaClient } from "@prisma/client";
+import type { AgentRun, AgentRunStatus, AgentToolCall, Prisma, PrismaClient } from "@prisma/client";
 import { sanitizeError } from "../background/sanitize";
 import { boundedPreview, redactText } from "./security";
 import type { HermesClient } from "./hermes/client";
@@ -46,14 +46,14 @@ export async function appendRunEvent(input: {
   eventType: string;
   hermesEventSeq?: number | null;
   payload?: unknown;
-}): Promise<void> {
+}): Promise<boolean> {
   const { db, runId, source, eventType } = input;
   const hermesEventSeq = input.hermesEventSeq ?? null;
   if (hermesEventSeq !== null) {
     const existing = await db.agentRunEvent.findFirst({
       where: { runId, source, hermesEventSeq }
     });
-    if (existing) return;
+    if (existing) return false;
   }
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const seq = await nextEventSeq(db, runId);
@@ -70,14 +70,14 @@ export async function appendRunEvent(input: {
     }
     try {
       await db.agentRunEvent.create({ data });
-      return;
+      return true;
     } catch (error) {
       if (typeof error === "object" && error !== null && (error as { code?: string }).code === "P2002") {
         if (hermesEventSeq !== null) {
           const existing = await db.agentRunEvent.findFirst({
             where: { runId, source, hermesEventSeq }
           });
-          if (existing) return;
+          if (existing) return false;
         }
         continue;
       }
@@ -94,15 +94,35 @@ export type BridgeState = {
 };
 
 export async function loadBridgeState(db: Db, runId: string): Promise<BridgeState> {
-  const [event, step] = await Promise.all([
+  const [event, step, history] = await Promise.all([
     db.agentRunEvent.findFirst({
       where: { runId, source: "HERMES", hermesEventSeq: { not: null } },
       orderBy: { hermesEventSeq: "desc" }
     }),
-    db.agentStep.aggregate({ where: { runId }, _max: { seq: true } })
+    db.agentStep.aggregate({ where: { runId }, _max: { seq: true } }),
+    db.agentRunEvent.findMany({
+      where: {
+        runId,
+        source: "HERMES",
+        eventType: { in: ["message.delta", "run.completed"] }
+      },
+      orderBy: { seq: "asc" },
+      take: 20_000
+    })
   ]);
+  let assistantText = "";
+  for (const row of history) {
+    const payload = row.payload;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) continue;
+    const record = payload as Record<string, unknown>;
+    if (row.eventType === "message.delta" && typeof record.delta === "string") {
+      assistantText += record.delta;
+    } else if (row.eventType === "run.completed" && typeof record.output === "string") {
+      assistantText = record.output;
+    }
+  }
   return {
-    assistantText: "",
+    assistantText,
     nextStepSeq: (step._max.seq ?? -1) + 1,
     lastHermesSeq: event?.hermesEventSeq ?? null
   };
@@ -126,10 +146,10 @@ async function setRunTerminal(
     usage?: unknown;
     output?: string;
   } = {}
-): Promise<void> {
+): Promise<AgentRunStatus> {
   // A cancelled run must never be overwritten by a late success.
   const current = await db.agentRun.findUnique({ where: { id: run.id }, select: { status: true } });
-  if (!current) return;
+  if (!current) return status;
   const effective =
     current.status === "CANCELLED" || current.status === "CANCELLING" ? "CANCELLED" : status;
   await db.agentRun.update({
@@ -143,6 +163,7 @@ async function setRunTerminal(
       ...(data.usage !== undefined ? { usage: json(data.usage) ?? {} } : {})
     }
   });
+  return effective;
 }
 
 async function ensureToolCall(input: {
@@ -168,7 +189,7 @@ async function ensureToolCall(input: {
     const update: Prisma.AgentToolCallUncheckedUpdateInput = { status: input.status };
     if (input.stepId && !existing.stepId) update.stepId = input.stepId;
     if (input.latencyMs !== undefined) update.latencyMs = input.latencyMs;
-    if (outputPreview) {
+    if (outputPreview && !existing.outputPreview) {
       const preview = json(outputPreview);
       if (preview !== undefined) update.outputPreview = preview;
     }
@@ -192,6 +213,57 @@ async function ensureToolCall(input: {
   await db.agentToolCall.create({ data: create });
 }
 
+function toolNameKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * The gateway executes the tool and the bridge projects the same Hermes call.
+ * When the plugin could not carry Hermes' tool_call_id, the bridge attaches the
+ * projection to the authoritative gateway row and removes the duplicate.
+ */
+async function mergeGatewayToolCall(input: {
+  db: Db;
+  run: AgentRun;
+  projection: AgentToolCall;
+}): Promise<AgentToolCall> {
+  const candidates = await input.db.agentToolCall.findMany({
+    where: {
+      runId: input.run.id,
+      id: { not: input.projection.id },
+      authorization: "ALLOWED",
+      hermesToolCallId: null,
+      status: { in: ["RUNNING", "SUCCEEDED"] }
+    },
+    orderBy: { createdAt: "desc" },
+    take: 10
+  });
+  const gateway = candidates.find(
+    (row) => toolNameKey(row.toolName) === toolNameKey(input.projection.toolName)
+  );
+  if (!gateway) return input.projection;
+  const approvals = await input.db.agentApproval.count({
+    where: { toolCallId: input.projection.id }
+  });
+  if (approvals > 0) return input.projection;
+  return input.db.$transaction(async (tx) => {
+    const updated = await tx.agentToolCall.update({
+      where: { id: gateway.id },
+      data: {
+        hermesToolCallId: input.projection.hermesToolCallId,
+        stepId: input.projection.stepId ?? gateway.stepId,
+        status: input.projection.status as "RUNNING" | "SUCCEEDED" | "FAILED",
+        ...(input.projection.latencyMs !== null ? { latencyMs: input.projection.latencyMs } : {}),
+        ...(input.projection.outputPreview && !gateway.outputPreview
+          ? { outputPreview: input.projection.outputPreview as Prisma.InputJsonValue }
+          : {})
+      }
+    });
+    await tx.agentToolCall.delete({ where: { id: input.projection.id } });
+    return updated;
+  });
+}
+
 export type ApplyResult = {
   terminal: boolean;
   status?: AgentRunStatus;
@@ -207,7 +279,7 @@ export async function applyHermesEvent(input: {
   const { db, run, event, state } = input;
   const data = event.data;
 
-  await appendRunEvent({
+  const inserted = await appendRunEvent({
     db,
     runId: run.id,
     source: "HERMES",
@@ -215,6 +287,19 @@ export async function applyHermesEvent(input: {
     hermesEventSeq: event.seq,
     payload: data
   });
+
+  // A repeated non-terminal frame is already represented in canonical state.
+  // Terminal frames are still applied because a previous crash may have
+  // persisted the event before updating the run row.
+  const terminalTypes = new Set([
+    "run.completed",
+    "run.failed",
+    "run.cancelled",
+    "run.interrupted"
+  ]);
+  if (!inserted && !terminalTypes.has(event.type)) {
+    return { terminal: false };
+  }
 
   switch (event.type) {
     case "run.queued":
@@ -277,9 +362,12 @@ export async function applyHermesEvent(input: {
         error: isError,
         stepId: null
       });
-      const completedCall = callId
+      let completedCall = callId
         ? await db.agentToolCall.findFirst({ where: { runId: run.id, hermesToolCallId: callId } })
         : null;
+      if (completedCall) {
+        completedCall = await mergeGatewayToolCall({ db, run, projection: completedCall });
+      }
       const step = completedCall?.stepId
         ? await db.agentStep.findUnique({ where: { id: completedCall.stepId } })
         : await db.agentStep.findFirst({
@@ -323,33 +411,37 @@ export async function applyHermesEvent(input: {
     case "run.completed": {
       const output = typeof data.output === "string" ? data.output : "";
       if (output) state.assistantText = output;
-      await setRunTerminal(db, run, "SUCCEEDED", {
+      const effective = await setRunTerminal(db, run, "SUCCEEDED", {
         ...(data.usage !== undefined ? { usage: data.usage } : {}),
         output
       });
-      return { terminal: true, status: "SUCCEEDED" };
+      return { terminal: true, status: effective };
     }
 
     case "run.failed": {
       const message = typeof data.error === "string" ? data.error : "Hermes run failed";
-      await setRunTerminal(db, run, "FAILED", {
+      const effective = await setRunTerminal(db, run, "FAILED", {
         errorCode: "runtime_failed",
         errorMessage: message,
         ...(data.usage !== undefined ? { usage: data.usage } : {})
       });
-      return { terminal: true, status: "FAILED" };
+      return { terminal: true, status: effective };
     }
 
-    case "run.cancelled":
-      await setRunTerminal(db, run, "CANCELLED");
-      return { terminal: true, status: "CANCELLED" };
+    case "run.cancelled": {
+      const effective = await setRunTerminal(db, run, "CANCELLED");
+      return { terminal: true, status: effective };
+    }
 
-    case "run.interrupted":
-      await setRunTerminal(db, run, "FAILED", {
+    case "run.interrupted": {
+      // Interrupted means the turn did not finish; it must stay recoverable
+      // rather than becoming a terminal success/failure with no path forward.
+      const effective = await setRunTerminal(db, run, "PAUSED", {
         errorCode: "runtime_interrupted",
         errorMessage: typeof data.error === "string" ? data.error : "Hermes gateway interrupted the run"
       });
-      return { terminal: true, status: "FAILED" };
+      return { terminal: true, status: effective };
+    }
 
     default:
       await db.agentRun.update({
@@ -429,14 +521,14 @@ export async function consumeRunEvents(input: {
   if (mapped !== "RUNNING") {
     const output = reconciled.output ?? state.assistantText;
     if (output) state.assistantText = output;
-    await setRunTerminal(db, run, mapped, {
+    const effective = await setRunTerminal(db, run, mapped, {
       ...(reconciled.usage ? { usage: reconciled.usage } : {}),
       ...(mapped === "FAILED" ? { errorCode: "runtime_failed", errorMessage: reconciled.error ?? "Hermes run failed" } : {})
     });
     return {
-      status: mapped,
+      status: effective,
       output: state.assistantText,
-      interrupted: mapped === "FAILED" && reconciled.status === "interrupted",
+      interrupted: effective === "PAUSED" && reconciled.status === "interrupted",
       needsReconcile
     };
   }
@@ -458,7 +550,7 @@ export function mapHermesStatus(status: string): AgentRunStatus | "UNKNOWN" {
     case "cancelled":
       return "CANCELLED";
     case "interrupted":
-      return "FAILED";
+      return "PAUSED";
     case "unknown":
       return "UNKNOWN";
     case "queued":

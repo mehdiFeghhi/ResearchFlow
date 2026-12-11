@@ -47,6 +47,10 @@ export async function POST(request: Request, { params }: Params) {
     typeof raw.requestId === "string"
       ? raw.requestId
       : requestIdHeader ?? undefined;
+  const hermesToolCallId =
+    typeof raw.hermes_tool_call_id === "string" && raw.hermes_tool_call_id.length <= 200
+      ? raw.hermes_tool_call_id
+      : undefined;
 
   try {
     const identity = await authenticateSandboxRequest({ token, db: prisma, config });
@@ -57,7 +61,8 @@ export async function POST(request: Request, { params }: Params) {
       sessionId,
       toolName,
       args,
-      requestId
+      requestId,
+      hermesToolCallId
     });
     return Response.json({
       ok: true,

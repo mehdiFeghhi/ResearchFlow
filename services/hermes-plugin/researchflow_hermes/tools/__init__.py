@@ -17,9 +17,21 @@ MAX_RESULT_CHARS = 65_536
 
 
 def _make_handler(gateway_name: str) -> Callable[..., str]:
-    def handler(args: dict[str, Any] | None = None, session_id: str | None = None, **kwargs: Any) -> str:
-        # ``session_id`` is injected by Hermes' dispatcher, never by the model.
-        return call_gateway(gateway_name, session_id or "", args or {}, timeout=TOOL_TIMEOUT_SECONDS)
+    def handler(
+        args: dict[str, Any] | None = None,
+        session_id: str | None = None,
+        tool_call_id: str | None = None,
+        **kwargs: Any,
+    ) -> str:
+        # ``session_id`` and ``tool_call_id`` are injected by Hermes' dispatcher,
+        # never by the model.
+        return call_gateway(
+            gateway_name,
+            session_id or "",
+            args or {},
+            timeout=TOOL_TIMEOUT_SECONDS,
+            tool_call_id=tool_call_id,
+        )
 
     return handler
 
