@@ -143,6 +143,7 @@ export async function getConversation(input: {
     status: string;
     content: string;
     citations: unknown;
+    contentJson: unknown;
     seq: number;
     createdAt: Date;
     runId: string | null;
@@ -179,6 +180,7 @@ export async function getConversation(input: {
       status: message.status,
       content: message.content,
       citations: message.citations,
+      contentJson: message.contentJson,
       seq: message.seq,
       createdAt: message.createdAt,
       runId: message.runId

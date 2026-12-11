@@ -571,15 +571,25 @@ export async function persistAssistantMessage(input: {
   run: AgentRun;
   content: string;
   status: "COMPLETE" | "PARTIAL" | "FAILED";
+  citations?: unknown;
+  contentJson?: Prisma.InputJsonValue | null;
 }): Promise<void> {
   const existing = await input.db.agentMessage.findFirst({
     where: { runId: input.run.id, role: "ASSISTANT" }
   });
   const text = redactText(input.content, 200_000);
+  const citations = input.citations !== undefined ? (input.citations as Prisma.InputJsonValue) : undefined;
+  const contentJson =
+    input.contentJson !== undefined && input.contentJson !== null ? input.contentJson : undefined;
   if (existing) {
     await input.db.agentMessage.update({
       where: { id: existing.id },
-      data: { content: text, status: input.status }
+      data: {
+        content: text,
+        status: input.status,
+        ...(citations !== undefined ? { citations } : {}),
+        ...(contentJson !== undefined ? { contentJson } : {})
+      }
     });
     return;
   }
@@ -595,7 +605,9 @@ export async function persistAssistantMessage(input: {
       role: "ASSISTANT",
       status: input.status,
       content: text,
-      seq
+      seq,
+      ...(citations !== undefined ? { citations } : {}),
+      ...(contentJson !== undefined ? { contentJson } : {})
     }
   });
 }

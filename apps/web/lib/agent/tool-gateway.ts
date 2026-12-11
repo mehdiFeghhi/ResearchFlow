@@ -354,9 +354,20 @@ export async function executeToolCall(input: {
         {
           run: context.run,
           conversation: context.conversation,
+          db: input.db,
           workspaceId: context.workspace.id,
+          workspaceName: context.workspace.name,
           userId: context.identity.user.id,
-          remainingToolCalls: Math.max(0, input.config.maxToolCalls - used)
+          userRole: context.membership.role as "owner" | "admin" | "member",
+          membershipId: context.membership.id,
+          remainingToolCalls: Math.max(0, input.config.maxToolCalls - used),
+          research: {
+            maxEvidence: input.config.maxEvidence,
+            maxEvidencePerSearch: input.config.maxEvidencePerSearch,
+            maxContextChunks: input.config.maxContextChunks,
+            excerptChars: input.config.evidenceExcerptChars,
+            maxRetrievalOps: input.config.maxRetrievalOps
+          }
         },
         parsed.data
       ),

@@ -695,7 +695,7 @@ Each milestone updates:
 | M0 | `COMPLETE` (historical) | No | No | No | No |
 | M0-R1 | `COMPLETE` (Hermes adoption correction) | No | No | No | No |
 | M9-A | `VALIDATED` by M9-A.1 (2026-12-11); OCI start + real-provider gates documented in `audits/M9-A1-FINAL-REPORT.md` | Foundation | No | No | No |
-| M9-B | `PLANNED` | **Yes** | No | No | No |
+| M9-B | `IMPLEMENTED` (2026-12-12); runtime + browser evidence in `audits/M9-B-FINAL-REPORT.md` | **Yes** | No | No | No |
 | M9-C | `PLANNED` | No | No | Personal + curated | No |
 | M9-C2 | `DEFERRED` | No | No | Shared | No |
 | M9-D | `PLANNED` | No | Approval-gated | Optional | No |

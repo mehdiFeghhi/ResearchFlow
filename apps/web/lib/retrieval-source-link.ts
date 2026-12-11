@@ -18,10 +18,14 @@ export function parsePositivePage(value: string | null | undefined): number | nu
 /**
  * Build the paper-page link for a retrieval result. `page` is the canonical
  * start page from the M4 citation locator; when it is absent the link simply
- * opens the paper.
+ * opens the paper. `source` is a navigation hint only; it never grants access.
  */
-export function paperSourceHref(paperId: string, page: number | null): string {
-  const base = `/papers/${encodeURIComponent(paperId)}?from=search`;
+export function paperSourceHref(
+  paperId: string,
+  page: number | null,
+  source: "search" | "agent" | "library" = "search"
+): string {
+  const base = `/papers/${encodeURIComponent(paperId)}?from=${source}`;
   return page !== null && page > 0 ? `${base}&page=${page}` : base;
 }
 

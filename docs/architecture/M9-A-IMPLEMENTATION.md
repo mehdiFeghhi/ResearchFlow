@@ -5,6 +5,7 @@
 no M9-C memory/skills product features, no M9-D writes.
 **Canonical decisions:** `AGENT-ARCHITECTURE-DECISIONS.md`, `HERMES-INTEGRATION-ARCHITECTURE.md`, `AGENT-SECURITY-CONTRACT.md`.
 **Runtime artifact:** `services/hermes/` and `services/hermes-plugin/`.
+**M9-B:** the read-only research copilot (tool catalog, evidence grounding, citations) is documented in `M9-B-RESEARCH-COPILOT.md`.
 **M9-A.1 validation:** real image build, live Hermes runs, plugin/tool correlation,
 SSE replay, cancellation and recovery. See `audits/M9-A1-FINAL-REPORT.md`.
 

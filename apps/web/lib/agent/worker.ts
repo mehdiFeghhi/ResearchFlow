@@ -16,6 +16,7 @@ import type { TaskHandler, TaskHandlerContext } from "../background/handlers";
 import { getAgentConfig, type AgentConfig } from "./config";
 import { buildRunInstructions } from "./context";
 import { persistAssistantMessage, consumeRunEvents } from "./event-bridge";
+import { groundAnswer } from "./answer";
 import { AgentError } from "./errors";
 import { HermesApiError, HermesClient } from "./hermes/client";
 import { TERMINAL_HERMES_STATUSES } from "./hermes/types";
@@ -205,11 +206,22 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
 
       const messageStatus: "COMPLETE" | "PARTIAL" | "FAILED" =
         result.status === "SUCCEEDED" ? "COMPLETE" : result.output ? "PARTIAL" : "FAILED";
+      const grounded = result.output
+        ? await groundAnswer({
+            db,
+            runId: run.id,
+            workspaceId: run.workspaceId,
+            userId: run.runAsUserId,
+            output: result.output
+          })
+        : null;
       await persistAssistantMessage({
         db,
         run,
-        content: result.output,
-        status: messageStatus
+        content: grounded?.text ?? result.output,
+        status: messageStatus,
+        citations: grounded?.citations ?? [],
+        contentJson: grounded?.contentJson ?? null
       });
       await context.reportProgress(100, result.status);
       await recordAuditSafe({

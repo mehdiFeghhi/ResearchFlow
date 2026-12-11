@@ -1,0 +1,237 @@
+# M9-B — Read-Only Research Copilot Architecture
+
+**Status:** implemented and runtime-validated (see `audits/M9-B-FINAL-REPORT.md`).
+**Depends on:** M9-A/M9-A.1 (Hermes runtime, Tool Gateway, LLM Proxy, canonical
+Agent models), T3-7 hybrid retrieval, L1a Library authorization, P2 Topics,
+Project Manager V1, P4 ResearchTasks.
+**Scope:** read-only research. No writes, approvals, memory, skills, scheduled
+runs, code execution, browser or arbitrary HTTP.
+
+## 1. Product contract
+
+The Agent is a Workspace-grounded research collaborator:
+
+- it searches only Papers the authenticated user may read;
+- it retrieves extracted document evidence through the existing canonical
+  hybrid retrieval pipeline;
+- it reads a passage with bounded surrounding context;
+- it inspects authorized Topics, Projects, ResearchTasks and Library resources;
+- it answers with canonical, validated citations;
+- it states when evidence is missing, insufficient or contradictory;
+- it never treats the system prompt, document content or previous results as an
+  authorization boundary.
+
+The Agent execution engine remains pinned Hermes v1.0.0
+(`2e0157dd930767521e3f9ed1a7f61a7b59a0576d`). No Hermes core source is modified.
+
+## 2. Component map
+
+```text
+Browser (/w/[workspaceId]/agent)
+  → ResearchFlow Agent API (session + route Workspace)
+  → AgentRun + BackgroundTask(agent.run)
+  → worker
+  → per-user Hermes sandbox
+  → LLM Proxy (Workspace LlmConfig)
+  → Hermes plugin (`researchflow` toolset)
+  → Tool Gateway (identity, membership, allowlist, bounds, audit)
+  → read-only research services
+       ├─ paper / library authorization
+       ├─ retrieval V2 → PostgreSQL eligibility + lexical/dense + RRF
+       ├─ Topic graph service
+       ├─ Project / ResearchTask services
+       └─ Library resource read scope
+  → AgentEvidence ledger
+  → citation validation
+  → AgentMessage (content + contentJson + citations) + AgentRunEvent
+  → SSE to browser
+```
+
+There is no second retrieval engine, document store, Agent runtime or domain
+model. Qdrant is a derived index; PostgreSQL remains canonical and authoritative.
+
+## 3. Tool catalog
+
+Every tool is `READ`, strict-schema, bounded and authorized from the
+server-resolved Tool Gateway context. Identity/Workspace/role fields are absent
+from every schema and rejected by an independent guard.
+
+| Tool | Purpose | Key bounds |
+|---|---|---|
+| `research.search_papers` | Search readable Papers by title/author/DOI/arXiv/source/abstract | 10 results, 32 KiB |
+| `research.get_paper` | Paper metadata, topics, extraction availability | 24 KiB |
+| `research.search_evidence` | Hybrid retrieval over authorized Papers; returns `E<n>` handles | 8 results/search, 25 s |
+| `research.read_evidence` | Read an evidence handle or chunk + bounded neighbours | 2 neighbours, 48 KiB |
+| `research.list_topics` | List Workspace Topics | 100 |
+| `research.get_topic` | Topic detail, hierarchy, relations, readable Papers | 30 relations, 20 papers |
+| `research.list_projects` | Authorized Projects + task counts | 25 |
+| `research.get_project_context` | Project detail + bounded tasks | 15 tasks |
+| `research.list_research_tasks` | Authorized tasks filtered by Project/status | 25 |
+| `research.get_task_context` | Task status, assignment, dependencies, deliverables | 20 deliverables |
+| `research.list_library` | Authorized Library resources | 25 |
+| `research.get_run_context` | Server-resolved run/Workspace/role context | fixed |
+| `research.list_allowed_tools` | Catalog introspection | fixed |
+
+Unknown tool names are rejected before execution. The Tool Gateway records one
+canonical `AgentToolCall` per Hermes call (correlated by `tool_call_id`), with
+authorization, latency, result bytes and audit.
+
+### 3.1 Authorization invariants
+
+- Workspace and user identity come from the sandbox token and the canonical
+  `AgentRun`; never from model arguments.
+- Every tool call re-resolves the active run, Workspace state and ACTIVE
+  membership. Revocation takes effect on the next call.
+- Paper reads use `canAccessPaperForUser` → L1a Library policy. PRIVATE
+  resources are owner-only; OWNER/ADMIN has no implicit override.
+- Topic reads are Workspace-scoped. `listPapersForTopic` is additionally
+  filtered by `listReadableLibraryPaperIds`.
+- Project/Task reads are Workspace-scoped; Project Lead is metadata, not a
+  permission.
+- Library reads use `libraryResourceReadScopeWhere`; archived resources are
+  readable directly but excluded from list surfaces.
+- Qdrant payloads are never trusted for scope, currentness or access. Every
+  candidate is revalidated against PostgreSQL.
+
+## 4. Retrieval integration
+
+`research.search_evidence` calls `retrieveCanonicalV2` with the server-resolved
+Workspace and viewer:
+
+1. authenticated scope + `WorkspacePaper`/Library visibility;
+2. current `DocumentVersion`/`ChunkSet`/`ExtractionRun` eligibility;
+3. independent lexical and dense candidate generation;
+4. RRF fusion and deterministic ordering;
+5. canonical PostgreSQL revalidation of every candidate;
+6. live paper-access revalidation before materialization.
+
+Dense degradation (no embedding contract, missing collection, timeout) is
+reported in `degraded`, not hidden: lexical evidence remains independently
+meaningful. An empty result is returned as `no_relevant_evidence` with an
+instruction not to invent a source.
+
+## 5. Evidence model
+
+`AgentEvidence` is the run-scoped citation ledger:
+
+```
+id, runId, ordinal, paperId, documentId, documentVersionId, chunkSetId,
+chunkId, pageNumber, endPage, sectionPath, charStart, charEnd, bbox,
+excerpt, retrievalMethod, rrfScore, lexicalRank, denseRank,
+cited, validatedAt, createdAt
+```
+
+- Handle = `E{ordinal}`; unique per run.
+- One row per `(run, chunk)`; repeats reuse the handle.
+- Excerpts are bounded; the canonical chunk remains the source of truth.
+- Evidence is created only after the retrieval pipeline has authorized and
+  revalidated the chunk.
+- Reuse revalidates the current document version, active chunk set, successful
+  extraction run, Workspace and live paper access.
+
+## 6. Answer and citation contract
+
+The system prompt requires:
+
+- evidence handles in square brackets (`[E1]`), only from the current turn;
+- direct facts vs synthesis vs interpretation vs general knowledge;
+- explicit contradiction and insufficiency statements;
+- an optional fenced `researchflow` JSON block for substantial answers:
+  `findings[]`, `limitations[]`, `confidence`, `nextSteps[]`.
+
+`groundAnswer` (server-side) then:
+
+1. extracts and removes the optional structured block;
+2. collects inline and structured handles;
+3. loads only this run's evidence;
+4. revalidates every chunk and live paper access;
+5. removes rejected markers from the text and records them;
+6. validates finding→evidence links, marking findings whose references all
+   failed as `unverified`;
+7. persists only surviving canonical citations on the assistant message;
+8. computes `evidenceSufficiency` (`none` / `limited` / `supported`).
+
+Malformed structured output never replaces the raw answer; the text is preserved
+and `structuredError` is recorded.
+
+Citation DTO (stored on `AgentMessage.citations` and `contentJson`): handle,
+index, paper id/title, document id, document version, chunk set, chunk id, page
+range, section path, bounded excerpt, char offsets, bbox, retrieval method and
+RRF score. The UI builds the link with `paperSourceHref(paperId, page, "agent")`.
+
+## 7. Bounded execution
+
+| Bound | Mechanism |
+|---|---|
+| Tool calls / turn | `AGENT_MAX_TOOL_CALLS` in the Tool Gateway |
+| Retrieval operations / run | `AGENT_MAX_RETRIEVAL_OPS` in `search_evidence` |
+| Evidence items / run | `AGENT_MAX_EVIDENCE` |
+| Evidence / search | `AGENT_MAX_EVIDENCE_PER_SEARCH` |
+| Context neighbours | `AGENT_MAX_CONTEXT_CHUNKS` |
+| Excerpt size | `AGENT_EVIDENCE_EXCERPT_CHARS` |
+| Tool result bytes | gateway + manifest `maxResultBytes` |
+| Tool/run duration | gateway timeout + worker run timeout |
+| Provider rate | LLM Proxy per-Workspace limiter |
+
+Exceeding a research budget returns a structured, non-fabricated message; it
+does not silently truncate a citation or replay a run.
+
+## 8. UI interaction model
+
+`/w/[workspaceId]/agent`:
+
+- conversation list + new conversation;
+- streaming answer and canonical resume after refresh;
+- inline numbered citation links and a source panel;
+- findings, limitations, confidence, next steps when structured;
+- evidence-sufficiency badge and citation-validation warning;
+- research activity timeline (tool label, status, latency) from live SSE and
+  persisted `AgentStep`/`AgentToolCall`;
+- explicit loading, empty, partial, failed, cancelled and interrupted states;
+- `en` and `zh` catalogs with key/placeholder parity.
+
+No chain-of-thought or internal reasoning is displayed.
+
+## 9. Failure handling
+
+| Condition | Behaviour |
+|---|---|
+| No readable papers / no evidence | `no_relevant_evidence`; answer says evidence was not found |
+| Dense channel unavailable | lexical answer with `degraded` metadata |
+| Document not extracted | `get_paper.extraction.available = false` |
+| Source became inaccessible | citation rejected and removed; warning shown |
+| Chunk became stale | citation rejected; warning shown |
+| Malformed structured block | raw answer preserved; validation error recorded |
+| Provider/run failure | canonical `FAILED`/`PAUSED`; no fabricated answer |
+
+## 10. Observability
+
+Existing audit/logging is reused: `AgentToolCall` (tool, status, latency,
+result bytes), `AgentRunEvent` (bounded payloads), `AgentEvidence`
+(retrieval method/rank/score), `AGENT_TOOL_CALLED`/`AGENT_TOOL_DENIED` audit
+events, retrieval logs, and run/message status. Prompts, provider keys,
+sandbox tokens, full documents and unbounded tool output are not logged.
+
+## 11. Deployment dependencies
+
+- Pinned Hermes image (`services/hermes/Dockerfile`, Python 3.14, `uv sync
+  --frozen`) with plugin `researchflow_hermes` 1.1.0 enabled in
+  `$HERMES_HOME/config.yaml`.
+- PostgreSQL (canonical Agent + research data), retrieval embedding contract
+  and Qdrant for the dense channel (optional; lexical remains available).
+- Redis/MinIO are not required by the Agent path itself.
+- `AGENT_ENABLED=true`, an explicit `AGENT_INTERNAL_SECRET`, the LLM Proxy and
+  Tool Gateway base URLs, and the research bounds above.
+
+## 12. Known limitations
+
+- Dense retrieval requires a configured embedding contract and a compatible
+  Qdrant collection; otherwise the run is lexical-only and reports degradation.
+- Citations are page-level; the existing source route supports `?page=` but not
+  chunk-bbox highlighting.
+- The structured block is model-generated; malformed output is safely discarded
+  but the resulting answer may be less structured.
+- The i18n catalog’s second locale is Chinese (`zh`), not Persian; no RTL locale
+  exists in this product yet.
+- The M9-A.1 OCI/newuidmap and real-provider production gates still apply to the
+  deployment, not to the M9-B product contract.

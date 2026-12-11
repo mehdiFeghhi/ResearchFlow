@@ -1,4 +1,4 @@
-# Hermes runtime image and per-user sandbox (M9-A)
+# Hermes runtime image and per-user sandbox (M9-A → M9-B)
 
 This directory contains the **deployment artifact** for the Hermes runtime. The
 application code that supervises it lives in `apps/web/lib/agent/`.
@@ -21,7 +21,7 @@ plugin is installed as a separate package.
 ```bash
 docker build -f services/hermes/Dockerfile \
   --build-arg HERMES_SOURCE_SHA256=<sha256-of-source-archive> \
-  -t researchflow/hermes-agent:1.0.0-rf.1 \
+  -t researchflow/hermes-agent:1.0.0-rf.2 \
   .
 ```
 
@@ -50,6 +50,12 @@ the image digest.
 > The OCI container itself was not started: this host has no setuid
 > `newuidmap`, so only the single host-mapped UID exists. See
 > `docs/architecture/audits/M9-A1-FINAL-REPORT.md` for that explicit gate.
+>
+> **M9-B note:** plugin 1.1.0 (13 read-only tools) was validated on this pinned
+> root filesystem with the committed plugin layered in by the validation
+> harness. The `1.0.0-rf.2` image rebuild was blocked by this environment's
+> PyPI outage; CI with registry access must build and scan it. `hermes plugins
+> doctor` on the validated root filesystem reported 13 tools, standalone.
 
 ## Per-user provisioning contract
 
@@ -93,10 +99,11 @@ verify it and resolve the sandbox's single active run.
 
 `config.yaml` (see `renderHermesConfig` in `apps/web/lib/agent/sandbox/driver.ts`):
 
-- `agent.max_turns: 12`
+- `agent.max_turns: 12` (configurable through `HERMES_MAX_TURNS`)
 - `agent.disabled_toolsets`: terminal, file, browser, web, code_execution,
   delegation, cronjob, memory, skills, kanban, computer_use, vision,
   image_generate, tts, connectors, mcp
+- the `researchflow` toolset provides only read-only research tools
 - `platform_toolsets.api_server: [researchflow]`
 - `memory.memory_enabled: false`, `memory.user_profile_enabled: false`
 - `plugins.isolation: host`
@@ -114,9 +121,12 @@ writes a safe baseline `config.yaml` only when one does not already exist.
 
 ## Plugin
 
-`services/hermes-plugin/` is the standalone `researchflow_hermes` package. It
-registers only `research_get_run_context` and `research_list_allowed_tools` in
-M9-A; both call the Tool Gateway with the Hermes-injected `session_id`.
+`services/hermes-plugin/` is the standalone `researchflow_hermes` package
+(version 1.1.0). M9-B registers the full read-only research catalog: paper
+search/metadata, evidence retrieval and context reads, Topics, Projects,
+ResearchTasks and Library inspection. Every handler posts to the Tool Gateway
+with the Hermes-injected `session_id` and `tool_call_id`; identity and
+Workspace are never model inputs.
 
 ```bash
 python3.12 -m unittest discover -s services/hermes-plugin/tests -v
