@@ -225,15 +225,16 @@ Production rollout is **not** claimed until 1–4 are verified.
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9a1-runtime-validation` |
-| Feature commit | `PENDING` |
-| Remote feature | `PENDING` |
+| Feature commit | `64903a4bf161643ff184b5b212a43bd13fd915dc` |
+| Remote feature | `64903a4bf161643ff184b5b212a43bd13fd915dc` |
 | Merge strategy | `git merge --no-ff` |
-| Merge commit | `PENDING` |
-| Post-merge tree equality | `PENDING` |
-| Final remote `main` | `PENDING` |
+| Merge commit | `2b3bc85eaf9dae63c4b9e725cba3cfa1b4661a92` |
+| Post-merge tree equality | `f915b940c083a407825b220a4f54105435255c4c` (feature = main) |
+| Final remote `main` | docs-only metadata commit containing this report; exact SHA verified with `git ls-remote` and reported in the delivery response |
 
-Remote verification and final worktree state are recorded in the delivery
-response and in the execution log. No force push was used.
+`2b3bc85eaf9dae63c4b9e725cba3cfa1b4661a92` is the integration result. The
+metadata commit changes only this report/execution log and does not alter the
+merged tree. No force push was used.
 
 ## H. M9-B readiness
 

@@ -291,3 +291,21 @@ Hermes sandboxes and provider stub:
 No M9-B research tool catalog, M9-C memory/skills product features, M9-D write
 tools, M10 or External Research work was started. No Hermes core source was
 modified.
+
+
+## 8. Git delivery
+
+| Item | Value |
+|---|---|
+| Feature branch | `feat/m9a1-runtime-validation` |
+| Feature commit | `64903a4bf161643ff184b5b212a43bd13fd915dc` |
+| Remote feature | `64903a4bf161643ff184b5b212a43bd13fd915dc` |
+| Merge strategy | `git merge --no-ff` |
+| Merge commit | `2b3bc85eaf9dae63c4b9e725cba3cfa1b4661a92` |
+| Post-merge tree equality | `f915b940c083a407825b220a4f54105435255c4c` (feature = main) |
+| Final remote `main` | docs-only metadata commit; exact SHA reported in the delivery response |
+
+No force push, reset, clean, broad restore, unsafe stash, `git add .` or
+`git add -A` was used. The unrelated `paper-viewer` worktree was preserved.
+
+*End of execution log.*
