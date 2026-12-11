@@ -252,12 +252,14 @@ items and a real-provider test; M9-B does not weaken those gates.
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9b-research-copilot` |
-| Feature commit | `PENDING` |
-| Merge commit (`--no-ff`) | `PENDING` |
-| Post-merge tree equality | `PENDING` |
-| Final remote `main` | `PENDING` |
+| Feature commit | `6abaecdc0bb88f8b344c2b4b08165046734efe78` |
+| Remote feature | `6abaecdc0bb88f8b344c2b4b08165046734efe78` |
+| Merge commit (`--no-ff`) | `a13c2a9d9a75dea4cb8794d9cc094a4ebd9a6d06` |
+| Post-merge tree equality | `5cee7fcc747b37bdb65a89df8c6dfc63d4c31e4a` (feature = main) |
+| Final remote `main` | docs-only metadata commit containing this report; exact SHA in the delivery response |
 
-The exact SHAs are recorded in the delivery response and the execution log.
+No force push, reset, clean, broad restore, unsafe stash, `git add .` or
+`git add -A` was used. Unrelated worktrees remain untouched.
 
 ## O. Recommendation
 
