@@ -46,11 +46,14 @@ import { createEmbeddingProvider } from "../../lib/embedding/provider";
 import { createConfiguredEmbeddingSink } from "../../lib/embedding/sink";
 import { buildDensePayloadV2 } from "../../lib/qdrant/payload";
 import { retrieveCanonicalV2 } from "../../lib/retrieval-v2/service";
+import { retrieveEvidenceMultiAspect } from "./multi-aspect";
+import { isSynthesisQuery } from "../../lib/agent/tools/evidence-tools";
 import type { RetrievalV2Mode, RetrievalV2Result } from "../../lib/retrieval-v2/types";
 
 type ChunkSpec = { key: string; page: number; section: string; text: string };
 type PaperSpec = {
   key: string;
+  split?: "tuning" | "heldout";
   title: string;
   authors: string[];
   abstract: string;
@@ -61,6 +64,7 @@ type PaperSpec = {
 type ClaimSpec = { text: string; supportChunkKey: string; keywords: string[] };
 type CaseSpec = {
   id: string;
+  split?: "tuning" | "heldout";
   category: string;
   language: string;
   question: string;
@@ -522,30 +526,22 @@ type ModeResult = {
   items: number;
   channelCounts: { lexical: number; dense: number; both: number };
   chunkKeys: string[];
+  aspectQueries?: string[];
 };
 
-async function runMode(
-  query: string,
-  mode: "lexical" | "dense" | "hybrid" | "hybrid_keyword"
-): Promise<ModeResult> {
-  const deps =
-    mode === "lexical"
-      ? { getQdrantClient: () => ({ client: null, configurationError: false }) }
-      : mode === "dense"
-        ? { lexicalSearch: async () => [] }
-        : {};
-  const result: RetrievalV2Result = await retrieveCanonicalV2(
-    {
-      workspaceId,
-      viewerId: userId,
-      scope: "workspace",
-      scopeId: null,
-      query,
-      limit
-    },
-    prisma,
-    deps as never
-  );
+type EvalMode =
+  | "lexical"
+  | "lexical_natural"
+  | "dense"
+  | "hybrid"
+  | "hybrid_keyword"
+  | "hybrid_multi_aspect"
+  | "hybrid_synthesis";
+
+function modeResult(
+  result: Pick<RetrievalV2Result, "retrieval" | "items">,
+  aspectQueries?: string[]
+): ModeResult {
   return {
     mode: result.retrieval.mode,
     degradedCodes: result.retrieval.degraded.map((entry) => entry.code),
@@ -557,8 +553,40 @@ async function runMode(
     },
     chunkKeys: result.items
       .map((item) => chunkKeyById.get(item.chunkId))
-      .filter((key): key is string => Boolean(key))
+      .filter((key): key is string => Boolean(key)),
+    ...(aspectQueries && aspectQueries.length > 1 ? { aspectQueries } : {})
   };
+}
+
+async function runMode(query: string, mode: EvalMode, limitOverride?: number): Promise<ModeResult> {
+  const effectiveLimit = limitOverride ?? limit;
+  const request = {
+    workspaceId,
+    viewerId: userId,
+    scope: "workspace" as const,
+    scopeId: null,
+    query,
+    limit: effectiveLimit
+  };
+  if (mode === "hybrid_synthesis") {
+    // M9-B.2 policy: synthesis questions use the configured ceiling (12 in the
+    // evaluation), single-topic questions keep the K=8 window.
+    const synthesisLimit = isSynthesisQuery(query) ? 12 : limit;
+    const result = await retrieveCanonicalV2({ ...request, limit: synthesisLimit }, prisma);
+    return modeResult(result);
+  }
+  if (mode === "hybrid_multi_aspect") {
+    const multi = await retrieveEvidenceMultiAspect({ request, db: prisma, limit: effectiveLimit });
+    return modeResult({ retrieval: multi.primary.retrieval, items: multi.items }, multi.queries);
+  }
+  const deps =
+    mode === "lexical" || mode === "lexical_natural"
+      ? { getQdrantClient: () => ({ client: null, configurationError: false }) }
+      : mode === "dense"
+        ? { lexicalSearch: async () => [] }
+        : {};
+  const result: RetrievalV2Result = await retrieveCanonicalV2(request, prisma, deps as never);
+  return modeResult(result);
 }
 
 function scoreRetrieval(gold: string[], retrieved: string[]) {
@@ -592,9 +620,12 @@ async function evaluateCase(caseSpec: CaseSpec) {
   const keywordQuery = buildLexicalQuery(caseSpec.question);
   const modes: Record<string, ModeResult> = {
     lexical_keyword: await runMode(keywordQuery, "lexical"),
+    lexical_natural: await runMode(caseSpec.question, "lexical_natural"),
     dense: await runMode(caseSpec.question, "dense"),
     hybrid: await runMode(caseSpec.question, "hybrid"),
-    hybrid_keyword: await runMode(keywordQuery, "hybrid_keyword")
+    hybrid_keyword: await runMode(keywordQuery, "hybrid_keyword"),
+    hybrid_multi_aspect: await runMode(caseSpec.question, "hybrid_multi_aspect"),
+    hybrid_synthesis: await runMode(caseSpec.question, "hybrid_synthesis")
   };
   const scores: Record<string, ReturnType<typeof scoreRetrieval>> = {};
   for (const [mode, value] of Object.entries(modes)) {
@@ -618,6 +649,7 @@ async function evaluateCase(caseSpec: CaseSpec) {
     });
     return {
       id: caseSpec.id,
+      split: caseSpec.split ?? "tuning",
       category: caseSpec.category,
       language: caseSpec.language,
       question: caseSpec.question,
@@ -638,7 +670,7 @@ async function evaluateCase(caseSpec: CaseSpec) {
   const handlesByChunkId = new Map<string, string>();
   const seenChunks = new Set<string>();
   for (const claim of caseSpec.claims) {
-    for (const mode of ["hybrid_keyword", "hybrid", "lexical_keyword", "dense"] as const) {
+    for (const mode of ["hybrid_synthesis", "hybrid_multi_aspect", "hybrid_keyword", "hybrid", "lexical_natural", "lexical_keyword", "dense"] as const) {
       const value = modes[mode]!;
       if (!value.chunkKeys.includes(claim.supportChunkKey)) continue;
       // Find the canonical id for this key among this round's retrieved items.
@@ -717,6 +749,7 @@ async function evaluateCase(caseSpec: CaseSpec) {
 
   return {
     id: caseSpec.id,
+    split: caseSpec.split ?? "tuning",
     category: caseSpec.category,
     language: caseSpec.language,
     question: caseSpec.question,
@@ -777,21 +810,35 @@ async function retrieveChunkEvidence(chunkId: string): Promise<string | null> {
 }
 
 function aggregate(rows: Array<Record<string, unknown>>) {
-  const groups = new Map<string, { recall: number[]; precision: number[]; mrr: number[] }>();
-  const add = (group: string, values: { recall: number | null; precision: number | null; mrr: number | null }) => {
+  const groups = new Map<
+    string,
+    { recall: number[]; precision: number[]; mrr: number[]; items: number[]; zero: number }
+  >();
+  const add = (
+    group: string,
+    values: { recall: number | null; precision: number | null; mrr: number | null },
+    itemCount: number
+  ) => {
     if (values.recall === null || values.precision === null || values.mrr === null) return;
-    const bucket = groups.get(group) ?? { recall: [], precision: [], mrr: [] };
+    const bucket = groups.get(group) ?? { recall: [], precision: [], mrr: [], items: [], zero: 0 };
     bucket.recall.push(values.recall);
     bucket.precision.push(values.precision);
     bucket.mrr.push(values.mrr);
+    bucket.items.push(itemCount);
+    if (itemCount === 0) bucket.zero += 1;
     groups.set(group, bucket);
   };
   for (const row of rows) {
     const scores = row.scores as Record<string, { recall: number | null; precision: number | null; mrr: number | null }>;
+    const modes = row.modes as Record<string, { items: number }>;
+    const split = String(row.split ?? "tuning");
     for (const [mode, value] of Object.entries(scores)) {
-      add(`${row.category}|${mode}`, value);
-      add(`${row.language}|${mode}`, value);
-      add(`all|${mode}`, value);
+      const itemCount = modes[mode]?.items ?? 0;
+      add(`${row.category}|${mode}`, value, itemCount);
+      add(`${row.language}|${mode}`, value, itemCount);
+      add(`${split}|${mode}`, value, itemCount);
+      add(`${split}|${row.category}|${mode}`, value, itemCount);
+      add(`all|${mode}`, value, itemCount);
     }
   }
   const mean = (values: number[]) =>
@@ -805,7 +852,9 @@ function aggregate(rows: Array<Record<string, unknown>>) {
           cases: bucket.recall.length,
           recall: mean(bucket.recall),
           precision: mean(bucket.precision),
-          mrr: mean(bucket.mrr)
+          mrr: mean(bucket.mrr),
+          zeroResultRate: bucket.zero / bucket.recall.length,
+          meanCandidates: mean(bucket.items)
         }
       ])
   );
@@ -862,7 +911,7 @@ async function main(): Promise<void> {
       modes: Record<string, ModeResult>;
       scores: Record<string, { recall: number | null }>;
     };
-    const lexicalHits = new Set(row.modes.lexical_keyword!.chunkKeys);
+    const lexicalHits = new Set(row.modes.lexical_natural!.chunkKeys);
     const denseKeys = new Set(row.modes.dense!.chunkKeys);
     return [...lexicalHits].some((key) => !denseKeys.has(key));
   }).length;
@@ -882,7 +931,10 @@ async function main(): Promise<void> {
     config: {
       database: new URL(databaseUrl).pathname.replace(/^\//, ""),
       limit,
-      lexicalQueryStrategy: "stopword-stripped OR keyword query for lexical_keyword; natural question for dense/hybrid",
+      lexicalQueryStrategy:
+        "lexical_keyword = stopword-stripped OR keyword probe; lexical_natural = unchanged question through the M9-B.2 strict-then-relaxed planner; dense/hybrid/hybrid_multi_aspect = unchanged question",
+      multiAspectStrategy:
+        "hybrid_multi_aspect = rejected experiment (full question plus up to two aspects, RRF merged); hybrid_synthesis = production policy (K=12 for synthesis questions, K=8 otherwise)",
       corpusPapers: dataset.papers.length,
       corpusChunks: dataset.papers.reduce((sum, paper) => sum + paper.chunks.length, 0),
       cases: dataset.cases.length,
