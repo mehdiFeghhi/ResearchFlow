@@ -297,6 +297,36 @@ re-provisions it on the persistent roots. This was exercised in M9-B.6
 (`PAUSED` → new PID/endpoint → `SUCCEEDED`). Do not treat a stale row as
 healthy: run one Agent request or restart the worker before isolation checks.
 
+### 5.2 Native personal memory and skills (M9-C)
+
+Hermes v1.0.0 provides `MEMORY.md` / `USER.md` and the `SKILL.md` system
+natively. ResearchFlow enables both in the generated sandbox config and keeps
+them in the same per-user persistent home (`$AGENT_SANDBOX_ROOT/<user>`).
+Nothing is mirrored into PostgreSQL.
+
+```text
+AGENT_MEMORY_ENABLED=true
+AGENT_MEMORY_WRITE_APPROVAL=true
+AGENT_SKILLS_ENABLED=true
+AGENT_SKILLS_WRITE_APPROVAL=true
+AGENT_BUNDLED_SKILLS_PATH=/opt/researchflow/deploy/hermes-skills
+AGENT_HERMES_ADMIN_PATH=/opt/researchflow/deploy/hermes-admin
+```
+
+- The curated skills directory is mounted read-only at
+  `/opt/researchflow-skills`; user-created skills live in the user's home.
+- Native write approval stages every memory/skill write. The owner reviews and
+  approves it in the Agent page; ResearchFlow applies it by running Hermes' own
+  applier in a one-shot, unprivileged OCI container over the same rootfs/home.
+- The model cannot approve its own writes. Credential-shaped content is refused
+  and redacted.
+- Existing M9-B homes have no ownership marker and memory disabled. On upgrade,
+  stop each `rf-hermes-<id>.scope` and run one Agent request per user so the
+  supervisor re-provisions with the M9-C config; `memories/`, `skills/` and
+  `pending/` are preserved.
+- `healthcheck.py` reports bound homes and pending writes. Full design and
+  troubleshooting: `M9-C-MEMORY-SKILLS.md`.
+
 ---
 
 ## 6. Retrieval index
@@ -348,6 +378,7 @@ authoritative recovery path is `m9b6-reindex.ts` from PostgreSQL.
 | PostgreSQL | `pg_dump --format=custom` + `pg_dumpall --globals-only` | GPG AES-256 |
 | Documents | every S3 object, SHA-256 verified | GPG AES-256 |
 | Qdrant | collection snapshots | GPG AES-256 |
+| Hermes homes | per-user `memories/`, `skills/`, `pending/`, config and ownership marker | GPG AES-256 |
 | Config / KEKs | `config/` bundle | GPG AES-256 |
 
 The passphrase file is **not** included. Store it separately from the backup
@@ -386,12 +417,14 @@ deploy/scripts/restore-verify.sh \
   --target-bucket paper-pdfs-restore \
   --target-qdrant-url http://127.0.0.1:6340 \
   --target-qdrant-api-key "$QDRANT_RESTORE_KEY" \
+  --target-hermes-root /var/lib/researchflow-restore/hermes/sandboxes \
   --recreate
 ```
 
 The script refuses to write over the production database unless a new name is
-given, compares canonical row counts and object hashes with the manifest, and
-writes `restore-report.json`. Then start a second app instance against the
+given, compares canonical row counts, object hashes and every Hermes-home file
+hash with the manifest, and writes `restore-report.json`. Then start a second
+app instance against the
 restored database/bucket/Qdrant and run the retrieval check. **A backup is not
 accepted until this drill has passed.**
 
@@ -480,7 +513,7 @@ PostgreSQL and SSE resumes from `Last-Event-ID`.
 
 ---
 
-## 11. Known limitations (M9-B.6)
+## 11. Known limitations (M9-B.6 / M9-C)
 
 - **AppArmor** is not enforced on the validation host; Landlock is the enforced
   MAC. A root-owned deployment can add AppArmor for finer mediation.
@@ -499,6 +532,12 @@ PostgreSQL and SSE resumes from `Last-Event-ID`.
   v1 REST surface used here is stable, but confirm the deployed minor version.
 - Residual OS-package findings are unchanged from M9-B.5: 64 medium/low, no
   reachable path in the sandbox; see `M9-B5-VULNERABILITY-SCAN.json`.
+- **Native memory/skills approval** is a per-user native file queue, not a
+  multi-approver workflow. Secret detection is pattern-based; the owner still
+  reviews the diff. See `M9-C-MEMORY-SKILLS.md` §10.
+- The local Qwen3 model is inconsistent about which native tool it chooses and
+  sometimes invents dotted tool names. The tools are exposed and functional;
+  model-selection quality is a separate concern.
 
 ---
 

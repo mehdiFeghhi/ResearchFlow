@@ -1,12 +1,9 @@
-"""M9-A memory provider stub.
+"""M9-A external memory-provider stub — superseded in M9-C.
 
-Hermes built-in memory (`MEMORY.md` / `USER.md`) is disabled in the sandbox
-configuration. This provider is intentionally inert in M9-A: it exposes no
-tools, returns no prompt block and stores nothing. M9-C replaces it with a
-PostgreSQL-backed `USER` / `USER_WORKSPACE` provider through the Tool Gateway.
-
-The class subclasses Hermes' real `MemoryProvider` ABC when Hermes is
-importable, and falls back to a local ABC for standalone contract tests.
+M9-C enables Hermes' **native** personal memory (`MEMORY.md` / `USER.md`) in
+the sandbox config and does not register an external provider. This module is
+retained only as a compatibility shim for callers that imported it during
+M9-A/M9-B; it is not loaded by the plugin runtime.
 """
 
 from __future__ import annotations

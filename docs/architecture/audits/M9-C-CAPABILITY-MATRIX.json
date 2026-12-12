@@ -1,0 +1,100 @@
+{
+  "milestone": "M9-C",
+  "hermesVersion": "1.0.0",
+  "hermesCommit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+  "imageDigest": "sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882",
+  "capabilities": [
+    {
+      "capability": "MEMORY.md agent notes",
+      "present": true,
+      "configurationRequired": "memory.memory_enabled=true",
+      "integrationRequired": "enable in generated config.yaml",
+      "evidence": ["tools/memory_tool.py", "tools/memory_tool_store.py", "agent/agent_init.py"]
+    },
+    {
+      "capability": "USER.md user profile",
+      "present": true,
+      "configurationRequired": "memory.user_profile_enabled=true",
+      "integrationRequired": "enable in generated config.yaml",
+      "evidence": ["tools/memory_tool.py", "tools/memory_tool_store.py"]
+    },
+    {
+      "capability": "Cross-session memory load",
+      "present": true,
+      "configurationRequired": "memory enabled",
+      "integrationRequired": "persistent HERMES_HOME",
+      "evidence": ["MemoryStore.load_from_disk", "agent/system_prompt.py"]
+    },
+    {
+      "capability": "Native memory tool",
+      "present": true,
+      "configurationRequired": "memory toolset in platform_toolsets.api_server",
+      "integrationRequired": "toolset exposure",
+      "evidence": ["tools/memory_tool.py registry.register name=memory toolset=memory"]
+    },
+    {
+      "capability": "Memory write approval and pending store",
+      "present": true,
+      "configurationRequired": "memory.write_approval=true",
+      "integrationRequired": "owner review API + native applier invocation",
+      "evidence": ["approval/write_approval.py", "tools/memory_tool.py apply_memory_pending"]
+    },
+    {
+      "capability": "SKILL.md discovery and progressive loading",
+      "present": true,
+      "configurationRequired": "skills toolset in platform_toolsets.api_server",
+      "integrationRequired": "toolset exposure",
+      "evidence": ["tools/skills_tool.py", "agent/skill_utils.py"]
+    },
+    {
+      "capability": "User skill create/edit/delete",
+      "present": true,
+      "configurationRequired": "skills toolset",
+      "integrationRequired": "native skill_manage through Hermes",
+      "evidence": ["tools/skill_manager_tool.py"]
+    },
+    {
+      "capability": "Skill write approval",
+      "present": true,
+      "configurationRequired": "skills.write_approval=true",
+      "integrationRequired": "owner review API + native applier invocation",
+      "evidence": ["approval/write_approval.py", "tools/skill_manager_tool.py apply_skill_pending"]
+    },
+    {
+      "capability": "Read-only external skill directories",
+      "present": true,
+      "configurationRequired": "skills.external_dirs",
+      "integrationRequired": "read-only bind mount",
+      "evidence": ["cli-config.yaml.example skills.external_dirs", "agent/skill_utils.py get_external_skills_dirs"]
+    },
+    {
+      "capability": "Bundled skill sync",
+      "present": true,
+      "configurationRequired": "native default",
+      "integrationRequired": "none; ResearchFlow uses an external dir for its curated skills",
+      "evidence": ["tools/skills_sync.py"]
+    },
+    {
+      "capability": "Per-user HERMES_HOME",
+      "present": true,
+      "configurationRequired": "HERMES_HOME env",
+      "integrationRequired": "existing per-user persistent bind mount + ownership marker",
+      "evidence": ["hermes_constants.py get_hermes_home", "apps/web/lib/agent/sandbox/driver.ts"]
+    },
+    {
+      "capability": "Skill listing HTTP API",
+      "present": true,
+      "configurationRequired": "API server enabled",
+      "integrationRequired": "optional; ResearchFlow uses it for verification",
+      "evidence": ["gateway/platforms/api_server.py GET /v1/skills"]
+    },
+    {
+      "capability": "Memory/skill management HTTP API",
+      "present": false,
+      "configurationRequired": null,
+      "integrationRequired": "ResearchFlow owner-scoped wrapper over native pending/applier code",
+      "evidence": ["api_server_routes: runs/sessions/skills-list only"]
+    }
+  ],
+  "upstreamModified": false
+}

@@ -66,6 +66,14 @@ service account.
 - [ ] SSE replay has no duplicate events; cancellation ends `CANCELLED`
 - [ ] Kill → `PAUSED`; next run re-provisions and `SUCCEEDED` with a new PID/endpoint
 - [ ] Worker restart behavior understood: stale relays re-provision on the next run
+- [ ] Native memory and skills enabled (`AGENT_MEMORY_*`, `AGENT_SKILLS_*`)
+- [ ] Every sandbox home has `.researchflow-home.json` and mode 0700
+- [ ] Memory write is staged, approved by the owner, then recalled in a new conversation
+- [ ] User-created skill is staged, approved, discoverable, and survives sandbox recreation
+- [ ] A second user cannot read the first user's memory or user-created skills
+- [ ] Bundled ResearchFlow skills are listed and labelled read-only
+- [ ] Secret-shaped pending write is refused and redacted
+- [ ] `healthcheck.py` reports bound Hermes homes and zero unexpected pending writes
 
 ## G. Backup and restore
 
@@ -74,6 +82,7 @@ service account.
 - [ ] Restore into a **fresh** database, bucket and Qdrant instance
 - [ ] Restored row counts equal the manifest
 - [ ] Every restored object hash matches
+- [ ] Every Hermes-home file hash matches (`--target-hermes-root`)
 - [ ] Qdrant restore (or rebuild) reproduces the expected points/dimensions
 - [ ] Retrieval and citation tests pass against the restored instance
 - [ ] Restore drill date and report archived (`restore-report.json`)

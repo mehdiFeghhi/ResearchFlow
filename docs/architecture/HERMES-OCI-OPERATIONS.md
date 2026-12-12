@@ -225,6 +225,23 @@ layer tar is written with sorted entries, zeroed mtimes/ownership. This was
 verified by building into two different `--out` directories and comparing the
 manifest digest (`23c30af4…` in both).
 
+### 6.4 Native memory and skills (M9-C)
+
+The sandbox configuration enables Hermes' native `MEMORY.md` / `USER.md` and
+`SKILL.md` subsystems. They live in the per-user persistent home
+(`/home/hermes`), not in the image layer, and survive container replacement.
+Curated ResearchFlow skills are mounted read-only at `/opt/researchflow-skills`;
+user skills are written under `/home/hermes/skills`. Both memory and skill
+writes are staged by Hermes' native approval gate and applied only after the
+owner approves them through the ResearchFlow API. The applier runs in a
+one-shot, unprivileged container over the same rootfs and home; it has no
+capabilities, no host route and a read-only root.
+
+The home is bound to the server-resolved ResearchFlow user by
+`.researchflow-home.json` (SHA-256 of the user id), mode 0700, ownership and a
+no-symlink check. A missing or mismatched binding is `UNAVAILABLE`; there is no
+ephemeral fallback. Full design: `M9-C-MEMORY-SKILLS.md`.
+
 ## 7. Deployment
 
 ```bash

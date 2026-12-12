@@ -354,6 +354,28 @@ M9-B.1 added, without changing the architecture:
   container engine); browser E2E requires TLS. See `audits/M9-B6-FINAL-REPORT.md`
   and `PRODUCTION-DEPLOYMENT.md`.
 
+## 11g. M9-C native memory and skills (2026-12-12)
+
+- **Native, not rebuilt.** Hermes v1.0.0 `MEMORY.md`/`USER.md` and its
+  `SKILL.md` system are enabled in the generated sandbox config; no second
+  memory or skill engine and no new Prisma model were added.
+- **Persistent and isolated.** Each ResearchFlow user keeps one `HERMES_HOME`
+  under `AGENT_SANDBOX_ROOT`, mode 0700, with an ownership marker binding it to
+  the server-resolved user. Memory and user skills survive sandbox recreation,
+  service restart and kill/recovery.
+- **Approval-gated.** Native write approval stages every memory/skill write.
+  The owner reviews and approves it through the Agent page; the native Hermes
+  applier runs in a one-shot, unprivileged OCI container. The model cannot
+  approve its own writes; credential-shaped content is refused and redacted.
+- **Curated skills.** Five read-only ResearchFlow skills (literature review,
+  evidence synthesis, gap analysis, citation verification, paper comparison)
+  are mounted from `deploy/hermes-skills`. They use only the existing read-only
+  research tools; the Tool Gateway remains authoritative.
+- **Verified.** Two-user memory/skill isolation, concurrent approval, secret
+  refusal, persistence across recreation/restart/recovery, and a backup/restore
+  that includes every Hermes-home file. See `M9-C-MEMORY-SKILLS.md` and
+  `audits/M9-C-FINAL-REPORT.md`.
+
 ## 12. Known limitations
 
 - Dense retrieval requires a configured embedding contract and a compatible

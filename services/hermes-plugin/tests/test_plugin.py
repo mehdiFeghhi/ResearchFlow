@@ -107,11 +107,10 @@ class PluginContractTests(unittest.TestCase):
         self.assertEqual(schema.get("required"), ["query"])
         self.assertFalse(schema["additionalProperties"])
 
-    def test_memory_provider_is_inert(self) -> None:
-        self.assertIsInstance(self.ctx.memory_provider, ResearchFlowMemoryProvider)
-        self.assertEqual(self.ctx.memory_provider.get_tool_schemas(), [])
-        self.assertEqual(self.ctx.memory_provider.system_prompt_block(), "")
-        self.assertEqual(self.ctx.memory_provider.prefetch("anything"), "")
+    def test_registers_no_external_memory_provider(self) -> None:
+        # M9-C enables Hermes' native memory; an external provider stub would
+        # add a second memory surface without adding capability.
+        self.assertIsNone(self.ctx.memory_provider)
 
     def test_tool_result_preserves_utf8_for_the_model(self) -> None:
         from researchflow_hermes.tools.client import _model_json

@@ -70,8 +70,12 @@ describe("sandbox isolation policy", () => {
 });
 
 describe("Hermes config baseline", () => {
-  it("disables every dangerous toolset and enables only researchflow", () => {
-    const yaml = renderHermesConfig({ maxTurns: 12, llmProxyBaseUrl: "https://app.internal/llm/v1" });
+  it("keeps dangerous toolsets disabled and enables only approved capabilities", () => {
+    const yaml = renderHermesConfig({
+      maxTurns: 12,
+      llmProxyBaseUrl: "https://app.internal/llm/v1",
+      bundledSkillsDir: "/opt/researchflow-skills"
+    });
     for (const toolset of [
       "terminal",
       "file",
@@ -80,8 +84,6 @@ describe("Hermes config baseline", () => {
       "code_execution",
       "delegation",
       "cronjob",
-      "memory",
-      "skills",
       "kanban",
       "computer_use",
       "vision",
@@ -92,19 +94,42 @@ describe("Hermes config baseline", () => {
     ]) {
       expect(yaml).toContain(`- ${toolset}`);
     }
+    // M9-C: native personal memory and skills are the two approved capabilities.
+    const disabledBlock = yaml.split("disabled_toolsets:")[1]?.split("memory:")[0] ?? "";
+    expect(disabledBlock).not.toContain("- memory");
+    expect(disabledBlock).not.toContain("- skills");
     expect(yaml).toContain("api_server:");
-    // M9-B.3: the 13 read-only tools must stay eager; the deferral bridge makes
-    // a local model call a meta-tool with the wrong arguments.
+    expect(yaml).toContain("    - researchflow");
+    expect(yaml).toContain("    - memory");
+    expect(yaml).toContain("    - skills");
     expect(yaml).toContain("tools:");
     expect(yaml).toContain("tool_search:");
     expect(yaml).toContain("enabled: off");
-    expect(yaml).toContain("- researchflow");
     expect(yaml).toContain("plugins:");
     expect(yaml).toContain("enabled:");
     expect(yaml).toContain("researchflow_hermes");
+    expect(yaml).toContain("memory_enabled: true");
+    expect(yaml).toContain("user_profile_enabled: true");
+    expect(yaml).toContain("write_approval: true");
+    expect(yaml).toContain("external_dirs:");
+    expect(yaml).toContain("/opt/researchflow-skills");
+    expect(yaml).toContain("max_turns: 12");
+  });
+
+  it("can disable native memory and skills without enabling anything else", () => {
+    const yaml = renderHermesConfig({
+      maxTurns: 12,
+      llmProxyBaseUrl: "https://app.internal/llm/v1",
+      memoryEnabled: false,
+      skillsEnabled: false
+    });
     expect(yaml).toContain("memory_enabled: false");
     expect(yaml).toContain("user_profile_enabled: false");
-    expect(yaml).toContain("max_turns: 12");
+    const disabledBlock = yaml.split("disabled_toolsets:")[1]?.split("memory:")[0] ?? "";
+    expect(disabledBlock).toContain("- memory");
+    expect(disabledBlock).toContain("- skills");
+    expect(yaml).not.toContain("    - researchflow\n    - memory");
+    expect(yaml).not.toContain("external_dirs:");
   });
 
   it("never forwards host secrets into the sandbox environment", () => {

@@ -120,7 +120,17 @@ def main() -> None:
 
     root = pathlib.Path(args.sandbox_root or env.get("AGENT_SANDBOX_ROOT", ""))
     problems: list[str] = []
+    unbound: list[str] = []
+    pending_total = 0
+    memory_homes = 0
     if root and root.exists():
+        for home in sorted(path for path in root.iterdir() if path.is_dir()):
+            if not (home / ".researchflow-home.json").is_file():
+                unbound.append(home.name)
+                continue
+            memory_homes += 1
+            for pending in (home / "pending").glob("*/*.json"):
+                pending_total += 1
         for verification in root.glob("*/runtime-verification.json"):
             try:
                 data = json.loads(verification.read_text())
@@ -130,6 +140,8 @@ def main() -> None:
             if data.get("problems"):
                 problems.append(f"{verification.parent.name}: {data['problems']}")
     check(checks, "sandbox-posture", not problems, f"{len(problems)} problem(s)")
+    check(checks, "hermes-homes", not unbound, f"{memory_homes} bound home(s); unbound={unbound}")
+    check(checks, "hermes-pending", True, f"{pending_total} pending write(s)", required=False)
 
     failed = [item for item in checks if item["required"] and not item["ok"]]
     print(json.dumps({

@@ -1,0 +1,320 @@
+{
+  "milestone": "M9-C",
+  "date": "2026-12-13",
+  "verdict": "PASS WITH DOCUMENTED LIMITATIONS",
+  "baseline": {
+    "reported_main": "fa3a848d70dbf4435f09bc30b75d6c7cc8052f9d",
+    "actual_main_before_work": "52fc4c2ca260ccab90565ca6fa63651639804254",
+    "note": "checkout was three commits ahead of the reported M9-B.5 baseline; remote main matched 52fc4c2"
+  },
+  "runtime": {
+    "hermes": "1.0.0",
+    "commit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "image": "researchflow/hermes-agent:1.0.0-rf.3",
+    "image_digest": "sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882",
+    "upstream_modified": false
+  },
+  "native_capabilities": {
+    "memory": {
+      "files": [
+        "tools/memory_tool.py",
+        "tools/memory_tool_store.py",
+        "approval/write_approval.py",
+        "agent/agent_init.py"
+      ],
+      "memory_md": true,
+      "user_md": true,
+      "cross_session": true,
+      "write_approval": true,
+      "tool": "memory"
+    },
+    "skills": {
+      "files": [
+        "tools/skills_tool.py",
+        "tools/skill_manager_tool.py",
+        "agent/skill_utils.py",
+        "tools/skills_sync.py"
+      ],
+      "skill_md": true,
+      "progressive_disclosure": true,
+      "external_dirs": true,
+      "user_management": true,
+      "toolset": [
+        "skills_list",
+        "skill_view",
+        "skill_manage"
+      ]
+    },
+    "management_http_api": false
+  },
+  "schema": {
+    "new_prisma_models": 0,
+    "migrations": 0
+  },
+  "persistence": {
+    "home_marker": ".researchflow-home.json",
+    "mode": "0700",
+    "sandbox_recreation": true,
+    "service_restart": true,
+    "kill_recovery": true
+  },
+  "tool_exposure": {
+    "logged": true,
+    "count": 17,
+    "names": [
+      "memory",
+      "research_get_paper",
+      "research_get_project_context",
+      "research_get_run_context",
+      "research_get_task_context",
+      "research_get_topic",
+      "research_list_allowed_tools",
+      "research_list_library",
+      "research_list_projects",
+      "research_list_research_tasks",
+      "research_list_topics",
+      "research_read_evidence",
+      "research_search_evidence",
+      "research_search_papers",
+      "skill_manage",
+      "skill_view",
+      "skills_list"
+    ]
+  },
+  "memory_validation": {
+    "native_staging": true,
+    "approved_entries": [
+      "This workspace uses BGE-M3 embeddings with 1024 dimensions.",
+      "I prefer concise answers with canonical citations."
+    ],
+    "secret_write_refused": true,
+    "redacted": true,
+    "owner_delete": true,
+    "other_user_delete_refused": true,
+    "concurrent_approvals": 2
+  },
+  "skills_validation": {
+    "bundled": [
+      "citation-verification",
+      "evidence-synthesis",
+      "literature-review",
+      "paper-comparison",
+      "research-gap-analysis"
+    ],
+    "user_skill_create_staged_approved_persisted_deleted": true,
+    "second_user_cannot_see_user_skill": true
+  },
+  "isolation": {
+    "passed": 15,
+    "failed": 0,
+    "checks": 15
+  },
+  "lifecycle": {
+    "replay": {
+      "runId": "cmxkvemmy0008i0gc052huxqh",
+      "totalEvents": 2,
+      "resumedFrom": 1,
+      "resumedEvents": 0,
+      "duplicateSeq": 0,
+      "contiguous": true,
+      "pass": true
+    },
+    "cancellation": {
+      "runId": "cmxkvguzr000ri0gcph4iob7w",
+      "sawRunning": true,
+      "cancelHttpStatus": 200,
+      "finalStatus": "CANCELLED",
+      "pass": true
+    }
+  },
+  "recovery": {
+    "before": {
+      "pid": 251801,
+      "endpoint": "http://127.0.0.1:39919"
+    },
+    "failure": {
+      "runId": "cmxkvh4su0011i0gcq8ew6snb",
+      "sawRunning": true,
+      "killed": true,
+      "finalStatus": "PAUSED",
+      "notFalselySucceeded": true,
+      "pass": true
+    },
+    "recovery": {
+      "runId": "cmxkvh6f4001ai0gcmger7c18",
+      "finalStatus": "SUCCEEDED",
+      "newPid": 253493,
+      "newEndpoint": "http://127.0.0.1:36437",
+      "pidChanged": true,
+      "firstConversationMessages": 2,
+      "pass": true
+    }
+  },
+  "agent_run": {
+    "status": "SUCCEEDED",
+    "events": 307,
+    "citations": 4,
+    "tools": [
+      "research.search_evidence"
+    ]
+  },
+  "health": {
+    "ok": true,
+    "failures": [],
+    "checks": [
+      {
+        "name": "application",
+        "ok": true,
+        "detail": "HTTP 200 status=ok"
+      },
+      {
+        "name": "minio",
+        "ok": true,
+        "detail": "HTTP 200"
+      },
+      {
+        "name": "qdrant",
+        "ok": true,
+        "detail": "HTTP 200 collections=1"
+      },
+      {
+        "name": "embedding",
+        "ok": true,
+        "detail": "HTTP 200 ready=True model=BAAI/bge-m3"
+      },
+      {
+        "name": "worker-unit",
+        "ok": true,
+        "detail": "systemctl is-active=active"
+      },
+      {
+        "name": "worker-log",
+        "ok": true,
+        "detail": "last write 310s ago"
+      },
+      {
+        "name": "sandboxes",
+        "ok": true,
+        "detail": "database rows: {'READY': '2'}"
+      },
+      {
+        "name": "sandbox-posture",
+        "ok": true,
+        "detail": "0 problem(s)"
+      },
+      {
+        "name": "hermes-homes",
+        "ok": true,
+        "detail": "2 bound home(s); unbound=[]"
+      },
+      {
+        "name": "hermes-pending",
+        "ok": true,
+        "detail": "0 pending write(s)"
+      }
+    ]
+  },
+  "backup": {
+    "path": "/home/mehd/researchflow/backups/20261212T203954Z",
+    "artifacts": [
+      {
+        "file": "config.tar.gpg",
+        "bytes": 5054,
+        "sha256": "a8b7c6bbfdae3ea4c1b9bf1e148dd0f333cca3ee909ef8d1ffefd97e342923bf"
+      },
+      {
+        "file": "globals.sql.gpg",
+        "bytes": 397,
+        "sha256": "ddd25175d5e41ddc2680f2324a1d9395e00922c604ddeb7a09d4be5ea6212bb1"
+      },
+      {
+        "file": "hermes-homes.tar.gpg",
+        "bytes": 3070440,
+        "sha256": "9b60b183b98861d72124c93509ce0c785fc59adca319ef9fe9b2bbfb7184509f"
+      },
+      {
+        "file": "postgres.dump.gpg",
+        "bytes": 767929,
+        "sha256": "68acae418bf64ab2f4d5deb82c8cd3ecf58b46ae5d9eb8788283f70227971ca1"
+      },
+      {
+        "file": "qdrant.tar.gpg",
+        "bytes": 1256320,
+        "sha256": "54f53f37a0cfd10d435b2695aab9828501758f81ca6a08da24e4c6968eda1479"
+      },
+      {
+        "file": "s3.tar.gpg",
+        "bytes": 1145,
+        "sha256": "ec78381b30ee50e34a817a689acab10deca9c6c42457534093d415d4463202fe"
+      }
+    ],
+    "hermes_homes": {
+      "homes": 3,
+      "files": 933,
+      "bytes": 8051944
+    },
+    "counts": {
+      "users": 4,
+      "workspaces": 4,
+      "papers": 44,
+      "documents": 44,
+      "documentChunks": 133,
+      "embeddings": 133,
+      "embeddingGenerations": 45,
+      "agentRuns": 95,
+      "agentEvents": 12548,
+      "agentConversations": 99
+    }
+  },
+  "restore": {
+    "ok": true,
+    "targetDatabase": "researchflow_m9c_restore",
+    "targetBucket": "paper-pdfs-m9c-restore",
+    "hermes": {
+      "ok": true,
+      "restored": true,
+      "root": "/tmp/opencode/m9c-hermes-restore",
+      "files": 933,
+      "verified": 933,
+      "failed": 0,
+      "failures": []
+    },
+    "counts": {
+      "users": 4,
+      "workspaces": 4,
+      "papers": 44,
+      "documents": 44,
+      "documentChunks": 133,
+      "embeddings": 133,
+      "embeddingGenerations": 45,
+      "agentRuns": 95,
+      "agentEvents": 12548,
+      "agentConversations": 99
+    },
+    "failures": []
+  },
+  "tests": {
+    "web": "1568 passed / 444 skipped",
+    "core": "233 passed",
+    "database": "110 passed / 205 skipped",
+    "storage": "2 passed",
+    "agent_targeted": "111 passed",
+    "plugin": "8 tests, 1 skipped (Hermes runtime absent)",
+    "lint": "pass",
+    "typecheck": "pass",
+    "production_build": "pass",
+    "prisma_validate": "pass",
+    "git_diff_check": "pass"
+  },
+  "limitations": [
+    "AppArmor requires a root profile load on the deployment host; Landlock remains the enforced MAC (M9-B.6 host gap).",
+    "cgroup cpu.max quota requires cpu-controller delegation; the affinity ceiling is enforced (M9-B.6 host gap).",
+    "Compose was not executed on the validation host (no container engine).",
+    "Browser E2E over HTTPS was not run; production cookies are Secure and no TLS terminator is present on the validation host.",
+    "Native approval is a per-user file queue, not a multi-approver workflow.",
+    "Secret detection is pattern-based; the owner reviews the diff.",
+    "Cross-workspace semantic leakage cannot be fully classified server-side; memory policy + approval are the controls.",
+    "Local Qwen3 tool selection is inconsistent; the tools are exposed and functional, but model choice is not deterministic."
+  ],
+  "generated_at": "2026-12-12T20:50:45.582015+00:00"
+}

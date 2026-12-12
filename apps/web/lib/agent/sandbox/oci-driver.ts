@@ -31,10 +31,10 @@ import type { AgentConfig } from "../config";
 import { HermesClient } from "../hermes/client";
 import { assertSandboxDescriptor, type SandboxDescriptor } from "./policy";
 import {
+  ensureSandboxHome,
   freePort,
   renderHermesConfig,
   renderProviderPlugin,
-  safeUserId,
   type ProvisionInput,
   type ProvisionResult,
   type SandboxDriver
@@ -63,6 +63,8 @@ export type OciSpecInput = {
   uid: number;
   setupCapabilities: boolean;
   hostname: string;
+  /** M9-C — additional read-only bind mounts (bundled skills, admin helper). */
+  extraMounts?: ReadonlyArray<{ source: string; destination: string }>;
 };
 
 /** Build the OCI runtime spec. Exported so the security posture is unit-tested. */
@@ -114,7 +116,13 @@ export function buildOciSpec(input: OciSpecInput): Record<string, unknown> {
         type: "bind",
         source: input.socketsPath,
         options: ["rbind", "rw", "nosuid", "nodev"]
-      }
+      },
+      ...(input.extraMounts ?? []).map((mount) => ({
+        destination: mount.destination,
+        type: "bind",
+        source: mount.source,
+        options: ["rbind", "ro", "nosuid", "nodev", "noexec"]
+      }))
     ],
     linux: {
       namespaces: [
@@ -494,12 +502,24 @@ export class OciSandboxDriver implements SandboxDriver {
     this.requireConfig();
     await this.teardown(input.sandboxId);
 
-    const home = join(this.config.sandboxRoot, safeUserId(input.userId));
+    // The persistent home is bound to the server-resolved ResearchFlow user,
+    // never to a model-supplied id or a Workspace id. A missing marker, a
+    // symlink, a wrong owner or a different user's marker fails closed.
+    const home = await ensureSandboxHome({ root: this.config.sandboxRoot, userId: input.userId });
     const bundle = join(this.config.ociBundleRoot, input.sandboxId);
     const sockets = join(bundle, "sockets");
-    await mkdir(home, { recursive: true, mode: 0o700 });
     await mkdir(sockets, { recursive: true, mode: 0o700 });
     await mkdir(this.config.ociStateRoot, { recursive: true, mode: 0o700 });
+
+    if (this.config.skillsEnabled) {
+      if (!this.config.bundledSkillsPath || !existsSync(this.config.bundledSkillsPath)) {
+        throw new AgentError(
+          "UNAVAILABLE",
+          "The ResearchFlow bundled skills directory is missing; set AGENT_BUNDLED_SKILLS_PATH"
+        );
+      }
+    }
+
     await mkdir(join(home, "plugins", "model-providers", "researchflow"), {
       recursive: true,
       mode: 0o700
@@ -519,7 +539,13 @@ export class OciSandboxDriver implements SandboxDriver {
       join(home, "config.yaml"),
       renderHermesConfig({
         maxTurns: this.config.maxTurns,
-        llmProxyBaseUrl: this.config.llmProxyBaseUrl
+        llmProxyBaseUrl: this.config.llmProxyBaseUrl,
+        memoryEnabled: this.config.memoryEnabled,
+        userProfileEnabled: this.config.memoryEnabled,
+        memoryWriteApproval: this.config.memoryWriteApproval,
+        skillsEnabled: this.config.skillsEnabled,
+        skillsWriteApproval: this.config.skillsWriteApproval,
+        bundledSkillsDir: this.config.skillsEnabled ? "/opt/researchflow-skills" : undefined
       }),
       { mode: 0o600 }
     );
@@ -583,7 +609,15 @@ export class OciSandboxDriver implements SandboxDriver {
       socketsPath: sockets,
       uid: this.config.ociSandboxUid,
       setupCapabilities: true,
-      hostname: `rf-hermes-${input.sandboxId}`.slice(0, 63)
+      hostname: `rf-hermes-${input.sandboxId}`.slice(0, 63),
+      extraMounts: this.config.skillsEnabled
+        ? [
+            {
+              source: resolve(this.config.bundledSkillsPath),
+              destination: "/opt/researchflow-skills"
+            }
+          ]
+        : []
     });
     await writeFile(join(bundle, "config.json"), `${JSON.stringify(spec, null, 2)}\n`, { mode: 0o600 });
 
