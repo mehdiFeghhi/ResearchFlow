@@ -1,0 +1,30 @@
+# ResearchFlow — SearXNG limiter configuration (M10-B)
+#
+# Copied from upstream SearXNG 2026.12.12-24d2ed53d (searx/limiter.toml).
+# The limiter itself is disabled in settings.yml because this instance is
+# private and only the authenticated internal search service can reach it.
+# The file is present so SearXNG starts without a missing-config warning and so
+# an operator can enable the limiter later without guessing at its schema.
+
+[botdetection]
+
+ipv4_prefix = 32
+ipv6_prefix = 48
+
+trusted_proxies = [
+  '127.0.0.0/8',
+  '::1',
+]
+
+[botdetection.ip_limit]
+
+filter_link_local = false
+link_token = false
+
+[botdetection.ip_lists]
+
+block_ip = []
+
+pass_ip = []
+
+pass_searxng_org = true

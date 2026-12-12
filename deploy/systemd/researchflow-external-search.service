@@ -1,0 +1,48 @@
+[Unit]
+Description=ResearchFlow external search and page retrieval service (M10-B)
+Documentation=file://@REPO@/docs/architecture/M10-EXTERNAL-SEARCH-SERVICE.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=researchflow-external-search
+Group=researchflow-external-search
+WorkingDirectory=@REPO@
+# Dedicated file: no database, storage, Qdrant, embedding, Hermes or LLM key.
+EnvironmentFile=@DATA_ROOT@/config/external-search.env
+Environment=NODE_ENV=production
+ExecStart=@PNPM@ --filter @paper-viewer/db exec tsx --tsconfig ../../apps/web/tsconfig.json ../../apps/web/scripts/external-search-server.ts
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=20
+StandardOutput=append:@DATA_ROOT@/logs/external-search.log
+StandardError=append:@DATA_ROOT@/logs/external-search.log
+
+# Host hardening. The service is a network client/server, nothing else.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictNamespaces=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# Defense in depth for link-local/cloud-metadata destinations. The application
+# SSRF policy is the primary control; this blocks the ranges at the kernel
+# cgroup level for this unit as well.
+IPAddressDeny=169.254.0.0/16
+IPAddressDeny=fe80::/10
+
+# Hard resource ceilings. Tune after measuring the pinned SearXNG behaviour.
+MemoryMax=768M
+TasksMax=256
+LimitNOFILE=4096
+
+[Install]
+WantedBy=default.target

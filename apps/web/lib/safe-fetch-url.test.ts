@@ -188,6 +188,71 @@ describe("URL validation", () => {
   });
 });
 
+describe("destination port policy", () => {
+  it("rejects a destination outside an explicit port allowlist before any request", async () => {
+    const { impl, seen } = transport(() => new Response("ok"));
+    await expect(
+      safeFetchUrl("https://llm.example:8443/v1", {}, {
+        dnsLookup: publicDns,
+        requestImpl: impl,
+        allowedPorts: [80, 443]
+      })
+    ).rejects.toMatchObject({ code: "blocked-port" });
+    expect(seen).toHaveLength(0);
+  });
+
+  it("allows the default HTTPS port and applies the allowlist on redirect hops", async () => {
+    const { impl, seen } = transport((seenRequest) =>
+      seenRequest.url.includes("/start")
+        ? new Response(null, { status: 302, headers: { location: "https://provider-b.example:8443/next" } })
+        : new Response("ok")
+    );
+    await expect(
+      safeFetchUrl("https://llm.example/start", {}, {
+        dnsLookup: publicDns,
+        requestImpl: impl,
+        allowedPorts: [80, 443]
+      })
+    ).rejects.toMatchObject({ code: "blocked-port" });
+    expect(seen).toHaveLength(1);
+  });
+});
+
+describe("redirect provenance", () => {
+  it("reports only validated redirect hops", async () => {
+    const hops: Array<{ from: string; to: string; status: number }> = [];
+    const { impl } = transport((seenRequest) =>
+      seenRequest.url.endsWith("/v1")
+        ? new Response(null, { status: 301, headers: { location: "https://provider-b.example/v2" } })
+        : new Response("done")
+    );
+    const response = await safeFetchUrl("https://llm.example/v1", {}, {
+      dnsLookup: publicDns,
+      requestImpl: impl,
+      onRedirect: (hop) => hops.push(hop)
+    });
+    expect(await response.text()).toBe("done");
+    expect(hops).toEqual([
+      { from: "https://llm.example/v1", to: "https://provider-b.example/v2", status: 301 }
+    ]);
+  });
+
+  it("does not report a redirect destination that fails validation", async () => {
+    const hops: Array<{ from: string; to: string; status: number }> = [];
+    const { impl } = transport(() =>
+      new Response(null, { status: 302, headers: { location: "https://10.0.0.5/private" } })
+    );
+    await expect(
+      safeFetchUrl("https://llm.example/v1", {}, {
+        dnsLookup: publicDns,
+        requestImpl: impl,
+        onRedirect: (hop) => hops.push(hop)
+      })
+    ).rejects.toMatchObject({ code: "blocked-address" });
+    expect(hops).toHaveLength(0);
+  });
+});
+
 describe("DNS resolution and pinning", () => {
   it("allows a trusted host to resolve privately while pinning the validated IP", async () => {
     const { impl, seen } = transport(() => new Response("ok"));

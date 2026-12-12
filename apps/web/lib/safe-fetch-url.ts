@@ -37,6 +37,7 @@ export type SafeFetchErrorCode =
   | "invalid-url"
   | "disallowed-scheme"
   | "credentials-in-url"
+  | "blocked-port"
   | "dns-error"
   | "no-address"
   | "blocked-address"
@@ -542,6 +543,13 @@ function bodyBytes(body: BodyInit | null | undefined): Buffer | undefined {
   throw new SafeFetchError("request-failed");
 }
 
+/** A redirect hop that was validated and followed. */
+export type SafeFetchRedirect = {
+  readonly from: string;
+  readonly to: string;
+  readonly status: number;
+};
+
 export type SafeFetchOptions = {
   /** Default: true. External requests must use HTTPS unless explicitly allowed. */
   requireHttps?: boolean;
@@ -549,6 +557,14 @@ export type SafeFetchOptions = {
   redirect?: "error" | "follow";
   /** Default: 3. */
   maxRedirects?: number;
+  /**
+   * Optional exact port allowlist for the *destination* of every hop. Leave
+   * unset for internal services that legitimately use a non-standard port;
+   * general web retrieval should use `[80, 443]`.
+   */
+  allowedPorts?: readonly number[];
+  /** Called after a redirect destination has been validated and before it is followed. */
+  onRedirect?: (redirect: SafeFetchRedirect) => void;
   /** Header/connection timeout in ms (re-armed per redirect hop). Default: 15_000. */
   timeoutMs?: number;
   /** TCP connect timeout in ms. Default: 5_000. */
@@ -601,6 +617,9 @@ async function resolveTarget(rawUrl: string, options: SafeFetchOptions, dnsLooku
       : {})
   };
   const target = validateOutboundUrl(rawUrl, policy);
+  if (options.allowedPorts !== undefined && !options.allowedPorts.includes(target.port)) {
+    throw new SafeFetchError("blocked-port");
+  }
   const addresses = await resolveValidatedAddresses(
     target.hostname,
     dnsLookup,
@@ -696,35 +715,41 @@ export function capBody(
   onExceed?: () => void
 ): ReadableStream<Uint8Array> | null {
   if (!body) return null;
+  const reader = body.getReader();
   let total = 0;
+  // Pull-based: the source is not read or locked until the consumer asks for a
+  // chunk, and a consumer that cancels can still cancel the source. An eager
+  // pump would lock the source before the caller could discard an unwanted
+  // response (for example an unsupported content type).
   return new ReadableStream<Uint8Array>({
-    start(controller) {
-      const reader = body.getReader();
-      const pump = async (): Promise<void> => {
+    async pull(controller) {
+      let result: ReadableStreamReadResult<Uint8Array>;
+      try {
+        result = await reader.read();
+      } catch (error) {
+        controller.error(error);
+        return;
+      }
+      if (result.done) {
+        controller.close();
+        return;
+      }
+      total += result.value.byteLength;
+      if (total > max) {
+        onExceed?.();
+        controller.error(new SafeFetchError("response-too-large"));
         try {
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) {
-              controller.close();
-              return;
-            }
-            total += value.byteLength;
-            if (total > max) {
-              onExceed?.();
-              controller.error(new SafeFetchError("response-too-large"));
-              return;
-            }
-            controller.enqueue(value);
-          }
-        } catch (error) {
-          controller.error(error);
+          await reader.cancel();
+        } catch {
+          // The cap failure is already reported; cancellation is best effort.
         }
-      };
-      void pump();
+        return;
+      }
+      controller.enqueue(result.value);
     },
     cancel(reason) {
       onExceed?.();
-      return body.cancel(reason);
+      return reader.cancel(reason);
     }
   });
 }
@@ -757,9 +782,17 @@ export async function safeFetchUrl(url: string, init: RequestInit = {}, options:
     metadata: { host, method: init.method ?? "GET", timeoutMs }
   };
 
+  let validatedRedirect: SafeFetchRedirect | undefined;
+
   try {
     for (let hops = 0; ; hops += 1) {
       const { target, pinnedIp } = await resolveTarget(currentUrl, options, options.dnsLookup);
+      // Only report a redirect once its destination has passed URL, port and
+      // DNS validation. Provenance never includes an unvalidated destination.
+      if (validatedRedirect) {
+        options.onRedirect?.(validatedRedirect);
+        validatedRedirect = undefined;
+      }
       const key = `${target.url.origin}${target.url.pathname}`;
       if (visited.has(key)) throw new SafeFetchError("redirect-loop");
       visited.add(key);
@@ -817,6 +850,8 @@ export async function safeFetchUrl(url: string, init: RequestInit = {}, options:
       const location = response.headers.get("location")!;
       const next = new URL(location, target.url).toString();
       await response.body?.cancel();
+
+      validatedRedirect = { from: currentUrl, to: next, status: response.status };
 
       const nextHost = new URL(next).host;
       if (nextHost !== target.url.host) {

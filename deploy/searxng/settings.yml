@@ -1,0 +1,98 @@
+# ResearchFlow — pinned SearXNG configuration (M10-B)
+#
+# Upstream: https://github.com/searxng/searxng
+# Pinned version: 2026.12.12-24d2ed53d
+# Pinned commit:  24d2ed53d4df3d2693700beae5c2db3a610e67e3
+# Image digest:   sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
+#
+# This file is data, not a source patch: it only selects a minimal engine set,
+# enables the JSON response contract and disables public-instance features.
+# ResearchFlow never proxies SearXNG's HTML UI. The internal search service is
+# the only client.
+#
+# Secrets are NOT stored here. `SEARXNG_SECRET` is supplied by the deployment
+# environment and validated by `deploy/searxng/entrypoint.sh`.
+
+use_default_settings:
+  engines:
+    keep_only:
+      # General web discovery (English and Persian language parameters are
+      # passed through by the ResearchFlow adapter).
+      - duckduckgo
+      - mojeek
+      - wikipedia
+      # Scientific discovery. Availability is provider-dependent and surfaced
+      # as `degradedEngines`; it is not a promise of academic coverage.
+      - arxiv
+      - crossref
+      - pubmed
+      - semantic scholar
+      - openalex
+
+general:
+  debug: false
+  instance_name: "ResearchFlow External Search"
+  # No public metrics or donation surface.
+  enable_metrics: false
+  open_metrics: ""
+  donation_url: false
+  # `SEARXNG_CONTACT_URL` overrides this. Wikipedia refuses to load without a
+  # contact URL; the other engines still load.
+  contact_url: ""
+
+search:
+  # The adapter always sends safesearch=1; this is the instance default.
+  safe_search: 1
+  # No browser autocomplete or favicon lookups.
+  autocomplete: ""
+  favicon_resolver: ""
+  default_lang: "auto"
+  # JSON is required by the internal adapter; HTML is retained only because
+  # SearXNG expects at least one format.
+  formats:
+    - html
+    - json
+  # Fail fast on a hanging engine and let the adapter report a degraded set.
+  ban_time_on_fail: 5
+  max_ban_time_on_fail: 120
+
+server:
+  # Overridden by SEARXNG_BIND_ADDRESS / SEARXNG_PORT in the deployment.
+  bind_address: "127.0.0.1"
+  port: 8080
+  base_url: false
+  # The instance is private and unreachable from browsers. The internal
+  # service enforces authentication and a per-process rate limit; SearXNG's
+  # public-instance limiter (which needs Valkey and proxy headers) is disabled.
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  method: "GET"
+  # `SEARXNG_SECRET` is authoritative; this value is only a schema placeholder
+  # and is rejected at container start when the environment value is missing.
+  secret_key: "overridden-by-SEARXNG_SECRET"
+
+valkey:
+  url: false
+
+engines:
+  # Explicit engine timeouts keep a single slow provider from consuming the
+  # whole adapter request budget.
+  - name: duckduckgo
+    timeout: 8.0
+  - name: mojeek
+    timeout: 8.0
+  - name: wikipedia
+    timeout: 8.0
+  - name: arxiv
+    timeout: 8.0
+  - name: crossref
+    disabled: false
+    timeout: 8.0
+  - name: pubmed
+    timeout: 8.0
+  - name: semantic scholar
+    timeout: 8.0
+  - name: openalex
+    disabled: false
+    timeout: 8.0

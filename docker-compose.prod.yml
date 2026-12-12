@@ -189,6 +189,18 @@ services:
       <<: *app-environment
       # Non-Agent Compose deployment only. See the header for the Agent rule.
       AGENT_ENABLED: ${AGENT_ENABLED:-false}
+      # M10-B — optional internal external-search client. Disabled by default;
+      # when enabled, the app reaches only the authenticated service, never
+      # SearXNG directly.
+      EXTERNAL_SEARCH_ENABLED: ${EXTERNAL_SEARCH_ENABLED:-false}
+      EXTERNAL_SEARCH_BASE_URL: http://external-search:8090
+      EXTERNAL_SEARCH_INTERNAL_TOKEN: ${EXTERNAL_SEARCH_INTERNAL_TOKEN:-}
+      EXTERNAL_SEARCH_ALLOW_PRIVATE_NETWORK: "true"
+      EXTERNAL_SEARCH_TRUSTED_HOSTS: external-search
+      EXTERNAL_SEARCH_CLIENT_TIMEOUT_MS: ${EXTERNAL_SEARCH_CLIENT_TIMEOUT_MS:-20000}
+    networks:
+      - default
+      - search_api
     volumes:
       - app_logs:/app/logs
     depends_on:
@@ -250,6 +262,132 @@ services:
     stop_grace_period: 60s
     logging: *default-logging
 
+  # ---------------------------------------------------------------------------
+  # M10-B — external search foundation (optional profile `external-search`).
+  #
+  #   docker compose -f docker-compose.prod.yml --profile external-search up -d
+  #
+  # * `searxng` is pinned by tag AND index digest, has no published port, runs
+  #   read-only as UID 977 with all capabilities dropped, and is attached only
+  #   to the egress network.
+  # * `external-search` is the authenticated internal service. It is the only
+  #   process that can reach SearXNG. It receives no database, object-storage,
+  #   Qdrant, embedding, Hermes or LLM credential.
+  # * `search_api` is an internal Docker network (no external connectivity);
+  #   `search_egress` allows SearXNG's outbound search traffic.
+  # ---------------------------------------------------------------------------
+  searxng:
+    profiles: ["external-search"]
+    image: ghcr.io/searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
+    # Fail closed on a missing/weak secret before SearXNG starts.
+    entrypoint: ["/bin/sh", "/usr/local/bin/researchflow-searxng-entrypoint.sh"]
+    user: "977:977"
+    read_only: true
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-}
+      SEARXNG_BIND_ADDRESS: "0.0.0.0"
+      SEARXNG_PORT: "8080"
+      SEARXNG_BASE_URL: "http://searxng:8080/"
+      SEARXNG_LIMITER: "false"
+      SEARXNG_PUBLIC_INSTANCE: "false"
+      SEARXNG_IMAGE_PROXY: "false"
+      SEARXNG_METHOD: "GET"
+      SEARXNG_CONTACT_URL: ${SEARXNG_CONTACT_URL:-}
+      SEARXNG_SETTINGS_PATH: /etc/searxng/settings.yml
+    volumes:
+      - ./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro
+      - ./deploy/searxng/limiter.toml:/etc/searxng/limiter.toml:ro
+      - ./deploy/searxng/entrypoint.sh:/usr/local/bin/researchflow-searxng-entrypoint.sh:ro
+    tmpfs:
+      - /tmp
+      - /var/cache/searxng
+    networks:
+      - search_egress
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test:
+        - "CMD"
+        - "python"
+        - "-c"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    logging: *default-logging
+
+  external-search:
+    profiles: ["external-search"]
+    image: *app-image
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Only the variables this process needs. No DATABASE_URL, S3, Qdrant,
+    # embedding, Hermes or LLM secret is passed to it.
+    environment:
+      NODE_ENV: production
+      LOG_SERVICE_NAME: researchflow-external-search
+      LOG_LEVEL: ${EXTERNAL_SEARCH_LOG_LEVEL:-INFO}
+      EXTERNAL_SEARCH_SERVICE_HOST: "0.0.0.0"
+      EXTERNAL_SEARCH_SERVICE_PORT: "8090"
+      EXTERNAL_SEARCH_INTERNAL_TOKEN: ${EXTERNAL_SEARCH_INTERNAL_TOKEN:-}
+      SEARXNG_URL: http://searxng:8080
+      EXTERNAL_SEARCH_SEARXNG_ALLOW_HTTP: "true"
+      EXTERNAL_SEARCH_MAX_RESULTS: ${EXTERNAL_SEARCH_MAX_RESULTS:-10}
+      EXTERNAL_SEARCH_FETCH_MAX_BYTES: ${EXTERNAL_SEARCH_FETCH_MAX_BYTES:-1048576}
+      EXTERNAL_SEARCH_FETCH_TIMEOUT_MS: ${EXTERNAL_SEARCH_FETCH_TIMEOUT_MS:-15000}
+      EXTERNAL_SEARCH_SEARCH_TIMEOUT_MS: ${EXTERNAL_SEARCH_SEARCH_TIMEOUT_MS:-12000}
+      EXTERNAL_SEARCH_RATE_LIMIT_PER_MINUTE: ${EXTERNAL_SEARCH_RATE_LIMIT_PER_MINUTE:-120}
+      EXTERNAL_SEARCH_MAX_CONCURRENCY: ${EXTERNAL_SEARCH_MAX_CONCURRENCY:-4}
+      EXTERNAL_SEARCH_ALLOWED_PORTS: "80,443"
+      EXTERNAL_SEARCH_FETCH_REQUIRE_HTTPS: "true"
+      EXTERNAL_SEARCH_SERVICE_VERSION: ${EXTERNAL_SEARCH_SERVICE_VERSION:-1.0.0}
+    command:
+      - pnpm
+      - --filter
+      - "@paper-viewer/db"
+      - exec
+      - tsx
+      - --tsconfig
+      - ../../apps/web/tsconfig.json
+      - ../../apps/web/scripts/external-search-server.ts
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - search_api
+      - search_egress
+    depends_on:
+      searxng:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    stop_grace_period: 15s
+    healthcheck:
+      test:
+        - "CMD"
+        - "node"
+        - "-e"
+        - "fetch('http://127.0.0.1:8090/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+    logging: *default-logging
+
 volumes:
   postgres_data:
   minio_data:
@@ -257,3 +395,11 @@ volumes:
   qdrant_snapshots:
   embedding_model:
   app_logs:
+
+networks:
+  default:
+  # Application <-> external-search only. No outbound connectivity.
+  search_api:
+    internal: true
+  # SearXNG <-> external-search and SearXNG's public search egress.
+  search_egress:

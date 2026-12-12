@@ -7,6 +7,8 @@
     "start": "next start -H 0.0.0.0",
     "lint": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:external-search": "vitest run lib/external-research lib/safe-fetch-url.test.ts lib/safe-fetch-integration.test.ts",
+    "test:external-search-live": "vitest run lib/external-research/live-searxng.test.ts",
     "test:library-access-db": "vitest run lib/library-access.db.test.ts",
     "test:library-access-composition-db": "vitest run lib/library-access-composition.db.test.ts",
     "test:library-catalog-db": "vitest run lib/library-catalog.db.test.ts",

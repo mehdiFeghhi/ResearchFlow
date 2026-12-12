@@ -94,6 +94,22 @@ def main() -> None:
     else:
         check(checks, "embedding", False, "EMBEDDING_SERVICE_URL is not configured (lexical-only)", required=False)
 
+    # M10-B — optional external search foundation. It is not required for the
+    # current product surface (M10-C wires it into the Tool Gateway), so a
+    # degraded provider is reported without failing the whole deployment.
+    if (env.get("EXTERNAL_SEARCH_ENABLED", "").strip().lower() == "true"):
+        external = env.get("EXTERNAL_SEARCH_BASE_URL", "").rstrip("/")
+        if external:
+            status, body = http_json(f"{external}/readyz")
+            check(checks, "external-search",
+                  status == 200 and (body or {}).get("status") == "ready",
+                  f"HTTP {status} status={(body or {}).get('status')} provider={(body or {}).get('provider')}",
+                  required=False)
+        else:
+            check(checks, "external-search", False, "EXTERNAL_SEARCH_BASE_URL is not configured", required=False)
+    else:
+        check(checks, "external-search", True, "disabled", required=False)
+
     if not args.skip_systemd and shutil.which("systemctl"):
         active = subprocess.run(["systemctl", "--user", "is-active", args.worker_unit],
                                 capture_output=True, text=True).stdout.strip()
