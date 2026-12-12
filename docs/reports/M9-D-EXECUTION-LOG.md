@@ -84,7 +84,7 @@ M9D_TEST_DATABASE_URL=… vitest run \
   lib/agent/llm-proxy.db.test.ts \
   lib/agent/agent-research.db.test.ts \
   lib/agent/actions/agent-actions.db.test.ts
-# 5 files, 57 tests passed
+# 5 files, 58 tests passed
 
 # Hermes plugin
 python3 -m unittest discover -s services/hermes-plugin/tests -v
@@ -105,7 +105,7 @@ playwright test tests/research-outputs.spec.ts tests/agent-approvals-m9d.spec.ts
 
 ## 6. M9-D database scenarios exercised
 
-`apps/web/lib/agent/actions/agent-actions.db.test.ts` (10 tests, real
+`apps/web/lib/agent/actions/agent-actions.db.test.ts` (11 tests, real
 PostgreSQL):
 
 1. Create a canonical note, persist an artifact, replay without duplication.
@@ -120,6 +120,9 @@ PostgreSQL):
 9. Gate task assignment and completion behind approval; execute as the
    requesting user.
 10. Deny a non-admin member from staging task assignment.
+11. Run a multi-tool literature-review workflow: create a cited DRAFT report,
+    add a task progress note, record Agent work time, and publish only after
+    exact approval.
 
 ## 7. Security checks
 

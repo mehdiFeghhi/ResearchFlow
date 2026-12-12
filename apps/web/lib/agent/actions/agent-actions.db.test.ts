@@ -522,6 +522,82 @@ describeDb("M9-D authorized actions and approvals", () => {
     ).toBe(1);
   });
 
+  it("runs a multi-step literature-review workflow with citations and approval", async () => {
+    const seeded = await seedWorkspace();
+    const evidence = await seedPaperWithEvidence(seeded.workspaceId, seeded.userId);
+    await seedEvidence({ seeded, ...evidence, ordinal: 1 });
+    const project = await prisma.project.create({
+      data: { workspaceId: seeded.workspaceId, name: "Workflow project", createdById: seeded.userId }
+    });
+    const task = await prisma.researchTask.create({
+      data: {
+        workspaceId: seeded.workspaceId,
+        title: "Review the citation-graph literature",
+        status: "IN_PROGRESS",
+        projectId: project.id,
+        createdById: seeded.userId,
+        createdByNameSnapshot: "Owner"
+      }
+    });
+    await prisma.taskAssignment.create({
+      data: {
+        workspaceId: seeded.workspaceId,
+        taskId: task.id,
+        assigneeId: seeded.userId,
+        assigneeMembershipId: seeded.membershipId,
+        assigneeNameSnapshot: "Owner",
+        assignedByNameSnapshot: "Owner"
+      }
+    });
+    const ctx = context(seeded);
+
+    const report = await callTool(ctx, "research.create_report_draft", {
+      title: `${run} workflow review`,
+      body: "## Synthesis\n\nCitation graphs connect papers through references [E1].",
+      paperId: evidence.paperId,
+      evidenceIds: ["E1"]
+    });
+    const reportId = report.reportId as string;
+    const draft = await prisma.readingReport.findUniqueOrThrow({ where: { id: reportId } });
+    const citations = draft.citations as Array<{ chunkId: string; paper: { id: string } }>;
+    expect(draft.status).toBe("DRAFT");
+    expect(citations).toHaveLength(1);
+    expect(citations[0]!.chunkId).toBe(evidence.chunkId);
+    expect(citations[0]!.paper.id).toBe(evidence.paperId);
+
+    await callTool(ctx, "research.add_task_progress_note", {
+      taskId: task.id,
+      body: "Drafted a cited literature review from the Workspace evidence."
+    });
+    await callTool(ctx, "research.record_task_work", {
+      taskId: task.id,
+      description: "Literature review draft"
+    });
+
+    const staged = await gateway(seeded, "research.propose_report_publication", { reportId });
+    const approvalId = (staged.data as { approvalId: string }).approvalId;
+    await decideApproval({
+      db: prisma,
+      config,
+      approvalId,
+      workspaceId: seeded.workspaceId,
+      userId: seeded.userId,
+      decision: "APPROVE"
+    });
+
+    const published = await prisma.readingReport.findUniqueOrThrow({ where: { id: reportId } });
+    expect(published.status).toBe("PUBLISHED");
+    expect((published.citations as unknown[]).length).toBe(1);
+    const artifact = await prisma.agentArtifact.findFirstOrThrow({
+      where: { runId: seeded.runId, canonicalType: "reading_report", canonicalId: reportId }
+    });
+    expect(artifact.status).toBe("EXECUTED");
+    const work = await prisma.activitySession.findFirst({
+      where: { workspaceId: seeded.workspaceId, actorType: "AGENT", taskId: task.id }
+    });
+    expect(work?.reviewStatus).toBe("PENDING_REVIEW");
+  });
+
   it("stages publication, refuses cross-user approval, and executes only after exact approval", async () => {
     const seeded = await seedWorkspace();
     const other = await seedWorkspace();

@@ -36,14 +36,14 @@
     },
     "agentDatabase": {
       "files": 5,
-      "passed": 57,
+      "passed": 58,
       "failed": 0,
       "suites": [
         "agent-foundation.db.test.ts",
         "worker.db.test.ts",
         "llm-proxy.db.test.ts",
         "agent-research.db.test.ts",
-        "actions/agent-actions.db.test.ts"
+        "actions/agent-actions.db.test.ts (11 tests)"
       ]
     },
     "core": {

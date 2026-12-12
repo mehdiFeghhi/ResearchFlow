@@ -238,7 +238,7 @@ complete English catalog. All repository artifacts remain English-only.
 | Suite | Result |
 |---|---|
 | Web unit/component/integration (no DB env) | 232 files: 185 passed, 47 skipped; 2032 tests: 1531 passed, 501 skipped |
-| Agent DB suites (M9-A, worker, LLM proxy, M9-B, M9-D) | 5 files, 57/57 passed |
+| Agent DB suites (M9-A, worker, LLM proxy, M9-B, M9-D) | 5 files, 58/58 passed |
 | Core package | 22 files, 233/233 passed |
 | DB package | 33 files: 17 passed, 16 skipped; 110 passed, 205 skipped |
 | Hermes plugin | 8 tests: 7 passed, 1 skipped |
@@ -251,11 +251,13 @@ complete English catalog. All repository artifacts remain English-only.
 | Fresh migration deploy | Passed (`m9d_test`, `m9d_dev`) |
 | `git diff --check` | Passed |
 
-The M9-D DB suite adds 10 real-PostgreSQL tests: note creation/replay,
+The M9-D DB suite adds 11 real-PostgreSQL tests: note creation/replay,
 evidence-backed findings, invalid/foreign citations, Agent-only draft edits,
 task progress notes, Agent time tracking, publication approval/cross-user
 denial/payload tampering, rejection/expiration/cancellation, assignment and
-completion.
+completion, and a multi-tool literature-review workflow that creates a cited
+DRAFT report, records task progress and Agent time, and publishes only after
+approval.
 
 ### Skipped or deferred
 
