@@ -149,6 +149,11 @@ browser 4/4; typecheck, production build, Prisma validate/migrate and
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9b5-host-security` |
-| Feature commit | recorded in the delivery response |
-| Merge (`--no-ff`) | recorded in the delivery response |
-| Final remote `main` | recorded in the delivery response |
+| Feature commit | `1aaa6299b68df5a44b90cc28bc565e0b9cfa1f82` |
+| Remote feature | `1aaa6299b68df5a44b90cc28bc565e0b9cfa1f82` |
+| Merge commit (`--no-ff`) | `89a70c4c441fa68e8f6cf93d1a9522abb7fdefb0` |
+| Post-merge tree equality | `25dd0be98351adbe8b6ce4587c6c57bdb62d6118` |
+| Final remote `main` | docs-only metadata commit; exact SHA in the delivery response |
+
+Post-merge: web 1500 passed / 491 skipped, core 233, agent sandbox/DB 41,
+`git diff --check` clean.

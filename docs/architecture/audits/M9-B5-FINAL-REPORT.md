@@ -277,9 +277,14 @@ claim otherwise.
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9b5-host-security` |
-| Feature commit | see delivery response |
-| Merge commit (`--no-ff`) | see delivery response |
-| Final remote `main` | see delivery response |
+| Feature commit | `1aaa6299b68df5a44b90cc28bc565e0b9cfa1f82` |
+| Remote feature | `1aaa6299b68df5a44b90cc28bc565e0b9cfa1f82` |
+| Merge commit (`--no-ff`) | `89a70c4c441fa68e8f6cf93d1a9522abb7fdefb0` |
+| Post-merge tree equality | `25dd0be98351adbe8b6ce4587c6c57bdb62d6118` (feature = main) |
+| Final remote `main` | docs-only metadata commit containing this table; exact SHA in the delivery response |
+
+Post-merge verification: web **1500 passed / 491 skipped**, core **233 passed**,
+agent sandbox/DB **41 passed**, `git diff --check` clean.
 
 ## 14. Recommendation
 
