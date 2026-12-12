@@ -1,0 +1,19 @@
+[Unit]
+Description=ResearchFlow MinIO document object store
+Documentation=file://@REPO@/docs/architecture/PRODUCTION-DEPLOYMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=@DATA_ROOT@/config/minio.env
+ExecStart=@MINIO@ server @DATA_ROOT@/minio/data --address ${MINIO_ADDRESS} --console-address ${MINIO_CONSOLE_ADDRESS}
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=40
+StandardOutput=append:@DATA_ROOT@/logs/minio.log
+StandardError=append:@DATA_ROOT@/logs/minio.log
+
+[Install]
+WantedBy=default.target

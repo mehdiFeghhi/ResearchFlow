@@ -330,6 +330,30 @@ M9-B.1 added, without changing the architecture:
   browser E2E 4/4 all pass. See `audits/M9-B5-FINAL-REPORT.md` and
   `HERMES-OCI-OPERATIONS.md`.
 
+## 11f. M9-B.6 deployment environment readiness (2026-12-12)
+
+- **Production topology documented and exercised.** The application plane runs
+  as host systemd units (app, worker + Hermes supervisor); PostgreSQL, MinIO,
+  Qdrant and BGE-M3 are the persistent data plane. Compose artifacts are
+  provided for the data plane and non-Agent app plane.
+- **Persistence proven.** PostgreSQL, MinIO objects and Qdrant survive process
+  and service restarts; a real PDF upload is stored, extracted, chunked and
+  indexed.
+- **Dense retrieval restored.** The index was rebuilt from canonical
+  PostgreSQL chunks (132 points, 1024 dims) and hybrid retrieval passes with
+  full dense coverage, canonical citations and keyset pagination.
+- **Encrypted backup and isolated restore.** PostgreSQL, objects, Qdrant
+  snapshots and config are backed up with GPG AES-256 and restored into a fresh
+  database/bucket/Qdrant instance with identical counts and hashes; retrieval
+  is re-tested against the restored app.
+- **Security revalidated on persistent roots.** Landlock ABI 7, zero caps,
+  seccomp, one-core affinity, egress allowlist, isolation 15/15 and
+  kill/recovery all pass.
+- **Limitations.** AppArmor load and `cpu` controller delegation need root on
+  the deployment host; Compose was not executed on the validation host (no
+  container engine); browser E2E requires TLS. See `audits/M9-B6-FINAL-REPORT.md`
+  and `PRODUCTION-DEPLOYMENT.md`.
+
 ## 12. Known limitations
 
 - Dense retrieval requires a configured embedding contract and a compatible

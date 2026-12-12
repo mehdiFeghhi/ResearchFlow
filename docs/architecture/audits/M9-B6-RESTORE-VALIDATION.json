@@ -1,0 +1,219 @@
+{
+  "milestone": "M9-B.6",
+  "date": "2026-12-12",
+  "baseline_main": "fa3a848d70dbf4435f09bc30b75d6c7cc8052f9d",
+  "image": {
+    "tag": "1.0.0-rf.3",
+    "manifest_digest": "sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882",
+    "layer_digest": "sha256:56ba6b3a8ff324e7b29934857d924fa9f3eba777678c688a5b8392f310832d3f",
+    "layer_size": 373227520
+  },
+  "host": {
+    "os": "Pop!_OS 22.04 LTS",
+    "kernel": "6.17.9-76061709-generic",
+    "systemd": "249",
+    "crun": "1.31",
+    "landlock_abi": 7,
+    "apparmor_enabled": true,
+    "apparmor_unprivileged_load": false,
+    "cgroup_controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem",
+    "user_slice_controllers": "memory pids",
+    "cpu_quota_effective": false,
+    "max_user_namespaces": 125736
+  },
+  "validated_at": "2026-12-12T19:33:14.114280+00:00",
+  "verdict": "PASS",
+  "backup": {
+    "path": "/home/mehd/researchflow/backups/20261212T191733Z",
+    "manifest": {
+      "createdAt": "2026-12-12T19:17:36.932217+00:00",
+      "database": "researchflow_m9b6_prod",
+      "counts": {
+        "users": 4,
+        "workspaces": 4,
+        "papers": 44,
+        "documents": 44,
+        "documentChunks": 133,
+        "embeddings": 133,
+        "embeddingGenerations": 45,
+        "agentRuns": 78,
+        "agentEvents": 11131,
+        "agentConversations": 82
+      },
+      "s3": {
+        "objectCount": 1,
+        "totalBytes": 692
+      },
+      "encryption": "gpg-symmetric-aes256",
+      "artifacts": [
+        {
+          "file": "config.tar.gpg",
+          "bytes": 4990,
+          "sha256": "dfa8c7b1dfde3970ebe354163a41a167a88b678176f7364399a848e9f9170a17"
+        },
+        {
+          "file": "globals.sql.gpg",
+          "bytes": 399,
+          "sha256": "16a99c833ce46e43e2be94825dd8680e970c000bf19bb9da05dfd9f772988d52"
+        },
+        {
+          "file": "postgres.dump.gpg",
+          "bytes": 695662,
+          "sha256": "65bdb542b2702d4053746985ee00477a55ec43b49db842deedb9c5e831bebdc5"
+        },
+        {
+          "file": "qdrant.tar.gpg",
+          "bytes": 1262793,
+          "sha256": "69d09afa0721bc4ece3fc95f463e8fcbd58db8f64d17ec8eb8abdd7d28059f76"
+        },
+        {
+          "file": "s3.tar.gpg",
+          "bytes": 1146,
+          "sha256": "ff53dd95d5434f55abe2de942267c41c14114e3d218f57bcf0f61b05207e4e23"
+        }
+      ]
+    }
+  },
+  "restore": {
+    "ok": true,
+    "targetDatabase": "researchflow_m9b6_restore",
+    "targetBucket": "paper-pdfs-restore",
+    "expectedCounts": {
+      "users": 4,
+      "workspaces": 4,
+      "papers": 44,
+      "documents": 44,
+      "documentChunks": 133,
+      "embeddings": 133,
+      "embeddingGenerations": 45,
+      "agentRuns": 78,
+      "agentEvents": 11131,
+      "agentConversations": 82
+    },
+    "restoredCounts": {
+      "users": 4,
+      "workspaces": 4,
+      "papers": 44,
+      "documents": 44,
+      "documentChunks": 133,
+      "embeddings": 133,
+      "embeddingGenerations": 45,
+      "agentRuns": 78,
+      "agentEvents": 11131,
+      "agentConversations": 82
+    },
+    "s3": {
+      "ok": true,
+      "command": "verify",
+      "bucket": "paper-pdfs-restore",
+      "expected": 1,
+      "verified": 1,
+      "failed": 0,
+      "totalBytes": 692
+    },
+    "failures": []
+  },
+  "restored_retrieval": {
+    "base": "http://127.0.0.1:3001",
+    "workspaceId": "m9b1-eval-1797066459681",
+    "query": "retrieval quality of hybrid search",
+    "checks": [
+      {
+        "name": "workspace retrieval HTTP 200",
+        "pass": true,
+        "detail": "HTTP 200"
+      },
+      {
+        "name": "hybrid mode",
+        "pass": true,
+        "detail": "mode=hybrid"
+      },
+      {
+        "name": "no dense degradation",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "name": "dense channel produced candidates",
+        "pass": true,
+        "detail": "candidates=46 validated=46"
+      },
+      {
+        "name": "dense coverage is full or partial",
+        "pass": true,
+        "detail": "status=full covered=16/16"
+      },
+      {
+        "name": "at least one result used the dense channel",
+        "pass": true,
+        "detail": "both,both,both,both"
+      },
+      {
+        "name": "citations revalidate against canonical PostgreSQL rows",
+        "pass": true,
+        "detail": "4/4 canonical"
+      },
+      {
+        "name": "pagination returns disjoint pages",
+        "pass": true,
+        "detail": "8 items across 4 pages"
+      },
+      {
+        "name": "pagination cursor terminates",
+        "pass": true,
+        "detail": "pages=4"
+      },
+      {
+        "name": "paper scope stays inside the paper",
+        "pass": true,
+        "detail": "HTTP 200, 3 items"
+      },
+      {
+        "name": "cross-workspace retrieval is denied",
+        "pass": true,
+        "detail": "HTTP 404"
+      }
+    ],
+    "retrieval": {
+      "mode": "hybrid",
+      "degraded": [],
+      "counts": {
+        "authorizedPapers": 16,
+        "eligibleDocuments": 16,
+        "denseGenerations": 16,
+        "lexicalCandidates": 12,
+        "denseCandidates": 46,
+        "denseValidated": 46,
+        "staleDenseHitsDropped": 0,
+        "invalidCandidatesDropped": 0
+      },
+      "coverage": {
+        "scope": {
+          "authorizedPapers": 16,
+          "complete": true
+        },
+        "dense": {
+          "eligibleDocuments": 16,
+          "coveredDocuments": 16,
+          "status": "full"
+        }
+      }
+    },
+    "pages": 4,
+    "items": 8,
+    "pass": true
+  },
+  "procedure": [
+    "pg_dump -Fc + globals",
+    "every S3 object downloaded and hashed",
+    "Qdrant snapshot per collection",
+    "config bundle",
+    "GPG AES-256 encryption",
+    "fresh DB + bucket + isolated Qdrant instance",
+    "row-count and object-hash comparison",
+    "retrieval + citation test against restored app"
+  ],
+  "limitations": [
+    "The backup passphrase was held in a separate 0600 file on the validation host; production must store it off-host."
+  ]
+}

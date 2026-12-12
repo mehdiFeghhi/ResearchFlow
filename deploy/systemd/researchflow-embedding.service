@@ -1,0 +1,20 @@
+[Unit]
+Description=ResearchFlow embedding service (BGE-M3, m5-v1)
+Documentation=file://@REPO@/docs/architecture/PRODUCTION-DEPLOYMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@/services/embedding-service
+EnvironmentFile=@DATA_ROOT@/config/embedding.env
+ExecStart=@PYTHON@ -m embedding_service
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=60
+StandardOutput=append:@DATA_ROOT@/logs/embedding.log
+StandardError=append:@DATA_ROOT@/logs/embedding.log
+
+[Install]
+WantedBy=default.target

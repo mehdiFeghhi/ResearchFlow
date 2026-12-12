@@ -1,0 +1,480 @@
+{
+  "milestone": "M9-B.6",
+  "date": "2026-12-12",
+  "baseline_main": "fa3a848d70dbf4435f09bc30b75d6c7cc8052f9d",
+  "image": {
+    "tag": "1.0.0-rf.3",
+    "manifest_digest": "sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882",
+    "layer_digest": "sha256:56ba6b3a8ff324e7b29934857d924fa9f3eba777678c688a5b8392f310832d3f",
+    "layer_size": 373227520
+  },
+  "host": {
+    "os": "Pop!_OS 22.04 LTS",
+    "kernel": "6.17.9-76061709-generic",
+    "systemd": "249",
+    "crun": "1.31",
+    "landlock_abi": 7,
+    "apparmor_enabled": true,
+    "apparmor_unprivileged_load": false,
+    "cgroup_controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem",
+    "user_slice_controllers": "memory pids",
+    "cpu_quota_effective": false,
+    "max_user_namespaces": 125736
+  },
+  "validated_at": "2026-12-12T19:33:14.114280+00:00",
+  "verdict": "PASS WITH DOCUMENTED LIMITATIONS",
+  "mac": {
+    "mechanism": "Landlock LSM",
+    "kernel_abi": null,
+    "enforced": true,
+    "exec_denial": "errno None (None)",
+    "port_denial": "errno None (None)",
+    "apparmor": "enabled at kernel but unprivileged profile load denied; not enforced",
+    "selinux": "absent"
+  },
+  "sandbox_probe": {},
+  "sandbox_facts": {
+    "user_a": {
+      "uid": 10001,
+      "gid": 10001,
+      "landlockAbi": 7,
+      "landlockEnforced": true,
+      "cpuCores": 1,
+      "apiPort": 45751,
+      "cpusAllowed": "0",
+      "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/rf-hermes-cmxkb1hh10002i09k4elt2jks.scope",
+      "memoryMax": "1073741824",
+      "pidsMax": "512",
+      "cpuMax": "",
+      "seccomp": "2",
+      "seccompFilters": "1"
+    },
+    "user_b": {
+      "uid": 10001,
+      "gid": 10001,
+      "landlockAbi": 7,
+      "landlockEnforced": true,
+      "cpuCores": 1,
+      "apiPort": 43109,
+      "cpusAllowed": "0",
+      "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/rf-hermes-cmxkemdgp04qmi0js2eh3usum.scope",
+      "memoryMax": "1073741824",
+      "pidsMax": "512",
+      "cpuMax": "",
+      "seccomp": "2",
+      "seccompFilters": "1"
+    }
+  },
+  "runtime_verification": {
+    "user_a": {
+      "sandboxId": "cmxkb1hh10002i09k4elt2jks",
+      "pid": 195119,
+      "facts": {
+        "uid": 10001,
+        "gid": 10001,
+        "landlockAbi": 7,
+        "landlockEnforced": true,
+        "cpuCores": 1,
+        "apiPort": 45751,
+        "cpusAllowed": "0",
+        "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/rf-hermes-cmxkb1hh10002i09k4elt2jks.scope",
+        "memoryMax": "1073741824",
+        "pidsMax": "512",
+        "cpuMax": "",
+        "seccomp": "2",
+        "seccompFilters": "1"
+      },
+      "cpu": {
+        "controllerAvailable": false,
+        "quotaApplied": false,
+        "detail": "cpu.max is not writable (EACCES); cpu controller not delegated"
+      },
+      "problems": [],
+      "verifiedAt": "2026-12-12T19:20:50.448Z"
+    },
+    "user_b": {
+      "sandboxId": "cmxkemdgp04qmi0js2eh3usum",
+      "pid": 196758,
+      "facts": {
+        "uid": 10001,
+        "gid": 10001,
+        "landlockAbi": 7,
+        "landlockEnforced": true,
+        "cpuCores": 1,
+        "apiPort": 43109,
+        "cpusAllowed": "0",
+        "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/rf-hermes-cmxkemdgp04qmi0js2eh3usum.scope",
+        "memoryMax": "1073741824",
+        "pidsMax": "512",
+        "cpuMax": "",
+        "seccomp": "2",
+        "seccompFilters": "1"
+      },
+      "cpu": {
+        "controllerAvailable": false,
+        "quotaApplied": false,
+        "detail": "cpu.max is not writable (EACCES); cpu controller not delegated"
+      },
+      "problems": [],
+      "verifiedAt": "2026-12-12T19:22:59.950Z"
+    }
+  },
+  "host_posture": {
+    "195119": {
+      "Name": "hermes",
+      "Umask": "0022",
+      "State": "S (sleeping)",
+      "Tgid": "195119",
+      "Ngid": "0",
+      "Pid": "195119",
+      "PPid": "195116",
+      "TracerPid": "0",
+      "Uid": "1000\t1000\t1000\t1000",
+      "Gid": "1000\t1000\t1000\t1000",
+      "FDSize": "64",
+      "Groups": "4 27 124 1000",
+      "NStgid": "195119\t1",
+      "NSpid": "195119\t1",
+      "NSpgid": "195119\t1",
+      "NSsid": "195119\t1",
+      "Kthread": "0",
+      "VmPeak": "811504 kB",
+      "VmSize": "811488 kB",
+      "VmLck": "0 kB",
+      "VmPin": "0 kB",
+      "VmHWM": "371376 kB",
+      "VmRSS": "358676 kB",
+      "RssAnon": "322328 kB",
+      "RssFile": "36348 kB",
+      "RssShmem": "0 kB",
+      "VmData": "600896 kB",
+      "VmStk": "132 kB",
+      "VmExe": "30480 kB",
+      "VmLib": "17560 kB",
+      "VmPTE": "1008 kB",
+      "VmSwap": "0 kB",
+      "HugetlbPages": "0 kB",
+      "CoreDumping": "0",
+      "THP_enabled": "1",
+      "untag_mask": "0xffffffffffffffff",
+      "Threads": "28",
+      "SigQ": "0/125736",
+      "SigPnd": "0000000000000000",
+      "ShdPnd": "0000000000000000",
+      "SigBlk": "0000000000000000",
+      "SigIgn": "0000000001001000",
+      "SigCgt": "0000000100004eea",
+      "CapInh": "0000000000000000",
+      "CapPrm": "0000000000000000",
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "CapAmb": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "Seccomp_filters": "1",
+      "Speculation_Store_Bypass": "thread vulnerable",
+      "SpeculationIndirectBranch": "conditional enabled",
+      "Cpus_allowed": "001",
+      "Cpus_allowed_list": "0",
+      "Mems_allowed": "00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000001",
+      "Mems_allowed_list": "0",
+      "voluntary_ctxt_switches": "15797",
+      "nonvoluntary_ctxt_switches": "2498",
+      "x86_Thread_features": "",
+      "x86_Thread_features_locked": "",
+      "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/rf-hermes-cmxkb1hh10002i09k4elt2jks.scope",
+      "memory.max": "1073741824",
+      "pids.max": "512",
+      "cpu.max": null
+    },
+    "196758": {
+      "Name": "hermes",
+      "Umask": "0022",
+      "State": "S (sleeping)",
+      "Tgid": "196758",
+      "Ngid": "0",
+      "Pid": "196758",
+      "PPid": "196755",
+      "TracerPid": "0",
+      "Uid": "1000\t1000\t1000\t1000",
+      "Gid": "1000\t1000\t1000\t1000",
+      "FDSize": "64",
+      "Groups": "4 27 124 1000",
+      "NStgid": "196758\t1",
+      "NSpid": "196758\t1",
+      "NSpgid": "196758\t1",
+      "NSsid": "196758\t1",
+      "Kthread": "0",
+      "VmPeak": "816012 kB",
+      "VmSize": "814256 kB",
+      "VmLck": "0 kB",
+      "VmPin": "0 kB",
+      "VmHWM": "371316 kB",
+      "VmRSS": "357800 kB",
+      "RssAnon": "321528 kB",
+      "RssFile": "36272 kB",
+      "RssShmem": "0 kB",
+      "VmData": "613184 kB",
+      "VmStk": "132 kB",
+      "VmExe": "30480 kB",
+      "VmLib": "17560 kB",
+      "VmPTE": "1020 kB",
+      "VmSwap": "0 kB",
+      "HugetlbPages": "0 kB",
+      "CoreDumping": "0",
+      "THP_enabled": "1",
+      "untag_mask": "0xffffffffffffffff",
+      "Threads": "28",
+      "SigQ": "0/125736",
+      "SigPnd": "0000000000000000",
+      "ShdPnd": "0000000000000000",
+      "SigBlk": "0000000000000000",
+      "SigIgn": "0000000001001000",
+      "SigCgt": "0000000100004eea",
+      "CapInh": "0000000000000000",
+      "CapPrm": "0000000000000000",
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "CapAmb": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "Seccomp_filters": "1",
+      "Speculation_Store_Bypass": "thread vulnerable",
+      "SpeculationIndirectBranch": "conditional enabled",
+      "Cpus_allowed": "001",
+      "Cpus_allowed_list": "0",
+      "Mems_allowed": "00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000001",
+      "Mems_allowed_list": "0",
+      "voluntary_ctxt_switches": "15194",
+      "nonvoluntary_ctxt_switches": "2365",
+      "x86_Thread_features": "",
+      "x86_Thread_features_locked": "",
+      "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/rf-hermes-cmxkemdgp04qmi0js2eh3usum.scope",
+      "memory.max": "1073741824",
+      "pids.max": "512",
+      "cpu.max": null
+    }
+  },
+  "cpu": {
+    "ceiling_cores": 1,
+    "mechanism": "sched_setaffinity",
+    "benchmark": {
+      "governed": {
+        "workers": 8,
+        "wallSeconds": 5.001,
+        "cpuSeconds": 4.973,
+        "coresUsed": 0.994,
+        "cpusAllowed": 1,
+        "pid": 1,
+        "childFailures": 0,
+        "facts": {
+          "uid": 10001,
+          "gid": 10001,
+          "landlockAbi": 7,
+          "landlockEnforced": true,
+          "cpuCores": 1,
+          "apiPort": 0,
+          "cpusAllowed": "0",
+          "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/app-code-4021.scope",
+          "memoryMax": "max",
+          "pidsMax": "37720",
+          "cpuMax": "",
+          "seccomp": "2",
+          "seccompFilters": "1"
+        }
+      },
+      "control": {
+        "workers": 8,
+        "wallSeconds": 5.001,
+        "cpuSeconds": 39.958,
+        "coresUsed": 7.991,
+        "cpusAllowed": 12,
+        "pid": 1,
+        "childFailures": 0,
+        "facts": {
+          "uid": 10001,
+          "gid": 10001,
+          "landlockAbi": 7,
+          "landlockEnforced": true,
+          "cpuCores": 64,
+          "apiPort": 0,
+          "cpusAllowed": "0-11",
+          "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/app-code-4021.scope",
+          "memoryMax": "max",
+          "pidsMax": "37720",
+          "cpuMax": "",
+          "seccomp": "2",
+          "seccompFilters": "1"
+        }
+      },
+      "enforced": true,
+      "landlockAbi": 7,
+      "landlockEnforced": true
+    },
+    "cpu_quota_probe": {
+      "accepted": "CPUQuota=50%",
+      "cpu_max_file": "absent",
+      "cpu_weight_file": "absent",
+      "effective": false
+    }
+  },
+  "isolation": {
+    "passed": 15,
+    "failed": 0,
+    "checks": [
+      {
+        "name": "sandbox A health is reachable (liveness)",
+        "pass": true,
+        "detail": "unauthenticated liveness"
+      },
+      {
+        "name": "sandbox A data endpoint accepts A token",
+        "pass": true,
+        "detail": "200 expected"
+      },
+      {
+        "name": "sandbox A data endpoint rejects B token",
+        "pass": true,
+        "detail": "401 expected"
+      },
+      {
+        "name": "sandbox B data endpoint rejects A token",
+        "pass": true,
+        "detail": "401 expected"
+      },
+      {
+        "name": "sandbox A data endpoint rejects forged token",
+        "pass": true,
+        "detail": "401 expected"
+      },
+      {
+        "name": "sandbox A data endpoint rejects no token",
+        "pass": true,
+        "detail": "401 expected"
+      },
+      {
+        "name": "sandbox A cannot read B's run",
+        "pass": true,
+        "detail": "404 expected"
+      },
+      {
+        "name": "sandbox B cannot read A's run",
+        "pass": true,
+        "detail": "404 expected"
+      },
+      {
+        "name": "A token cannot use B session at the Tool Gateway",
+        "pass": true,
+        "detail": "404 {\"ok\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Session not found\"}}"
+      },
+      {
+        "name": "user B cannot read A workspace agent",
+        "pass": true,
+        "detail": "404"
+      },
+      {
+        "name": "user B cannot create a conversation in A workspace",
+        "pass": true,
+        "detail": "404"
+      },
+      {
+        "name": "user B cannot read A conversation",
+        "pass": true,
+        "detail": "404"
+      },
+      {
+        "name": "user B cannot read A run",
+        "pass": true,
+        "detail": "404"
+      },
+      {
+        "name": "B workspace has no A corpus",
+        "pass": true,
+        "detail": "chunks=0"
+      },
+      {
+        "name": "A corpus is present for A",
+        "pass": true,
+        "detail": "chunks=49"
+      }
+    ]
+  },
+  "lifecycle": {
+    "replay": {
+      "runId": "cmxksgd1a0006i0wwzk1wsuec",
+      "totalEvents": 202,
+      "resumedFrom": 5,
+      "resumedEvents": 196,
+      "duplicateSeq": 0,
+      "contiguous": true,
+      "pass": true
+    },
+    "cancellation": {
+      "runId": "cmxksurs60006i0t4srl5j9mi",
+      "sawRunning": true,
+      "cancelHttpStatus": 200,
+      "finalStatus": "CANCELLED",
+      "pass": true
+    }
+  },
+  "recovery": {
+    "before": {
+      "pid": 194671,
+      "endpoint": "http://127.0.0.1:35859"
+    },
+    "failure": {
+      "runId": "cmxksv8np000gi0t4p2py38j4",
+      "sawRunning": true,
+      "killed": true,
+      "finalStatus": "PAUSED",
+      "notFalselySucceeded": true,
+      "pass": true
+    },
+    "recovery": {
+      "runId": "cmxksva9x000pi0t4q1oyeqwd",
+      "finalStatus": "SUCCEEDED",
+      "newPid": 195119,
+      "newEndpoint": "http://127.0.0.1:45751",
+      "pidChanged": true,
+      "firstConversationMessages": 2,
+      "pass": true
+    }
+  },
+  "smoke": {
+    "sandboxId": "m9b4smokemxkt0vx4",
+    "endpoint": "http://127.0.0.1:46103",
+    "homePath": "/home/mehd/researchflow/hermes/sandboxes/m9b4-smoke-user",
+    "pid": 198471,
+    "runtimeVersion": "1.0.0@23c30af4feb3fe75277+ll7",
+    "health": true,
+    "unauthorizedStatus": 401,
+    "authorizedStatus": 404,
+    "durationMs": 12650
+  },
+  "vulnerability_scan": {
+    "scanner": "trivy 0.77.0",
+    "image_digest": "sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882",
+    "counts": {
+      "MEDIUM": 62,
+      "LOW": 2
+    },
+    "total": 64,
+    "high": 0,
+    "critical": 0,
+    "note": "same image digest as M9-B.5; OS 25 packages, Python 0"
+  },
+  "egress": {
+    "toolGatewayPath": null,
+    "llmProxyPath": null,
+    "nonAllowlistedPath": null,
+    "ollamaLoopback": null,
+    "postgresLoopback": null,
+    "internet": null,
+    "hostGateway": null
+  },
+  "limitations": [
+    "AppArmor root load prerequisite",
+    "cpu controller not delegated; quota inert",
+    "residual 64 medium/low OS findings with no reachable path"
+  ]
+}
