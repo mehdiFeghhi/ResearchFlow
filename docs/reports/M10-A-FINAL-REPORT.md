@@ -295,7 +295,8 @@ These do not invalidate the assessment; they gate specific M10-B/M10-D implement
 - Feature branch: `feat/m10a-perplexica-assessment`
 - Base: `main` at `fe2e3f63f3881f13e11e5074efa8b9a6dafa5c22`
 - Only the six documentation files are included.
-- Documentation commit: `aaff53dc0d0840adb25065537be13186ae5e1398`.
+- Initial documentation commit: `aaff53dc0d0840adb25065537be13186ae5e1398`.
+- Subsequent documentation detail/metadata commits are included in the final delivery response.
 - Remote verification is recorded in `docs/reports/M10-A-VALIDATION.json` and in the delivery response.
 - Remote `main` is verified with `git ls-remote` after push.
 - If the repository state is not safe for a fast-forward merge, the branch remains pushed and the merge blocker is documented instead of forcing a merge.

@@ -228,6 +228,7 @@
   ],
   "delivery": {
     "documentationCommit": "aaff53dc0d0840adb25065537be13186ae5e1398",
+    "documentationCommitNote": "Initial six-document commit; subsequent documentation detail/metadata commits are recorded in the delivery response.",
     "remoteMainAfter": "verified with git ls-remote after the delivery metadata commit; exact SHA recorded in the delivery response",
     "remoteBranch": "feat/m10a-perplexica-assessment",
     "mergeStrategy": "fast-forward only if safe",

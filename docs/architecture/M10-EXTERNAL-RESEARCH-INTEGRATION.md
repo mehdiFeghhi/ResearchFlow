@@ -843,7 +843,7 @@ The stages below are tentative and must be re-scoped after M10-A review. No stag
 
 ## 11. Deployment proposal
 
-### 10.1 Topology
+### 11.1 Topology
 
 ```mermaid
 flowchart LR
@@ -872,7 +872,7 @@ Key constraints:
 - Hermes never calls it directly; Hermes calls the Tool Gateway.
 - The service may reach the public internet only for search/fetch; it must not reach private ranges or cloud metadata.
 
-### 10.2 Container vs host-native
+### 11.2 Container vs host-native
 
 ResearchFlow's production Compose explicitly supports a non-Agent app/worker stack, while the Agent runs host-native under systemd/OCI (`docker-compose.prod.yml` header). The external research service can be either:
 
@@ -881,14 +881,35 @@ ResearchFlow's production Compose explicitly supports a non-Agent app/worker sta
 
 The host constraints from earlier milestones (Docker/Podman may not be available; AppArmor/cgroup/Compose gaps) mean the deployment must be validated on the actual host, not assumed.
 
-### 10.3 Persistent storage
+### 11.3 Runtime requirements (planning estimates, not measured)
+
+| Component | CPU | Memory | Disk | Notes |
+|---|---|---|---|---|
+| Search/fetch service (no browser) | 0.25–1 vCPU | 256–768 MB | ephemeral temp only | Node process + HTML parsing; concurrency-capped |
+| Search/fetch service with a hardened JS renderer | 1–2 vCPU | 2–4 GB | ephemeral temp only | Only if static extraction is insufficient; separate sandbox |
+| SearXNG | 0.25–1 vCPU | 256–512 MB | small cache/limiter state | Separate process/user; no published port |
+| Optional Redis/cache | 0.25 vCPU | 128–256 MB | small | Not required for M10-B; do not add without a measured need |
+
+These are capacity-planning ranges to be validated in M10-B. They are not benchmarks. The service must have hard memory/CPU/PID limits, a request concurrency cap, and a bounded queue or immediate 429 when saturated.
+
+### 11.4 Network and provider requirements
+
+- **Direct internet:** yes for the search/fetch service. SearXNG must reach public search engines; the fetch path must reach public pages.
+- **ResearchFlow app/worker:** no direct external search egress is required. It calls the internal service only.
+- **Outbound domains:** SearXNG fans out to whatever engines are enabled. A typical set includes Google, Bing, DuckDuckGo, Brave, Qwant, Startpage, Wikipedia, arXiv, PubMed and Reddit. This is **not a stable allowlist** and must not be treated as one. If the deployment requires a fixed egress allowlist, replace the meta-search fan-out with a single search provider API (a product/provider decision).
+- **Page fetch:** arbitrary public result URLs. A fixed allowlist is not possible for general web research; the SSRF policy and egress proxy are the controls, not a domain list.
+- **Provider terms:** respect robots/terms, rate limits and paywalls. Prefer a provider API for production if SearXNG reliability is insufficient.
+- **Model providers:** none in the recommended design. Perplexica's LLM/embedding providers are excluded; Hermes uses the ResearchFlow LLM Proxy. If someone later wants Perplexica's answer engine (not recommended), it would need a separate, explicit LLM Proxy extension and key policy; it cannot use the current sandbox-bound proxy as a service.
+- **Persistence:** none required for search/fetch only. The unmodified app creates SQLite/config files; treat them as ephemeral and do not back them up as research data.
+
+### 11.5 Persistent storage
 
 - Recommended search/fetch-only mode: **no persistent research data**. The service is stateless; a small writable temp directory is enough.
 - If the unmodified app is used, it auto-creates `data/db.sqlite` and `data/config.json`. In that case, mount an ephemeral `tmpfs` or a small volume and treat it as disposable; do not back it up as research data.
 - SearXNG may have its own cache/limiter state; keep it ephemeral unless a specific need is demonstrated.
 - ResearchFlow's PostgreSQL remains the only system of record for sources/evidence/citations.
 
-### 10.4 Environment matrix (names only; no secret values)
+### 11.6 Environment matrix (names only; no secret values)
 
 | Variable | Owner | Purpose | Required |
 |---|---|---|---|
@@ -912,7 +933,7 @@ The host constraints from earlier milestones (Docker/Podman may not be available
 
 ResearchFlow's existing env file already has `QDRANT_*`, `EMBEDDING_SERVICE_*`, `AGENT_*`, `S3_*` and `DATABASE_URL`; the external service must receive **none** of the database/storage/embedding secrets.
 
-### 10.5 Health, logging, monitoring, backup, upgrade
+### 11.7 Health, logging, monitoring, backup, upgrade
 
 - **Health:** `GET /healthz` returning `{status:"ok", provider:"searxng", version, commit}`; no dependency details or secrets. Container/systemd healthcheck uses it.
 - **Logging:** structured JSON to stdout/stderr; request id, operation, duration, outcome, host, result count; never query text, page content, tokens or provider bodies by default.
