@@ -1,0 +1,108 @@
+{
+  "milestone": "M9-D",
+  "title": "Approval-Gated Research Actions & Agentic Workflows",
+  "verdict": "PASS WITH DOCUMENTED LIMITATIONS",
+  "date": "2026-12-13",
+  "repository": "github.com/mehdiFeghhi/ResearchFlow",
+  "baseline": {
+    "remoteMain": "ecb837269f96421eec7495e8ab2bd99b3f345d3a",
+    "milestone": "M9-C",
+    "hermesVersion": "1.0.0",
+    "hermesImage": "researchflow/hermes-agent:1.0.0-rf.3",
+    "hermesDigest": "sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882"
+  },
+  "branch": "feat/m9d-agentic-actions",
+  "implementationCommit": "8bf8df2423aa2279d38238a92bdb2cd6f6dd6370",
+  "policy": {
+    "readActions": 13,
+    "lowRiskActions": 11,
+    "sensitiveActions": 4,
+    "approvalRequired": [
+      "research.propose_report_publication",
+      "research.propose_finding_publication",
+      "research.propose_task_assignment",
+      "research.propose_task_completion"
+    ]
+  },
+  "tests": {
+    "web": {
+      "files": 232,
+      "filesPassed": 185,
+      "filesSkipped": 47,
+      "total": 2032,
+      "passed": 1531,
+      "skipped": 501,
+      "note": "Default run without DB test URLs; DB-backed suites were run separately."
+    },
+    "agentDatabase": {
+      "files": 5,
+      "passed": 57,
+      "failed": 0,
+      "suites": [
+        "agent-foundation.db.test.ts",
+        "worker.db.test.ts",
+        "llm-proxy.db.test.ts",
+        "agent-research.db.test.ts",
+        "actions/agent-actions.db.test.ts"
+      ]
+    },
+    "core": {
+      "files": 22,
+      "passed": 233,
+      "failed": 0
+    },
+    "dbPackage": {
+      "files": 33,
+      "filesPassed": 17,
+      "filesSkipped": 16,
+      "total": 315,
+      "passed": 110,
+      "skipped": 205
+    },
+    "hermesPlugin": {
+      "total": 8,
+      "passed": 7,
+      "skipped": 1,
+      "skippedReason": "Pinned Hermes runtime is not installed on this host"
+    },
+    "playwright": {
+      "total": 5,
+      "passed": 5,
+      "specs": [
+        "tests/research-outputs.spec.ts (4 passed)",
+        "tests/agent-approvals-m9d.spec.ts (1 passed)"
+      ]
+    },
+    "typecheck": {
+      "workspaceProjects": 4,
+      "passed": 4
+    },
+    "productionBuild": "passed",
+    "prismaValidate": "passed",
+    "prismaMigrationDiff": "no difference",
+    "freshMigrationDeploy": "passed",
+    "gitDiffCheck": "passed"
+  },
+  "security": {
+    "crossUserApproval": "denied",
+    "crossWorkspaceWrite": "denied",
+    "modifiedApprovalPayload": "rejected",
+    "approvalReplay": "idempotent",
+    "duplicateAutomaticMutation": "prevented by AgentArtifact claim",
+    "cancellationCancelsApprovals": true,
+    "expirationCancelsExecution": true,
+    "sensitiveGatewayDirectExecution": false,
+    "identityFieldsRejected": true,
+    "citationHandleValidation": true,
+    "citationAccessRevalidationOnRead": true,
+    "landlockSeccompNamespaceChanges": "none"
+  },
+  "limitations": [
+    "ReadingReport/ResearchFinding have no direct Topic or Project anchor in the existing canonical model.",
+    "Citation snapshots are durable JSON on the output; a first-class citation relation remains future work.",
+    "A failed approved action leaves the approval APPROVED and the artifact FAILED; a new proposal is needed to retry.",
+    "Arabic/French/German catalogs cover the Agent namespace; other namespaces fall back to English.",
+    "A live Hermes OCI sandbox approval round trip was not run; the real gateway/PostgreSQL/browser approval path was run.",
+    "Existing M9-B.6 host-level gaps remain (AppArmor root load, cgroup CPU delegation, Compose execution, HTTPS browser run)."
+  ]
+}
