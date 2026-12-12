@@ -20,7 +20,15 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <sys/wait.h>
 #include <unistd.h>
+
+#ifndef SYS_landlock_create_ruleset
+#define SYS_landlock_create_ruleset 444
+#endif
+#ifndef LANDLOCK_CREATE_RULESET_VERSION
+#define LANDLOCK_CREATE_RULESET_VERSION (1U << 0)
+#endif
 
 static void status_field(const char *key, char *out, size_t size) {
   FILE *file = fopen("/proc/self/status", "r");
@@ -107,6 +115,61 @@ static void tcp_reach(const char *address, int port, char *out, size_t size) {
   }
 }
 
+/* Copy a trusted static binary into the writable home and try to execute it.
+ * Landlock grants EXECUTE only under /usr,/bin,/lib,/lib64,/opt, so this must
+ * fail with EACCES even though the copy is readable, writable and executable
+ * by mode. Returns the child's errno, or 0 if the exec unexpectedly worked. */
+static int exec_escape(void) {
+  int in = open("/usr/local/bin/netup", O_RDONLY | O_CLOEXEC);
+  if (in < 0) return -1;
+  int out = open("/home/hermes/.exec-test", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0700);
+  if (out < 0) {
+    close(in);
+    return -1;
+  }
+  char buffer[65536];
+  ssize_t got;
+  while ((got = read(in, buffer, sizeof(buffer))) > 0) {
+    if (write(out, buffer, (size_t)got) != got) break;
+  }
+  close(in);
+  close(out);
+
+  int pipefd[2];
+  if (pipe(pipefd) != 0) return -1;
+  pid_t pid = fork();
+  if (pid < 0) return -1;
+  if (pid == 0) {
+    close(pipefd[0]);
+    execl("/home/hermes/.exec-test", "exec-test", (char *)NULL);
+    int child_errno = errno;
+    if (write(pipefd[1], &child_errno, sizeof(child_errno)) != sizeof(child_errno)) {
+      _exit(120);
+    }
+    _exit(121);
+  }
+  close(pipefd[1]);
+  int child_errno = 0;
+  ssize_t received = read(pipefd[0], &child_errno, sizeof(child_errno));
+  close(pipefd[0]);
+  int status = 0;
+  waitpid(pid, &status, 0);
+  unlink("/home/hermes/.exec-test");
+  if (received == (ssize_t)sizeof(child_errno)) return child_errno;
+  return 0;
+}
+
+/* Connecting to a port that has no Landlock rule must fail with EACCES from
+ * the LSM, not merely ECONNREFUSED from an absent listener. */
+static int landlock_port_denial(int port) {
+  int fd = connect_tcp("127.0.0.1", port, 1);
+  if (fd >= 0) {
+    close(fd);
+    return 0;
+  }
+  return errno;
+}
+
 
 int main(int argc, char **argv) {
   if (argc < 2) {
@@ -126,6 +189,17 @@ int main(int argc, char **argv) {
 
   char tool_path[256], llm_path[256], login_path[256];
   char ollama[128], postgres[128], internet[128], gateway[128];
+  char cpus_allowed[256];
+  status_field("Cpus_allowed_list:", cpus_allowed, sizeof(cpus_allowed));
+  int landlock_abi =
+      (int)syscall(SYS_landlock_create_ruleset, NULL, (size_t)0,
+                   LANDLOCK_CREATE_RULESET_VERSION);
+  int exec_errno = exec_escape();
+  int port_errno = landlock_port_denial(11434);
+  const char *port_detail = port_errno == EACCES   ? "denied-by-landlock"
+                            : port_errno == ECONNREFUSED ? "no-listener"
+                            : port_errno == 0            ? "connected"
+                                                         : "other";
   http_status("POST", "127.0.0.1", 3000, "/api/internal/agent/tools/research.get_run_context", "{}",
               tool_path, sizeof(tool_path));
   http_status("POST", "127.0.0.1", 3000, "/api/internal/agent/llm/v1/chat/completions", "{}",
@@ -137,6 +211,7 @@ int main(int argc, char **argv) {
   tcp_reach("10.0.2.2", 3000, gateway, sizeof(gateway));
 
   struct stat info;
+  int facts_present = stat("/home/hermes/runtime-facts.json", &info) == 0 ? 1 : 0;
   int root_write = open("/opt/hermes/.probe", O_WRONLY | O_CREAT | O_TRUNC, 0600) >= 0 ? 0 : errno;
   int home_write = open("/home/hermes/.probe", O_WRONLY | O_CREAT | O_TRUNC, 0600) >= 0 ? 0 : errno;
   int tmp_write = open("/tmp/.probe", O_WRONLY | O_CREAT | O_TRUNC, 0600) >= 0 ? 0 : errno;
@@ -157,6 +232,13 @@ int main(int argc, char **argv) {
       "  \"noNewPrivs\": \"%s\",\n"
       "  \"seccomp\": \"%s\",\n"
       "  \"seccompFilters\": \"%s\",\n"
+      "  \"landlockAbi\": %d,\n"
+      "  \"landlockExecErrno\": %d,\n"
+      "  \"landlockExecDetail\": \"%s\",\n"
+      "  \"landlockPortErrno\": %d,\n"
+      "  \"landlockPortDetail\": \"%s\",\n"
+      "  \"cpusAllowed\": \"%s\",\n"
+      "  \"runtimeFactsPresent\": %d,\n"
       "  \"toolGatewayPath\": \"%s\",\n"
       "  \"llmProxyPath\": \"%s\",\n"
       "  \"nonAllowlistedPath\": \"%s\",\n"
@@ -171,8 +253,11 @@ int main(int argc, char **argv) {
       "  \"hostRepoErrno\": %d\n"
       "}\n",
       getuid(), getgid(), cap_inh, cap_prm, cap_eff, cap_bnd, cap_amb, no_new_privs,
-      seccomp, seccomp_filters, tool_path, llm_path, login_path, ollama, postgres, internet,
-      gateway,
+      seccomp, seccomp_filters, landlock_abi, exec_errno,
+      exec_errno == EACCES ? "denied-by-landlock"
+                           : exec_errno == 0 ? "executed" : "other",
+      port_errno, port_detail, cpus_allowed, facts_present, tool_path, llm_path,
+      login_path, ollama, postgres, internet, gateway,
       root_write, home_write, tmp_write, shadow, host_repo);
 
   int fd = open(argv[1], O_WRONLY | O_CREAT | O_TRUNC, 0600);

@@ -306,6 +306,30 @@ M9-B.1 added, without changing the architecture:
 - **Still blocked.** AppArmor/equivalent MAC, CPU quota, OS-package CVE scan and
   a hosted-provider run. See `audits/M9-B4-FINAL-REPORT.md`.
 
+## 11e. M9-B.5 host security and resource governance (2026-12-12)
+
+- **Landlock MAC enforced.** Kernel ABI 7 confines the sandbox: execute only
+  from `/usr`, `/bin`, `/lib*`, `/opt`; write only to the per-user home, `/tmp`
+  and `/run/rf`; TCP bind/connect only on the helper port and the sandbox API
+  port. A copied binary in the writable home and a connect to Ollama both fail
+  with `EACCES`. AppArmor remains unenforceable on this host and is documented.
+- **CPU ceiling enforced.** `sched_setaffinity` caps each sandbox at
+  `AGENT_OCI_CPU_CORES` (default 1); eight spinners consume 1.00 core versus
+  7.99 without the cap. Cgroup `cpu.max` quota is applied only when the
+  controller is delegated, and the driver fails closed if it is ineffective.
+- **Fail-closed posture verification.** The driver validates the sandbox's
+  runtime facts and `/proc/<pid>` (caps, `NoNewPrivs`, seccomp, affinity,
+  limits) before declaring the sandbox READY.
+- **Supply chain closed.** OS-package provenance plus signed security updates
+  (`libc6 2.35-0ubuntu3.19`, `libbrotli1 1.0.9-2ubuntu0.1`), `pip` removed,
+  Hermes metadata corrected to 1.0.0, SBOM with 25 OS components, Trivy scan
+  with 0 critical / 0 high. `CVE-2026-53869` shown not to affect the pinned
+  commit.
+- **Functional regression under the new controls.** English, Persian,
+  insufficient-evidence, isolation 15/15, replay, cancellation, recovery and
+  browser E2E 4/4 all pass. See `audits/M9-B5-FINAL-REPORT.md` and
+  `HERMES-OCI-OPERATIONS.md`.
+
 ## 12. Known limitations
 
 - Dense retrieval requires a configured embedding contract and a compatible

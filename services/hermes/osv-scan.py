@@ -80,23 +80,34 @@ def main() -> None:
         {"package": {"name": name, "ecosystem": ECOSYSTEM}, "version": version}
         for name, version in packages
     ]
-    try:
-        batch = request_json(BATCH_URL, {"queries": queries})
-    except RuntimeError as exc:
+    # The public batch endpoint rejects very large payloads with 403 under
+    # load. Query bounded chunks; a failed chunk is recorded, never treated as
+    # a clean result.
+    results: list[dict] = []
+    failures: list[str] = []
+    chunk_size = 1
+    for start in range(0, len(queries), chunk_size):
+        chunk = queries[start:start + chunk_size]
+        try:
+            batch = request_json(BATCH_URL, {"queries": chunk}, tries=6)
+            results.extend(batch.get("results") or [])
+        except RuntimeError as exc:
+            failures.append(f"chunk {start}: {exc}")
+            results.extend({} for _ in chunk)
+        time.sleep(0.25)
+    if failures:
         result = {
-            "status": "BLOCKED",
+            "status": "PARTIAL",
             "scanned_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "scanner": "OSV.dev querybatch",
+            "scanner": "OSV.dev querybatch (chunked)",
             "ecosystem": ECOSYSTEM,
             "packages": len(packages),
-            "reason": str(exc),
+            "reason": "; ".join(failures),
         }
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result, indent=2))
         sys.exit(2)
-
-    results = batch.get("results") or []
     by_package: dict[str, list[str]] = {}
     ids: set[str] = set()
     for (name, version), entry in zip(packages, results):

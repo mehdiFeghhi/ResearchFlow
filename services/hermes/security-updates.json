@@ -1,0 +1,24 @@
+{
+  "distribution": "ubuntu-22.04",
+  "purpose": "Security updates applied over the host-provided library closure at image build time. Only files already present in the image are replaced.",
+  "packages": [
+    {
+      "name": "libc6",
+      "version": "2.35-0ubuntu3.19",
+      "url": "https://security.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.35-0ubuntu3.19_amd64.deb",
+      "sha256": "9ee418dd0a499842f5b59f9698c49ed7a94e2e10b0ca6110563a6ab7a0f9e44a",
+      "size": 3234982,
+      "fixes": ["CVE-2026-136270"],
+      "filesReplaced": 10
+    },
+    {
+      "name": "libbrotli1",
+      "version": "1.0.9-2ubuntu0.1",
+      "url": "https://security.ubuntu.com/ubuntu/pool/main/b/brotli/libbrotli1_1.0.9-2ubuntu0.1_amd64.deb",
+      "sha256": "908295e77a65219a62114c3c79690a3c99712274d1317c3ba47ffa2f8ea52ca5",
+      "size": 315370,
+      "fixes": ["CVE-2026-111497"],
+      "filesReplaced": 2
+    }
+  ]
+}

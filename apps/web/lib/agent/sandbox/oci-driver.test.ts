@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { readAgentConfig } from "../config";
 import { createSandboxDriver } from "./factory";
 import { OciSandboxDriver } from "./oci-driver";
-import { buildOciSpec, egressPathAllowed } from "./oci-driver";
+import { buildOciSpec, countCpuList, egressPathAllowed, validateRuntimeFacts } from "./oci-driver";
 
 function seccompFile(): string {
   const dir = mkdtempSync(join(tmpdir(), "m9b4-seccomp-"));
@@ -144,5 +144,91 @@ describe("M9-B.4 OCI fail-closed configuration", () => {
       AGENT_EGRESS_ALLOWLIST: "127.0.0.1"
     });
     expect(createSandboxDriver(config).name).toBe("oci");
+  });
+});
+
+describe("M9-B.5 CPU and Landlock verification", () => {
+  it("parses kernel CPU lists", () => {
+    expect(countCpuList("0")).toBe(1);
+    expect(countCpuList("0-3")).toBe(4);
+    expect(countCpuList("0-2,5,7-8")).toBe(6);
+    expect(countCpuList("")).toBe(0);
+  });
+
+  const expected = {
+    uid: 10001,
+    cpuCores: 1,
+    memoryMaxBytes: 1_073_741_824,
+    pidsMax: 512,
+    apiPort: 3001,
+    requireLandlock: true
+  };
+  const good = {
+    uid: 10001,
+    gid: 10001,
+    landlockAbi: 7,
+    landlockEnforced: true,
+    cpuCores: 1,
+    apiPort: 3001,
+    cpusAllowed: "0",
+    cgroup: "/user.slice/x.scope",
+    memoryMax: "1073741824",
+    pidsMax: "512",
+    cpuMax: "",
+    seccomp: "2",
+    seccompFilters: "1"
+  };
+
+  it("accepts a fully confined sandbox", () => {
+    expect(validateRuntimeFacts(good, expected)).toEqual([]);
+  });
+
+  it("rejects a sandbox without an enforced Landlock domain", () => {
+    const problems = validateRuntimeFacts({ ...good, landlockEnforced: false }, expected);
+    expect(problems.join(" ")).toMatch(/Landlock domain is not enforced/);
+  });
+
+  it("rejects a Landlock ABI that cannot mediate TCP ports", () => {
+    const problems = validateRuntimeFacts({ ...good, landlockAbi: 3 }, expected);
+    expect(problems.join(" ")).toMatch(/does not mediate TCP ports/);
+  });
+
+  it("rejects an affinity ceiling above the configured cores", () => {
+    const problems = validateRuntimeFacts({ ...good, cpusAllowed: "0-7" }, expected);
+    expect(problems.join(" ")).toMatch(/affinity allows 8 CPUs/);
+  });
+
+  it("rejects wrong memory, pids, uid, port and seccomp mode", () => {
+    const problems = validateRuntimeFacts(
+      {
+        ...good,
+        uid: 0,
+        memoryMax: "max",
+        pidsMax: "max",
+        apiPort: 4000,
+        seccomp: "0"
+      },
+      expected
+    );
+    expect(problems.join(" ")).toMatch(/uid 0/);
+    expect(problems.join(" ")).toMatch(/memory.max max/);
+    expect(problems.join(" ")).toMatch(/pids.max max/);
+    expect(problems.join(" ")).toMatch(/apiPort 4000/);
+    expect(problems.join(" ")).toMatch(/seccomp filter mode is not 2/);
+  });
+
+  it("records the MAC and CPU governor in the OCI spec annotations", () => {
+    const spec = buildOciSpec({
+      rootfs: "/rootfs",
+      args: ["/usr/local/bin/hermes-entrypoint.sh"],
+      env: {},
+      seccompPath: seccompFile(),
+      homePath: "/home",
+      socketsPath: "/sockets",
+      uid: 10001,
+      setupCapabilities: false,
+      hostname: "rf"
+    }) as { annotations: Record<string, string> };
+    expect(spec.annotations["com.researchflow.mac"]).toBe("landlock");
   });
 });
