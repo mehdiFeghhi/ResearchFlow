@@ -143,13 +143,19 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
         run.request && typeof run.request === "object"
           ? ((run.request as Record<string, unknown>).contextCard as string | undefined)
           : undefined;
-      const input = [contextCard, message?.content ?? ""].filter(Boolean).join("\n\n");
+      const userContent = message?.content ?? "";
+      // Local models sometimes ignore a system-level language directive that is
+      // appended after a long platform prompt; repeat it next to the question.
+      const languageHint = /[\u0600-\u06FF]/.test(userContent)
+        ? "[Language: answer in Persian.]"
+        : "";
+      const input = [contextCard, languageHint, userContent].filter(Boolean).join("\n\n");
 
       const created = await client.createRun(
         {
           input,
           sessionId: run.hermesSessionId,
-          instructions: buildRunInstructions()
+          instructions: buildRunInstructions(message?.content ?? "")
         },
         { idempotencyKey: run.id }
       );

@@ -1,0 +1,45 @@
+{
+  "hermes": {
+    "tag": "v1.0.0",
+    "commit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "source_files": 7214,
+    "source_bytes": 85737074,
+    "verified_git_blobs": 7213,
+    "locally_modified_files": [
+      "uv.lock"
+    ],
+    "local_uv_lock_reason": "uv 0.9.4 cannot parse the newer lock metadata (certifi=false) and the network truncated 40 wheels; only metadata and 8 download URLs were normalized, package versions and sha256 hashes are unchanged",
+    "python": "3.14.0",
+    "uv": "0.9.4",
+    "openai_sdk": "2.54.0",
+    "runtime_version_string": "vunknown (2026.9.24) \u2014 source checkout without git metadata",
+    "plugin": {
+      "name": "researchflow_hermes",
+      "version": "1.1.0",
+      "tools": 13,
+      "hooks": 0
+    },
+    "dependencies": 77,
+    "dependency_inventory": "docs/architecture/audits/M9-B3-DEPENDENCIES.txt"
+  },
+  "host": {
+    "os": "Pop!_OS 22.04 LTS",
+    "kernel": "6.17.9-76061709-generic",
+    "container_runtime": null,
+    "bubblewrap": "0.6.1",
+    "newuidmap": null,
+    "newgidmap": null,
+    "ollama": "0.40.21",
+    "model": "qwen3:8b",
+    "qdrant": "1.20.3",
+    "embedding_model": "BAAI/bge-m3",
+    "embedding_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "postgresql": "16"
+  },
+  "image": {
+    "built": false,
+    "digest": null,
+    "sbom": null,
+    "blocker": "no OCI runtime (docker/podman/buildah/runc/crun absent) and no setuid newuidmap/newgidmap"
+  }
+}

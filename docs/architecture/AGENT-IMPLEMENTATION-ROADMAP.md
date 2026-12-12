@@ -695,7 +695,7 @@ Each milestone updates:
 | M0 | `COMPLETE` (historical) | No | No | No | No |
 | M0-R1 | `COMPLETE` (Hermes adoption correction) | No | No | No | No |
 | M9-A | `VALIDATED` by M9-A.1 (2026-12-11); OCI start + real-provider gates documented in `audits/M9-A1-FINAL-REPORT.md` | Foundation | No | No | No |
-| M9-B | `IMPLEMENTED` (2026-12-12); M9-B.1 adds Persian/RTL and dense/hybrid metrics, M9-B.2 fixes natural-language lexical retrieval and the multi-source evidence window; runtime/image/E2E remain blocked (`audits/M9-B2-FINAL-REPORT.md`) | **Yes** | No | No | No |
+| M9-B | `PASS WITH DOCUMENTED LIMITATIONS` (2026-12-12); M9-B.1 adds Persian/RTL and dense/hybrid metrics, M9-B.2 fixes lexical and multi-source retrieval, M9-B.3 proves the full Hermes → LLM Proxy → Qwen3 → Tool Gateway path, Persian E2E, replay, cancellation, recovery and two-user isolation. OCI image/seccomp/AppArmor/egress remain blocked (`audits/M9-B3-FINAL-REPORT.md`) | **Yes** | No | No | No |
 | M9-C | `PLANNED` | No | No | Personal + curated | No |
 | M9-C2 | `DEFERRED` | No | No | Shared | No |
 | M9-D | `PLANNED` | No | Approval-gated | Optional | No |

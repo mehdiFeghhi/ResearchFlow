@@ -264,6 +264,29 @@ M9-B.1 added, without changing the architecture:
   recovered on this host (no container runtime, no `newuidmap`, source download
   stalls). See `audits/M9-B2-FINAL-REPORT.md` for the exact blockers.
 
+## 11c. M9-B.3 runtime closure (2026-12-12)
+
+- **Pinned runtime recovered from source.** Hermes v1.0.0
+  (`2e0157dd930767521e3f9ed1a7f61a7b59a0576d`) was reconstructed file-by-file
+  from the GitHub tree (7,213/7,214 git blob SHAs verified) and installed with
+  its locked dependencies (77 packages, Python 3.14.0).
+- **Full path proven with the local model.** Browser → Agent API → worker →
+  supervisor → bubblewrap Hermes → LLM Proxy → Ollama `qwen3:8b` → Tool Gateway
+  → canonical PostgreSQL → SSE → browser. The English run made 5 real
+  `research.search_evidence` calls, streamed 267 events and produced 3 validated
+  citations.
+- **Persian is end-to-end.** A paper-scoped Persian run retrieved Persian
+  evidence and answered in Persian with a canonical citation. Three fixes made
+  this possible: `ensure_ascii=False` for tool results, server-pinned
+  conversation scope, and a language directive.
+- **Lifecycle.** SSE replay (no duplicates, contiguous), cancellation, and
+  kill/recover (PAUSED, then a new sandbox and a SUCCEEDED retry) were verified.
+- **Isolation.** Two users, separate sandboxes/ports/homes/tokens; 15/15
+  cross-user checks rejected. `/health` is unauthenticated liveness only.
+- **Still blocked.** OCI image/digest/SBOM, seccomp, AppArmor and a default-deny
+  egress policy; this host has no container runtime and no `newuidmap`. See
+  `audits/M9-B3-FINAL-REPORT.md`.
+
 ## 12. Known limitations
 
 - Dense retrieval requires a configured embedding contract and a compatible

@@ -84,6 +84,14 @@ export function renderHermesConfig(input: {
     "platform_toolsets:",
     "  api_server:",
     "    - researchflow",
+    // M9-B.3: Hermes defers non-core tools behind a tool_search/tool_call bridge
+    // when the model-facing array grows. With a small fixed set of 13 read-only
+    // ResearchFlow tools, the bridge only adds a meta-tool the local model can
+    // call with the wrong shape (observed with Qwen3). Keep every tool eager so
+    // the model calls `research.search_evidence` directly.
+    "tools:",
+    "  tool_search:",
+    "    enabled: off",
     "model:",
     "  provider: researchflow",
     "  model: researchflow-default",

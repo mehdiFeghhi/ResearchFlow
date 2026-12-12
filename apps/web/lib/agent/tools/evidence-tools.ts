@@ -162,8 +162,20 @@ export const evidenceTools: Record<string, AgentToolManifest> = {
     activityLabel: "Retrieving document evidence",
     async execute(context: ToolExecutionContext, raw) {
       const args = raw as SearchArgs;
-      const scope = args.scope ?? defaultScope(context);
-      let scopeId: string | null = args.scopeId ?? null;
+      // The conversation context is server-controlled. When the conversation is
+      // already scoped to a Paper or Project, that scope is authoritative: the
+      // model may not widen it to the whole Workspace and may not substitute a
+      // title or other guess for the scope id. A model-supplied id is only
+      // honored for a workspace-level conversation.
+      const pinnedScope: "paper" | "project" | null = context.conversation.paperId
+        ? "paper"
+        : context.conversation.projectId
+          ? "project"
+          : null;
+      const scope = pinnedScope ?? args.scope ?? defaultScope(context);
+      let scopeId: string | null = pinnedScope
+        ? (pinnedScope === "paper" ? context.conversation.paperId : context.conversation.projectId)
+        : (args.scopeId ?? null);
       if (scope === "workspace") {
         if (scopeId) return { evidence: [], message: "workspace_scope_takes_no_scope_id" };
       } else {

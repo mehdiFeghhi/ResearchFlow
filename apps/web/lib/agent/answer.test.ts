@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { extractHandleOrder, extractStructuredBlock } from "./answer";
+import { extractHandleOrder, extractStructuredBlock, normalizeHandleMarkers } from "./answer";
 
 describe("M9-B answer parsing", () => {
   it("extracts handle order without duplicates", () => {
     expect(extractHandleOrder("Fact [E2]. Another [E1][E2]. [E10]")).toEqual(["E2", "E1", "E10"]);
     expect(extractHandleOrder("No citations here [E] [e1]")).toEqual([]);
+  });
+
+  it("accepts parenthesized handles that local models emit", () => {
+    expect(extractHandleOrder("Fact (E1) and [E2].")).toEqual(["E1", "E2"]);
+    expect(normalizeHandleMarkers("Fact (E3). Also (not a handle).")).toBe(
+      "Fact [E3]. Also (not a handle)."
+    );
+    // Bare or lowercase forms stay plain text; they are never citations.
+    expect(extractHandleOrder("see E1 and (e2)")).toEqual([]);
   });
 
   it("extracts and removes a valid researchflow block", () => {

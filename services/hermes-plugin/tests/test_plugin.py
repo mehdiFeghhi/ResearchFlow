@@ -113,6 +113,17 @@ class PluginContractTests(unittest.TestCase):
         self.assertEqual(self.ctx.memory_provider.system_prompt_block(), "")
         self.assertEqual(self.ctx.memory_provider.prefetch("anything"), "")
 
+    def test_tool_result_preserves_utf8_for_the_model(self) -> None:
+        from researchflow_hermes.tools.client import _model_json
+
+        text = _model_json(
+            {"ok": True, "data": {"title": "بازیابی ترکیبی متون علمی فارسی", "note": "机器学习"}}
+        )
+        self.assertIn("بازیابی ترکیبی", text)
+        self.assertIn("机器学习", text)
+        self.assertNotIn("\\u06", text)
+        self.assertNotIn("\\u673a", text)
+
     def test_handler_rejects_missing_session(self) -> None:
         handler = self.ctx.tools["research_get_run_context"]["handler"]
         result = json.loads(handler({}, session_id=None))

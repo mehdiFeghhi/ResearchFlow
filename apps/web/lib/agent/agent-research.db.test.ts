@@ -493,6 +493,21 @@ describeDb("M9-B research copilot", () => {
     expect(stored!.paperId).toBe(papers.a1);
   });
 
+  it("pins the evidence scope to the conversation's paper", async () => {
+    // The conversation context is server-controlled. A model-supplied title
+    // (not an id) must not redirect or widen the search.
+    const scoped = ctx();
+    (scoped.conversation as unknown as { paperId: string | null }).paperId = papers.a1;
+    const result = await call(scoped, "research.search_evidence", {
+      query: "citation graph neural network",
+      scope: "paper",
+      scopeId: "Graph Neural Networks for Citation Analysis"
+    });
+    const evidence = result.evidence as Array<{ paper: { id: string } }>;
+    expect(evidence.length).toBeGreaterThan(0);
+    expect(evidence.every((item) => item.paper.id === papers.a1)).toBe(true);
+  });
+
   it("reads an evidence item plus bounded surrounding context", async () => {
     const search = await call(ctx(), "research.search_evidence", { query: "link prediction accuracy" });
     const first = (search.evidence as Array<{ evidenceId: string }>)[0]!;

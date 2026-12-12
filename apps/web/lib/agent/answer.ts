@@ -113,12 +113,35 @@ export function extractStructuredBlock(raw: string): {
   }
 }
 
+/**
+ * Citation markers. The prompt asks for `[E1]`, but local models sometimes emit
+ * `(E1)`; both are accepted because every handle is still validated against the
+ * run's evidence ledger before it becomes a citation. Anything that does not
+ * match a recorded handle is dropped.
+ */
+const HANDLE_PATTERN = /\[(E\d{1,4})\]/g;
+
+/** `(E1)` and markdown-bold `**E1**` are normalized to the canonical `[E1]`. */
+const HANDLE_VARIANTS: ReadonlyArray<RegExp> = [
+  /\((E\d{1,4})\)/g,
+  /\*\*(E\d{1,4})\*\*/g
+];
+
+export function normalizeHandleMarkers(text: string): string {
+  let normalized = text;
+  for (const variant of HANDLE_VARIANTS) {
+    normalized = normalized.replace(variant, "[$1]");
+  }
+  return normalized;
+}
+
 export function extractHandleOrder(text: string): string[] {
   const seen = new Set<string>();
   const order: string[] = [];
-  const pattern = /\[(E\d{1,4})\]/g;
+  const pattern = new RegExp(HANDLE_PATTERN.source, "g");
+  const normalized = normalizeHandleMarkers(text);
   let match: RegExpExecArray | null;
-  while ((match = pattern.exec(text)) !== null) {
+  while ((match = pattern.exec(normalized)) !== null) {
     const handle = match[1]!;
     if (!seen.has(handle)) {
       seen.add(handle);
@@ -229,7 +252,7 @@ export async function groundAnswer(input: {
     validated.set(handle, { evidence, chunk });
   }
 
-  let text = extracted.text;
+  let text = normalizeHandleMarkers(extracted.text);
   if (rejected.length > 0) {
     // A rejected reference must never be presented as support: remove the
     // marker and record it in the validation report. The surrounding sentence
