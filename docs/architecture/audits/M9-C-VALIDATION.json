@@ -316,5 +316,12 @@
     "Cross-workspace semantic leakage cannot be fully classified server-side; memory policy + approval are the controls.",
     "Local Qwen3 tool selection is inconsistent; the tools are exposed and functional, but model choice is not deterministic."
   ],
-  "generated_at": "2026-12-12T20:50:45.582015+00:00"
+  "generated_at": "2026-12-12T20:50:45.582015+00:00",
+  "git": {
+    "feature_branch": "feat/m9c-memory-skills",
+    "feature_commit": "4e2c534b1843e38865dd03f3c2f140d87326502b",
+    "merge_commit": "6032636b980a264e5da042971163051859d5d098",
+    "post_merge_tree": "688fe5fac2f1435b5f72104b005b409f20b74ef8",
+    "remote_feature": "4e2c534b1843e38865dd03f3c2f140d87326502b"
+  }
 }

@@ -5,6 +5,9 @@
 **Baseline:** actual `main` `52fc4c2ca260ccab90565ca6fa63651639804254` (M9-B.6);
 mission-reported `fa3a848d70dbf4435f09bc30b75d6c7cc8052f9d` was three commits
 behind.
+**Feature commit:** `4e2c534b1843e38865dd03f3c2f140d87326502b`
+**Merge commit:** `6032636b980a264e5da042971163051859d5d098`
+**Post-merge tree:** `688fe5fac2f1435b5f72104b005b409f20b74ef8`
 
 ## 0. Scope discipline
 

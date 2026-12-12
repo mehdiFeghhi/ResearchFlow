@@ -311,10 +311,11 @@ import check.
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9c-memory-skills` |
-| Feature commit | recorded in the delivery response |
-| Merge commit (`--no-ff`) | recorded in the delivery response |
-| Post-merge tree equality | recorded in the delivery response |
-| Final remote `main` | recorded in the delivery response |
+| Feature commit | `4e2c534b1843e38865dd03f3c2f140d87326502b` |
+| Remote feature | `4e2c534b1843e38865dd03f3c2f140d87326502b` |
+| Merge commit (`--no-ff`) | `6032636b980a264e5da042971163051859d5d098` |
+| Post-merge tree equality | `688fe5fac2f1435b5f72104b005b409f20b74ef8` (feature = main) |
+| Final remote `main` | docs-only SHA-metadata commit; exact SHA in the delivery response |
 
 Worktree: clean at delivery. Unrelated `/home/mehd/Researcher_Lab/paper-viewer`
 worktree was not touched (`ff0436b`, 14 changes before and after).
