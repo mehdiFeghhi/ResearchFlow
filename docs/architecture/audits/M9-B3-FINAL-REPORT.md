@@ -361,11 +361,11 @@ Do not start M9-C on this host. First:
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9b3-runtime-closure` |
-| Feature commit | `PENDING` |
-| Remote feature | `PENDING` |
-| Merge commit (`--no-ff`) | `PENDING` |
-| Post-merge tree equality | `PENDING` |
-| Final remote `main` | `PENDING` |
+| Feature commit | `e62a2f3929da13da46a3503c89ffebbb519511d7` |
+| Remote feature | `e62a2f3929da13da46a3503c89ffebbb519511d7` |
+| Merge commit (`--no-ff`) | `1cf1ef02ffaaa80498e48f01dc4656e9c03110a3` |
+| Post-merge tree equality | `9d2cc15c7d0586d68e927208779cd282e14de10e` (feature = main) |
+| Final remote `main` | docs-only metadata commit containing this table; exact SHA in the delivery response |
 
 No force push, reset, clean, broad restore, unsafe stash, `git add .` or
 `git add -A` was used.

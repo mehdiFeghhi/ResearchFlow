@@ -232,4 +232,13 @@ reach the LLM Proxy and Tool Gateway on loopback. The strict profile adds
 
 ## 11. Git delivery
 
-Recorded in `M9-B3-FINAL-REPORT.md` §14.
+| Item | SHA |
+|---|---|
+| Feature commit | `e62a2f3929da13da46a3503c89ffebbb519511d7` |
+| Remote feature | `e62a2f3929da13da46a3503c89ffebbb519511d7` |
+| Merge commit (`--no-ff`) | `1cf1ef02ffaaa80498e48f01dc4656e9c03110a3` |
+| Post-merge tree equality | `9d2cc15c7d0586d68e927208779cd282e14de10e` |
+| Final remote `main` | docs-only metadata commit; exact SHA in the delivery response |
+
+Post-merge verification: web **1487 passed / 491 skipped**, core **233 passed**,
+`git diff --check` clean, worktree clean.
