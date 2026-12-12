@@ -223,6 +223,29 @@ sandbox tokens, full documents and unbounded tool output are not logged.
 - `AGENT_ENABLED=true`, an explicit `AGENT_INTERNAL_SECRET`, the LLM Proxy and
   Tool Gateway base URLs, and the research bounds above.
 
+## 11a. M9-B.1 completion (2026-12-12)
+
+M9-B.1 added, without changing the architecture:
+
+- **Persian (`fa`) and RTL** as a first-class locale. `apps/web/i18n/config.ts`
+  owns the locale/RTL set; the request loader falls back to English per
+  namespace; the root layout sets `dir`; the Agent surface, shell and General
+  Settings are translated; mixed-direction text uses per-run `dir="auto"`,
+  `<bdi>` and `dir="ltr"` citation handles.
+- **Real dense/hybrid validation.** The existing `services/embedding-service`
+  served BAAI/bge-m3 (1024-d, revision `5617a9f…`) to Qdrant 1.20.3. Canonical
+  retrieval, RRF, PostgreSQL revalidation and stale/unauthorized payload
+  rejection passed; the 38-test retrieval V2 DB suite passed against live
+  Qdrant.
+- **A versioned evaluation layer.** `apps/web/eval/m9b1/` contains a 50-case
+  dataset and harness measuring Recall@8, Precision@8, MRR, citation integrity,
+  insufficient-evidence behaviour and heuristic claim support. Results are in
+  `audits/M9-B1-EVALUATION.md`.
+- **Real local provider through the LLM Proxy.** qwen3:8b (Ollama) tool calls,
+  streaming, usage accounting, override rejection and key isolation were
+  verified. The full Hermes path and the final image remain blocked by the
+  environment (see `audits/M9-B1-FINAL-REPORT.md`).
+
 ## 12. Known limitations
 
 - Dense retrieval requires a configured embedding contract and a compatible

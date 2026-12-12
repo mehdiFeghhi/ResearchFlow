@@ -1,0 +1,7324 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-12-11T23:55:30.385Z",
+  "config": {
+    "database": "researchflow_m9b1_eval_test",
+    "limit": 8,
+    "lexicalQueryStrategy": "stopword-stripped OR keyword query for lexical_keyword; natural question for dense/hybrid",
+    "corpusPapers": 12,
+    "corpusChunks": 36,
+    "cases": 50,
+    "dense": {
+      "configured": true,
+      "error": null,
+      "collectionName": "rf_chunks_a0eb1a1b566434da",
+      "fingerprint": "sha256:a0eb1a1b566434da3563340510ab0dd1",
+      "dimensions": 1024,
+      "distanceMetric": "Cosine"
+    }
+  },
+  "aggregates": {
+    "all|dense": {
+      "cases": 45,
+      "recall": 0.9074074074074073,
+      "precision": 0.9074074074074073,
+      "mrr": 0.7718518518518519
+    },
+    "all|hybrid": {
+      "cases": 45,
+      "recall": 0.9074074074074073,
+      "precision": 0.9074074074074073,
+      "mrr": 0.7718518518518519
+    },
+    "all|hybrid_keyword": {
+      "cases": 45,
+      "recall": 0.8666666666666667,
+      "precision": 0.8666666666666667,
+      "mrr": 0.7457671957671957
+    },
+    "all|lexical_keyword": {
+      "cases": 45,
+      "recall": 0.8148148148148149,
+      "precision": 0.8148148148148149,
+      "mrr": 0.6674074074074073
+    },
+    "conflicting|dense": {
+      "cases": 5,
+      "recall": 0.9,
+      "precision": 0.9,
+      "mrr": 0.74
+    },
+    "conflicting|hybrid": {
+      "cases": 5,
+      "recall": 0.9,
+      "precision": 0.9,
+      "mrr": 0.74
+    },
+    "conflicting|hybrid_keyword": {
+      "cases": 5,
+      "recall": 0.8333333333333334,
+      "precision": 0.8333333333333334,
+      "mrr": 0.6
+    },
+    "conflicting|lexical_keyword": {
+      "cases": 5,
+      "recall": 0.8333333333333334,
+      "precision": 0.8333333333333334,
+      "mrr": 0.6900000000000001
+    },
+    "direct_factual|dense": {
+      "cases": 10,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.8833333333333332
+    },
+    "direct_factual|hybrid": {
+      "cases": 10,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.8833333333333332
+    },
+    "direct_factual|hybrid_keyword": {
+      "cases": 10,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.9
+    },
+    "direct_factual|lexical_keyword": {
+      "cases": 10,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.85
+    },
+    "en|dense": {
+      "cases": 31,
+      "recall": 0.8978494623655914,
+      "precision": 0.8978494623655914,
+      "mrr": 0.7440860215053762
+    },
+    "en|hybrid": {
+      "cases": 31,
+      "recall": 0.8978494623655914,
+      "precision": 0.8978494623655914,
+      "mrr": 0.7440860215053762
+    },
+    "en|hybrid_keyword": {
+      "cases": 31,
+      "recall": 0.8387096774193549,
+      "precision": 0.8387096774193549,
+      "mrr": 0.7196620583717358
+    },
+    "en|lexical_keyword": {
+      "cases": 31,
+      "recall": 0.7634408602150538,
+      "precision": 0.7634408602150538,
+      "mrr": 0.6327956989247312
+    },
+    "fa|dense": {
+      "cases": 9,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.8518518518518517
+    },
+    "fa|hybrid": {
+      "cases": 9,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.8518518518518517
+    },
+    "fa|hybrid_keyword": {
+      "cases": 9,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.8055555555555556
+    },
+    "fa|lexical_keyword": {
+      "cases": 9,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.712962962962963
+    },
+    "mixed_language|dense": {
+      "cases": 5,
+      "recall": 0.8,
+      "precision": 0.8,
+      "mrr": 0.8
+    },
+    "mixed_language|hybrid": {
+      "cases": 5,
+      "recall": 0.8,
+      "precision": 0.8,
+      "mrr": 0.8
+    },
+    "mixed_language|hybrid_keyword": {
+      "cases": 5,
+      "recall": 0.8,
+      "precision": 0.8,
+      "mrr": 0.8
+    },
+    "mixed_language|lexical_keyword": {
+      "cases": 5,
+      "recall": 0.8,
+      "precision": 0.8,
+      "mrr": 0.8
+    },
+    "mixed|dense": {
+      "cases": 5,
+      "recall": 0.8,
+      "precision": 0.8,
+      "mrr": 0.8
+    },
+    "mixed|hybrid": {
+      "cases": 5,
+      "recall": 0.8,
+      "precision": 0.8,
+      "mrr": 0.8
+    },
+    "mixed|hybrid_keyword": {
+      "cases": 5,
+      "recall": 0.8,
+      "precision": 0.8,
+      "mrr": 0.8
+    },
+    "mixed|lexical_keyword": {
+      "cases": 5,
+      "recall": 0.8,
+      "precision": 0.8,
+      "mrr": 0.8
+    },
+    "multi_source|dense": {
+      "cases": 10,
+      "recall": 0.7333333333333334,
+      "precision": 0.7333333333333334,
+      "mrr": 0.6283333333333333
+    },
+    "multi_source|hybrid": {
+      "cases": 10,
+      "recall": 0.7333333333333334,
+      "precision": 0.7333333333333334,
+      "mrr": 0.6283333333333333
+    },
+    "multi_source|hybrid_keyword": {
+      "cases": 10,
+      "recall": 0.5833333333333334,
+      "precision": 0.5833333333333334,
+      "mrr": 0.5166666666666666
+    },
+    "multi_source|lexical_keyword": {
+      "cases": 10,
+      "recall": 0.45,
+      "precision": 0.45,
+      "mrr": 0.3333333333333333
+    },
+    "persian|dense": {
+      "cases": 5,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.8333333333333334
+    },
+    "persian|hybrid": {
+      "cases": 5,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.8333333333333334
+    },
+    "persian|hybrid_keyword": {
+      "cases": 5,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.75
+    },
+    "persian|lexical_keyword": {
+      "cases": 5,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.7166666666666667
+    },
+    "semantic|dense": {
+      "cases": 10,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.775
+    },
+    "semantic|hybrid": {
+      "cases": 10,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.775
+    },
+    "semantic|hybrid_keyword": {
+      "cases": 10,
+      "recall": 1,
+      "precision": 1,
+      "mrr": 0.8642857142857142
+    },
+    "semantic|lexical_keyword": {
+      "cases": 10,
+      "recall": 0.9,
+      "precision": 0.9,
+      "mrr": 0.7166666666666667
+    }
+  },
+  "rrfEvidence": {
+    "hybridKeywordCasesWithBothChannels": 45,
+    "casesWhereLexicalFoundAGoldChunkDenseMissed": 33
+  },
+  "citationIntegrity": {
+    "casesWithCitations": 44,
+    "canonicalCitations": 44,
+    "forgedRejected": true,
+    "revocationRejected": {
+      "tested": true,
+      "rejected": true
+    }
+  },
+  "claimSupport": {
+    "heuristic": "all expected keywords of the claim occur in the validated cited excerpt and the citation points at the expected canonical chunk",
+    "totalClaims": 65,
+    "supported": 56,
+    "unsupportedKeywords": 0,
+    "notCited": 0,
+    "notRetrieved": 9,
+    "supportedRate": 0.8615384615384616
+  },
+  "insufficientEvidence": {
+    "cases": 5,
+    "refusedWithoutCitations": 5,
+    "sufficiencyNone": 5
+  },
+  "cases": [
+    {
+      "id": "direct-01",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What does the Transformer use instead of recurrence?",
+      "keywordQuery": "Transformer OR instead OR recurrence",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 2,
+          "channelCounts": {
+            "lexical": 2,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "parsbert-model"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "bge-distill",
+            "parsbert-model",
+            "dpr-method",
+            "rag-method",
+            "lex-evidence",
+            "dense-evidence",
+            "dense-claim"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "bge-distill",
+            "parsbert-model",
+            "dpr-method",
+            "rag-method",
+            "lex-evidence",
+            "dense-evidence",
+            "dense-claim"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 6,
+            "both": 2
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "parsbert-model",
+            "dpr-method",
+            "rag-method",
+            "bert-mlm",
+            "lex-limit",
+            "rag-limit",
+            "dense-claim"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E1",
+          "paperId": "m9b1-eval-1797033290012-paper-0",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-0",
+          "documentId": "cmxjn80wj0008i0x5fpx538sk",
+          "expectedDocumentId": "cmxjn80wj0008i0x5fpx538sk",
+          "pageNumber": 1,
+          "expectedPageNumber": 1,
+          "chunkKey": "transformer-arch"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "The Transformer replaces recurrence with self-attention.",
+          "supportChunkKey": "transformer-arch",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-0"
+        }
+      ]
+    },
+    {
+      "id": "direct-02",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What pre-training objective does BERT use?",
+      "keywordQuery": "pre OR training OR objective OR BERT",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "bert-limit",
+            "parsbert-model",
+            "parsbert-limit",
+            "bert-results",
+            "dpr-method",
+            "dpr-limit",
+            "parsbert-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "bert-results",
+            "bert-limit",
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "dpr-method",
+            "bge-distill"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "bert-results",
+            "bert-limit",
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "dpr-method",
+            "bge-distill"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "bert-limit",
+            "parsbert-model",
+            "bert-results",
+            "parsbert-limit",
+            "parsbert-results",
+            "dpr-method",
+            "dpr-limit"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E2",
+          "paperId": "m9b1-eval-1797033290012-paper-1",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-1",
+          "documentId": "cmxjn80yp000ti0x5b5o04n34",
+          "expectedDocumentId": "cmxjn80yp000ti0x5b5o04n34",
+          "pageNumber": 3,
+          "expectedPageNumber": 3,
+          "chunkKey": "bert-mlm"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BERT uses a masked language model objective.",
+          "supportChunkKey": "bert-mlm",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-1"
+        }
+      ]
+    },
+    {
+      "id": "direct-03",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "How does RAG combine parametric and non-parametric memory?",
+      "keywordQuery": "RAG OR combine OR parametric OR non OR parametric OR memory",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 3,
+          "channelCounts": {
+            "lexical": 3,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-method",
+            "transformer-limit",
+            "rag-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-method",
+            "rag-results",
+            "transformer-arch",
+            "dpr-method",
+            "gnn-method",
+            "lex-evidence",
+            "bge-distill",
+            "lex-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-method",
+            "rag-results",
+            "transformer-arch",
+            "dpr-method",
+            "gnn-method",
+            "lex-evidence",
+            "bge-distill",
+            "lex-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 5,
+            "both": 3
+          },
+          "chunkKeys": [
+            "rag-method",
+            "rag-results",
+            "transformer-limit",
+            "lex-limit",
+            "transformer-arch",
+            "lex-evidence",
+            "dense-claim",
+            "lex-claim"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E3",
+          "paperId": "m9b1-eval-1797033290012-paper-2",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2",
+          "documentId": "cmxjn810x001ei0x51u01yrhv",
+          "expectedDocumentId": "cmxjn810x001ei0x51u01yrhv",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "rag-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "RAG conditions a generator on passages from a non-parametric index.",
+          "supportChunkKey": "rag-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2"
+        }
+      ]
+    },
+    {
+      "id": "direct-04",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What architecture does DPR use for questions and passages?",
+      "keywordQuery": "architecture OR DPR OR questions OR passages",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 7,
+          "channelCounts": {
+            "lexical": 7,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-method",
+            "dpr-method",
+            "dpr-results",
+            "faith-method",
+            "rag-limit",
+            "dpr-limit",
+            "lex-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dpr-results",
+            "dpr-method",
+            "dpr-limit",
+            "rag-results",
+            "fa-hybrid-dense",
+            "parsbert-model",
+            "bert-limit",
+            "rag-method"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dpr-results",
+            "dpr-method",
+            "dpr-limit",
+            "rag-results",
+            "fa-hybrid-dense",
+            "parsbert-model",
+            "bert-limit",
+            "rag-method"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 1,
+            "both": 7
+          },
+          "chunkKeys": [
+            "dpr-results",
+            "dpr-method",
+            "rag-method",
+            "faith-method",
+            "dpr-limit",
+            "rag-limit",
+            "lex-limit",
+            "rag-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        }
+      },
+      "citations": [
+        {
+          "handle": "E4",
+          "paperId": "m9b1-eval-1797033290012-paper-3",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-3",
+          "documentId": "cmxjn8131001zi0x5ve81wjf3",
+          "expectedDocumentId": "cmxjn8131001zi0x5ve81wjf3",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "dpr-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "DPR uses two BERT encoders and a shared vector space.",
+          "supportChunkKey": "dpr-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-3"
+        }
+      ]
+    },
+    {
+      "id": "direct-05",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What do graph neural networks learn from citation graphs?",
+      "keywordQuery": "graph OR neural OR networks OR learn OR citation OR graphs",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 3,
+          "channelCounts": {
+            "lexical": 3,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "gnn-method",
+            "gnn-results",
+            "gnn-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "gnn-method",
+            "gnn-results",
+            "gnn-limit",
+            "rag-method",
+            "bert-results",
+            "parsbert-results",
+            "bge-distill",
+            "transformer-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "gnn-method",
+            "gnn-results",
+            "gnn-limit",
+            "rag-method",
+            "bert-results",
+            "parsbert-results",
+            "bge-distill",
+            "transformer-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 5,
+            "both": 3
+          },
+          "chunkKeys": [
+            "gnn-method",
+            "gnn-results",
+            "gnn-limit",
+            "rag-method",
+            "bert-results",
+            "parsbert-results",
+            "rag-results",
+            "fa-hybrid-dense"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E5",
+          "paperId": "m9b1-eval-1797033290012-paper-4",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-4",
+          "documentId": "cmxjn8151002ki0x5b0m97cp7",
+          "expectedDocumentId": "cmxjn8151002ki0x5b0m97cp7",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "gnn-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "GNNs aggregate features from citation neighbours.",
+          "supportChunkKey": "gnn-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-4"
+        }
+      ]
+    },
+    {
+      "id": "direct-06",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What dimensionality and normalization does BGE-M3 use?",
+      "keywordQuery": "dimensionality OR normalization OR BGE OR M3",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 1,
+          "channelCounts": {
+            "lexical": 1,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "dpr-results",
+            "dense-evidence",
+            "lex-evidence",
+            "bert-results",
+            "dense-limit",
+            "dpr-method",
+            "rag-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "dpr-results",
+            "dense-evidence",
+            "lex-evidence",
+            "bert-results",
+            "dense-limit",
+            "dpr-method",
+            "rag-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 7,
+            "both": 1
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "dense-claim",
+            "dense-limit",
+            "lex-claim",
+            "dpr-results",
+            "bert-results",
+            "lex-evidence",
+            "dpr-method"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E6",
+          "paperId": "m9b1-eval-1797033290012-paper-5",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-5",
+          "documentId": "cmxjn816o0035i0x5c7feri06",
+          "expectedDocumentId": "cmxjn816o0035i0x5c7feri06",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "bge-multilingual"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BGE-M3 uses 1024-dimensional L2-normalized vectors.",
+          "supportChunkKey": "bge-multilingual",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-5"
+        }
+      ]
+    },
+    {
+      "id": "direct-07",
+      "category": "direct_factual",
+      "language": "fa",
+      "question": "در بازیابی واژگانی فارسی چه نرمال‌سازی‌هایی انجام می‌شود؟",
+      "keywordQuery": "بازیابی OR واژگانی OR فارسی OR نرمال‌سازی‌هایی OR انجام OR می‌شود",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 4,
+          "channelCounts": {
+            "lexical": 4,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "fa-hybrid-dense",
+            "fa-extract-method"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "rag-method",
+            "lex-claim",
+            "lex-limit",
+            "dpr-method",
+            "fa-extract-method",
+            "bge-multilingual"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "rag-method",
+            "lex-claim",
+            "lex-limit",
+            "dpr-method",
+            "fa-extract-method",
+            "bge-multilingual"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 4,
+            "both": 4
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "fa-hybrid-dense",
+            "fa-extract-method",
+            "rag-method",
+            "parsbert-results",
+            "faith-method",
+            "bert-mlm"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E7",
+          "paperId": "m9b1-eval-1797033290012-paper-6",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6",
+          "documentId": "cmxjn8191003qi0x59vs9se1z",
+          "expectedDocumentId": "cmxjn8191003qi0x59vs9se1z",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "fa-hybrid-lexical"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "نرمال‌سازی شامل حذف نیم‌فاصله، یکسان‌سازی ی و ک و نرمال‌سازی اعداد است.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6"
+        }
+      ]
+    },
+    {
+      "id": "direct-08",
+      "category": "direct_factual",
+      "language": "fa",
+      "question": "دقت استخراج عنوان و نویسندگان در مقاله فارسی چقدر است؟",
+      "keywordQuery": "دقت OR استخراج OR عنوان OR نویسندگان OR مقاله OR فارسی OR چقدر",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 5,
+          "channelCounts": {
+            "lexical": 5,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-method",
+            "fa-extract-results",
+            "fa-hybrid-eval",
+            "fa-extract-limit",
+            "fa-hybrid-lexical"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-results",
+            "fa-extract-method",
+            "fa-extract-limit",
+            "fa-hybrid-eval",
+            "dpr-results",
+            "fa-hybrid-lexical",
+            "rag-method",
+            "dense-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-results",
+            "fa-extract-method",
+            "fa-extract-limit",
+            "fa-hybrid-eval",
+            "dpr-results",
+            "fa-hybrid-lexical",
+            "rag-method",
+            "dense-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 3,
+            "both": 5
+          },
+          "chunkKeys": [
+            "fa-extract-results",
+            "fa-extract-method",
+            "fa-extract-limit",
+            "fa-hybrid-eval",
+            "fa-hybrid-lexical",
+            "dpr-results",
+            "rag-limit",
+            "dense-claim"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E8",
+          "paperId": "m9b1-eval-1797033290012-paper-7",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-7",
+          "documentId": "cmxjn81au004bi0x5p1k2d73l",
+          "expectedDocumentId": "cmxjn81au004bi0x5p1k2d73l",
+          "pageNumber": 4,
+          "expectedPageNumber": 4,
+          "chunkKey": "fa-extract-results"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "دقت عنوان ۹۶ درصد و نویسندگان ۹۱ درصد است.",
+          "supportChunkKey": "fa-extract-results",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-7"
+        }
+      ]
+    },
+    {
+      "id": "direct-09",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "On which Persian tasks is ParsBERT evaluated?",
+      "keywordQuery": "Persian OR tasks OR ParsBERT OR evaluated",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 4,
+          "channelCounts": {
+            "lexical": 4,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-results",
+            "parsbert-limit",
+            "bert-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "bert-results",
+            "bert-mlm",
+            "dpr-method",
+            "bert-limit",
+            "fa-extract-method"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "bert-results",
+            "bert-mlm",
+            "dpr-method",
+            "bert-limit",
+            "fa-extract-method"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 4,
+            "both": 4
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-results",
+            "parsbert-limit",
+            "bert-results",
+            "bert-mlm",
+            "faith-method",
+            "dpr-method",
+            "fa-hybrid-dense"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.3333333333333333
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.3333333333333333
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        }
+      },
+      "citations": [
+        {
+          "handle": "E9",
+          "paperId": "m9b1-eval-1797033290012-paper-8",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8",
+          "documentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "expectedDocumentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "pageNumber": 5,
+          "expectedPageNumber": 5,
+          "chunkKey": "parsbert-results"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "ParsBERT is evaluated on sentiment analysis, NER and entailment.",
+          "supportChunkKey": "parsbert-results",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8"
+        }
+      ]
+    },
+    {
+      "id": "direct-10",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What does the lexical retrieval paper claim about BM25 in low-resource domains?",
+      "keywordQuery": "lexical OR retrieval OR claim OR BM25 OR low OR resource OR domains",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-claim",
+            "dense-evidence",
+            "dense-limit",
+            "faith-method",
+            "dpr-method",
+            "dpr-results",
+            "lex-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-limit",
+            "lex-evidence",
+            "dense-claim",
+            "dpr-results",
+            "dense-evidence",
+            "lex-limit",
+            "bge-multilingual"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-limit",
+            "lex-evidence",
+            "dense-claim",
+            "dpr-results",
+            "dense-evidence",
+            "lex-limit",
+            "bge-multilingual"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-claim",
+            "dense-limit",
+            "dense-evidence",
+            "lex-limit",
+            "dpr-results",
+            "dpr-method",
+            "lex-evidence"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E10",
+          "paperId": "m9b1-eval-1797033290012-paper-9",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9",
+          "documentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "expectedDocumentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "pageNumber": 1,
+          "expectedPageNumber": 1,
+          "chunkKey": "lex-claim"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BM25 matches or outperforms dense retrieval in specialized low-resource collections.",
+          "supportChunkKey": "lex-claim",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9"
+        }
+      ]
+    },
+    {
+      "id": "semantic-01",
+      "category": "semantic",
+      "language": "en",
+      "question": "Why is self-attention cheaper than recurrence in terms of path length?",
+      "keywordQuery": "self OR attention OR cheaper OR recurrence OR terms OR path OR length",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 6,
+          "channelCounts": {
+            "lexical": 6,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "transformer-limit",
+            "parsbert-model",
+            "dense-claim",
+            "bge-distill",
+            "bge-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-limit",
+            "transformer-arch",
+            "lex-evidence",
+            "dense-claim",
+            "lex-limit",
+            "lex-claim",
+            "bert-limit",
+            "rag-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-limit",
+            "transformer-arch",
+            "lex-evidence",
+            "dense-claim",
+            "lex-limit",
+            "lex-claim",
+            "bert-limit",
+            "rag-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 2,
+            "both": 6
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "transformer-limit",
+            "dense-claim",
+            "bge-distill",
+            "parsbert-model",
+            "bge-limit",
+            "dpr-method",
+            "rag-limit"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E1",
+          "paperId": "m9b1-eval-1797033290012-paper-0",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-0",
+          "documentId": "cmxjn80wj0008i0x5fpx538sk",
+          "expectedDocumentId": "cmxjn80wj0008i0x5fpx538sk",
+          "pageNumber": 1,
+          "expectedPageNumber": 1,
+          "chunkKey": "transformer-arch"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Attention shortens the path between distant tokens and runs in parallel.",
+          "supportChunkKey": "transformer-arch",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-0"
+        }
+      ]
+    },
+    {
+      "id": "semantic-02",
+      "category": "semantic",
+      "language": "en",
+      "question": "How does BERT avoid only reading text left to right?",
+      "keywordQuery": "BERT OR avoid OR only OR reading OR text OR left OR right",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "gnn-results",
+            "parsbert-model",
+            "bert-results",
+            "bert-limit",
+            "dpr-method",
+            "gnn-method",
+            "parsbert-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "parsbert-model",
+            "bert-results",
+            "parsbert-limit",
+            "dpr-method",
+            "bert-limit",
+            "parsbert-results",
+            "transformer-arch"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "parsbert-model",
+            "bert-results",
+            "parsbert-limit",
+            "dpr-method",
+            "bert-limit",
+            "parsbert-results",
+            "transformer-arch"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "parsbert-model",
+            "bert-results",
+            "dpr-method",
+            "bert-limit",
+            "parsbert-results",
+            "lex-limit",
+            "gnn-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E2",
+          "paperId": "m9b1-eval-1797033290012-paper-1",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-1",
+          "documentId": "cmxjn80yp000ti0x5b5o04n34",
+          "expectedDocumentId": "cmxjn80yp000ti0x5b5o04n34",
+          "pageNumber": 3,
+          "expectedPageNumber": 3,
+          "chunkKey": "bert-mlm"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BERT predicts masked tokens from both directions.",
+          "supportChunkKey": "bert-mlm",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-1"
+        }
+      ]
+    },
+    {
+      "id": "semantic-03",
+      "category": "semantic",
+      "language": "en",
+      "question": "How can a model answer questions without storing every fact in its weights?",
+      "keywordQuery": "model OR answer OR questions OR without OR storing OR every OR fact OR weights",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "transformer-training",
+            "rag-method",
+            "bert-mlm",
+            "bert-limit",
+            "faith-method",
+            "rag-limit",
+            "dpr-method"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-distill",
+            "rag-method",
+            "lex-claim",
+            "rag-results",
+            "faith-method",
+            "bge-limit",
+            "bert-mlm",
+            "parsbert-model"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-distill",
+            "rag-method",
+            "lex-claim",
+            "rag-results",
+            "faith-method",
+            "bge-limit",
+            "bert-mlm",
+            "parsbert-model"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "rag-method",
+            "faith-method",
+            "transformer-arch",
+            "bert-mlm",
+            "bge-distill",
+            "transformer-training",
+            "rag-limit",
+            "lex-claim"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.3333333333333333
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E3",
+          "paperId": "m9b1-eval-1797033290012-paper-2",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2",
+          "documentId": "cmxjn810x001ei0x51u01yrhv",
+          "expectedDocumentId": "cmxjn810x001ei0x51u01yrhv",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "rag-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "A non-parametric passage index supplies facts at generation time.",
+          "supportChunkKey": "rag-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2"
+        }
+      ]
+    },
+    {
+      "id": "semantic-04",
+      "category": "semantic",
+      "language": "en",
+      "question": "How are questions and documents represented in the same vector space?",
+      "keywordQuery": "questions OR documents OR represented OR same OR vector OR space",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 5,
+          "channelCounts": {
+            "lexical": 5,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dpr-method",
+            "dpr-results",
+            "bge-distill",
+            "bge-limit",
+            "lex-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dpr-method",
+            "fa-hybrid-dense",
+            "bge-multilingual",
+            "gnn-method",
+            "bge-distill",
+            "bge-limit",
+            "transformer-arch",
+            "bert-mlm"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dpr-method",
+            "fa-hybrid-dense",
+            "bge-multilingual",
+            "gnn-method",
+            "bge-distill",
+            "bge-limit",
+            "transformer-arch",
+            "bert-mlm"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 3,
+            "both": 5
+          },
+          "chunkKeys": [
+            "dpr-method",
+            "bge-distill",
+            "lex-limit",
+            "bge-limit",
+            "dpr-results",
+            "fa-hybrid-dense",
+            "gnn-limit",
+            "gnn-method"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E4",
+          "paperId": "m9b1-eval-1797033290012-paper-3",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-3",
+          "documentId": "cmxjn8131001zi0x5ve81wjf3",
+          "expectedDocumentId": "cmxjn8131001zi0x5ve81wjf3",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "dpr-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Separate encoders map questions and passages into a shared space.",
+          "supportChunkKey": "dpr-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-3"
+        }
+      ]
+    },
+    {
+      "id": "semantic-05",
+      "category": "semantic",
+      "language": "en",
+      "question": "How can citation links improve paper recommendations?",
+      "keywordQuery": "citation OR links OR improve OR recommendations",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 3,
+          "channelCounts": {
+            "lexical": 3,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "gnn-method",
+            "gnn-results",
+            "gnn-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "gnn-results",
+            "gnn-limit",
+            "rag-method",
+            "gnn-method",
+            "lex-limit",
+            "fa-extract-limit",
+            "dense-claim",
+            "parsbert-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "gnn-results",
+            "gnn-limit",
+            "rag-method",
+            "gnn-method",
+            "lex-limit",
+            "fa-extract-limit",
+            "dense-claim",
+            "parsbert-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 5,
+            "both": 3
+          },
+          "chunkKeys": [
+            "gnn-results",
+            "gnn-limit",
+            "gnn-method",
+            "parsbert-results",
+            "dense-claim",
+            "fa-hybrid-eval",
+            "lex-limit",
+            "rag-method"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E11",
+          "paperId": "m9b1-eval-1797033290012-paper-4",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-4",
+          "documentId": "cmxjn8151002ki0x5b0m97cp7",
+          "expectedDocumentId": "cmxjn8151002ki0x5b0m97cp7",
+          "pageNumber": 4,
+          "expectedPageNumber": 4,
+          "chunkKey": "gnn-results"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Citation edges improve link-prediction ranking.",
+          "supportChunkKey": "gnn-results",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-4"
+        }
+      ]
+    },
+    {
+      "id": "semantic-06",
+      "category": "semantic",
+      "language": "en",
+      "question": "How does one embedding model handle many languages at once?",
+      "keywordQuery": "one OR embedding OR model OR handle OR many OR languages OR once",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "transformer-training",
+            "dpr-method",
+            "bge-distill",
+            "bge-limit",
+            "bert-mlm",
+            "bert-limit",
+            "gnn-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "bge-limit",
+            "bge-distill",
+            "bert-mlm",
+            "gnn-method",
+            "dpr-method",
+            "transformer-training",
+            "lex-claim"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "bge-limit",
+            "bge-distill",
+            "bert-mlm",
+            "gnn-method",
+            "dpr-method",
+            "transformer-training",
+            "lex-claim"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "bge-limit",
+            "bge-distill",
+            "dpr-method",
+            "bert-mlm",
+            "transformer-training",
+            "parsbert-model",
+            "lex-claim"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E6",
+          "paperId": "m9b1-eval-1797033290012-paper-5",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-5",
+          "documentId": "cmxjn816o0035i0x5c7feri06",
+          "expectedDocumentId": "cmxjn816o0035i0x5c7feri06",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "bge-multilingual"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "One multilingual vector space supports many languages.",
+          "supportChunkKey": "bge-multilingual",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-5"
+        }
+      ]
+    },
+    {
+      "id": "semantic-07",
+      "category": "semantic",
+      "language": "fa",
+      "question": "چگونه جست‌وجوی فارسی در برابر تفاوت‌های املایی مقاوم می‌شود؟",
+      "keywordQuery": "جست‌وجوی OR فارسی OR برابر OR تفاوت‌های OR املایی OR مقاوم OR می‌شود",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 3,
+          "channelCounts": {
+            "lexical": 3,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "fa-extract-method"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "dense-claim",
+            "lex-limit",
+            "lex-claim",
+            "bge-multilingual",
+            "fa-hybrid-eval",
+            "dense-limit",
+            "dpr-method"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "dense-claim",
+            "lex-limit",
+            "lex-claim",
+            "bge-multilingual",
+            "fa-hybrid-eval",
+            "dense-limit",
+            "dpr-method"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 5,
+            "both": 3
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "fa-extract-method",
+            "dense-claim",
+            "fa-extract-limit",
+            "lex-limit",
+            "lex-claim",
+            "parsbert-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E7",
+          "paperId": "m9b1-eval-1797033290012-paper-6",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6",
+          "documentId": "cmxjn8191003qi0x59vs9se1z",
+          "expectedDocumentId": "cmxjn8191003qi0x59vs9se1z",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "fa-hybrid-lexical"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "یکسان‌سازی شکل‌های املایی واژه‌ها جست‌وجو را مقاوم می‌کند.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6"
+        }
+      ]
+    },
+    {
+      "id": "semantic-08",
+      "category": "semantic",
+      "language": "fa",
+      "question": "چه چیزی استخراج خودکار فراداده از PDFهای فارسی را محدود می‌کند؟",
+      "keywordQuery": "چیزی OR استخراج OR خودکار OR فراداده OR PDFهای OR فارسی OR محدود OR می‌کند",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 6,
+          "channelCounts": {
+            "lexical": 6,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-method",
+            "fa-extract-results",
+            "fa-extract-limit",
+            "fa-hybrid-dense",
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-method",
+            "fa-extract-limit",
+            "parsbert-limit",
+            "rag-limit",
+            "fa-extract-results",
+            "dense-limit",
+            "bge-limit",
+            "faith-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-method",
+            "fa-extract-limit",
+            "parsbert-limit",
+            "rag-limit",
+            "fa-extract-results",
+            "dense-limit",
+            "bge-limit",
+            "faith-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 2,
+            "both": 6
+          },
+          "chunkKeys": [
+            "fa-extract-method",
+            "fa-extract-limit",
+            "fa-extract-results",
+            "fa-hybrid-lexical",
+            "fa-hybrid-dense",
+            "fa-hybrid-eval",
+            "rag-limit",
+            "rag-method"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.3333333333333333
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        }
+      },
+      "citations": [
+        {
+          "handle": "E12",
+          "paperId": "m9b1-eval-1797033290012-paper-7",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-7",
+          "documentId": "cmxjn81au004bi0x5p1k2d73l",
+          "expectedDocumentId": "cmxjn81au004bi0x5p1k2d73l",
+          "pageNumber": 6,
+          "expectedPageNumber": 6,
+          "chunkKey": "fa-extract-limit"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "کیفیت اسکن و فونت و قدمت PDF محدودیت ایجاد می‌کند.",
+          "supportChunkKey": "fa-extract-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-7"
+        }
+      ]
+    },
+    {
+      "id": "semantic-09",
+      "category": "semantic",
+      "language": "en",
+      "question": "What makes a transformer suitable for Persian text?",
+      "keywordQuery": "makes OR transformer OR suitable OR Persian OR text",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 6,
+          "channelCounts": {
+            "lexical": 6,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "transformer-arch",
+            "gnn-method",
+            "gnn-results",
+            "parsbert-results",
+            "parsbert-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "transformer-arch",
+            "bert-mlm",
+            "transformer-training",
+            "dpr-method",
+            "fa-hybrid-lexical"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "transformer-arch",
+            "bert-mlm",
+            "transformer-training",
+            "dpr-method",
+            "fa-hybrid-lexical"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 2,
+            "both": 6
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "transformer-arch",
+            "parsbert-limit",
+            "parsbert-results",
+            "gnn-results",
+            "gnn-method",
+            "bert-mlm",
+            "fa-hybrid-lexical"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E13",
+          "paperId": "m9b1-eval-1797033290012-paper-8",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8",
+          "documentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "expectedDocumentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "parsbert-model"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Bidirectional attention and a Persian vocabulary model Persian context.",
+          "supportChunkKey": "parsbert-model",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8"
+        }
+      ]
+    },
+    {
+      "id": "semantic-10",
+      "category": "semantic",
+      "language": "en",
+      "question": "Why might keyword search still win in specialized collections?",
+      "keywordQuery": "might OR keyword OR search OR still OR win OR specialized OR collections",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 5,
+          "channelCounts": {
+            "lexical": 5,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "rag-limit",
+            "dpr-method",
+            "dpr-limit",
+            "bge-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-claim",
+            "lex-limit",
+            "lex-evidence",
+            "dense-limit",
+            "gnn-limit",
+            "rag-limit",
+            "dpr-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-claim",
+            "lex-limit",
+            "lex-evidence",
+            "dense-limit",
+            "gnn-limit",
+            "rag-limit",
+            "dpr-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 3,
+            "both": 5
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "rag-limit",
+            "dpr-method",
+            "dpr-limit",
+            "bge-limit",
+            "dense-claim",
+            "lex-evidence",
+            "lex-limit"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.25
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.25
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.14285714285714285
+        }
+      },
+      "citations": [
+        {
+          "handle": "E14",
+          "paperId": "m9b1-eval-1797033290012-paper-9",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9",
+          "documentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "expectedDocumentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "pageNumber": 4,
+          "expectedPageNumber": 4,
+          "chunkKey": "lex-evidence"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BM25 had higher recall on a domain-specific patent collection.",
+          "supportChunkKey": "lex-evidence",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9"
+        }
+      ]
+    },
+    {
+      "id": "multi-01",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Compare how RAG and DPR obtain evidence for answering.",
+      "keywordQuery": "RAG OR DPR OR obtain OR evidence OR answering",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 5,
+          "channelCounts": {
+            "lexical": 5,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-results",
+            "faith-method",
+            "rag-method",
+            "dpr-results",
+            "dpr-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-results",
+            "rag-method",
+            "dpr-results",
+            "faith-method",
+            "dpr-limit",
+            "faith-results",
+            "bert-results",
+            "gnn-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-results",
+            "rag-method",
+            "dpr-results",
+            "faith-method",
+            "dpr-limit",
+            "faith-results",
+            "bert-results",
+            "gnn-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 3,
+            "both": 5
+          },
+          "chunkKeys": [
+            "rag-results",
+            "faith-method",
+            "rag-method",
+            "dpr-results",
+            "dpr-limit",
+            "faith-results",
+            "rag-limit",
+            "bert-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.3333333333333333
+        },
+        "dense": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.5
+        },
+        "hybrid": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.5
+        },
+        "hybrid_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "citations": [
+        {
+          "handle": "E3",
+          "paperId": "m9b1-eval-1797033290012-paper-2",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2",
+          "documentId": "cmxjn810x001ei0x51u01yrhv",
+          "expectedDocumentId": "cmxjn810x001ei0x51u01yrhv",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "rag-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "RAG retrieves passages for a generator.",
+          "supportChunkKey": "rag-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2"
+        },
+        {
+          "claim": "DPR retrieves with a dual encoder.",
+          "supportChunkKey": "dpr-method",
+          "status": "not_retrieved",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "multi-02",
+      "category": "multi_source",
+      "language": "en",
+      "question": "How do BERT and ParsBERT differ in language coverage?",
+      "keywordQuery": "BERT OR ParsBERT OR differ OR language OR coverage",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 7,
+          "channelCounts": {
+            "lexical": 7,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-results",
+            "bert-mlm",
+            "parsbert-model",
+            "parsbert-results",
+            "bert-limit",
+            "dpr-method",
+            "parsbert-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "bert-results",
+            "bert-mlm",
+            "dpr-method",
+            "bert-limit",
+            "dense-claim"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "bert-results",
+            "bert-mlm",
+            "dpr-method",
+            "bert-limit",
+            "dense-claim"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 1,
+            "both": 7
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "bert-results",
+            "bert-mlm",
+            "parsbert-results",
+            "parsbert-limit",
+            "dpr-method",
+            "bert-limit",
+            "dense-claim"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E2",
+          "paperId": "m9b1-eval-1797033290012-paper-1",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-1",
+          "documentId": "cmxjn80yp000ti0x5b5o04n34",
+          "expectedDocumentId": "cmxjn80yp000ti0x5b5o04n34",
+          "pageNumber": 3,
+          "expectedPageNumber": 3,
+          "chunkKey": "bert-mlm"
+        },
+        {
+          "handle": "E15",
+          "paperId": "m9b1-eval-1797033290012-paper-8",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8",
+          "documentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "expectedDocumentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "pageNumber": 7,
+          "expectedPageNumber": 7,
+          "chunkKey": "parsbert-limit"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 2,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BERT is a general bidirectional model.",
+          "supportChunkKey": "bert-mlm",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-1"
+        },
+        {
+          "claim": "ParsBERT is limited to Persian.",
+          "supportChunkKey": "parsbert-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8"
+        }
+      ]
+    },
+    {
+      "id": "multi-03",
+      "category": "multi_source",
+      "language": "en",
+      "question": "How do attention and multilingual embeddings represent relationships?",
+      "keywordQuery": "attention OR multilingual OR embeddings OR represent OR relationships",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-limit",
+            "transformer-arch",
+            "dpr-method",
+            "gnn-method",
+            "gnn-limit",
+            "bge-multilingual",
+            "parsbert-model",
+            "parsbert-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "gnn-limit",
+            "gnn-method",
+            "bert-mlm",
+            "transformer-limit",
+            "bge-distill",
+            "parsbert-results",
+            "transformer-arch"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "gnn-limit",
+            "gnn-method",
+            "bert-mlm",
+            "transformer-limit",
+            "bge-distill",
+            "parsbert-results",
+            "transformer-arch"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "gnn-limit",
+            "transformer-limit",
+            "bge-multilingual",
+            "gnn-method",
+            "transformer-arch",
+            "parsbert-results",
+            "dpr-method",
+            "parsbert-model"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.3333333333333333
+        }
+      },
+      "citations": [
+        {
+          "handle": "E1",
+          "paperId": "m9b1-eval-1797033290012-paper-0",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-0",
+          "documentId": "cmxjn80wj0008i0x5fpx538sk",
+          "expectedDocumentId": "cmxjn80wj0008i0x5fpx538sk",
+          "pageNumber": 1,
+          "expectedPageNumber": 1,
+          "chunkKey": "transformer-arch"
+        },
+        {
+          "handle": "E6",
+          "paperId": "m9b1-eval-1797033290012-paper-5",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-5",
+          "documentId": "cmxjn816o0035i0x5c7feri06",
+          "expectedDocumentId": "cmxjn816o0035i0x5c7feri06",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "bge-multilingual"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 2,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Attention relates every position to every other position.",
+          "supportChunkKey": "transformer-arch",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-0"
+        },
+        {
+          "claim": "BGE-M3 maps languages into one normalized vector space.",
+          "supportChunkKey": "bge-multilingual",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-5"
+        }
+      ]
+    },
+    {
+      "id": "multi-04",
+      "category": "multi_source",
+      "language": "en",
+      "question": "What retrieval limitations are reported across RAG, DPR and BGE-M3?",
+      "keywordQuery": "retrieval OR limitations OR reported OR RAG OR DPR OR BGE OR M3",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "rag-method",
+            "dpr-method",
+            "dpr-results",
+            "lex-claim",
+            "dense-claim",
+            "dense-evidence",
+            "dense-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "dense-limit",
+            "dpr-results",
+            "lex-evidence",
+            "rag-limit",
+            "rag-method",
+            "dpr-method",
+            "lex-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "dense-limit",
+            "dpr-results",
+            "lex-evidence",
+            "rag-limit",
+            "rag-method",
+            "dpr-method",
+            "lex-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "rag-method",
+            "dpr-method",
+            "rag-limit",
+            "dpr-results",
+            "dense-limit",
+            "lex-claim",
+            "dense-claim"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        },
+        "dense": {
+          "recall": 0.3333333333333333,
+          "precision": 0.3333333333333333,
+          "mrr": 0.2
+        },
+        "hybrid": {
+          "recall": 0.3333333333333333,
+          "precision": 0.3333333333333333,
+          "mrr": 0.2
+        },
+        "hybrid_keyword": {
+          "recall": 0.3333333333333333,
+          "precision": 0.3333333333333333,
+          "mrr": 0.25
+        }
+      },
+      "citations": [
+        {
+          "handle": "E16",
+          "paperId": "m9b1-eval-1797033290012-paper-2",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2",
+          "documentId": "cmxjn810x001ei0x51u01yrhv",
+          "expectedDocumentId": "cmxjn810x001ei0x51u01yrhv",
+          "pageNumber": 8,
+          "expectedPageNumber": 8,
+          "chunkKey": "rag-limit"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "RAG is bounded by retrieval quality.",
+          "supportChunkKey": "rag-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2"
+        },
+        {
+          "claim": "DPR needs hard negatives.",
+          "supportChunkKey": "dpr-limit",
+          "status": "not_retrieved",
+          "supported": false
+        },
+        {
+          "claim": "BGE-M3 must chunk long documents.",
+          "supportChunkKey": "bge-limit",
+          "status": "not_retrieved",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "multi-05",
+      "category": "multi_source",
+      "language": "en",
+      "question": "How do GNNs and DPR represent similarity or relationships?",
+      "keywordQuery": "GNNs OR DPR OR represent OR similarity OR relationships",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 3,
+          "channelCounts": {
+            "lexical": 3,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dpr-results",
+            "dpr-limit",
+            "bge-multilingual"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "gnn-method",
+            "dpr-results",
+            "dpr-limit",
+            "dense-claim",
+            "bge-multilingual",
+            "transformer-arch",
+            "gnn-limit",
+            "rag-method"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "gnn-method",
+            "dpr-results",
+            "dpr-limit",
+            "dense-claim",
+            "bge-multilingual",
+            "transformer-arch",
+            "gnn-limit",
+            "rag-method"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 5,
+            "both": 3
+          },
+          "chunkKeys": [
+            "dpr-results",
+            "dpr-limit",
+            "bge-multilingual",
+            "gnn-method",
+            "dense-claim",
+            "gnn-limit",
+            "rag-method",
+            "gnn-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        },
+        "dense": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.25
+        }
+      },
+      "citations": [
+        {
+          "handle": "E5",
+          "paperId": "m9b1-eval-1797033290012-paper-4",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-4",
+          "documentId": "cmxjn8151002ki0x5b0m97cp7",
+          "expectedDocumentId": "cmxjn8151002ki0x5b0m97cp7",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "gnn-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "GNNs aggregate citation neighbours.",
+          "supportChunkKey": "gnn-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-4"
+        },
+        {
+          "claim": "DPR uses inner product in a shared space.",
+          "supportChunkKey": "dpr-method",
+          "status": "not_retrieved",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "multi-06",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Which evaluation metrics appear across retrieval and faithfulness papers?",
+      "keywordQuery": "evaluation OR metrics OR appear OR retrieval OR faithfulness",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "faith-method",
+            "dpr-method",
+            "lex-claim",
+            "dense-claim",
+            "dense-evidence",
+            "dense-limit",
+            "rag-method",
+            "rag-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "faith-method",
+            "fa-extract-results",
+            "fa-hybrid-eval",
+            "rag-limit",
+            "dpr-method",
+            "gnn-results",
+            "faith-results",
+            "dpr-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "faith-method",
+            "fa-extract-results",
+            "fa-hybrid-eval",
+            "rag-limit",
+            "dpr-method",
+            "gnn-results",
+            "faith-results",
+            "dpr-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "faith-method",
+            "dense-claim",
+            "rag-limit",
+            "dpr-method",
+            "dense-limit",
+            "lex-claim",
+            "bge-distill",
+            "lex-limit"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.3333333333333333
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.3333333333333333
+        },
+        "hybrid_keyword": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        }
+      },
+      "citations": [
+        {
+          "handle": "E17",
+          "paperId": "m9b1-eval-1797033290012-paper-3",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-3",
+          "documentId": "cmxjn8131001zi0x5ve81wjf3",
+          "expectedDocumentId": "cmxjn8131001zi0x5ve81wjf3",
+          "pageNumber": 5,
+          "expectedPageNumber": 5,
+          "chunkKey": "dpr-results"
+        },
+        {
+          "handle": "E18",
+          "paperId": "m9b1-eval-1797033290012-paper-6",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6",
+          "documentId": "cmxjn8191003qi0x59vs9se1z",
+          "expectedDocumentId": "cmxjn8191003qi0x59vs9se1z",
+          "pageNumber": 5,
+          "expectedPageNumber": 5,
+          "chunkKey": "fa-hybrid-eval"
+        },
+        {
+          "handle": "E19",
+          "paperId": "m9b1-eval-1797033290012-paper-11",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-11",
+          "documentId": "cmxjn81ii006ni0x5gp0y0u4r",
+          "expectedDocumentId": "cmxjn81ii006ni0x5gp0y0u4r",
+          "pageNumber": 5,
+          "expectedPageNumber": 5,
+          "chunkKey": "faith-results"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 3,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "DPR reports top-20 accuracy.",
+          "supportChunkKey": "dpr-results",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-3"
+        },
+        {
+          "claim": "The Persian paper reports a relative retrieval improvement.",
+          "supportChunkKey": "fa-hybrid-eval",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6"
+        },
+        {
+          "claim": "Faithfulness work measures unsupported statements.",
+          "supportChunkKey": "faith-results",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-11"
+        }
+      ]
+    },
+    {
+      "id": "multi-07",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Compare Persian extraction and Persian language-model limitations.",
+      "keywordQuery": "Persian OR extraction OR Persian OR language OR model OR limitations",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "transformer-training",
+            "bert-mlm",
+            "bert-results",
+            "bert-limit",
+            "gnn-results",
+            "bge-distill",
+            "bge-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-limit",
+            "parsbert-model",
+            "parsbert-results",
+            "rag-limit",
+            "lex-limit",
+            "lex-claim",
+            "fa-extract-limit",
+            "faith-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-limit",
+            "parsbert-model",
+            "parsbert-results",
+            "rag-limit",
+            "lex-limit",
+            "lex-claim",
+            "fa-extract-limit",
+            "faith-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "bert-mlm",
+            "bge-limit",
+            "bert-limit",
+            "transformer-training",
+            "lex-claim"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.5
+        }
+      },
+      "citations": [
+        {
+          "handle": "E12",
+          "paperId": "m9b1-eval-1797033290012-paper-7",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-7",
+          "documentId": "cmxjn81au004bi0x5p1k2d73l",
+          "expectedDocumentId": "cmxjn81au004bi0x5p1k2d73l",
+          "pageNumber": 6,
+          "expectedPageNumber": 6,
+          "chunkKey": "fa-extract-limit"
+        },
+        {
+          "handle": "E15",
+          "paperId": "m9b1-eval-1797033290012-paper-8",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8",
+          "documentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "expectedDocumentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "pageNumber": 7,
+          "expectedPageNumber": 7,
+          "chunkKey": "parsbert-limit"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 2,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Extraction quality depends on scan and font.",
+          "supportChunkKey": "fa-extract-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-7"
+        },
+        {
+          "claim": "ParsBERT is monolingual and compute-heavy.",
+          "supportChunkKey": "parsbert-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8"
+        }
+      ]
+    },
+    {
+      "id": "multi-08",
+      "category": "multi_source",
+      "language": "en",
+      "question": "How do RAG and faithfulness evaluation connect?",
+      "keywordQuery": "RAG OR faithfulness OR evaluation OR connect",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 3,
+          "channelCounts": {
+            "lexical": 3,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "faith-method",
+            "rag-results",
+            "rag-method"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-results",
+            "rag-method",
+            "faith-method",
+            "faith-results",
+            "gnn-results",
+            "faith-limit",
+            "bert-results",
+            "gnn-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-results",
+            "rag-method",
+            "faith-method",
+            "faith-results",
+            "gnn-results",
+            "faith-limit",
+            "bert-results",
+            "gnn-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 5,
+            "both": 3
+          },
+          "chunkKeys": [
+            "faith-method",
+            "rag-results",
+            "rag-method",
+            "faith-results",
+            "dense-claim",
+            "rag-limit",
+            "lex-limit",
+            "gnn-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E3",
+          "paperId": "m9b1-eval-1797033290012-paper-2",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2",
+          "documentId": "cmxjn810x001ei0x51u01yrhv",
+          "expectedDocumentId": "cmxjn810x001ei0x51u01yrhv",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "rag-method"
+        },
+        {
+          "handle": "E20",
+          "paperId": "m9b1-eval-1797033290012-paper-11",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-11",
+          "documentId": "cmxjn81ii006ni0x5gp0y0u4r",
+          "expectedDocumentId": "cmxjn81ii006ni0x5gp0y0u4r",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "faith-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 2,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "RAG conditions generation on retrieved passages.",
+          "supportChunkKey": "rag-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2"
+        },
+        {
+          "claim": "Faithfulness checks claims against cited evidence.",
+          "supportChunkKey": "faith-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-11"
+        }
+      ]
+    },
+    {
+      "id": "multi-09",
+      "category": "multi_source",
+      "language": "en",
+      "question": "What do hybrid retrieval and dense retrieval each contribute?",
+      "keywordQuery": "hybrid OR retrieval OR dense OR retrieval OR each OR contribute",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dpr-method",
+            "dense-claim",
+            "dense-evidence",
+            "dense-limit",
+            "faith-method",
+            "rag-method",
+            "bge-distill"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-limit",
+            "dpr-method",
+            "dense-claim",
+            "lex-evidence",
+            "lex-claim",
+            "bge-distill",
+            "dense-evidence",
+            "fa-hybrid-eval"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-limit",
+            "dpr-method",
+            "dense-claim",
+            "lex-evidence",
+            "lex-claim",
+            "bge-distill",
+            "dense-evidence",
+            "fa-hybrid-eval"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "dpr-method",
+            "lex-claim",
+            "dense-claim",
+            "dense-limit",
+            "dense-evidence",
+            "bge-distill",
+            "rag-method",
+            "lex-evidence"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.5
+        },
+        "dense": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.5
+        },
+        "hybrid": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.5
+        },
+        "hybrid_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E4",
+          "paperId": "m9b1-eval-1797033290012-paper-3",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-3",
+          "documentId": "cmxjn8131001zi0x5ve81wjf3",
+          "expectedDocumentId": "cmxjn8131001zi0x5ve81wjf3",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "dpr-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Hybrid retrieval combines lexical and vector results by rank fusion.",
+          "supportChunkKey": "fa-hybrid-dense",
+          "status": "not_retrieved",
+          "supported": false
+        },
+        {
+          "claim": "DPR retrieves with dense inner product.",
+          "supportChunkKey": "dpr-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-3"
+        }
+      ]
+    },
+    {
+      "id": "multi-10",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Which approaches aim to reduce hallucination or unsupported answers?",
+      "keywordQuery": "approaches OR aim OR reduce OR hallucination OR unsupported OR answers",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 4,
+          "channelCounts": {
+            "lexical": 4,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "faith-method",
+            "faith-results",
+            "rag-results",
+            "rag-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-limit",
+            "fa-hybrid-lexical",
+            "rag-limit",
+            "faith-results",
+            "faith-method",
+            "bge-distill",
+            "fa-hybrid-eval",
+            "transformer-arch"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-limit",
+            "fa-hybrid-lexical",
+            "rag-limit",
+            "faith-results",
+            "faith-method",
+            "bge-distill",
+            "fa-hybrid-eval",
+            "transformer-arch"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 4,
+            "both": 4
+          },
+          "chunkKeys": [
+            "rag-limit",
+            "faith-results",
+            "faith-method",
+            "rag-results",
+            "lex-limit",
+            "transformer-arch",
+            "fa-hybrid-lexical",
+            "bert-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.5
+        },
+        "dense": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.25
+        },
+        "hybrid": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.25
+        },
+        "hybrid_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.5
+        }
+      },
+      "citations": [
+        {
+          "handle": "E19",
+          "paperId": "m9b1-eval-1797033290012-paper-11",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-11",
+          "documentId": "cmxjn81ii006ni0x5gp0y0u4r",
+          "expectedDocumentId": "cmxjn81ii006ni0x5gp0y0u4r",
+          "pageNumber": 5,
+          "expectedPageNumber": 5,
+          "chunkKey": "faith-results"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "RAG grounds generation in retrieved passages.",
+          "supportChunkKey": "rag-method",
+          "status": "not_retrieved",
+          "supported": false
+        },
+        {
+          "claim": "Claim-level verification finds unsupported statements.",
+          "supportChunkKey": "faith-results",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-11"
+        }
+      ]
+    },
+    {
+      "id": "conflict-01",
+      "category": "conflicting",
+      "language": "en",
+      "question": "Do the papers agree on whether dense retrieval beats lexical search?",
+      "keywordQuery": "agree OR whether OR dense OR retrieval OR beats OR lexical OR search",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dpr-method",
+            "dense-claim",
+            "dense-evidence",
+            "dense-limit",
+            "rag-method",
+            "bge-distill",
+            "lex-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-claim",
+            "dense-limit",
+            "lex-limit",
+            "dpr-method",
+            "lex-evidence",
+            "dense-evidence",
+            "dpr-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-claim",
+            "dense-limit",
+            "lex-limit",
+            "dpr-method",
+            "lex-evidence",
+            "dense-evidence",
+            "dpr-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-claim",
+            "dpr-method",
+            "dense-limit",
+            "dense-evidence",
+            "lex-limit",
+            "rag-method",
+            "bge-distill"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E10",
+          "paperId": "m9b1-eval-1797033290012-paper-9",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9",
+          "documentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "expectedDocumentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "pageNumber": 1,
+          "expectedPageNumber": 1,
+          "chunkKey": "lex-claim"
+        },
+        {
+          "handle": "E21",
+          "paperId": "m9b1-eval-1797033290012-paper-10",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10",
+          "documentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "expectedDocumentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "pageNumber": 1,
+          "expectedPageNumber": 1,
+          "chunkKey": "dense-claim"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 2,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "One paper says BM25 matches or beats dense retrieval in specialized collections.",
+          "supportChunkKey": "lex-claim",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9"
+        },
+        {
+          "claim": "Another says dense retrieval outperforms BM25 across benchmarks.",
+          "supportChunkKey": "dense-claim",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10"
+        }
+      ]
+    },
+    {
+      "id": "conflict-02",
+      "category": "conflicting",
+      "language": "en",
+      "question": "Is BM25 sufficient for domain-specific corpora?",
+      "keywordQuery": "BM25 OR sufficient OR domain OR specific OR corpora",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 7,
+          "channelCounts": {
+            "lexical": 7,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-evidence",
+            "dense-claim",
+            "dense-limit",
+            "rag-results",
+            "dpr-results",
+            "lex-claim",
+            "dense-evidence"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-limit",
+            "lex-evidence",
+            "lex-claim",
+            "dpr-results",
+            "dense-claim",
+            "dense-evidence",
+            "bge-multilingual",
+            "bge-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-limit",
+            "lex-evidence",
+            "lex-claim",
+            "dpr-results",
+            "dense-claim",
+            "dense-evidence",
+            "bge-multilingual",
+            "bge-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 1,
+            "both": 7
+          },
+          "chunkKeys": [
+            "dense-limit",
+            "lex-evidence",
+            "dense-claim",
+            "lex-claim",
+            "dpr-results",
+            "dense-evidence",
+            "rag-results",
+            "bert-mlm"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        }
+      },
+      "citations": [
+        {
+          "handle": "E14",
+          "paperId": "m9b1-eval-1797033290012-paper-9",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9",
+          "documentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "expectedDocumentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "pageNumber": 4,
+          "expectedPageNumber": 4,
+          "chunkKey": "lex-evidence"
+        },
+        {
+          "handle": "E22",
+          "paperId": "m9b1-eval-1797033290012-paper-10",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10",
+          "documentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "expectedDocumentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "pageNumber": 4,
+          "expectedPageNumber": 4,
+          "chunkKey": "dense-evidence"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 2,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BM25 had higher recall on a patent collection.",
+          "supportChunkKey": "lex-evidence",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9"
+        },
+        {
+          "claim": "A dense model gained 12 points on six datasets.",
+          "supportChunkKey": "dense-evidence",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10"
+        }
+      ]
+    },
+    {
+      "id": "conflict-03",
+      "category": "conflicting",
+      "language": "en",
+      "question": "What is the value of sparse retrieval according to the corpus?",
+      "keywordQuery": "value OR sparse OR retrieval",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-claim",
+            "dpr-method",
+            "bge-distill",
+            "lex-claim",
+            "dense-evidence",
+            "dense-limit",
+            "rag-method",
+            "rag-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-claim",
+            "dpr-method",
+            "rag-limit",
+            "bge-distill",
+            "lex-claim",
+            "dense-limit",
+            "fa-hybrid-eval",
+            "dense-evidence"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-claim",
+            "dpr-method",
+            "rag-limit",
+            "bge-distill",
+            "lex-claim",
+            "dense-limit",
+            "fa-hybrid-eval",
+            "dense-evidence"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "dense-claim",
+            "dpr-method",
+            "bge-distill",
+            "lex-claim",
+            "dense-limit",
+            "rag-limit",
+            "dense-evidence",
+            "rag-method"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.25
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.2
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.2
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.25
+        }
+      },
+      "citations": [
+        {
+          "handle": "E10",
+          "paperId": "m9b1-eval-1797033290012-paper-9",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9",
+          "documentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "expectedDocumentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "pageNumber": 1,
+          "expectedPageNumber": 1,
+          "chunkKey": "lex-claim"
+        },
+        {
+          "handle": "E23",
+          "paperId": "m9b1-eval-1797033290012-paper-10",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10",
+          "documentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "expectedDocumentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "pageNumber": 6,
+          "expectedPageNumber": 6,
+          "chunkKey": "dense-limit"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 2,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BM25 is strong in low-resource domains.",
+          "supportChunkKey": "lex-claim",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9"
+        },
+        {
+          "claim": "Dense models can underperform on rare entities and identifiers.",
+          "supportChunkKey": "dense-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10"
+        }
+      ]
+    },
+    {
+      "id": "conflict-04",
+      "category": "conflicting",
+      "language": "en",
+      "question": "Which retrieval method is more robust across languages?",
+      "keywordQuery": "retrieval OR method OR more OR robust OR languages",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dpr-method",
+            "bge-multilingual",
+            "lex-claim",
+            "transformer-training",
+            "dense-claim",
+            "dense-evidence",
+            "dense-limit",
+            "faith-method"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-claim",
+            "dpr-method",
+            "lex-claim",
+            "bge-multilingual",
+            "fa-hybrid-eval",
+            "lex-limit",
+            "lex-evidence",
+            "rag-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-claim",
+            "dpr-method",
+            "lex-claim",
+            "bge-multilingual",
+            "fa-hybrid-eval",
+            "lex-limit",
+            "lex-evidence",
+            "rag-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "dpr-method",
+            "lex-claim",
+            "bge-multilingual",
+            "dense-claim",
+            "dense-limit",
+            "rag-method",
+            "rag-limit",
+            "rag-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.2
+        },
+        "dense": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 0.5,
+          "precision": 0.5,
+          "mrr": 0.25
+        }
+      },
+      "citations": [
+        {
+          "handle": "E21",
+          "paperId": "m9b1-eval-1797033290012-paper-10",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10",
+          "documentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "expectedDocumentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "pageNumber": 1,
+          "expectedPageNumber": 1,
+          "chunkKey": "dense-claim"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Dense retrieval is claimed to match meaning across benchmarks.",
+          "supportChunkKey": "dense-claim",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10"
+        },
+        {
+          "claim": "Persian lexical retrieval relies on script normalization.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "status": "not_retrieved",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "conflict-05",
+      "category": "conflicting",
+      "language": "en",
+      "question": "Should a production system rely on a single retrieval channel?",
+      "keywordQuery": "Should OR production OR system OR rely OR single OR retrieval OR channel",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-limit",
+            "dpr-method",
+            "bge-multilingual",
+            "lex-claim",
+            "dense-claim",
+            "dense-evidence",
+            "dense-limit",
+            "rag-method"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-limit",
+            "lex-evidence",
+            "rag-limit",
+            "dpr-method",
+            "dense-limit",
+            "fa-hybrid-eval",
+            "rag-method",
+            "bge-distill"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-limit",
+            "lex-evidence",
+            "rag-limit",
+            "dpr-method",
+            "dense-limit",
+            "fa-hybrid-eval",
+            "rag-method",
+            "bge-distill"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "lex-limit",
+            "dpr-method",
+            "rag-limit",
+            "lex-claim",
+            "rag-method",
+            "dense-claim",
+            "dense-limit",
+            "bge-distill"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0.6666666666666666,
+          "precision": 0.6666666666666666,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 0.6666666666666666,
+          "precision": 0.6666666666666666,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E24",
+          "paperId": "m9b1-eval-1797033290012-paper-9",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9",
+          "documentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "expectedDocumentId": "cmxjn81ej005hi0x5pyfzbl9l",
+          "pageNumber": 6,
+          "expectedPageNumber": 6,
+          "chunkKey": "lex-limit"
+        },
+        {
+          "handle": "E23",
+          "paperId": "m9b1-eval-1797033290012-paper-10",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10",
+          "documentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "expectedDocumentId": "cmxjn81gg0062i0x5kyvr9h43",
+          "pageNumber": 6,
+          "expectedPageNumber": 6,
+          "chunkKey": "dense-limit"
+        },
+        {
+          "handle": "E18",
+          "paperId": "m9b1-eval-1797033290012-paper-6",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6",
+          "documentId": "cmxjn8191003qi0x59vs9se1z",
+          "expectedDocumentId": "cmxjn8191003qi0x59vs9se1z",
+          "pageNumber": 5,
+          "expectedPageNumber": 5,
+          "chunkKey": "fa-hybrid-eval"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 3,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "Lexical-only search misses paraphrases.",
+          "supportChunkKey": "lex-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-9"
+        },
+        {
+          "claim": "Dense-only search can miss rare identifiers.",
+          "supportChunkKey": "dense-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-10"
+        },
+        {
+          "claim": "Hybrid retrieval improved Persian results.",
+          "supportChunkKey": "fa-hybrid-eval",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6"
+        }
+      ]
+    },
+    {
+      "id": "insufficient-01",
+      "category": "insufficient",
+      "language": "en",
+      "question": "What is the melting point of gallium nitride?",
+      "keywordQuery": "melting OR point OR gallium OR nitride",
+      "expectedOutcome": "insufficient",
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 0,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": []
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-results",
+            "bge-distill",
+            "rag-results",
+            "transformer-training",
+            "fa-extract-results",
+            "bge-multilingual",
+            "rag-method",
+            "dpr-method"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-results",
+            "bge-distill",
+            "rag-results",
+            "transformer-training",
+            "fa-extract-results",
+            "bge-multilingual",
+            "rag-method",
+            "dpr-method"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-results",
+            "rag-results",
+            "bge-distill",
+            "faith-method",
+            "rag-method",
+            "dpr-method",
+            "parsbert-results",
+            "fa-extract-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "dense": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        }
+      },
+      "insufficient": {
+        "citations": 0,
+        "sufficiency": "none",
+        "forgedCitations": 0,
+        "forgedRejected": true
+      }
+    },
+    {
+      "id": "insufficient-02",
+      "category": "insufficient",
+      "language": "en",
+      "question": "How many parameters does GPT-5 have?",
+      "keywordQuery": "many OR parameters OR GPT OR have",
+      "expectedOutcome": "insufficient",
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 0,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": []
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-limit",
+            "dense-evidence",
+            "bge-limit",
+            "dpr-method",
+            "bert-results",
+            "bge-distill",
+            "bge-multilingual",
+            "dpr-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-limit",
+            "dense-evidence",
+            "bge-limit",
+            "dpr-method",
+            "bert-results",
+            "bge-distill",
+            "bge-multilingual",
+            "dpr-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bert-limit",
+            "bert-results",
+            "dpr-method",
+            "rag-results",
+            "rag-method",
+            "dense-evidence",
+            "parsbert-limit",
+            "bge-distill"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "dense": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        }
+      },
+      "insufficient": {
+        "citations": 0,
+        "sufficiency": "none",
+        "forgedCitations": 0,
+        "forgedRejected": true
+      }
+    },
+    {
+      "id": "insufficient-03",
+      "category": "insufficient",
+      "language": "en",
+      "question": "Which database is best for time-series monitoring?",
+      "keywordQuery": "database OR best OR time OR series OR monitoring",
+      "expectedOutcome": "insufficient",
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 2,
+          "channelCounts": {
+            "lexical": 2,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-training",
+            "transformer-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-evidence",
+            "lex-claim",
+            "dense-claim",
+            "dense-limit",
+            "rag-method",
+            "dense-evidence",
+            "dpr-results",
+            "parsbert-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-evidence",
+            "lex-claim",
+            "dense-claim",
+            "dense-limit",
+            "rag-method",
+            "dense-evidence",
+            "dpr-results",
+            "parsbert-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 6,
+            "both": 2
+          },
+          "chunkKeys": [
+            "transformer-limit",
+            "transformer-training",
+            "dense-claim",
+            "lex-claim",
+            "lex-evidence",
+            "transformer-arch",
+            "parsbert-results",
+            "dense-evidence"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "dense": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        }
+      },
+      "insufficient": {
+        "citations": 0,
+        "sufficiency": "none",
+        "forgedCitations": 0,
+        "forgedRejected": true
+      }
+    },
+    {
+      "id": "insufficient-04",
+      "category": "insufficient",
+      "language": "en",
+      "question": "What did the 2026 Nobel laureate in physics discover?",
+      "keywordQuery": "2026 OR Nobel OR laureate OR physics OR discover",
+      "expectedOutcome": "insufficient",
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 0,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": []
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "bge-distill",
+            "gnn-method",
+            "rag-results",
+            "bert-results",
+            "dense-evidence",
+            "transformer-limit",
+            "dpr-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "transformer-arch",
+            "bge-distill",
+            "gnn-method",
+            "rag-results",
+            "bert-results",
+            "dense-evidence",
+            "transformer-limit",
+            "dpr-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-claim",
+            "rag-results",
+            "dpr-results",
+            "dense-limit",
+            "bert-results",
+            "lex-claim",
+            "fa-extract-limit",
+            "fa-extract-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "dense": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        }
+      },
+      "insufficient": {
+        "citations": 0,
+        "sufficiency": "none",
+        "forgedCitations": 0,
+        "forgedRejected": true
+      }
+    },
+    {
+      "id": "insufficient-05",
+      "category": "insufficient",
+      "language": "en",
+      "question": "How do I configure Kubernetes ingress TLS?",
+      "keywordQuery": "configure OR Kubernetes OR ingress OR TLS",
+      "expectedOutcome": "insufficient",
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 0,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": []
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-limit",
+            "parsbert-limit",
+            "bge-multilingual",
+            "transformer-arch",
+            "dpr-method",
+            "parsbert-model",
+            "bge-distill",
+            "bert-mlm"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-limit",
+            "parsbert-limit",
+            "bge-multilingual",
+            "transformer-arch",
+            "dpr-method",
+            "parsbert-model",
+            "bge-distill",
+            "bert-mlm"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-limit",
+            "parsbert-limit",
+            "bert-mlm",
+            "dense-claim",
+            "bert-results",
+            "transformer-arch",
+            "dense-limit",
+            "parsbert-model"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "dense": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        },
+        "hybrid_keyword": {
+          "recall": null,
+          "precision": null,
+          "mrr": null
+        }
+      },
+      "insufficient": {
+        "citations": 0,
+        "sufficiency": "none",
+        "forgedCitations": 0,
+        "forgedRejected": true
+      }
+    },
+    {
+      "id": "persian-01",
+      "category": "persian",
+      "language": "fa",
+      "question": "روش بازیابی ترکیبی در مقاله فارسی چگونه کار می‌کند؟",
+      "keywordQuery": "روش OR بازیابی OR ترکیبی OR مقاله OR فارسی OR کار OR می‌کند",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 5,
+          "channelCounts": {
+            "lexical": 5,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-eval",
+            "fa-extract-method",
+            "fa-hybrid-lexical",
+            "fa-hybrid-dense",
+            "fa-extract-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-eval",
+            "fa-hybrid-lexical",
+            "rag-method",
+            "dpr-method",
+            "fa-extract-method",
+            "fa-hybrid-dense",
+            "bge-distill",
+            "rag-limit"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-eval",
+            "fa-hybrid-lexical",
+            "rag-method",
+            "dpr-method",
+            "fa-extract-method",
+            "fa-hybrid-dense",
+            "bge-distill",
+            "rag-limit"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 3,
+            "both": 5
+          },
+          "chunkKeys": [
+            "fa-hybrid-eval",
+            "fa-hybrid-lexical",
+            "fa-extract-method",
+            "fa-hybrid-dense",
+            "fa-extract-limit",
+            "rag-method",
+            "rag-limit",
+            "dpr-method"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.25
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.16666666666666666
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.16666666666666666
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.25
+        }
+      },
+      "citations": [
+        {
+          "handle": "E25",
+          "paperId": "m9b1-eval-1797033290012-paper-6",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6",
+          "documentId": "cmxjn8191003qi0x59vs9se1z",
+          "expectedDocumentId": "cmxjn8191003qi0x59vs9se1z",
+          "pageNumber": 3,
+          "expectedPageNumber": 3,
+          "chunkKey": "fa-hybrid-dense"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "نتایج واژگانی و برداری با ادغام رتبه‌ای ترکیب می‌شوند.",
+          "supportChunkKey": "fa-hybrid-dense",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6"
+        }
+      ]
+    },
+    {
+      "id": "persian-02",
+      "category": "persian",
+      "language": "fa",
+      "question": "نرمال‌سازی متن فارسی چه اثری بر بازیابی دارد؟",
+      "keywordQuery": "نرمال‌سازی OR متن OR فارسی OR اثری OR بازیابی OR دارد",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 5,
+          "channelCounts": {
+            "lexical": 5,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "fa-extract-method",
+            "fa-hybrid-dense",
+            "fa-extract-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "fa-extract-limit",
+            "dpr-method",
+            "gnn-results",
+            "fa-extract-method",
+            "bert-results",
+            "dense-claim"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "fa-extract-limit",
+            "dpr-method",
+            "gnn-results",
+            "fa-extract-method",
+            "bert-results",
+            "dense-claim"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 3,
+            "both": 5
+          },
+          "chunkKeys": [
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "fa-extract-limit",
+            "fa-extract-method",
+            "fa-hybrid-dense",
+            "parsbert-results",
+            "bert-results",
+            "rag-limit"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E7",
+          "paperId": "m9b1-eval-1797033290012-paper-6",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6",
+          "documentId": "cmxjn8191003qi0x59vs9se1z",
+          "expectedDocumentId": "cmxjn8191003qi0x59vs9se1z",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "fa-hybrid-lexical"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "نرمال‌سازی شکل‌های املایی را یکسان می‌کند.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6"
+        }
+      ]
+    },
+    {
+      "id": "persian-03",
+      "category": "persian",
+      "language": "fa",
+      "question": "دقت استخراج اطلاعات از مقالات فارسی چقدر است؟",
+      "keywordQuery": "دقت OR استخراج OR اطلاعات OR مقالات OR فارسی OR چقدر",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 5,
+          "channelCounts": {
+            "lexical": 5,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-results",
+            "fa-extract-method",
+            "fa-hybrid-eval",
+            "fa-hybrid-lexical",
+            "fa-extract-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-results",
+            "fa-extract-limit",
+            "fa-hybrid-eval",
+            "fa-extract-method",
+            "fa-hybrid-lexical",
+            "rag-method",
+            "dpr-results",
+            "dpr-method"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-extract-results",
+            "fa-extract-limit",
+            "fa-hybrid-eval",
+            "fa-extract-method",
+            "fa-hybrid-lexical",
+            "rag-method",
+            "dpr-results",
+            "dpr-method"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 3,
+            "both": 5
+          },
+          "chunkKeys": [
+            "fa-extract-results",
+            "fa-extract-method",
+            "fa-hybrid-eval",
+            "fa-extract-limit",
+            "fa-hybrid-lexical",
+            "dpr-results",
+            "rag-limit",
+            "dpr-method"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E8",
+          "paperId": "m9b1-eval-1797033290012-paper-7",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-7",
+          "documentId": "cmxjn81au004bi0x5p1k2d73l",
+          "expectedDocumentId": "cmxjn81au004bi0x5p1k2d73l",
+          "pageNumber": 4,
+          "expectedPageNumber": 4,
+          "chunkKey": "fa-extract-results"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "دقت عنوان ۹۶ و نویسندگان ۹۱ درصد است.",
+          "supportChunkKey": "fa-extract-results",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-7"
+        }
+      ]
+    },
+    {
+      "id": "persian-04",
+      "category": "persian",
+      "language": "fa",
+      "question": "محدودیت مدل ParsBERT چیست؟",
+      "keywordQuery": "محدودیت OR مدل OR ParsBERT",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 3,
+          "channelCounts": {
+            "lexical": 3,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-results",
+            "parsbert-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-limit",
+            "parsbert-model",
+            "bert-limit",
+            "parsbert-results",
+            "bge-limit",
+            "rag-limit",
+            "bert-mlm",
+            "dpr-method"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-limit",
+            "parsbert-model",
+            "bert-limit",
+            "parsbert-results",
+            "bge-limit",
+            "rag-limit",
+            "bert-mlm",
+            "dpr-method"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 5,
+            "both": 3
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "parsbert-limit",
+            "parsbert-results",
+            "bert-mlm",
+            "rag-limit",
+            "bert-limit",
+            "dense-limit",
+            "dpr-method"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.3333333333333333
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 0.5
+        }
+      },
+      "citations": [
+        {
+          "handle": "E15",
+          "paperId": "m9b1-eval-1797033290012-paper-8",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8",
+          "documentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "expectedDocumentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "pageNumber": 7,
+          "expectedPageNumber": 7,
+          "chunkKey": "parsbert-limit"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "ParsBERT فقط فارسی است و انتقال چندزبانه ندارد.",
+          "supportChunkKey": "parsbert-limit",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8"
+        }
+      ]
+    },
+    {
+      "id": "persian-05",
+      "category": "persian",
+      "language": "fa",
+      "question": "ارزیابی بازیابی ترکیبی بر چه اساسی انجام شده است؟",
+      "keywordQuery": "ارزیابی OR بازیابی OR ترکیبی OR اساسی OR انجام OR شده",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 3,
+          "channelCounts": {
+            "lexical": 3,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-eval",
+            "fa-hybrid-lexical",
+            "fa-extract-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-eval",
+            "faith-method",
+            "rag-limit",
+            "dpr-method",
+            "lex-evidence",
+            "bge-distill",
+            "dense-limit",
+            "lex-claim"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "fa-hybrid-eval",
+            "faith-method",
+            "rag-limit",
+            "dpr-method",
+            "lex-evidence",
+            "bge-distill",
+            "dense-limit",
+            "lex-claim"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 5,
+            "both": 3
+          },
+          "chunkKeys": [
+            "fa-hybrid-eval",
+            "fa-hybrid-lexical",
+            "fa-extract-results",
+            "faith-method",
+            "rag-limit",
+            "dpr-method",
+            "dense-limit",
+            "bert-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E18",
+          "paperId": "m9b1-eval-1797033290012-paper-6",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6",
+          "documentId": "cmxjn8191003qi0x59vs9se1z",
+          "expectedDocumentId": "cmxjn8191003qi0x59vs9se1z",
+          "pageNumber": 5,
+          "expectedPageNumber": 5,
+          "chunkKey": "fa-hybrid-eval"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "بازیابی ترکیبی حدود ۹ درصد بهتر از هر کانال تنهاست.",
+          "supportChunkKey": "fa-hybrid-eval",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-6"
+        }
+      ]
+    },
+    {
+      "id": "mixed-01",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "تفاوت BM25 و dense retrieval در بازیابی فارسی چیست؟",
+      "keywordQuery": "تفاوت OR BM25 OR dense OR retrieval OR بازیابی OR فارسی",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 8,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "lex-claim",
+            "dense-claim",
+            "dense-evidence",
+            "dense-limit",
+            "dpr-method",
+            "fa-hybrid-eval",
+            "rag-method",
+            "dpr-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-limit",
+            "lex-claim",
+            "lex-evidence",
+            "dense-claim",
+            "dense-evidence",
+            "dpr-method",
+            "dpr-results",
+            "fa-hybrid-eval"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "dense-limit",
+            "lex-claim",
+            "lex-evidence",
+            "dense-claim",
+            "dense-evidence",
+            "dpr-method",
+            "dpr-results",
+            "fa-hybrid-eval"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 0,
+            "both": 8
+          },
+          "chunkKeys": [
+            "dense-claim",
+            "lex-claim",
+            "dense-limit",
+            "dense-evidence",
+            "dpr-method",
+            "lex-evidence",
+            "fa-hybrid-eval",
+            "dpr-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        },
+        "dense": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        },
+        "hybrid": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        },
+        "hybrid_keyword": {
+          "recall": 0,
+          "precision": 0,
+          "mrr": 0
+        }
+      },
+      "citations": [],
+      "citationIntegrity": {
+        "canonical": false,
+        "count": 0,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "کانال واژگانی بر نرمال‌سازی متن تکیه دارد.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "status": "not_retrieved",
+          "supported": false
+        },
+        {
+          "claim": "کانال برداری از فضای برداری مشترک استفاده می‌کند.",
+          "supportChunkKey": "fa-hybrid-dense",
+          "status": "not_retrieved",
+          "supported": false
+        }
+      ]
+    },
+    {
+      "id": "mixed-02",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "ParsBERT چگونه bidirectional context را مدل می‌کند؟",
+      "keywordQuery": "ParsBERT OR bidirectional OR context OR مدل OR می‌کند",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 6,
+          "channelCounts": {
+            "lexical": 6,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "bert-mlm",
+            "fa-hybrid-dense",
+            "fa-extract-method",
+            "parsbert-results",
+            "parsbert-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "bert-mlm",
+            "parsbert-results",
+            "parsbert-limit",
+            "dpr-method",
+            "bge-distill",
+            "rag-method",
+            "bert-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "parsbert-model",
+            "bert-mlm",
+            "parsbert-results",
+            "parsbert-limit",
+            "dpr-method",
+            "bge-distill",
+            "rag-method",
+            "bert-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 2,
+            "both": 6
+          },
+          "chunkKeys": [
+            "bert-mlm",
+            "parsbert-model",
+            "parsbert-results",
+            "parsbert-limit",
+            "fa-hybrid-dense",
+            "fa-extract-method",
+            "bge-distill",
+            "bert-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E13",
+          "paperId": "m9b1-eval-1797033290012-paper-8",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8",
+          "documentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "expectedDocumentId": "cmxjn81cm004wi0x5eo2g5bjs",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "parsbert-model"
+        },
+        {
+          "handle": "E2",
+          "paperId": "m9b1-eval-1797033290012-paper-1",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-1",
+          "documentId": "cmxjn80yp000ti0x5b5o04n34",
+          "expectedDocumentId": "cmxjn80yp000ti0x5b5o04n34",
+          "pageNumber": 3,
+          "expectedPageNumber": 3,
+          "chunkKey": "bert-mlm"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 2,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "ParsBERT از self-attention دوطرفه استفاده می‌کند.",
+          "supportChunkKey": "parsbert-model",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-8"
+        },
+        {
+          "claim": "BERT توکن‌های ماسک‌شده را از دو جهت پیش‌بینی می‌کند.",
+          "supportChunkKey": "bert-mlm",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-1"
+        }
+      ]
+    },
+    {
+      "id": "mixed-03",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "در RAG، non-parametric memory چه نقشی دارد؟",
+      "keywordQuery": "RAG OR non OR parametric OR memory OR نقشی OR دارد",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 4,
+          "channelCounts": {
+            "lexical": 4,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-method",
+            "transformer-limit",
+            "rag-results",
+            "fa-extract-limit"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-method",
+            "rag-results",
+            "transformer-arch",
+            "bert-limit",
+            "parsbert-limit",
+            "lex-limit",
+            "dpr-method",
+            "gnn-method"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "rag-method",
+            "rag-results",
+            "transformer-arch",
+            "bert-limit",
+            "parsbert-limit",
+            "lex-limit",
+            "dpr-method",
+            "gnn-method"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 4,
+            "both": 4
+          },
+          "chunkKeys": [
+            "rag-method",
+            "rag-results",
+            "transformer-limit",
+            "fa-extract-limit",
+            "transformer-arch",
+            "bert-mlm",
+            "gnn-limit",
+            "lex-limit"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E3",
+          "paperId": "m9b1-eval-1797033290012-paper-2",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2",
+          "documentId": "cmxjn810x001ei0x51u01yrhv",
+          "expectedDocumentId": "cmxjn810x001ei0x51u01yrhv",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "rag-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "حافظه غیرپارامتری دانش را بدون بازآموزی وزن‌ها به‌روز می‌کند.",
+          "supportChunkKey": "rag-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-2"
+        }
+      ]
+    },
+    {
+      "id": "mixed-04",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "برای BGE-M3 چه dimensions و normalization استفاده شده است؟",
+      "keywordQuery": "BGE OR M3 OR dimensions OR normalization OR استفاده OR شده",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 2,
+          "channelCounts": {
+            "lexical": 2,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "fa-extract-results"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "dpr-results",
+            "lex-evidence",
+            "transformer-training",
+            "dense-evidence",
+            "bge-limit",
+            "dense-limit",
+            "bert-results"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "dpr-results",
+            "lex-evidence",
+            "transformer-training",
+            "dense-evidence",
+            "bge-limit",
+            "dense-limit",
+            "bert-results"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 6,
+            "both": 2
+          },
+          "chunkKeys": [
+            "bge-multilingual",
+            "fa-extract-results",
+            "dense-claim",
+            "dpr-method",
+            "transformer-training",
+            "lex-claim",
+            "rag-results",
+            "bert-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E6",
+          "paperId": "m9b1-eval-1797033290012-paper-5",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-5",
+          "documentId": "cmxjn816o0035i0x5c7feri06",
+          "expectedDocumentId": "cmxjn816o0035i0x5c7feri06",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "bge-multilingual"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "BGE-M3 از بردار ۱۰۲۴ بعدی نرمال‌شده L2 استفاده می‌کند.",
+          "supportChunkKey": "bge-multilingual",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-5"
+        }
+      ]
+    },
+    {
+      "id": "mixed-05",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "ارزیابی Faithfulness در RAG چگونه انجام می‌شود؟",
+      "keywordQuery": "ارزیابی OR Faithfulness OR RAG OR انجام OR می‌شود",
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "modes": {
+        "lexical_keyword": {
+          "mode": "lexical",
+          "degradedCodes": [
+            "dense-unavailable"
+          ],
+          "items": 5,
+          "channelCounts": {
+            "lexical": 5,
+            "dense": 0,
+            "both": 0
+          },
+          "chunkKeys": [
+            "faith-method",
+            "rag-results",
+            "rag-method",
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval"
+          ]
+        },
+        "dense": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "faith-method",
+            "rag-results",
+            "rag-method",
+            "faith-results",
+            "faith-limit",
+            "rag-limit",
+            "bert-results",
+            "fa-hybrid-eval"
+          ]
+        },
+        "hybrid": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 8,
+            "both": 0
+          },
+          "chunkKeys": [
+            "faith-method",
+            "rag-results",
+            "rag-method",
+            "faith-results",
+            "faith-limit",
+            "rag-limit",
+            "bert-results",
+            "fa-hybrid-eval"
+          ]
+        },
+        "hybrid_keyword": {
+          "mode": "hybrid",
+          "degradedCodes": [],
+          "items": 8,
+          "channelCounts": {
+            "lexical": 0,
+            "dense": 3,
+            "both": 5
+          },
+          "chunkKeys": [
+            "faith-method",
+            "rag-results",
+            "rag-method",
+            "fa-hybrid-lexical",
+            "fa-hybrid-eval",
+            "faith-results",
+            "rag-limit",
+            "bert-results"
+          ]
+        }
+      },
+      "scores": {
+        "lexical_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "dense": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        },
+        "hybrid_keyword": {
+          "recall": 1,
+          "precision": 1,
+          "mrr": 1
+        }
+      },
+      "citations": [
+        {
+          "handle": "E20",
+          "paperId": "m9b1-eval-1797033290012-paper-11",
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-11",
+          "documentId": "cmxjn81ii006ni0x5gp0y0u4r",
+          "expectedDocumentId": "cmxjn81ii006ni0x5gp0y0u4r",
+          "pageNumber": 2,
+          "expectedPageNumber": 2,
+          "chunkKey": "faith-method"
+        }
+      ],
+      "citationIntegrity": {
+        "canonical": true,
+        "count": 1,
+        "rejected": []
+      },
+      "claimResults": [
+        {
+          "claim": "ادعاها به گزاره‌های اتمی تجزیه و با شواهد استنادشده بررسی می‌شوند.",
+          "supportChunkKey": "faith-method",
+          "status": "supported",
+          "supported": true,
+          "expectedPaperId": "m9b1-eval-1797033290012-paper-11"
+        }
+      ]
+    }
+  ]
+}

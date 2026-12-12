@@ -1,43 +1,47 @@
 import { getRequestConfig } from "next-intl/server";
 import { cookies, headers } from "next/headers";
+import {
+  defaultLocale,
+  isAppLocale,
+  LOCALE_COOKIE_NAME,
+  matchAcceptLanguage,
+  type AppLocale
+} from "./config";
 
-export const locales = ["zh", "en"] as const;
-export type AppLocale = (typeof locales)[number];
+export {
+  locales,
+  defaultLocale,
+  LOCALE_COOKIE_NAME,
+  RTL_LOCALES,
+  isAppLocale,
+  isRtlLocale,
+  matchAcceptLanguage,
+  type AppLocale
+} from "./config";
 
-export const defaultLocale: AppLocale = "en";
-export const LOCALE_COOKIE_NAME = "NEXT_LOCALE";
+type MessageTree = Record<string, unknown>;
 
-function isAppLocale(value: string | undefined): value is AppLocale {
-  return value === "zh" || value === "en";
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
- * Picks the first supported locale from an `Accept-Language` header,
- * honouring the quality values used to order the client's preferences.
+ * Shallow-by-namespace deep merge. English is the complete fallback catalog, so
+ * a partial locale (Persian currently covers the Agent surface and the app
+ * shell) never renders a raw message key; untranslated namespaces stay in
+ * English until they are translated. Translations always win over the base.
  */
-export function matchAcceptLanguage(acceptLanguage: string): AppLocale {
-  const preferences = acceptLanguage
-    .split(",")
-    .map((part) => {
-      const [tag = "", ...params] = part.trim().split(";");
-      const quality = params
-        .map((param) => param.trim())
-        .find((param) => param.startsWith("q="));
-      return {
-        language: tag.trim().toLowerCase(),
-        quality: quality ? Number.parseFloat(quality.slice(2)) : 1
-      };
-    })
-    .filter((preference) => preference.language.length > 0 && !Number.isNaN(preference.quality))
-    .sort((a, b) => b.quality - a.quality);
-
-  for (const { language } of preferences) {
-    if (language === "*") return defaultLocale;
-    const base = language.split("-")[0];
-    if (isAppLocale(base)) return base;
+function mergeMessages(base: MessageTree, override: MessageTree): MessageTree {
+  const result: MessageTree = { ...base };
+  for (const [namespace, value] of Object.entries(override)) {
+    const existing = result[namespace];
+    if (isPlainObject(existing) && isPlainObject(value)) {
+      result[namespace] = { ...existing, ...value };
+    } else {
+      result[namespace] = value;
+    }
   }
-
-  return defaultLocale;
+  return result;
 }
 
 /** Cookie wins over the browser preference; "system" (or absent) follows the browser. */
@@ -51,8 +55,8 @@ export async function resolveLocale(): Promise<AppLocale> {
 
 export default getRequestConfig(async () => {
   const locale = await resolveLocale();
-  return {
-    locale,
-    messages: (await import(`../messages/${locale}.json`)).default
-  };
+  const messages = (await import(`../messages/${locale}.json`)).default as MessageTree;
+  if (locale === defaultLocale) return { locale, messages };
+  const fallback = (await import(`../messages/${defaultLocale}.json`)).default as MessageTree;
+  return { locale, messages: mergeMessages(fallback, messages) };
 });

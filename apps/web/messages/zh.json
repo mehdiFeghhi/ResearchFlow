@@ -34,6 +34,7 @@
     "languageSystemDescription": "使用浏览器请求的语言。",
     "languageZhDescription": "界面始终显示中文。",
     "languageEnDescription": "界面始终显示英文。",
+    "languageFaDescription": "始终以波斯语（从右到左）显示界面。",
     "languageCurrent": "当前界面语言：{language}",
     "profileHeading": "个人资料",
     "profileDescription": "显示名称会代替邮箱出现在评论、成员列表等处，团队成员都能看到。",
@@ -1584,6 +1585,7 @@
     "toolGetRunContext": "检查研究上下文",
     "toolListAllowedTools": "列出研究工具",
     "messageStatusPartial": "部分回答",
-    "messageStatusFailed": "无回答"
+    "messageStatusFailed": "无回答",
+    "languageLabel": "界面语言"
   }
 }

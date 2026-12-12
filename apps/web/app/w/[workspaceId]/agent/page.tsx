@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AgentConsole } from "@/components/agent/agent-console";
+import { AgentLanguageSwitch } from "@/components/agent/agent-language-switch";
 import { getAgentConfig } from "@/lib/agent/config";
 import { getWorkspaceContext } from "@/lib/workspace-context";
 
@@ -28,9 +29,12 @@ export default async function WorkspaceAgentPage({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">{t("description")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted">{t("description")}</p>
+        </div>
+        <AgentLanguageSwitch />
       </div>
       <AgentConsole workspaceId={workspaceId} enabled={enabled} />
     </div>

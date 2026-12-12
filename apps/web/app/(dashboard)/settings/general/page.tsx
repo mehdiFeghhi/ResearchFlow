@@ -2,12 +2,13 @@ import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import { LOCALE_COOKIE_NAME } from "@/i18n/request";
 import { requireCurrentUser } from "@/lib/auth";
-import { LanguageSettingsForm, type LanguagePreference } from "@/components/language-settings-form";
+import { isLanguagePreference, type LanguagePreference } from "@/lib/locale-cookie";
+import { LanguageSettingsForm } from "@/components/language-settings-form";
 import { PasswordSettingsForm } from "@/components/password-settings-form";
 import { ProfileSettingsForm } from "@/components/profile-settings-form";
 
 function toLanguagePreference(cookieValue: string | undefined): LanguagePreference {
-  return cookieValue === "zh" || cookieValue === "en" ? cookieValue : "system";
+  return isLanguagePreference(cookieValue) ? cookieValue : "system";
 }
 
 export default async function GeneralSettingsPage() {

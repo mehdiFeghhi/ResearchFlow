@@ -34,6 +34,7 @@
     "languageSystemDescription": "Use the language your browser asks for.",
     "languageZhDescription": "Always show the interface in Chinese.",
     "languageEnDescription": "Always show the interface in English.",
+    "languageFaDescription": "Always show the interface in Persian, right to left.",
     "languageCurrent": "Current interface language: {language}",
     "profileHeading": "Profile",
     "profileDescription": "The display name is shown to teammates in comments and member lists instead of your email.",
@@ -1584,6 +1585,7 @@
     "toolGetRunContext": "Checking research context",
     "toolListAllowedTools": "Listing research tools",
     "messageStatusPartial": "Partial answer",
-    "messageStatusFailed": "No answer"
+    "messageStatusFailed": "No answer",
+    "languageLabel": "Interface language"
   }
 }

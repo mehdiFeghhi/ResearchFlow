@@ -3,22 +3,12 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { isLanguagePreference, writeLocaleCookie, type LanguagePreference } from "@/lib/locale-cookie";
 
-const LOCALE_COOKIE_NAME = "NEXT_LOCALE";
-const COOKIE_MAX_AGE_SECONDS = 31536000;
-
-export type LanguagePreference = "system" | "zh" | "en";
+export type { LanguagePreference } from "@/lib/locale-cookie";
 
 /** Option labels stay in their own language; only descriptions are translated. */
-const NATIVE_LANGUAGE_NAME = { zh: "中文", en: "English" } as const;
-
-function writeLocaleCookie(preference: LanguagePreference): void {
-  if (preference === "system") {
-    document.cookie = `${LOCALE_COOKIE_NAME}=; path=/; max-age=0`;
-    return;
-  }
-  document.cookie = `${LOCALE_COOKIE_NAME}=${preference}; path=/; max-age=${COOKIE_MAX_AGE_SECONDS}; samesite=lax`;
-}
+const NATIVE_LANGUAGE_NAME = { zh: "中文", en: "English", fa: "فارسی" } as const;
 
 export function LanguageSettingsForm({ current }: { current: LanguagePreference }) {
   const t = useTranslations("settingsGeneral");
@@ -35,11 +25,16 @@ export function LanguageSettingsForm({ current }: { current: LanguagePreference 
 
   const options: Array<{ value: LanguagePreference; label: string; description: string }> = [
     { value: "system", label: t("languageSystemLabel"), description: t("languageSystemDescription") },
-    { value: "zh", label: NATIVE_LANGUAGE_NAME.zh, description: t("languageZhDescription") },
-    { value: "en", label: NATIVE_LANGUAGE_NAME.en, description: t("languageEnDescription") }
+    { value: "en", label: NATIVE_LANGUAGE_NAME.en, description: t("languageEnDescription") },
+    { value: "fa", label: NATIVE_LANGUAGE_NAME.fa, description: t("languageFaDescription") },
+    { value: "zh", label: NATIVE_LANGUAGE_NAME.zh, description: t("languageZhDescription") }
   ];
 
-  const resolvedName = locale === "zh" ? NATIVE_LANGUAGE_NAME.zh : NATIVE_LANGUAGE_NAME.en;
+  const resolvedName = isLanguagePreference(locale)
+    ? locale === "system"
+      ? NATIVE_LANGUAGE_NAME.en
+      : NATIVE_LANGUAGE_NAME[locale]
+    : NATIVE_LANGUAGE_NAME.en;
 
   return (
     <section className="mt-6 grid gap-4">
@@ -69,7 +64,7 @@ export function LanguageSettingsForm({ current }: { current: LanguagePreference 
                 type="radio"
                 value={option.value}
               />
-              <span>
+              <span dir="auto">
                 <span className="block text-sm font-medium">{option.label}</span>
                 <span className="block text-xs text-muted">{option.description}</span>
               </span>
