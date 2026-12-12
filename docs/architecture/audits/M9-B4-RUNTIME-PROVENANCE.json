@@ -1,0 +1,178 @@
+{
+  "milestone": "M9-B.4",
+  "date": "2026-12-12",
+  "image": {
+    "name": "researchflow/hermes-agent:1.0.0-rf.2",
+    "tag": "1.0.0-rf.2",
+    "manifest_digest": "sha256:a02d5463753f95e980a6a4e8402649a4cd66574f5044092e7ca841e0a57edfa8",
+    "index_digest": "sha256:6c8718c89af3c4026117ce104739f6509bc4936ce671e188517f650fe12f82da",
+    "config_digest": "sha256:e6388f89fe8b054aaf95fe7485d80016faef964def1e53d6daf35d0c488eb5d0",
+    "layer_digest": "sha256:9647a9663e0a7ac79af3d288eb3d9fdd8d331cdc194a089905eba54c34965ba8",
+    "layer_size": 419860480,
+    "archive": "/var/tmp/m9b4/image/researchflow-hermes-agent-1.0.0-rf.2.oci.tar",
+    "archive_sha256": "eb7aeed0c0d0db9faf00e647e52d9ace080ae55713acf0734de79b008be9be81",
+    "validated_by": "podman 6.2.1 load + inspect",
+    "podman_digest": "sha256:a02d5463753f95e980a6a4e8402649a4cd66574f5044092e7ca841e0a57edfa8",
+    "podman_image_id": "sha256:e6388f89fe8b054aaf95fe7485d80016faef964def1e53d6daf35d0c488eb5d0",
+    "user": "10001:10001",
+    "entrypoint": "/usr/local/bin/hermes-entrypoint.sh",
+    "labels": {
+      "hermes.commit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+      "hermes.tag": "v1.0.0",
+      "plugin.version": "1.1.0",
+      "python.version": "3.14.0",
+      "sandbox.uid": 10001
+    }
+  },
+  "hermes": {
+    "tag": "v1.0.0",
+    "commit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "source_files": 7214,
+    "source_bytes": 85737074,
+    "verified_git_blobs": 7213,
+    "only_modified_file": "uv.lock (local install metadata: certifi boolean and 8 local wheel URLs; versions and hashes unchanged)"
+  },
+  "plugin": {
+    "name": "researchflow_hermes",
+    "version": "1.1.0",
+    "tools": 13,
+    "hooks": 0
+  },
+  "python": {
+    "version": "3.14.0",
+    "packages": 77,
+    "inventory": "docs/architecture/audits/M9-B3-DEPENDENCIES.txt"
+  },
+  "runtime": {
+    "oci_runtime": "crun 1.31",
+    "launcher": "systemd-run --user --scope + unshare -Ur",
+    "user_namespace": "single-ID mapping (container UID 10001 -> unprivileged host UID 1000); newuidmap/newgidmap absent",
+    "seccomp": "services/hermes/seccomp.json: default ERRNO(38), 41 rules, 56 explicit EPERM denials",
+    "apparmor": "BLOCKED: kernel denies profile load without root; process remains unconfined",
+    "cgroups": {
+      "memory_max_bytes": 1073741824,
+      "pids_max": 512,
+      "cpu": "NOT delegated by the host user slice"
+    },
+    "network": "private network namespace; no IP route; only two per-sandbox UNIX sockets (API ingress + egress broker)",
+    "rootfs": "read-only image layer; per-user writable /home/hermes; private tmpfs /tmp",
+    "capabilities": "final process CapEff=CapPrm=CapBnd=CapAmb=0, NoNewPrivs=1",
+    "rlimits": {
+      "nofile": 4096,
+      "nproc": 512,
+      "core": 0
+    }
+  },
+  "sbom": {
+    "path": "docs/architecture/audits/M9-B4-SBOM.cdx.json",
+    "format": "CycloneDX 1.5",
+    "components": 79
+  },
+  "vulnerability_scan": {
+    "status": "COMPLETED",
+    "scanner": "OSV.dev querybatch + vuln detail",
+    "packages": 76,
+    "clean": true,
+    "findings": 0,
+    "path": "docs/architecture/audits/M9-B4-VULNERABILITY-SCAN.json",
+    "limitations": [
+      "OSV covers the Python packages, not the host glibc/libssl closure.",
+      "The image contains no distro package database; a distro CVE scanner is required for OS packages."
+    ],
+    "trivy": "binary 0.77.0 obtained; DB download from ghcr.io blocked (HTTP 403)"
+  },
+  "security_probe": {
+    "uid": 10001,
+    "gid": 10001,
+    "capInh": "0000000000000000",
+    "capPrm": "0000000000000000",
+    "capEff": "0000000000000000",
+    "capBnd": "0000000000000000",
+    "capAmb": "0000000000000000",
+    "noNewPrivs": "1",
+    "seccomp": "2",
+    "seccompFilters": "1",
+    "toolGatewayPath": "HTTP/1.1 401 Unauthorized",
+    "llmProxyPath": "HTTP/1.1 401 Unauthorized",
+    "nonAllowlistedPath": "HTTP/1.1 403 Forbidden",
+    "ollamaLoopback": "blocked:Connection refused",
+    "postgresLoopback": "blocked:Connection refused",
+    "internet": "blocked:Network is unreachable",
+    "hostGateway": "blocked:Network is unreachable",
+    "rootWriteErrno": 30,
+    "homeWriteErrno": 0,
+    "tmpWriteErrno": 0,
+    "shadowErrno": 2,
+    "hostRepoErrno": 2
+  },
+  "isolation": {
+    "passed": 15,
+    "failed": 0,
+    "checks": [
+      "sandbox A health is reachable (liveness)",
+      "sandbox A data endpoint accepts A token",
+      "sandbox A data endpoint rejects B token",
+      "sandbox B data endpoint rejects A token",
+      "sandbox A data endpoint rejects forged token",
+      "sandbox A data endpoint rejects no token",
+      "sandbox A cannot read B's run",
+      "sandbox B cannot read A's run",
+      "A token cannot use B session at the Tool Gateway",
+      "user B cannot read A workspace agent",
+      "user B cannot create a conversation in A workspace",
+      "user B cannot read A conversation",
+      "user B cannot read A run",
+      "B workspace has no A corpus",
+      "A corpus is present for A"
+    ]
+  },
+  "lifecycle": {
+    "replay": {
+      "runId": "cmxkidda6001ei0xgs4d7u8x0",
+      "totalEvents": 56,
+      "resumedFrom": 5,
+      "resumedEvents": 50,
+      "duplicateSeq": 0,
+      "contiguous": true,
+      "pass": true
+    },
+    "cancellation": {
+      "runId": "cmxkigqh70020i0xglseqpqhf",
+      "sawRunning": true,
+      "cancelHttpStatus": 200,
+      "finalStatus": "CANCELLED",
+      "pass": true
+    }
+  },
+  "recovery": {
+    "before": {
+      "pid": 276048,
+      "endpoint": "http://127.0.0.1:42327"
+    },
+    "failure": {
+      "runId": "cmxkigysw002ai0xgvbk1mrp1",
+      "sawRunning": true,
+      "killed": true,
+      "finalStatus": "PAUSED",
+      "notFalselySucceeded": true,
+      "pass": true
+    },
+    "recovery": {
+      "runId": "cmxkigzy2002ji0xgscsiskwa",
+      "finalStatus": "SUCCEEDED",
+      "newPid": 281295,
+      "newEndpoint": "http://127.0.0.1:39381",
+      "pidChanged": true,
+      "firstConversationMessages": 2,
+      "pass": true
+    }
+  },
+  "blocked": [
+    "AppArmor/equivalent MAC profile: not loadable without root; kernel denies unprivileged profile load",
+    "CPU cgroup limit: cpu controller not delegated to the user slice (memory and pids are enforced)",
+    "OS-package CVE scan: no distro package database in the image; Trivy DB host blocked",
+    "Hosted provider smoke test: no credential configured",
+    "Multi-UID user namespace: newuidmap/newgidmap absent (single-ID mapping only)",
+    "uv pip check: browser-harness 0.1.13 declares pillow==12.3.0 while the pinned lock installs pillow 13.0.0 (browser toolset disabled)"
+  ]
+}

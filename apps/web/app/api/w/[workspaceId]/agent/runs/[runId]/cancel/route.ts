@@ -3,7 +3,7 @@ import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
 import { agentErrorResponse } from "@/lib/agent/errors";
 import { createSandboxSupervisor } from "@/lib/agent/sandbox/supervisor";
-import { createSandboxDriver } from "@/lib/agent/sandbox/driver";
+import { createSandboxDriver } from "@/lib/agent/sandbox/factory";
 import { cancelRun } from "@/lib/agent/service";
 import type { AgentRun } from "@prisma/client";
 

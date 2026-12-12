@@ -149,7 +149,7 @@ function assertDevProcessDriver(config: AgentConfig): void {
   }
 }
 
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.unref();
@@ -162,7 +162,7 @@ async function freePort(): Promise<number> {
   });
 }
 
-function safeUserId(userId: string): string {
+export function safeUserId(userId: string): string {
   return userId.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
 }
 
@@ -401,10 +401,4 @@ async function waitForHealth(descriptor: SandboxDescriptor, timeoutMs: number): 
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   return false;
-}
-
-export function createSandboxDriver(config: AgentConfig): SandboxDriver {
-  return config.sandboxDriver === "process"
-    ? new ProcessSandboxDriver(config)
-    : new ExternalSandboxDriver(config);
 }

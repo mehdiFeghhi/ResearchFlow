@@ -13,7 +13,7 @@ import { AgentError } from "../errors";
 import type { AgentConfig } from "../config";
 import { HermesClient } from "../hermes/client";
 import { deriveSandboxToken } from "../security";
-import { createSandboxDriver, type SandboxDriver } from "./driver";
+import { createSandboxDriver, type SandboxDriver } from "./factory";
 import { assertSandboxDescriptor, type SandboxDescriptor } from "./policy";
 
 export type SandboxSupervisor = ReturnType<typeof createSandboxSupervisor>;
@@ -25,7 +25,7 @@ function descriptorFromRow(row: AgentSandbox, token: string): SandboxDescriptor 
     id: row.id,
     agentId: row.agentId,
     userId: row.userId,
-    driver: row.driver === "PROCESS" ? "process" : "external",
+    driver: row.driver === "PROCESS" ? "process" : row.driver === "OCI" ? "oci" : "external",
     endpoint: row.endpoint ?? "",
     homePath: row.homePath,
     runtimeVersion: row.runtimeVersion ?? "unknown",
@@ -44,6 +44,9 @@ export function createSandboxSupervisor(options: {
   const db = (options.db ?? options.prisma) as Db;
   if (!db) throw new Error("Sandbox supervisor requires a database client");
   const driver = options.driver ?? createSandboxDriver(config);
+
+  const driverValue =
+    config.sandboxDriver === "process" ? "PROCESS" : config.sandboxDriver === "oci" ? "OCI" : "EXTERNAL";
 
   function tokenFor(sandboxId: string): string {
     return deriveSandboxToken(sandboxId, config.internalSecret);
@@ -94,7 +97,7 @@ export function createSandboxSupervisor(options: {
           data: {
             agentId: input.agentId,
             userId: input.userId,
-            driver: config.sandboxDriver === "process" ? "PROCESS" : "EXTERNAL",
+            driver: driverValue,
             status: "PROVISIONING",
             runtimeVersion: config.hermesVersion
           }
@@ -108,7 +111,12 @@ export function createSandboxSupervisor(options: {
     } else {
       row = await db.agentSandbox.update({
         where: { id: row.id },
-        data: { status: "PROVISIONING", lastError: null, runtimeVersion: config.hermesVersion }
+        data: {
+          status: "PROVISIONING",
+          lastError: null,
+          runtimeVersion: config.hermesVersion,
+          driver: driverValue
+        }
       });
     }
 
@@ -137,6 +145,7 @@ export function createSandboxSupervisor(options: {
         where: { id: row.id },
         data: {
           status: "READY",
+          driver: driverValue,
           endpoint: result.endpoint,
           homePath: result.homePath,
           pid: result.pid,

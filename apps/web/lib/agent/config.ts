@@ -8,7 +8,7 @@
  */
 import { join } from "node:path";
 
-export type AgentSandboxDriverName = "external" | "process";
+export type AgentSandboxDriverName = "external" | "process" | "oci";
 
 export type AgentConfig = {
   readonly enabled: boolean;
@@ -43,6 +43,18 @@ export type AgentConfig = {
   readonly sandboxReadyTimeoutMs: number;
   readonly sandboxStopGraceMs: number;
   readonly llmRequestsPerMinute: number;
+  /** M9-B.4 — OCI runtime (crun) integration. Empty values fail closed. */
+  readonly ociRuntimePath: string;
+  readonly ociUnsharePath: string;
+  readonly ociSystemdRunPath: string;
+  readonly ociRootfsPath: string;
+  readonly ociStateRoot: string;
+  readonly ociBundleRoot: string;
+  readonly ociSeccompPath: string;
+  readonly ociImageDigest: string;
+  readonly ociMemoryMaxBytes: number;
+  readonly ociTasksMax: number;
+  readonly ociSandboxUid: number;
 };
 
 export const HERMES_PINNED_COMMIT = "2e0157dd930767521e3f9ed1a7f61a7b59a0576d";
@@ -89,9 +101,10 @@ function stripTrailingSlash(value: string): string {
 export function readAgentConfig(env: Record<string, string | undefined> = process.env): AgentConfig {
   const enabled = boolFromEnv(env, "AGENT_ENABLED", false);
   const driverRaw = (env.AGENT_SANDBOX_DRIVER ?? "external").trim();
-  if (driverRaw !== "external" && driverRaw !== "process") {
-    throw new Error('AGENT_SANDBOX_DRIVER must be "external" or "process"');
+  if (driverRaw !== "external" && driverRaw !== "process" && driverRaw !== "oci") {
+    throw new Error('AGENT_SANDBOX_DRIVER must be "external", "process" or "oci"');
   }
+  const sandboxRoot = env.AGENT_SANDBOX_ROOT ?? "/tmp/researchflow-agent";
   const appUrl = stripTrailingSlash(env.APP_URL ?? "http://localhost:3000");
   // The sandbox reaches ResearchFlow through these internal URLs. They are
   // configuration, not model input, and are never returned to the browser.
@@ -120,7 +133,7 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
   return {
     enabled,
     sandboxDriver: driverRaw,
-    sandboxRoot: env.AGENT_SANDBOX_ROOT ?? "/tmp/researchflow-agent",
+    sandboxRoot,
     hermesCommand: env.AGENT_HERMES_COMMAND ?? "hermes",
     hermesPluginPath:
       env.AGENT_HERMES_PLUGIN_PATH ?? join(process.cwd(), "services/hermes-plugin/researchflow_hermes"),
@@ -144,7 +157,19 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
     toolGatewayBaseUrl,
     sandboxReadyTimeoutMs: intFromEnv(env, "AGENT_SANDBOX_READY_TIMEOUT_MS", 60_000, 5_000, 600_000),
     sandboxStopGraceMs: intFromEnv(env, "AGENT_SANDBOX_STOP_GRACE_MS", 10_000, 1_000, 120_000),
-    llmRequestsPerMinute: intFromEnv(env, "AGENT_LLM_REQUESTS_PER_MINUTE", 120, 1, 10_000)
+    llmRequestsPerMinute: intFromEnv(env, "AGENT_LLM_REQUESTS_PER_MINUTE", 120, 1, 10_000),
+    ociRuntimePath: (env.AGENT_OCI_RUNTIME ?? "").trim(),
+    ociUnsharePath: (env.AGENT_OCI_UNSHARE ?? "unshare").trim(),
+    ociSystemdRunPath: (env.AGENT_OCI_SYSTEMD_RUN ?? "systemd-run").trim(),
+    ociRootfsPath: (env.AGENT_OCI_ROOTFS ?? "").trim(),
+    ociStateRoot: env.AGENT_OCI_STATE_ROOT ?? join(sandboxRoot, "oci-state"),
+    ociBundleRoot: env.AGENT_OCI_BUNDLE_ROOT ?? join(sandboxRoot, "oci-bundles"),
+    ociSeccompPath:
+      env.AGENT_OCI_SECCOMP ?? join(process.cwd(), "services/hermes/seccomp.json"),
+    ociImageDigest: (env.AGENT_OCI_IMAGE_DIGEST ?? "").trim(),
+    ociMemoryMaxBytes: intFromEnv(env, "AGENT_OCI_MEMORY_MAX_BYTES", 1_073_741_824, 67_108_864, 8_589_934_592),
+    ociTasksMax: intFromEnv(env, "AGENT_OCI_TASKS_MAX", 512, 32, 4096),
+    ociSandboxUid: intFromEnv(env, "AGENT_OCI_SANDBOX_UID", 10001, 1000, 65535)
   };
 }
 

@@ -10,7 +10,7 @@
 import { AgentError } from "../errors";
 import type { AgentConfig } from "../config";
 
-export type SandboxDriverName = "external" | "process";
+export type SandboxDriverName = "external" | "process" | "oci";
 
 export type SandboxDescriptor = {
   id: string;
@@ -51,6 +51,34 @@ export function assertSandboxDescriptor(descriptor: SandboxDescriptor, config: A
   }
   if (endpoint.protocol === "http:" && !LOOPBACK.has(endpoint.hostname)) {
     throw new AgentError("INTERNAL", "Sandbox endpoint must use https unless it is loopback");
+  }
+
+  if (descriptor.driver === "oci") {
+    // The OCI driver is the production isolation boundary. It still requires a
+    // per-user home inside the sandbox root, a loopback endpoint and an explicit
+    // egress allowlist; a missing OCI configuration fails closed.
+    if (!descriptor.homePath) {
+      throw new AgentError("INTERNAL", "OCI sandbox has no runtime home");
+    }
+    if (!isInside(descriptor.homePath, config.sandboxRoot)) {
+      throw new AgentError("INTERNAL", "OCI sandbox home is outside AGENT_SANDBOX_ROOT");
+    }
+    const repoRoot = process.cwd();
+    if (isInside(descriptor.homePath, repoRoot) || isInside(repoRoot, descriptor.homePath)) {
+      throw new AgentError("INTERNAL", "OCI sandbox home must not overlap the ResearchFlow repository");
+    }
+    if (config.egressAllowlist.length === 0) {
+      throw new AgentError(
+        "UNAVAILABLE",
+        "AGENT_EGRESS_ALLOWLIST must name the LLM proxy and tool gateway before an OCI sandbox can start"
+      );
+    }
+    if (!config.ociRuntimePath || !config.ociRootfsPath || !config.ociImageDigest) {
+      throw new AgentError(
+        "UNAVAILABLE",
+        "The OCI sandbox runtime is not configured; refusing to start Hermes"
+      );
+    }
   }
 
   if (descriptor.driver === "process") {

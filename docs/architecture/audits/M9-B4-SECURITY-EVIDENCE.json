@@ -1,0 +1,171 @@
+{
+  "in_sandbox_probe": {
+    "uid": 10001,
+    "gid": 10001,
+    "capInh": "0000000000000000",
+    "capPrm": "0000000000000000",
+    "capEff": "0000000000000000",
+    "capBnd": "0000000000000000",
+    "capAmb": "0000000000000000",
+    "noNewPrivs": "1",
+    "seccomp": "2",
+    "seccompFilters": "1",
+    "toolGatewayPath": "HTTP/1.1 401 Unauthorized",
+    "llmProxyPath": "HTTP/1.1 401 Unauthorized",
+    "nonAllowlistedPath": "HTTP/1.1 403 Forbidden",
+    "ollamaLoopback": "blocked:Connection refused",
+    "postgresLoopback": "blocked:Connection refused",
+    "internet": "blocked:Network is unreachable",
+    "hostGateway": "blocked:Network is unreachable",
+    "rootWriteErrno": 30,
+    "homeWriteErrno": 0,
+    "tmpWriteErrno": 0,
+    "shadowErrno": 2,
+    "hostRepoErrno": 2
+  },
+  "host_proc": {
+    "a": {
+      "pid": 281295,
+      "user": "host 1000 (container 10001)",
+      "capEff": "0",
+      "capBnd": "0",
+      "noNewPrivs": 1,
+      "seccomp": 2,
+      "seccompFilters": 1,
+      "memoryMax": 1073741824,
+      "pidsMax": 512,
+      "rootfs": "ro"
+    },
+    "b": {
+      "pid": 279424,
+      "user": "host 1000 (container 10001)",
+      "capEff": "0",
+      "capBnd": "0",
+      "noNewPrivs": 1,
+      "seccomp": 2,
+      "seccompFilters": 1,
+      "memoryMax": 1073741824,
+      "pidsMax": 512,
+      "rootfs": "ro"
+    }
+  },
+  "syscall_denials": [
+    "mount",
+    "ptrace",
+    "bpf",
+    "keyctl",
+    "unshare",
+    "setns",
+    "chroot",
+    "pivot_root",
+    "process_vm_readv",
+    "perf_event_open",
+    "init_module",
+    "reboot",
+    "open_by_handle_at",
+    "personality"
+  ],
+  "egress": {
+    "llm_proxy_path": "HTTP/1.1 401 Unauthorized",
+    "tool_gateway_path": "HTTP/1.1 401 Unauthorized",
+    "non_allowlisted_path": "HTTP/1.1 403 Forbidden",
+    "ollama": "connection refused",
+    "postgres": "connection refused",
+    "internet": "network unreachable",
+    "host_gateway": "network unreachable"
+  },
+  "isolation": {
+    "sandboxes": {
+      "a": {
+        "endpoint": "http://127.0.0.1:42327",
+        "homePath": "/var/tmp/m9b4/sandboxes/m9b1-eval-user-1797066459681",
+        "status": "READY"
+      },
+      "b": {
+        "endpoint": "http://127.0.0.1:41521",
+        "homePath": "/var/tmp/m9b4/sandboxes/cmxk9e24r0001i0duqzzdvxg2",
+        "status": "READY"
+      }
+    },
+    "checks": [
+      {
+        "name": "sandbox A health is reachable (liveness)",
+        "pass": true,
+        "detail": "unauthenticated liveness"
+      },
+      {
+        "name": "sandbox A data endpoint accepts A token",
+        "pass": true,
+        "detail": "200 expected"
+      },
+      {
+        "name": "sandbox A data endpoint rejects B token",
+        "pass": true,
+        "detail": "401 expected"
+      },
+      {
+        "name": "sandbox B data endpoint rejects A token",
+        "pass": true,
+        "detail": "401 expected"
+      },
+      {
+        "name": "sandbox A data endpoint rejects forged token",
+        "pass": true,
+        "detail": "401 expected"
+      },
+      {
+        "name": "sandbox A data endpoint rejects no token",
+        "pass": true,
+        "detail": "401 expected"
+      },
+      {
+        "name": "sandbox A cannot read B's run",
+        "pass": true,
+        "detail": "404 expected"
+      },
+      {
+        "name": "sandbox B cannot read A's run",
+        "pass": true,
+        "detail": "404 expected"
+      },
+      {
+        "name": "A token cannot use B session at the Tool Gateway",
+        "pass": true,
+        "detail": "404 {\"ok\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Session not found\"}}"
+      },
+      {
+        "name": "user B cannot read A workspace agent",
+        "pass": true,
+        "detail": "404"
+      },
+      {
+        "name": "user B cannot create a conversation in A workspace",
+        "pass": true,
+        "detail": "404"
+      },
+      {
+        "name": "user B cannot read A conversation",
+        "pass": true,
+        "detail": "404"
+      },
+      {
+        "name": "user B cannot read A run",
+        "pass": true,
+        "detail": "404"
+      },
+      {
+        "name": "B workspace has no A corpus",
+        "pass": true,
+        "detail": "chunks=0"
+      },
+      {
+        "name": "A corpus is present for A",
+        "pass": true,
+        "detail": "chunks=48"
+      }
+    ],
+    "passed": 15,
+    "failed": 0
+  },
+  "note": "Syscall denials were verified with the same committed seccomp profile in an OCI probe container. The in-sandbox probe records Seccomp=2 and the live egress allow/deny result. The probe's HTTP status strings include the wire CR; this evidence artifact normalizes it."
+}

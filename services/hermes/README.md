@@ -174,3 +174,35 @@ Two runtime settings are required for a small read-only toolset:
 The `1.0.0-rf.2` OCI image, its digest, SBOM and vulnerability scan remain
 blocked on hosts without a container runtime and setuid `newuidmap`. See
 `docs/architecture/audits/M9-B3-FINAL-REPORT.md`.
+
+## M9-B.4 production runtime validation (2026-12-12)
+
+The final image was built and validated on a host without a container runtime:
+
+```text
+researchflow/hermes-agent:1.0.0-rf.2
+manifest sha256:a02d5463753f95e980a6a4e8402649a4cd66574f5044092e7ca841e0a57edfa8
+user 10001:10001  entrypoint /usr/local/bin/hermes-entrypoint.sh
+```
+
+- **Build:** `services/hermes/build-oci-image.py` assembles the image offline
+  from the verified source, the locked venv, the plugin, a minimal glibc/libssl
+  closure and BusyBox; the layer is deterministic and digest-verified.
+- **Run:** `crun 1.31` under `systemd-run --user --scope` and `unshare -Ur`,
+  with `services/hermes/seccomp.json` (default deny + 56 EPERM denials),
+  read-only root, no capabilities, `NoNewPrivs`, memory/PID cgroup limits and a
+  private network namespace. Podman 6.2.1 is used to load and inspect the image
+  (it cannot run rootless containers without `newuidmap`).
+- **Network:** the container has no IP route. Two per-sandbox UNIX sockets are
+  the only paths; the host egress broker forwards only the exact LLM Proxy and
+  Tool Gateway path prefixes.
+- **Helpers:** `sandbox/netup.c`, `sandbox/capsdrop.c`, `sandbox/sandbox-probe.c`,
+  `sandbox/socket-bridge.py`, `sandbox/hermes-entrypoint.sh`.
+- **Evidence:** `docs/architecture/audits/M9-B4-FINAL-REPORT.md`,
+  `M9-B4-SECURITY-EVIDENCE.json`, `M9-B4-RUNTIME-PROVENANCE.json`,
+  `M9-B4-SBOM.cdx.json`, `M9-B4-VULNERABILITY-SCAN.json`.
+
+**Blocked on this host:** AppArmor/equivalent MAC (kernel denies unprivileged
+profile load), CPU cgroup quota (not delegated), OS-package CVE scan (no distro
+DB; Trivy DB host blocked), hosted provider (no credential), multi-UID mapping
+(no `newuidmap`).
