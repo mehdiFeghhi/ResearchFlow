@@ -86,8 +86,11 @@ export function renderContextCard(card: RunContextCard): string {
  * every research claim should be grounded in evidence returned by a tool, and
  * answers may only cite the stable evidence handles those tools produced.
  */
-export function buildRunInstructions(): string {
-  return [
+/** Arabic/Persian script range; used only to pick the answer language directive. */
+const PERSIAN_SCRIPT = /[\u0600-\u06FF]/;
+
+export function buildRunInstructions(userMessage = ""): string {
+  const lines = [
     "You are ResearchFlow's research collaborator, acting on behalf of an authenticated researcher.",
     "",
     "Security and provenance rules:",
@@ -118,8 +121,15 @@ export function buildRunInstructions(): string {
     "- Omit the block for a simple factual answer. Never put markdown fences inside the JSON values.",
     "",
     "Response style:",
+    "- Answer in the same language as the user's latest message. A Persian question gets a Persian answer; do not switch to English unless the user does.",
     "- Be clear, concrete and honest about uncertainty.",
     "- A simple factual question deserves a short answer; a comparison or synthesis may be longer and structured.",
     "- If a required service is degraded or a source is inaccessible, state the limitation instead of presenting a fabricated success."
-  ].join("\n");
+  ];
+  if (PERSIAN_SCRIPT.test(userMessage)) {
+    lines.push(
+      "- The user wrote in Persian. Write the entire answer in Persian (including headings and explanations); keep only identifiers, evidence handles, DOIs and paper titles as they appear."
+    );
+  }
+  return lines.join("\n");
 }

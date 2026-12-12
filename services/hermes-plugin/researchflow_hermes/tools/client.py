@@ -17,6 +17,17 @@ DEFAULT_TIMEOUT = 30.0
 MAX_RESULT_CHARS = 65_536
 
 
+def _model_json(value: Any) -> str:
+    """Serialize a tool result as real UTF-8.
+
+    ``ensure_ascii=True`` (the json default) turns Persian, Arabic and CJK text
+    into JSON unicode escapes; the model then sees escape sequences instead of
+    words and cannot answer in the document's language. The gateway remains the
+    authority for bounds and validation.
+    """
+    return json.dumps(value, ensure_ascii=False)
+
+
 class GatewayError(Exception):
     """A safe, structured gateway failure (never includes a token)."""
 
@@ -47,7 +58,7 @@ def call_gateway(tool_name: str, session_id: str, args: dict[str, Any], timeout:
     the model while the gateway remains the authority for validation and bounds.
     """
     if not session_id:
-        return json.dumps(
+        return _model_json(
             {"ok": False, "error": {"code": "NO_SESSION", "message": "Hermes did not provide a session id"}}
         )
     payload_body: dict[str, Any] = {"session_id": session_id, "args": args or {}}
@@ -76,25 +87,25 @@ def call_gateway(tool_name: str, session_id: str, args: dict[str, Any], timeout:
         nested = payload.get("error") if isinstance(payload, dict) else None
         code = str((nested or {}).get("code") or "gateway_http_error")
         message = str((nested or {}).get("message") or f"Tool Gateway returned HTTP {error.code}")
-        return json.dumps({"ok": False, "error": {"code": code, "message": message}})
+        return _model_json({"ok": False, "error": {"code": code, "message": message}})
     except urllib.error.URLError:
-        return json.dumps(
+        return _model_json(
             {"ok": False, "error": {"code": "gateway_unreachable", "message": "Tool Gateway is unreachable"}}
         )
 
     if len(raw) > MAX_RESULT_CHARS:
-        return json.dumps(
+        return _model_json(
             {"ok": False, "error": {"code": "result_too_large", "message": "Tool result exceeded the plugin bound"}}
         )
     try:
         payload = json.loads(raw)
     except Exception:
-        return json.dumps(
+        return _model_json(
             {"ok": False, "error": {"code": "invalid_gateway_response", "message": "Tool Gateway returned invalid JSON"}}
         )
     if not isinstance(payload, dict) or not payload.get("ok"):
         nested = payload.get("error") if isinstance(payload, dict) else None
-        return json.dumps(
+        return _model_json(
             {
                 "ok": False,
                 "error": {
@@ -103,4 +114,4 @@ def call_gateway(tool_name: str, session_id: str, args: dict[str, Any], timeout:
                 },
             }
         )
-    return json.dumps(payload.get("data"))
+    return _model_json(payload.get("data"))

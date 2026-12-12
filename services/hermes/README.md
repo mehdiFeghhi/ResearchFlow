@@ -156,3 +156,21 @@ container.
   real bounds.
 - The process driver is a local development harness and is refused unless
   `AGENT_ALLOW_INSECURE_LOCAL_SANDBOX=true`; it is not a tenant boundary.
+
+## M9-B.3 runtime validation (2026-12-12)
+
+The pinned source was recovered from the GitHub tree and run with its locked
+dependencies (Python 3.14.0, 77 packages) under bubblewrap. `hermes plugins
+doctor researchflow_hermes` reports `1.1.0 (standalone)`, **13 tools, 0 hooks**.
+
+Two runtime settings are required for a small read-only toolset:
+
+- `tools.tool_search.enabled: off` — otherwise Hermes defers the 13 tools behind
+  a `tool_search`/`tool_call` bridge that a local model can call with the wrong
+  shape. The generated config sets this.
+- Tool results must be UTF-8 (`ensure_ascii=False` in the plugin client), or
+  Persian/Arabic/CJK text reaches the model as `\uXXXX` escapes.
+
+The `1.0.0-rf.2` OCI image, its digest, SBOM and vulnerability scan remain
+blocked on hosts without a container runtime and setuid `newuidmap`. See
+`docs/architecture/audits/M9-B3-FINAL-REPORT.md`.

@@ -93,6 +93,11 @@ describe("Hermes config baseline", () => {
       expect(yaml).toContain(`- ${toolset}`);
     }
     expect(yaml).toContain("api_server:");
+    // M9-B.3: the 13 read-only tools must stay eager; the deferral bridge makes
+    // a local model call a meta-tool with the wrong arguments.
+    expect(yaml).toContain("tools:");
+    expect(yaml).toContain("tool_search:");
+    expect(yaml).toContain("enabled: off");
     expect(yaml).toContain("- researchflow");
     expect(yaml).toContain("plugins:");
     expect(yaml).toContain("enabled:");
