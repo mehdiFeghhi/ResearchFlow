@@ -252,6 +252,15 @@ Start the web app and the task worker as the service account. The worker
 provisions one sandbox per user on demand; provisioning is idempotent and
 fail-closed.
 
+**M9-B.6 deployment note.** The supported production layout is the host-native
+application plane (systemd units in `deploy/systemd/`) plus the data plane
+(PostgreSQL, MinIO, Qdrant, embedding). The full procedure, paths, backup and
+restore drill are in `docs/architecture/PRODUCTION-DEPLOYMENT.md`. A worker
+restart leaves running containers alive but invalidates their in-process host
+relays; the next run health-checks the endpoint, tears down the stale sandbox
+and re-provisions it on the persistent roots. Run one Agent request before an
+isolation check rather than trusting a `READY` row.
+
 **Health checks**
 
 ```bash

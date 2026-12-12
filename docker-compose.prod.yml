@@ -1,17 +1,57 @@
-# Production self-hosting stack. Usage:
-#   cp .env.example .env      # then fill in every REQUIRED value
+# Production self-hosting stack for ResearchFlow.
+#
+#   cp deploy/env/production.env.example .env
+#   # fill in every REQUIRED value, then:
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
-# Security defaults:
-#   - Postgres, MinIO and Redis are NOT published to the host (Redis is not
-#     used by the application and is deliberately absent from this stack).
-#   - The app is published on 127.0.0.1:3000 only — terminate TLS with a
-#     reverse proxy (see DEPLOYMENT.md) and forward to that address.
-#   - All credentials come from .env / environment; nothing is in the image.
+# Scope of this file
+# ------------------
+# * Stateful data plane: PostgreSQL, MinIO (S3), Qdrant, and the optional
+#   BGE-M3 embedding service. All use named volumes and explicit health checks.
+# * Application plane: `app` and `worker` containers. They are complete for a
+#   deployment without the Research Copilot (`AGENT_ENABLED=false`).
+#
+# IMPORTANT — Agent runtime
+# -------------------------
+# With `AGENT_ENABLED=true` the supported deployment is the host-native systemd
+# units in `deploy/systemd/`, not these containers. The validated OCI driver
+# provisions each user's Hermes sandbox with `systemd-run --user --scope`,
+# `unshare -Ur` and `crun`; that needs the host user manager and host
+# namespaces. Running it inside an app container would require a privileged
+# nested runtime, which is explicitly rejected. The driver fails closed with
+# `UNAVAILABLE`; there is no process-driver fallback.
+#
+# Every image is tagged explicitly. For a fully reproducible rollout, pin the
+# reviewed digest as well (`image: repo@sha256:...`).
 
 name: researchflow
 
-x-app-image: &app-image researchflow-app:local
+x-app-image: &app-image researchflow-app:1.0.0
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-app-environment: &app-environment
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+  DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+  S3_ENDPOINT: http://minio:9000
+  QDRANT_URL: http://qdrant:6333
+  EMBEDDING_SERVICE_URL: http://embedding:8001/v1
+  EMBEDDING_SERVICE_ALLOW_PRIVATE_NETWORK: "true"
+  EMBEDDING_SERVICE_TRUSTED_HOSTS: embedding
+  QDRANT_ALLOW_PRIVATE_NETWORK: "true"
+  QDRANT_TRUSTED_HOSTS: qdrant
+  LOG_SERVICE_NAME: researchflow-api
+  LOG_DIR: /app/logs
+  AUDIT_SPOOL_DIR: /app/logs/audit-spool
+  LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-14}
+  LOG_SECURITY_RETENTION_DAYS: ${LOG_SECURITY_RETENTION_DAYS:-90}
+  DB_SLOW_QUERY_MS: ${DB_SLOW_QUERY_MS:-1000}
+  SLOW_REQUEST_MS: ${SLOW_REQUEST_MS:-2000}
 
 services:
   postgres:
@@ -27,8 +67,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 10s
+      start_period: 15s
     restart: unless-stopped
+    logging: *default-logging
 
   minio:
     image: minio/minio:RELEASE.2025-04-22T22-12-26Z
@@ -43,10 +84,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 10s
+      start_period: 15s
     restart: unless-stopped
+    logging: *default-logging
 
-  # One-shot bucket creation. No console/API port is published on the host.
+  # One-shot bucket creation; no console/API port is published.
   create-bucket:
     image: minio/mc:RELEASE.2025-04-22T22-12-26Z
     depends_on:
@@ -57,8 +99,62 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command: "mc mb --ignore-existing local/${S3_BUCKET:-paper-pdfs}"
     restart: "no"
+    logging: *default-logging
 
-  # One-shot migration on every start/restart; `migrate deploy` is idempotent.
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in .env}
+      QDRANT__SERVICE__ENABLE_CORS: "false"
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__STORAGE__STORAGE_PATH: /qdrant/storage
+      QDRANT__STORAGE__SNAPSHOTS_PATH: /qdrant/snapshots
+      QDRANT__STORAGE__ON_DISK_PAYLOAD: "true"
+    volumes:
+      - qdrant_data:/qdrant/storage
+      - qdrant_snapshots:/qdrant/snapshots
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -H \"api-key: $$QDRANT__SERVICE__API_KEY\" http://127.0.0.1:6333/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # BGE-M3 embedding service. Enable with `--profile embedding` after placing
+  # the pinned model directory in the `embedding_model` volume (or bind-mount
+  # it at /models/bge-m3). The service verifies the model identity at startup;
+  # a missing/mismatched model is a hard failure, never a silent model change.
+  embedding:
+    profiles: ["embedding"]
+    build:
+      context: ./services/embedding-service
+      dockerfile: Dockerfile
+    image: researchflow-embedding:1.0.0
+    environment:
+      EMBEDDING_MODEL_PATH: /models/bge-m3
+      EMBEDDING_SERVICE_HOST: 0.0.0.0
+      EMBEDDING_SERVICE_PORT: "8001"
+      EMBEDDING_SERVICE_MODEL_ID: BAAI/bge-m3
+      EMBEDDING_SERVICE_MODEL_REVISION: 5617a9f61b028005a4858fdac845db406aefb181
+      EMBEDDING_SERVICE_DIMENSIONS: "1024"
+      EMBEDDING_SERVICE_DISTANCE_METRIC: Cosine
+      EMBEDDING_SERVICE_NORMALIZATION: l2
+      EMBEDDING_SERVICE_API_VERSION: m5-v1
+      EMBEDDING_SERVICE_DEVICE: ${EMBEDDING_SERVICE_DEVICE:-cpu}
+    volumes:
+      - embedding_model:/models/bge-m3:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)); raise SystemExit(0 if d.get('ready') else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+    restart: unless-stopped
+    logging: *default-logging
+
+  # One-shot idempotent migration on every start.
   migrate:
     image: *app-image
     build:
@@ -66,8 +162,7 @@ services:
       dockerfile: Dockerfile
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
-      DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
+      <<: *app-environment
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,6 +177,7 @@ services:
       - --schema
       - prisma/schema.prisma
     restart: "no"
+    logging: *default-logging
 
   app:
     image: *app-image
@@ -90,19 +186,9 @@ services:
       dockerfile: Dockerfile
     env_file: .env
     environment:
-      NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
-      DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
-      # Override the localhost default from .env with the internal service name.
-      S3_ENDPOINT: http://minio:9000
-      # Observability v1: durable JSONL logs + audit spool on a named volume.
-      LOG_SERVICE_NAME: researchflow-api
-      LOG_DIR: /app/logs
-      AUDIT_SPOOL_DIR: /app/logs/audit-spool
-      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-14}
-      LOG_SECURITY_RETENTION_DAYS: ${LOG_SECURITY_RETENTION_DAYS:-90}
-      DB_SLOW_QUERY_MS: ${DB_SLOW_QUERY_MS:-1000}
-      SLOW_REQUEST_MS: ${SLOW_REQUEST_MS:-2000}
+      <<: *app-environment
+      # Non-Agent Compose deployment only. See the header for the Agent rule.
+      AGENT_ENABLED: ${AGENT_ENABLED:-false}
     volumes:
       - app_logs:/app/logs
     depends_on:
@@ -114,11 +200,18 @@ services:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
+    stop_grace_period: 40s
+    logging: *default-logging
 
-  # Independent task worker: same image, no published ports. Override the
-  # command exactly like the one-shot `migrate` service. Scales by adding
-  # more replicas (optimistic claims prevent duplicate execution).
+  # Independent task worker: same image, no published ports. Optimistic claims
+  # prevent duplicate execution when scaled to several replicas.
   worker:
     image: *app-image
     build:
@@ -126,16 +219,9 @@ services:
       dockerfile: Dockerfile
     env_file: .env
     environment:
-      NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
-      DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
-      S3_ENDPOINT: http://minio:9000
+      <<: *app-environment
       LOG_SERVICE_NAME: researchflow-worker
-      LOG_DIR: /app/logs
-      AUDIT_SPOOL_DIR: /app/logs/audit-spool
-      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-14}
-      LOG_SECURITY_RETENTION_DAYS: ${LOG_SECURITY_RETENTION_DAYS:-90}
-      DB_SLOW_QUERY_MS: ${DB_SLOW_QUERY_MS:-1000}
+      AGENT_ENABLED: ${AGENT_ENABLED:-false}
     volumes:
       - app_logs:/app/logs
     depends_on:
@@ -152,9 +238,22 @@ services:
       - --tsconfig
       - ../../apps/web/tsconfig.json
       - ../../apps/web/scripts/task-worker.ts
+    healthcheck:
+      # Process liveness. Job progress is visible in structured worker logs and
+      # task claims; an idle worker is healthy and must not be marked unhealthy.
+      test: ["CMD-SHELL", "pgrep -f 'task-worker.ts' >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *default-logging
 
 volumes:
   postgres_data:
   minio_data:
+  qdrant_data:
+  qdrant_snapshots:
+  embedding_model:
   app_logs:

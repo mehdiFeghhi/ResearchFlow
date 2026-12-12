@@ -1,0 +1,18 @@
+[Unit]
+Description=ResearchFlow Qdrant derived retrieval index
+Documentation=file://@REPO@/docs/architecture/PRODUCTION-DEPLOYMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=@QDRANT@ --config-path @DATA_ROOT@/qdrant/config.yaml
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=40
+StandardOutput=append:@DATA_ROOT@/logs/qdrant.log
+StandardError=append:@DATA_ROOT@/logs/qdrant.log
+
+[Install]
+WantedBy=default.target

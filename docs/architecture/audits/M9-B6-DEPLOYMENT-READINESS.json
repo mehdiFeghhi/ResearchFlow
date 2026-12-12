@@ -1,0 +1,511 @@
+{
+  "milestone": "M9-B.6",
+  "date": "2026-12-12",
+  "baseline_main": "fa3a848d70dbf4435f09bc30b75d6c7cc8052f9d",
+  "image": {
+    "tag": "1.0.0-rf.3",
+    "manifest_digest": "sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882",
+    "layer_digest": "sha256:56ba6b3a8ff324e7b29934857d924fa9f3eba777678c688a5b8392f310832d3f",
+    "layer_size": 373227520
+  },
+  "host": {
+    "os": "Pop!_OS 22.04 LTS",
+    "kernel": "6.17.9-76061709-generic",
+    "systemd": "249",
+    "crun": "1.31",
+    "landlock_abi": 7,
+    "apparmor_enabled": true,
+    "apparmor_unprivileged_load": false,
+    "cgroup_controllers": "cpuset cpu io memory hugetlb pids rdma misc dmem",
+    "user_slice_controllers": "memory pids",
+    "cpu_quota_effective": false,
+    "max_user_namespaces": 125736
+  },
+  "validated_at": "2026-12-12T19:33:14.114280+00:00",
+  "verdict": "PASS WITH DOCUMENTED LIMITATIONS",
+  "gates": [
+    {
+      "gate": "Reproducible production deployment",
+      "status": "PASS WITH LIMITATION",
+      "evidence": "host-native systemd app/worker + persistent data plane; Compose and embedding Dockerfile provided but not executed (no container engine on validation host)"
+    },
+    {
+      "gate": "Persistent canonical storage",
+      "status": "PASS",
+      "evidence": "PostgreSQL restart preserved counts {'runs': 82, 'events': 11336, 'evidence': 240, 'toolCalls': 102, 'chunks': 133, 'embeddings': 133, 'sandboxes': 2}"
+    },
+    {
+      "gate": "Durable document storage",
+      "status": "PASS",
+      "evidence": "MinIO object sha256 c04d931f... verified before and after restart; upload -> extraction -> READY version"
+    },
+    {
+      "gate": "Functional dense and hybrid retrieval",
+      "status": "PASS",
+      "evidence": "dense validated=48; coverage=full; mode=hybrid"
+    },
+    {
+      "gate": "Real OCI Agent execution",
+      "status": "PASS",
+      "evidence": "English run SUCCEEDED with canonical citations; one core, seccomp 2, zero caps, Landlock ABI 7"
+    },
+    {
+      "gate": "Verified security controls",
+      "status": "PASS WITH LIMITATIONS",
+      "evidence": "Landlock + affinity enforced; AppArmor and cgroup cpu quota need host prerequisites"
+    },
+    {
+      "gate": "Backup and isolated restore",
+      "status": "PASS",
+      "evidence": "5 encrypted artifacts; restored counts identical; S3 hash verified; Qdrant 133x1024"
+    },
+    {
+      "gate": "Production-like E2E",
+      "status": "PASS WITH LIMITATION",
+      "evidence": "production build + systemd app/worker + real HTTP API; browser suite over TLS not run on this host"
+    },
+    {
+      "gate": "Deployment documentation",
+      "status": "PASS",
+      "evidence": "PRODUCTION-DEPLOYMENT.md, PRODUCTION-READINESS-CHECKLIST.md, deploy/ units, env template, scripts"
+    }
+  ],
+  "components": {
+    "postgres": {
+      "persistent": true,
+      "restart_verified": true
+    },
+    "minio": {
+      "persistent": true,
+      "object_count": 1,
+      "restart_verified": true
+    },
+    "qdrant": {
+      "persistent": true,
+      "collections": 1,
+      "points": 133,
+      "dimensions": 1024,
+      "restart_verified": true
+    },
+    "embedding": {
+      "model": "BAAI/bge-m3",
+      "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+      "dimensions": 1024,
+      "ready": true
+    },
+    "hermes": {
+      "sandboxes": 2,
+      "driver": "oci",
+      "facts": {
+        "uid": 10001,
+        "gid": 10001,
+        "landlockAbi": 7,
+        "landlockEnforced": true,
+        "cpuCores": 1,
+        "apiPort": 45751,
+        "cpusAllowed": "0",
+        "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/rf-hermes-cmxkb1hh10002i09k4elt2jks.scope",
+        "memoryMax": "1073741824",
+        "pidsMax": "512",
+        "cpuMax": "",
+        "seccomp": "2",
+        "seccompFilters": "1"
+      }
+    }
+  },
+  "counts": {
+    "runs": 82,
+    "events": 11336,
+    "evidence": 240,
+    "toolCalls": 102,
+    "chunks": 133,
+    "embeddings": 133,
+    "sandboxes": 2
+  },
+  "retrieval": {
+    "production": {
+      "base": "http://127.0.0.1:3000",
+      "workspaceId": "m9b1-eval-1797066459681",
+      "query": "retrieval quality of hybrid search",
+      "checks": [
+        {
+          "name": "workspace retrieval HTTP 200",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "name": "hybrid mode",
+          "pass": true,
+          "detail": "mode=hybrid"
+        },
+        {
+          "name": "no dense degradation",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "dense channel produced candidates",
+          "pass": true,
+          "detail": "candidates=48 validated=48"
+        },
+        {
+          "name": "dense coverage is full or partial",
+          "pass": true,
+          "detail": "status=full covered=16/16"
+        },
+        {
+          "name": "at least one result used the dense channel",
+          "pass": true,
+          "detail": "both,both,both,both"
+        },
+        {
+          "name": "citations revalidate against canonical PostgreSQL rows",
+          "pass": true,
+          "detail": "4/4 canonical"
+        },
+        {
+          "name": "pagination returns disjoint pages",
+          "pass": true,
+          "detail": "8 items across 4 pages"
+        },
+        {
+          "name": "pagination cursor terminates",
+          "pass": true,
+          "detail": "pages=4"
+        },
+        {
+          "name": "paper scope stays inside the paper",
+          "pass": true,
+          "detail": "HTTP 200, 3 items"
+        }
+      ],
+      "retrieval": {
+        "mode": "hybrid",
+        "degraded": [],
+        "counts": {
+          "authorizedPapers": 16,
+          "eligibleDocuments": 16,
+          "denseGenerations": 16,
+          "lexicalCandidates": 13,
+          "denseCandidates": 48,
+          "denseValidated": 48,
+          "staleDenseHitsDropped": 0,
+          "invalidCandidatesDropped": 0
+        },
+        "coverage": {
+          "scope": {
+            "authorizedPapers": 16,
+            "complete": true
+          },
+          "dense": {
+            "eligibleDocuments": 16,
+            "coveredDocuments": 16,
+            "status": "full"
+          }
+        }
+      },
+      "pages": 4,
+      "items": 8,
+      "pass": true
+    },
+    "after_restart": {
+      "base": "http://127.0.0.1:3000",
+      "workspaceId": "m9b1-eval-1797066459681",
+      "query": "retrieval quality of hybrid search",
+      "checks": [
+        {
+          "name": "workspace retrieval HTTP 200",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "name": "hybrid mode",
+          "pass": true,
+          "detail": "mode=hybrid"
+        },
+        {
+          "name": "no dense degradation",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "dense channel produced candidates",
+          "pass": true,
+          "detail": "candidates=46 validated=46"
+        },
+        {
+          "name": "dense coverage is full or partial",
+          "pass": true,
+          "detail": "status=full covered=16/16"
+        },
+        {
+          "name": "at least one result used the dense channel",
+          "pass": true,
+          "detail": "both,both,both,both"
+        },
+        {
+          "name": "citations revalidate against canonical PostgreSQL rows",
+          "pass": true,
+          "detail": "4/4 canonical"
+        },
+        {
+          "name": "pagination returns disjoint pages",
+          "pass": true,
+          "detail": "8 items across 4 pages"
+        },
+        {
+          "name": "pagination cursor terminates",
+          "pass": true,
+          "detail": "pages=4"
+        },
+        {
+          "name": "paper scope stays inside the paper",
+          "pass": true,
+          "detail": "HTTP 200, 3 items"
+        },
+        {
+          "name": "cross-workspace retrieval is denied",
+          "pass": true,
+          "detail": "HTTP 404"
+        }
+      ],
+      "retrieval": {
+        "mode": "hybrid",
+        "degraded": [],
+        "counts": {
+          "authorizedPapers": 16,
+          "eligibleDocuments": 16,
+          "denseGenerations": 16,
+          "lexicalCandidates": 12,
+          "denseCandidates": 46,
+          "denseValidated": 46,
+          "staleDenseHitsDropped": 0,
+          "invalidCandidatesDropped": 0
+        },
+        "coverage": {
+          "scope": {
+            "authorizedPapers": 16,
+            "complete": true
+          },
+          "dense": {
+            "eligibleDocuments": 16,
+            "coveredDocuments": 16,
+            "status": "full"
+          }
+        }
+      },
+      "pages": 4,
+      "items": 8,
+      "pass": true
+    },
+    "restored": {
+      "base": "http://127.0.0.1:3001",
+      "workspaceId": "m9b1-eval-1797066459681",
+      "query": "retrieval quality of hybrid search",
+      "checks": [
+        {
+          "name": "workspace retrieval HTTP 200",
+          "pass": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "name": "hybrid mode",
+          "pass": true,
+          "detail": "mode=hybrid"
+        },
+        {
+          "name": "no dense degradation",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "dense channel produced candidates",
+          "pass": true,
+          "detail": "candidates=46 validated=46"
+        },
+        {
+          "name": "dense coverage is full or partial",
+          "pass": true,
+          "detail": "status=full covered=16/16"
+        },
+        {
+          "name": "at least one result used the dense channel",
+          "pass": true,
+          "detail": "both,both,both,both"
+        },
+        {
+          "name": "citations revalidate against canonical PostgreSQL rows",
+          "pass": true,
+          "detail": "4/4 canonical"
+        },
+        {
+          "name": "pagination returns disjoint pages",
+          "pass": true,
+          "detail": "8 items across 4 pages"
+        },
+        {
+          "name": "pagination cursor terminates",
+          "pass": true,
+          "detail": "pages=4"
+        },
+        {
+          "name": "paper scope stays inside the paper",
+          "pass": true,
+          "detail": "HTTP 200, 3 items"
+        },
+        {
+          "name": "cross-workspace retrieval is denied",
+          "pass": true,
+          "detail": "HTTP 404"
+        }
+      ],
+      "retrieval": {
+        "mode": "hybrid",
+        "degraded": [],
+        "counts": {
+          "authorizedPapers": 16,
+          "eligibleDocuments": 16,
+          "denseGenerations": 16,
+          "lexicalCandidates": 12,
+          "denseCandidates": 46,
+          "denseValidated": 46,
+          "staleDenseHitsDropped": 0,
+          "invalidCandidatesDropped": 0
+        },
+        "coverage": {
+          "scope": {
+            "authorizedPapers": 16,
+            "complete": true
+          },
+          "dense": {
+            "eligibleDocuments": 16,
+            "coveredDocuments": 16,
+            "status": "full"
+          }
+        }
+      },
+      "pages": 4,
+      "items": 8,
+      "pass": true
+    }
+  },
+  "health": {
+    "before_restart": {
+      "ok": true,
+      "checkedAt": "2026-12-12T19:19:32Z",
+      "checks": [
+        {
+          "name": "application",
+          "ok": true,
+          "required": true,
+          "detail": "HTTP 200 status=ok"
+        },
+        {
+          "name": "minio",
+          "ok": true,
+          "required": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "name": "qdrant",
+          "ok": true,
+          "required": true,
+          "detail": "HTTP 200 collections=1"
+        },
+        {
+          "name": "embedding",
+          "ok": true,
+          "required": true,
+          "detail": "HTTP 200 ready=True model=BAAI/bge-m3"
+        },
+        {
+          "name": "worker-unit",
+          "ok": true,
+          "required": true,
+          "detail": "systemctl is-active=active"
+        },
+        {
+          "name": "worker-log",
+          "ok": true,
+          "required": false,
+          "detail": "last write 367s ago"
+        },
+        {
+          "name": "sandboxes",
+          "ok": true,
+          "required": true,
+          "detail": "database rows: {'READY': '2'}"
+        },
+        {
+          "name": "sandbox-posture",
+          "ok": true,
+          "required": true,
+          "detail": "0 problem(s)"
+        }
+      ],
+      "failures": []
+    },
+    "after_restart": {
+      "ok": true,
+      "checkedAt": "2026-12-12T19:19:59Z",
+      "checks": [
+        {
+          "name": "application",
+          "ok": true,
+          "required": true,
+          "detail": "HTTP 200 status=ok"
+        },
+        {
+          "name": "minio",
+          "ok": true,
+          "required": true,
+          "detail": "HTTP 200"
+        },
+        {
+          "name": "qdrant",
+          "ok": true,
+          "required": true,
+          "detail": "HTTP 200 collections=1"
+        },
+        {
+          "name": "embedding",
+          "ok": true,
+          "required": true,
+          "detail": "HTTP 200 ready=True model=BAAI/bge-m3"
+        },
+        {
+          "name": "worker-unit",
+          "ok": true,
+          "required": true,
+          "detail": "systemctl is-active=active"
+        },
+        {
+          "name": "worker-log",
+          "ok": true,
+          "required": false,
+          "detail": "last write 6s ago"
+        },
+        {
+          "name": "sandboxes",
+          "ok": true,
+          "required": true,
+          "detail": "database rows: {'READY': '2'}"
+        },
+        {
+          "name": "sandbox-posture",
+          "ok": true,
+          "required": true,
+          "detail": "0 problem(s)"
+        }
+      ],
+      "failures": []
+    }
+  },
+  "limitations": [
+    "AppArmor profile load requires root on the deployment host; Landlock is the enforced MAC here.",
+    "cgroup cpu.max quota requires cpu-controller delegation; sched_setaffinity is the enforced ceiling.",
+    "Docker Compose was syntax-reviewed but not executed on the validation host (no Docker/Podman).",
+    "Browser E2E over HTTPS was not executed on this host; production cookies are Secure.",
+    "Qdrant validated at 1.19.2; Compose pins 1.20.3."
+  ]
+}

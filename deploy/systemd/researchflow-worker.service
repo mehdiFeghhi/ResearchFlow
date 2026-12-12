@@ -1,0 +1,24 @@
+[Unit]
+Description=ResearchFlow task worker and Hermes OCI supervisor
+Documentation=file://@REPO@/docs/architecture/PRODUCTION-DEPLOYMENT.md
+After=network-online.target researchflow-app.service
+Wants=network-online.target
+# The worker provisions per-user Hermes sandboxes with systemd-run --user.
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@
+EnvironmentFile=@DATA_ROOT@/config/production.env
+Environment=TASK_WORKER_CONCURRENCY=2
+Environment=TASK_POLL_INTERVAL_MS=1000
+Environment=TASK_STALE_AFTER_MS=120000
+ExecStart=@PNPM@ --filter @paper-viewer/db exec tsx --tsconfig ../../apps/web/tsconfig.json ../../apps/web/scripts/task-worker.ts
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=60
+StandardOutput=append:@DATA_ROOT@/logs/worker.log
+StandardError=append:@DATA_ROOT@/logs/worker.log
+
+[Install]
+WantedBy=default.target

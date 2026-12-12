@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# M9-B.6 — consistent, encrypted backup for ResearchFlow.
+#
+# Backs up:
+#   * PostgreSQL (custom-format dump + globals/roles);
+#   * the S3/MinIO object bucket (every object, hashed);
+#   * Qdrant snapshots (derived, but useful for fast recovery);
+#   * deployment configuration, including the LLM/embedding KEK material.
+#
+# Everything is encrypted with GPG symmetric AES-256. The passphrase file is
+# NOT part of the backup and must be stored separately. The manifest contains
+# only metadata and ciphertext hashes.
+#
+#   RESEARCHFLOW_BACKUP_PASSPHRASE_FILE=/secure/backup.pass \
+#   deploy/scripts/backup.sh --env-file /var/lib/researchflow/config/production.env \
+#     --out /var/backups/researchflow
+#
+# Exit code is non-zero if any artifact fails.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ENV_FILE="/var/lib/researchflow/config/production.env"
+OUT=""
+ALLOW_UNENCRYPTED=0
+TSX="$REPO/node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --env-file) ENV_FILE="$2"; shift 2 ;;
+    --out) OUT="$2"; shift 2 ;;
+    --allow-unencrypted) ALLOW_UNENCRYPTED=1; shift ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+[ -n "$OUT" ] || { echo "--out is required" >&2; exit 2; }
+[ -f "$ENV_FILE" ] || { echo "missing env file: $ENV_FILE" >&2; exit 2; }
+# shellcheck disable=SC1090
+set -a; . "$ENV_FILE"; set +a
+
+PG_URL="${DATABASE_URL%%\?*}"
+PASS_FILE="${RESEARCHFLOW_BACKUP_PASSPHRASE_FILE:-}"
+if [ -z "$PASS_FILE" ] && [ "$ALLOW_UNENCRYPTED" -ne 1 ]; then
+  echo "RESEARCHFLOW_BACKUP_PASSPHRASE_FILE is required (or pass --allow-unencrypted for a local drill)" >&2
+  exit 2
+fi
+if [ -n "$PASS_FILE" ] && [ ! -r "$PASS_FILE" ]; then
+  echo "passphrase file is not readable: $PASS_FILE" >&2
+  exit 2
+fi
+
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+DEST="$OUT/$STAMP"
+mkdir -p "$DEST"
+chmod 0700 "$DEST"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/rf-backup.XXXXXX")"
+chmod 0700 "$WORK"
+cleanup() { rm -rf "$WORK"; }
+trap cleanup EXIT
+
+encrypt() {
+  local source="$1" target="$2"
+  if [ -n "$PASS_FILE" ]; then
+    gpg --batch --yes --quiet --symmetric --cipher-algo AES256 \
+      --passphrase-file "$PASS_FILE" --output "$target" "$source"
+  else
+    cp "$source" "$target"
+  fi
+}
+
+sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
+
+echo "1/5 PostgreSQL dump" >&2
+pg_dump --format=custom --no-owner --no-acl --file "$WORK/postgres.dump" "$PG_URL"
+encrypt "$WORK/postgres.dump" "$DEST/postgres.dump.gpg"
+rm -f "$WORK/postgres.dump"
+pg_dumpall --globals-only --no-role-passwords --file "$WORK/globals.sql" 2>/dev/null || \
+  pg_dumpall --globals-only --file "$WORK/globals.sql"
+encrypt "$WORK/globals.sql" "$DEST/globals.sql.gpg"
+rm -f "$WORK/globals.sql"
+
+echo "2/5 S3/MinIO objects" >&2
+EMBEDDING_SERVICE_URL="${EMBEDDING_SERVICE_URL:-}" QDRANT_URL="${QDRANT_URL:-}" \
+  node "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" backup --dir "$WORK/s3" > "$WORK/s3-summary.json"
+tar -C "$WORK/s3" -cf "$WORK/s3.tar" .
+encrypt "$WORK/s3.tar" "$DEST/s3.tar.gpg"
+rm -rf "$WORK/s3" "$WORK/s3.tar"
+
+echo "3/5 Qdrant snapshots" >&2
+mkdir -p "$WORK/qdrant"
+QDRANT_URL="${QDRANT_URL%/}"
+QDRANT_SUMMARY='{"collections":[]}'
+if [ -n "$QDRANT_URL" ]; then
+  COLLECTIONS="$(curl -fsS -H "api-key: $QDRANT_API_KEY" "$QDRANT_URL/collections" \
+    | python3 -c 'import json,sys; print("\n".join(c["name"] for c in json.load(sys.stdin)["result"]["collections"]))')"
+  : > "$WORK/qdrant/manifest.jsonl"
+  for collection in $COLLECTIONS; do
+    snapshot="$(curl -fsS -X POST -H "api-key: $QDRANT_API_KEY" \
+      "$QDRANT_URL/collections/$collection/snapshots" \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["name"])')"
+    curl -fsS -H "api-key: $QDRANT_API_KEY" \
+      -o "$WORK/qdrant/$snapshot" "$QDRANT_URL/collections/$collection/snapshots/$snapshot"
+    python3 - "$collection" "$snapshot" "$WORK/qdrant/$snapshot" >> "$WORK/qdrant/manifest.jsonl" <<'PY'
+import hashlib, json, pathlib, sys
+collection, snapshot, path = sys.argv[1:4]
+data = pathlib.Path(path).read_bytes()
+print(json.dumps({"collection": collection, "snapshot": snapshot, "bytes": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest()}))
+PY
+  done
+  tar -C "$WORK/qdrant" -cf "$WORK/qdrant.tar" .
+  encrypt "$WORK/qdrant.tar" "$DEST/qdrant.tar.gpg"
+  rm -rf "$WORK/qdrant" "$WORK/qdrant.tar"
+fi
+
+echo "4/5 configuration" >&2
+CONFIG_ROOT="$(dirname "$ENV_FILE")"
+tar -C "$CONFIG_ROOT" -cf "$WORK/config.tar" \
+  production.env minio.env embedding.env seccomp.json 2>/dev/null || \
+  tar -C "$CONFIG_ROOT" -cf "$WORK/config.tar" production.env
+[ -f "$CONFIG_ROOT/qdrant/config.yaml" ] && tar -C "$CONFIG_ROOT" -rf "$WORK/config.tar" qdrant/config.yaml
+encrypt "$WORK/config.tar" "$DEST/config.tar.gpg"
+rm -f "$WORK/config.tar"
+
+echo "5/5 manifest" >&2
+psql "$PG_URL" -Atc "select json_build_object(
+  'users',(select count(*) from \"User\"),
+  'workspaces',(select count(*) from \"Workspace\"),
+  'papers',(select count(*) from \"Paper\"),
+  'documents',(select count(*) from \"Document\"),
+  'documentChunks',(select count(*) from \"DocumentChunk\"),
+  'embeddings',(select count(*) from \"Embedding\"),
+  'embeddingGenerations',(select count(*) from \"EmbeddingGeneration\"),
+  'agentRuns',(select count(*) from \"AgentRun\"),
+  'agentEvents',(select count(*) from \"AgentRunEvent\"),
+  'agentConversations',(select count(*) from \"AgentConversation\"))" > "$WORK/counts.json"
+python3 - "$DEST" "$WORK/s3-summary.json" "$DATABASE_URL" "$WORK/counts.json" <<'PY'
+import hashlib, json, pathlib, sys
+dest = pathlib.Path(sys.argv[1])
+s3 = json.loads(pathlib.Path(sys.argv[2]).read_text()) if pathlib.Path(sys.argv[2]).exists() else {}
+db_url = sys.argv[3]
+counts = json.loads(pathlib.Path(sys.argv[4]).read_text()) if pathlib.Path(sys.argv[4]).exists() else {}
+artifacts = []
+for path in sorted(dest.glob("*.gpg")):
+    data = path.read_bytes()
+    artifacts.append({"file": path.name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+manifest = {
+    "createdAt": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+    "database": db_url.split("?")[0].rsplit("/", 1)[-1],
+    "counts": counts,
+    "s3": {"objectCount": s3.get("objectCount"), "totalBytes": s3.get("totalBytes")},
+    "encryption": "gpg-symmetric-aes256" if any(a["file"].endswith(".gpg") for a in artifacts) else "none",
+    "artifacts": artifacts,
+}
+(dest / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+print(json.dumps({"ok": True, "destination": str(dest), "artifacts": len(artifacts),
+                  "s3Objects": manifest["s3"]["objectCount"], "encryption": manifest["encryption"]}))
+PY

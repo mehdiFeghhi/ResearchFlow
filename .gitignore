@@ -15,3 +15,7 @@ logs/
 # Python bytecode (Hermes plugin)
 __pycache__/
 *.pyc
+
+# Deployment-local environment files (templates stay tracked)
+deploy/env/*.env
+deploy/**/secrets/

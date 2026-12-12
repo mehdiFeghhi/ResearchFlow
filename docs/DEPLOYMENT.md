@@ -274,9 +274,16 @@ ResearchFlow has **no mandatory managed-service dependency**. Authentication is 
 | Proxy/TLS | Your nginx/Caddy/traefik | App listens on `127.0.0.1:3000` by default in Compose |
 | Redis | Not used | Omitted from the production stack |
 
-### A. Docker Compose (recommended)
+### A. Docker Compose (data plane and non-Agent app plane)
 
-`Dockerfile` and `docker-compose.prod.yml` are included at the repository root. The image contains **no secrets** — the build uses placeholder database URLs only to satisfy Prisma's schema validation; real values are injected at runtime from `.env`.
+> **Research Copilot deployments:** with `AGENT_ENABLED=true`, run the app and
+> worker as the host-native systemd units in `deploy/systemd/`, not as Compose
+> containers. The OCI sandbox driver needs `systemd-run --user`, `unshare` and
+> `crun` on the host; a container would need a privileged nested runtime, which
+> is rejected. See `docs/architecture/PRODUCTION-DEPLOYMENT.md`. The Compose
+> `app`/`worker` services remain supported with `AGENT_ENABLED=false`.
+
+`Dockerfile` and `docker-compose.prod.yml` are included at the repository root. The image contains **no secrets** — the build uses placeholder database URLs only to satisfy Prisma's schema validation; real values are injected at runtime from `.env`. The production stack also defines pinned Qdrant storage and an optional BGE-M3 embedding service (`--profile embedding`).
 
 1. **Prerequisites:** Linux host with Docker Engine + Compose plugin, ~2 GB free RAM, DNS pointing at the host, and a reverse proxy with TLS (ports 80/443). No Docker-in-Docker or buildx plugin is required.
 2. **Configure:**
