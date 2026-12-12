@@ -395,10 +395,11 @@ Do not start M9-C yet. First:
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9b2-runtime-recovery` |
-| Feature commit | `PENDING` |
-| Merge commit (`--no-ff`) | `PENDING` |
-| Post-merge tree equality | `PENDING` |
-| Final remote `main` | `PENDING` |
+| Feature commit | `c06b312b1c74ccf9727a96da132218b05b5df8aa` |
+| Remote feature | `c06b312b1c74ccf9727a96da132218b05b5df8aa` |
+| Merge commit (`--no-ff`) | `d07f107d66e82a6ad2d50692b329e90721f7eab5` |
+| Post-merge tree equality | `84b01837355a38f962ffd6a7c48df579269e7a58` (feature = main) |
+| Final remote `main` | docs-only metadata commit containing this table; exact SHA in the delivery response |
 
 No force push, reset, clean, broad restore, unsafe stash, `git add .` or
 `git add -A` was used.

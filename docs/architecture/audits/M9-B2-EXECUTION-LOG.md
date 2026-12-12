@@ -299,4 +299,13 @@ misses.
 
 ## 10. Git delivery
 
-Recorded after commit and merge in `M9-B2-FINAL-REPORT.md` §26.
+| Item | SHA |
+|---|---|
+| Feature commit | `c06b312b1c74ccf9727a96da132218b05b5df8aa` |
+| Remote feature | `c06b312b1c74ccf9727a96da132218b05b5df8aa` |
+| Merge commit (`--no-ff`) | `d07f107d66e82a6ad2d50692b329e90721f7eab5` |
+| Post-merge tree equality | `84b01837355a38f962ffd6a7c48df579269e7a58` |
+| Final remote `main` | docs-only metadata commit; exact SHA in the delivery response |
+
+Post-merge verification: web **1483 passed / 490 skipped**, core **233
+passed**, `git diff --check` clean, worktree clean.
