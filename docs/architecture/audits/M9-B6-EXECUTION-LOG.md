@@ -3,6 +3,9 @@
 **Date:** 2026-12-12
 **Branch:** `feat/m9b6-deployment-readiness`
 **Baseline:** `main` `fa3a848d70dbf4435f09bc30b75d6c7cc8052f9d`
+**Feature commit:** `9a3e22eb506df444ac0c1a95ca7acf85a1aac18e`
+**Merge commit:** `af03ccdff46ddcedc6739200eb27a7f92d41ee3c`
+**Post-merge tree:** `973a61af174df2573a34e8c734b5e71dd155383c`
 
 ## 0. Scope discipline
 

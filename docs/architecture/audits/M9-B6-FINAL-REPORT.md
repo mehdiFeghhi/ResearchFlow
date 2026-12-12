@@ -259,9 +259,11 @@ checklist requires an HTTPS browser run on the target host.
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9b6-deployment-readiness` |
-| Feature commit | see delivery response |
-| Merge commit (`--no-ff`) | see delivery response |
-| Final remote `main` | see delivery response |
+| Feature commit | `9a3e22eb506df444ac0c1a95ca7acf85a1aac18e` |
+| Remote feature | `9a3e22eb506df444ac0c1a95ca7acf85a1aac18e` |
+| Merge commit (`--no-ff`) | `af03ccdff46ddcedc6739200eb27a7f92d41ee3c` |
+| Post-merge tree equality | `973a61af174df2573a34e8c734b5e71dd155383c` (feature = main) |
+| Final remote `main` | docs-only SHA metadata commit; exact SHA in the delivery response |
 
 Artifacts: `M9-B6-FINAL-REPORT.md`, `M9-B6-EXECUTION-LOG.md`,
 `M9-B6-DEPLOYMENT-READINESS.json`, `M9-B6-SECURITY-VALIDATION.json`,
