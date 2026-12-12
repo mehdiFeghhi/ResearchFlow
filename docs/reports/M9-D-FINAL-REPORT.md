@@ -301,8 +301,11 @@ approval.
 - Feature branch: `feat/m9d-agentic-actions`
 - Implementation commit: `8bf8df2423aa2279d38238a92bdb2cd6f6dd6370`
 - Documentation commit: `fdc40114ef19bbb5e72e9a044b860040368ed9c3`
+- Multi-tool workflow validation commit:
+  `87fd38e48f87e8330699413df3350c9513ed7f8c`
 - First merged main SHA: `fdc40114ef19bbb5e72e9a044b860040368ed9c3`
-  (fast-forward; feature tree = main tree)
+  (fast-forward; feature tree = main tree); later validation and metadata
+  commits were also fast-forwarded.
 - Final remote `main`: a docs-only SHA-metadata commit; its exact SHA is
   recorded in the delivery response and in
   `docs/reports/M9-D-EXECUTION-LOG.md`.

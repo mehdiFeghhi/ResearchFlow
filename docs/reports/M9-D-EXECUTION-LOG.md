@@ -141,7 +141,9 @@ PostgreSQL):
 
 - Implementation commit: `8bf8df2423aa2279d38238a92bdb2cd6f6dd6370`.
 - Documentation commit: `fdc40114ef19bbb5e72e9a044b860040368ed9c3`.
-- Fast-forward merged main: `fdc40114ef19bbb5e72e9a044b860040368ed9c3`.
+- Multi-tool workflow validation commit:
+  `87fd38e48f87e8330699413df3350c9513ed7f8c`.
+- Fast-forward merged main: `87fd38e48f87e8330699413df3350c9513ed7f8c`.
 - Final remote main: this docs-only SHA-metadata commit; exact SHA in the
   delivery response.
 - Feature branch and main trees compared with `git diff` (empty).
