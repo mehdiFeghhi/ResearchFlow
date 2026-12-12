@@ -230,4 +230,14 @@ Claim support (deterministic keyword heuristic, explicitly not an NLI oracle):
 
 ## 10. Git delivery
 
-Recorded after commit and merge; see `M9-B1-FINAL-REPORT.md` §17.
+| Item | SHA |
+|---|---|
+| Feature branch | `feat/m9b1-copilot-completion` |
+| Feature commit | `6105f0c02605a4d8bd196a937b5c955ceaadb6af` |
+| Remote feature | `6105f0c02605a4d8bd196a937b5c955ceaadb6af` |
+| Merge commit (`--no-ff`) | `fd8dced418a41f97787d8c8b54d6499a4fd65894` |
+| Post-merge tree equality | `2db0cfb5e6c8bf17663aee33e6b1f938b51fa295` (feature = main) |
+| Final remote `main` | docs-only metadata commit; exact SHA reported in the delivery response |
+
+No force push, reset, clean, broad restore, unsafe stash, `git add .` or
+`git add -A` was used.
