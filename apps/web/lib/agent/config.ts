@@ -61,6 +61,18 @@ export type AgentConfig = {
   readonly ociCpuQuotaMicros: number;
   /** Refuse to run if the kernel did not report an active Landlock domain. */
   readonly ociRequireLandlock: boolean;
+  /** M9-C — native Hermes personal memory (MEMORY.md / USER.md). */
+  readonly memoryEnabled: boolean;
+  /** Stage native memory writes for ResearchFlow approval instead of writing directly. */
+  readonly memoryWriteApproval: boolean;
+  /** M9-C — native Hermes skills subsystem. */
+  readonly skillsEnabled: boolean;
+  /** Stage native skill writes for ResearchFlow approval instead of writing directly. */
+  readonly skillsWriteApproval: boolean;
+  /** Read-only, version-controlled ResearchFlow skill directory mounted into each sandbox. */
+  readonly bundledSkillsPath: string;
+  /** Trusted native memory/skills admin helper directory. */
+  readonly hermesAdminPath: string;
 };
 
 export const HERMES_PINNED_COMMIT = "2e0157dd930767521e3f9ed1a7f61a7b59a0576d";
@@ -178,7 +190,17 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
     ociSandboxUid: intFromEnv(env, "AGENT_OCI_SANDBOX_UID", 10001, 1000, 65535),
     ociCpuCores: intFromEnv(env, "AGENT_OCI_CPU_CORES", 1, 1, 64),
     ociCpuQuotaMicros: intFromEnv(env, "AGENT_OCI_CPU_QUOTA_MICROS", 100_000, 10_000, 6_400_000),
-    ociRequireLandlock: boolFromEnv(env, "AGENT_OCI_REQUIRE_LANDLOCK", true)
+    ociRequireLandlock: boolFromEnv(env, "AGENT_OCI_REQUIRE_LANDLOCK", true),
+    memoryEnabled: boolFromEnv(env, "AGENT_MEMORY_ENABLED", true),
+    memoryWriteApproval: boolFromEnv(env, "AGENT_MEMORY_WRITE_APPROVAL", true),
+    skillsEnabled: boolFromEnv(env, "AGENT_SKILLS_ENABLED", true),
+    skillsWriteApproval: boolFromEnv(env, "AGENT_SKILLS_WRITE_APPROVAL", true),
+    bundledSkillsPath:
+      (env.AGENT_BUNDLED_SKILLS_PATH ?? "").trim() ||
+      join(process.cwd(), "deploy/hermes-skills"),
+    hermesAdminPath:
+      (env.AGENT_HERMES_ADMIN_PATH ?? "").trim() ||
+      join(process.cwd(), "deploy/hermes-admin")
   };
 }
 

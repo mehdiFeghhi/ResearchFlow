@@ -14,6 +14,10 @@ import { AgentError } from "./errors";
 import type { AgentConfig } from "./config";
 import { redactText, boundedPreview } from "./security";
 import { authenticateSandboxRequest, type SandboxIdentity } from "./tool-gateway";
+import { createLogger } from "../logging/logger";
+import { LOG_EVENTS } from "../logging/types";
+
+const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
 type Db = PrismaClient;
 
@@ -126,6 +130,27 @@ export async function handleChatCompletions(input: {
   }
   const raw = await input.request.json().catch(() => null);
   const parsed = parseBody(raw);
+
+  // Tool names (never arguments or content) make model-side tool exposure
+  // diagnosable without logging prompts. This is how M9-C verifies that the
+  // approved memory/skills toolsets actually reach the model.
+  const tools = Array.isArray(parsed.passthrough.tools) ? parsed.passthrough.tools : [];
+  const toolNames = tools
+    .map((tool) =>
+      tool && typeof tool === "object" && "function" in tool
+        ? String((tool as { function?: { name?: unknown } }).function?.name ?? "")
+        : ""
+    )
+    .filter((name) => name.length > 0)
+    .sort();
+  log.debug(LOG_EVENTS.LLM_REQUEST_STARTED, {
+    message: "Model request tool exposure",
+    userId: run.runAsUserId,
+    workspaceId: run.workspaceId,
+    resourceType: "AgentRun",
+    resourceId: run.id,
+    metadata: { toolCount: toolNames.length, toolNames }
+  });
 
   const llm = await resolveLlmConfig(run.workspaceId);
   const body: Record<string, unknown> = {

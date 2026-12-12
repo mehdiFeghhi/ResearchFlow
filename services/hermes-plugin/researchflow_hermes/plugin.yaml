@@ -1,5 +1,5 @@
 name: researchflow_hermes
-version: 1.1.0
+version: 1.2.0
 kind: standalone
 description: >-
   ResearchFlow research-copilot plugin. Registers the read-only `researchflow`

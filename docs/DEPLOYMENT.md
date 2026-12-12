@@ -282,6 +282,11 @@ ResearchFlow has **no mandatory managed-service dependency**. Authentication is 
 > `crun` on the host; a container would need a privileged nested runtime, which
 > is rejected. See `docs/architecture/PRODUCTION-DEPLOYMENT.md`. The Compose
 > `app`/`worker` services remain supported with `AGENT_ENABLED=false`.
+>
+> **Personal memory and skills:** M9-C enables Hermes' native `MEMORY.md`/
+> `USER.md` and `SKILL.md` systems in the per-user sandbox home. They require
+> `AGENT_MEMORY_*`/`AGENT_SKILLS_*` and a persistent `AGENT_SANDBOX_ROOT`;
+> writes are approval-gated. See `docs/architecture/M9-C-MEMORY-SKILLS.md`.
 
 `Dockerfile` and `docker-compose.prod.yml` are included at the repository root. The image contains **no secrets** — the build uses placeholder database URLs only to satisfy Prisma's schema validation; real values are injected at runtime from `.env`. The production stack also defines pinned Qdrant storage and an optional BGE-M3 embedding service (`--profile embedding`).
 

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AgentConsole } from "@/components/agent/agent-console";
 import { AgentLanguageSwitch } from "@/components/agent/agent-language-switch";
+import { AgentMemoryPanel } from "@/components/agent/agent-memory-panel";
 import { getAgentConfig } from "@/lib/agent/config";
 import { getWorkspaceContext } from "@/lib/workspace-context";
 
@@ -37,6 +38,7 @@ export default async function WorkspaceAgentPage({
         <AgentLanguageSwitch />
       </div>
       <AgentConsole workspaceId={workspaceId} enabled={enabled} />
+      {enabled ? <AgentMemoryPanel workspaceId={workspaceId} /> : null}
     </div>
   );
 }

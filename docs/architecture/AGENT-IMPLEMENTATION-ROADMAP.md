@@ -313,103 +313,44 @@ Deliver a cited, Workspace-grounded research copilot that answers from authorize
 
 ---
 
-## 5. M9-C — Memory and Curated Skills
+## 5. M9-C — Native Hermes Memory and Skills
 
-### 5.1 Objective
+### 5.1 Delivered scope (2026-12-13)
 
-Give the Agent durable, reviewable personal context without cross-Workspace leakage, and ship a curated research skill set through Hermes without allowing user code execution.
+M9-C was implemented as an integration of Hermes v1.0.0's **native** memory and
+skills subsystems, not as a new ResearchFlow memory/skill engine. The original
+database-model plan below is superseded: filesystem persistence in the
+per-user `HERMES_HOME` is the correct architecture for the pinned Hermes
+release.
 
-### 5.2 Scope
+- Native `MEMORY.md` / `USER.md` enabled; per-user persistent home, mode 0700,
+  ownership marker bound to the server-resolved ResearchFlow user.
+- Native `SKILL.md` discovery and loading enabled; five curated read-only
+  ResearchFlow skills mounted from `deploy/hermes-skills`.
+- User-created Hermes skills supported, isolated by user, with native approval.
+- Native write approval for memory and skills; owner-scoped review/approve/
+  reject UI and API. The native Hermes applier runs in a one-shot unprivileged
+  OCI container over the same rootfs/home.
+- Credential-shaped pending writes refused/redacted; tool authorization remains
+  in the existing Tool Gateway.
+- No `AgentMemory`/`AgentSkill` tables, no second conversation store, no
+  workspace memory platform.
+- Validation: persistence across sandbox recreation/service restart/recovery,
+  two-user isolation, concurrent approvals, backup and isolated restore of all
+  Hermes homes. See `audits/M9-C-FINAL-REPORT.md` and
+  `M9-C-MEMORY-SKILLS.md`.
 
-- `AgentMemory` with `scope=USER` and `scope=USER_WORKSPACE`.
-- `AgentMemoryPromotion` for explicit `USER_WORKSPACE → USER`.
-- ResearchFlow `MemoryProvider` adapter for Hermes (built-in memory disabled).
-- Memory proposal/review UI: pending, active, archived, delete.
-- "Remember this" action with preview.
-- Memory retrieval: pinned + full-text + recency + kind, scoped before ranking.
-- Curated, prompt-only ResearchFlow skills shipped in the Hermes image.
-- `AgentSkill`/`AgentSkillVersion` as a **ResearchFlow curated-skill registry** (not user-authored Hermes skills).
-- Run records `skillId`/`skillVersionId`.
-- Skill selection at run start; no skill can grant tools.
-
-### 5.3 Explicit exclusions
+### 5.2 Deferred
 
 - Shared `WORKSPACE` memory (M9-C2).
-- User-authored Hermes skills (deferred; Hermes skills can execute Python).
-- Workspace-owned skills (M9-C2).
-- Skill sharing/marketplace.
-- Code/plugin skills.
+- Workspace-scoped skill directories (not a Hermes v1.0.0 feature).
+- Skill marketplace/sharing, code/plugin skills, Qdrant memory indexing.
 - Automatic memory creation/promotion.
-- Qdrant memory indexing.
-- Cross-Workspace memory union.
 - Third-party Hermes plugins.
 
-### 5.4 Dependencies
+### 5.3 Dependencies
 
 M9-B. M9-D is independent; M9-C and M9-D may run in parallel.
-
-### 5.5 Data models
-
-- `AgentMemory` — scope `USER | USER_WORKSPACE`; `userId` required; `workspaceId` required only for `USER_WORKSPACE`; kind/content/source/status/provenance/confidence/hash/expiry.
-- `AgentMemoryPromotion` — source/target memory, actor, consent, timestamp, content hash.
-- `AgentSkill` — curated skill identity; ownerType `SYSTEM`; slug/name/description/status/activeVersionId/isBuiltIn.
-- `AgentSkillVersion` — immutable prompt/playbook content, allowed tool references (advisory only), context policy, input/output schema.
-- No user-owned Hermes skill directory is created.
-
-### 5.6 APIs/services
-
-- `GET/POST /api/w/[workspaceId]/agent/memory`
-- `PATCH/DELETE /api/w/[workspaceId]/agent/memory/[memoryId]`
-- `POST /api/w/[workspaceId]/agent/memory/[memoryId]/promote`
-- `GET /api/w/[workspaceId]/agent/skills` (curated catalog)
-- `POST /api/w/[workspaceId]/agent/skills/[skillId]/activate` (select for a run)
-- Internal memory endpoints for the Hermes `MemoryProvider`.
-- Memory/skill services with server-side ownership checks.
-
-### 5.7 UI
-
-- Personal Agent settings → Memory.
-- Memory review list with scope/source/provenance; edit/archive/delete; promotion.
-- Curated skill catalog: view/select; no create/edit.
-- Run badge showing skill used.
-- Empty/error/loading states; i18n.
-
-### 5.8 Security
-
-- `USER` memory reads filter `userId`.
-- `USER_WORKSPACE` reads filter `userId + workspaceId`.
-- No cross-Workspace union.
-- No automatic promotion.
-- Built-in Hermes memory disabled; only the ResearchFlow provider is active.
-- Curated skills are prompt-only; no scripts, no code execution.
-- Skill tool references are advisory; the Tool Gateway enforces the actual allowlist.
-- Memory content bounded/sanitized; no secrets.
-- Cross-user/cross-workspace tests.
-
-### 5.9 Tests
-
-- Unit: scope constraints, retrieval ranking, promotion, skill selection.
-- DB: CHECK constraints, isolation, promotion record, version immutability.
-- Security: user A cannot read user B's memory; workspace A memory not visible in B; a skill cannot call a forbidden tool; a malicious skill file cannot execute code.
-- Browser E2E: remember a preference, use it later, delete it; select a curated skill, run it, verify tool set.
-
-### 5.10 Operational acceptance
-
-- Memory deletion is immediate for the user and audited.
-- Promotion is explicit and recorded.
-- Curated skill activation is atomic.
-- No background memory synchronization exists.
-- No user-authored skill can be installed.
-
-### 5.11 Definition of Done
-
-- `USER` and `USER_WORKSPACE` memory work with strict isolation through the Hermes `MemoryProvider`.
-- Promotion works and is audited.
-- Curated prompt-only skills work; no code execution.
-- Cross-user/cross-workspace tests pass.
-- Documentation updated.
-
----
 
 ## 6. M9-C2 — Shared Workspace Memory and Workspace Skills (deferred)
 
@@ -696,7 +637,7 @@ Each milestone updates:
 | M0-R1 | `COMPLETE` (Hermes adoption correction) | No | No | No | No |
 | M9-A | `VALIDATED` by M9-A.1 (2026-12-11); OCI start + real-provider gates documented in `audits/M9-A1-FINAL-REPORT.md` | Foundation | No | No | No |
 | M9-B | `PASS WITH DOCUMENTED LIMITATIONS` (2026-12-12); M9-B.1 adds Persian/RTL and dense/hybrid metrics, M9-B.2 fixes lexical and multi-source retrieval, M9-B.3 proves the functional Hermes → LLM Proxy → Qwen3 → Tool Gateway path, M9-B.4 builds and validates the OCI image with non-root/seccomp/read-only/default-deny egress, M9-B.5 enforces Landlock MAC and a CPU ceiling, completes OS-package vulnerability scanning with signed fixes, resolves the single-UID deployment model and documents operations, and M9-B.6 proves persistent deployment, dense-index rebuild, encrypted backup/isolated restore and production-like end-to-end operation. AppArmor-grade MAC, cgroup CPU quota, Compose execution and TLS browser validation remain host gates (`audits/M9-B5-FINAL-REPORT.md`, `audits/M9-B6-FINAL-REPORT.md`, `PRODUCTION-DEPLOYMENT.md`) | **Yes** | No | No | No |
-| M9-C | `PLANNED` | No | No | Personal + curated | No |
+| M9-C | `PASS WITH DOCUMENTED LIMITATIONS` (2026-12-13); native Hermes memory/skills integration, per-user persistent homes, approval/review API+UI, curated skills, backup/restore | Yes | Yes | Personal native + user-created | No |
 | M9-C2 | `DEFERRED` | No | No | Shared | No |
 | M9-D | `PLANNED` | No | Approval-gated | Optional | No |
 | M10 | `PLANNED` | No | Approved only | Optional | No |

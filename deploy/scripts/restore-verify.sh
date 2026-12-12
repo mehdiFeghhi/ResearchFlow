@@ -26,6 +26,7 @@ TARGET_DB=""
 TARGET_BUCKET=""
 TARGET_QDRANT_URL=""
 TARGET_QDRANT_KEY="${QDRANT_RESTORE_API_KEY:-}"
+TARGET_HERMES_ROOT=""
 RECREATE=0
 TSX="$REPO/node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs"
 
@@ -37,6 +38,7 @@ while [ $# -gt 0 ]; do
     --target-bucket) TARGET_BUCKET="$2"; shift 2 ;;
     --target-qdrant-url) TARGET_QDRANT_URL="$2"; shift 2 ;;
     --target-qdrant-api-key) TARGET_QDRANT_KEY="$2"; shift 2 ;;
+    --target-hermes-root) TARGET_HERMES_ROOT="$2"; shift 2 ;;
     --recreate) RECREATE=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -69,7 +71,7 @@ decrypt() {
   fi
 }
 
-echo "1/5 decrypt and verify artifacts" >&2
+echo "1/6 decrypt and verify artifacts" >&2
 python3 - "$BACKUP" "$WORK" <<'PY'
 import hashlib, json, pathlib, sys
 backup = pathlib.Path(sys.argv[1]); work = pathlib.Path(sys.argv[2])
@@ -81,12 +83,12 @@ for artifact in manifest["artifacts"]:
         raise SystemExit(f"ciphertext hash mismatch: {artifact['file']}")
 print(json.dumps({"artifactsVerified": len(manifest["artifacts"])}))
 PY
-for name in postgres.dump globals.sql s3.tar qdrant.tar config.tar; do
+for name in postgres.dump globals.sql s3.tar qdrant.tar config.tar hermes-homes.tar; do
   [ -f "$BACKUP/$name.gpg" ] || [ -f "$BACKUP/$name" ] || continue
   if [ -f "$BACKUP/$name.gpg" ]; then decrypt "$BACKUP/$name.gpg" "$WORK/$name"; else cp "$BACKUP/$name" "$WORK/$name"; fi
 done
 
-echo "2/5 PostgreSQL restore into $TARGET_DB" >&2
+echo "2/6 PostgreSQL restore into $TARGET_DB" >&2
 if psql -d postgres -Atc "select 1 from pg_database where datname='$TARGET_DB'" | grep -q 1; then
   [ "$RECREATE" -eq 1 ] || { echo "target database exists; pass --recreate" >&2; exit 2; }
   dropdb "$TARGET_DB"
@@ -94,14 +96,14 @@ fi
 createdb "$TARGET_DB"
 pg_restore --no-owner --no-acl --exit-on-error -d "$TARGET_DB" "$WORK/postgres.dump"
 
-echo "3/5 S3 object restore into $TARGET_BUCKET" >&2
+echo "3/6 S3 object restore into $TARGET_BUCKET" >&2
 mkdir -p "$WORK/s3"
 tar -C "$WORK/s3" -xf "$WORK/s3.tar"
 S3_BUCKET="$TARGET_BUCKET" node "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" restore --dir "$WORK/s3" --bucket "$TARGET_BUCKET" > "$WORK/s3-restore.json"
 S3_BUCKET="$TARGET_BUCKET" node "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" verify --dir "$WORK/s3" --bucket "$TARGET_BUCKET" > "$WORK/s3-verify.json"
 cat "$WORK/s3-verify.json"
 
-echo "4/5 Qdrant snapshot restore" >&2
+echo "4/6 Qdrant snapshot restore" >&2
 QDRANT_RESULT='{"collections":[]}'
 if [ -f "$WORK/qdrant.tar" ]; then
   mkdir -p "$WORK/qdrant"
@@ -139,7 +141,41 @@ PY
   echo "$QDRANT_RESULT"
 fi
 
-echo "5/5 canonical verification" >&2
+echo "5/6 Hermes homes" >&2
+printf '{"ok":true,"restored":false,"files":0,"failed":0}' > "$WORK/hermes-verify.json"
+if [ -f "$WORK/hermes-homes.tar" ]; then
+  TARGET_HERMES="${TARGET_HERMES_ROOT:-$WORK/hermes-restored}"
+  install -d -m 0700 "$TARGET_HERMES"
+  tar -C "$TARGET_HERMES" -xf "$WORK/hermes-homes.tar"
+  python3 - "$TARGET_HERMES" "$WORK/hermes-verify.json" <<'PY'
+import hashlib, json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+out = pathlib.Path(sys.argv[2])
+manifest = json.loads((root / "homes-manifest.json").read_text())
+verified = 0
+failures = []
+for entry in manifest.get("files", []):
+    path = root / entry["path"]
+    try:
+        data = path.read_bytes()
+    except OSError:
+        failures.append(f"missing: {entry['path']}")
+        continue
+    if len(data) != entry["bytes"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        failures.append(f"hash mismatch: {entry['path']}")
+    else:
+        verified += 1
+report = {"ok": not failures, "restored": True, "root": str(root),
+          "files": len(manifest.get("files", [])), "verified": verified, "failed": len(failures),
+          "failures": failures}
+out.write_text(json.dumps(report, indent=2) + "\n")
+print(json.dumps(report))
+if failures:
+    raise SystemExit(1)
+PY
+fi
+
+echo "6/6 canonical verification" >&2
 python3 - "$WORK" "$TARGET_DB" "$BACKUP" "$TARGET_BUCKET" <<'PY'
 import json, pathlib, subprocess, sys
 work = pathlib.Path(sys.argv[1]); target_db = sys.argv[2]; backup = pathlib.Path(sys.argv[3]); bucket = sys.argv[4]
@@ -157,12 +193,15 @@ query = """select json_build_object(
   'agentConversations',(select count(*) from "AgentConversation"))"""
 restored = json.loads(subprocess.check_output(["psql", "-d", target_db, "-Atc", query], text=True))
 s3_verify = json.loads((work / "s3-verify.json").read_text())
+hermes_verify = json.loads((work / "hermes-verify.json").read_text()) if (work / "hermes-verify.json").exists() else {}
 failures = []
 for key, expected in (manifest.get("counts") or {}).items():
     if restored.get(key) != expected:
         failures.append(f"{key}: expected {expected}, got {restored.get(key)}")
 if (manifest.get("s3") or {}).get("objectCount") not in (None, 0) and not s3_verify.get("ok"):
     failures.append("S3 object hash verification failed")
+if hermes_verify.get("restored") and not hermes_verify.get("ok"):
+    failures.append("Hermes home restore verification failed")
 report = {
     "ok": not failures,
     "targetDatabase": target_db,
@@ -170,6 +209,7 @@ report = {
     "expectedCounts": manifest.get("counts"),
     "restoredCounts": restored,
     "s3": s3_verify,
+    "hermes": hermes_verify,
     "failures": failures,
 }
 (work / "restore-report.json").write_text(json.dumps(report, indent=2) + "\n")
