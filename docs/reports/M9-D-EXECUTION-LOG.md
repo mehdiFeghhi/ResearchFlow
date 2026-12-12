@@ -137,15 +137,20 @@ PostgreSQL):
 ## 8. Git delivery
 
 - Implementation commit: `8bf8df2423aa2279d38238a92bdb2cd6f6dd6370`.
-- Documentation commit: recorded after this file is committed.
-- Merged main SHA: recorded after merge and remote verification.
+- Documentation commit: `fdc40114ef19bbb5e72e9a044b860040368ed9c3`.
+- Fast-forward merged main: `fdc40114ef19bbb5e72e9a044b860040368ed9c3`.
+- Final remote main: this docs-only SHA-metadata commit; exact SHA in the
+  delivery response.
+- Feature branch and main trees compared with `git diff` (empty).
+- Remote main verified with `git rev-parse origin/main`.
+- Worktree clean; original worktree and `docs/product/` untouched.
 
 ```sh
 git worktree add -b feat/m9d-agentic-actions ../paper-viewer-m9d origin/main
 git add <explicit M9-D files only>
 git commit -m "feat(agent): implement M9-D approval-gated research actions"
 git push -u origin feat/m9d-agentic-actions
-git checkout main
+cd ../paper-viewer-m4
 git merge --ff-only feat/m9d-agentic-actions
 git push origin main
 git rev-parse origin/main

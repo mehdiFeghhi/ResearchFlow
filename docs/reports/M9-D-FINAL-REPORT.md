@@ -298,9 +298,15 @@ completion.
 
 - Feature branch: `feat/m9d-agentic-actions`
 - Implementation commit: `8bf8df2423aa2279d38238a92bdb2cd6f6dd6370`
-- Documentation commit and merged main SHA are recorded in
-  `docs/reports/M9-D-EXECUTION-LOG.md` after delivery.
-- Remote main is verified after the merge; the merge tree and feature-branch
-  tree equality is checked with `git diff`.
-- Unrelated worktrees and the original `docs/product/` directory remain
-  untouched.
+- Documentation commit: `fdc40114ef19bbb5e72e9a044b860040368ed9c3`
+- First merged main SHA: `fdc40114ef19bbb5e72e9a044b860040368ed9c3`
+  (fast-forward; feature tree = main tree)
+- Final remote `main`: a docs-only SHA-metadata commit; its exact SHA is
+  recorded in the delivery response and in
+  `docs/reports/M9-D-EXECUTION-LOG.md`.
+- Remote main was verified with `git rev-parse origin/main`.
+- Merge tree equality was verified with `git diff` between the feature branch
+  and `origin/main` (empty).
+- The m9d worktree is clean at delivery.
+- The original `/home/mehd/Researcher_Lab/paper-viewer` worktree and its
+  untracked `docs/product/` directory were not modified.
