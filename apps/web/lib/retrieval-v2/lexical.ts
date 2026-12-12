@@ -7,13 +7,20 @@
  * re-chunked. Queries use the same normalization contract before
  * `websearch_to_tsquery` and `ts_rank_cd`.
  *
+ * M9-B.2 adds a bounded relaxed fallback: the strict conjunction runs first and
+ * is authoritative when it matches (keyword queries, identifiers, quoted
+ * phrases). Only when it returns nothing does the same channel run a
+ * stopword-free OR query, so natural-language questions can reach the lexical
+ * side of hybrid retrieval. Both statements share the same canonical
+ * predicates, authorization scope, filters and statement timeout.
+ *
  * The SQL is parameterized and bounded; only ids and a rank score leave the
  * database. Authorization and currentness remain canonical SQL predicates,
  * never lexical-ranking side effects.
  */
 
 import { Prisma } from "@prisma/client";
-import { normalizeLexicalQuery } from "@paper-viewer/core/lexical-normalization";
+import { planLexicalQuery } from "@paper-viewer/core/lexical-query";
 import type { RetrievalV2Db } from "./scope";
 import {
   RETRIEVAL_V2_LEXICAL_DEPTH,
@@ -69,11 +76,56 @@ export async function searchLexical(
     // programming error, not a reason to build an unbounded SQL predicate.
     throw new RangeError("Lexical paper scope exceeds the operational ceiling.");
   }
-  const normalizedQuery = normalizeLexicalQuery(input.query);
-  if (normalizedQuery.length === 0) return [];
+  const plan = planLexicalQuery(input.query);
+  if (plan.strictQuery.length === 0) return [];
   const depth = Math.max(1, Math.min(input.depth ?? RETRIEVAL_V2_LEXICAL_DEPTH, RETRIEVAL_V2_LEXICAL_DEPTH));
   const timeoutMs = Math.max(1, Math.trunc(input.timeoutMs));
 
+  // Strict first: keyword queries, quoted phrases, identifiers and titles keep
+  // exactly the previous AND/keyword behaviour and pay no extra round trip.
+  const strict = await runLexicalQuery({
+    tsQuery: plan.strictQuery,
+    workspaceId: input.workspaceId,
+    paperIds,
+    filters: input.filters,
+    depth,
+    timeoutMs,
+    db
+  });
+  if (strict.length > 0 || plan.relaxedQuery === null) return strict;
+
+  // A natural-language question produced no conjunction match. Fall back to the
+  // stopword-free OR form, ranked by the same `ts_rank_cd`. This is a bounded
+  // second statement under the same timeout; it never widens the authorized
+  // paper scope, the canonical predicates or the filters.
+  return runLexicalQuery({
+    tsQuery: plan.relaxedQuery,
+    workspaceId: input.workspaceId,
+    paperIds,
+    filters: input.filters,
+    depth,
+    timeoutMs,
+    db
+  });
+}
+
+type LexicalStatementInput = {
+  tsQuery: string;
+  workspaceId: string;
+  paperIds: readonly string[];
+  filters: RetrievalV2Filters | undefined;
+  depth: number;
+  timeoutMs: number;
+  db: RetrievalV2Db;
+};
+
+/**
+ * Execute one bounded lexical statement. `tsQuery` is always the output of the
+ * M2 normalizer (or a plan derived from it): letters, digits, spaces and the
+ * `OR` operator only, so it cannot inject tsquery syntax or SQL.
+ */
+async function runLexicalQuery(input: LexicalStatementInput): Promise<LexicalCandidate[]> {
+  const { db, paperIds, depth, timeoutMs } = input;
   const query = Prisma.sql`
     SELECT
       c."id" AS "chunkId",
@@ -92,7 +144,7 @@ export async function searchLexical(
       ON er."workspaceId" = c."workspaceId"
       AND er."id" = c."extractionRunId"
       AND er."documentVersionId" = c."documentVersionId"
-    CROSS JOIN LATERAL (SELECT websearch_to_tsquery('simple', ${normalizedQuery}) AS q) t
+    CROSS JOIN LATERAL (SELECT websearch_to_tsquery('simple', ${input.tsQuery}) AS q) t
     WHERE c."workspaceId" = ${input.workspaceId}
       AND dv."paperId" IN (${Prisma.join(paperIds)})
       AND d."currentVersionId" = c."documentVersionId"

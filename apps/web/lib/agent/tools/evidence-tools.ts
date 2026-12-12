@@ -27,6 +27,36 @@ import type { AgentToolManifest, ToolExecutionContext } from "./types";
 
 const MAX_QUERY = 2_000;
 
+/**
+ * M9-B.2 — synthesis questions need a wider evidence window.
+ *
+ * The evaluation showed that multi-source misses are dominated by top-K
+ * truncation: the complementary gold chunk is usually ranked 9–14, not absent.
+ * A question that asks for a comparison or synthesis therefore defaults to the
+ * configured per-search ceiling (bounded by the schema and the run budget),
+ * while a single-topic question keeps the previous default of five.
+ */
+const SYNTHESIS_MARKERS = [
+  "compare",
+  "comparison",
+  "contrast",
+  "versus",
+  " vs ",
+  "differ",
+  "difference",
+  "across",
+  "both",
+  "respectively",
+  "مقایسه",
+  "تفاوت",
+  "در مقابل"
+];
+
+export function isSynthesisQuery(query: string): boolean {
+  const lower = ` ${query.toLowerCase()} `;
+  return SYNTHESIS_MARKERS.some((marker) => lower.includes(marker));
+}
+
 function defaultScope(context: ToolExecutionContext): "workspace" | "project" | "paper" {
   if (context.conversation.paperId) return "paper";
   if (context.conversation.projectId) return "project";
@@ -42,7 +72,7 @@ const searchSchema = z
     pageFrom: z.number().int().min(1).max(100_000).optional(),
     pageTo: z.number().int().min(1).max(100_000).optional(),
     blockKinds: z.array(z.enum(RETRIEVAL_V2_BLOCK_KINDS)).max(RETRIEVAL_V2_BLOCK_KINDS.length).optional(),
-    limit: z.number().int().min(1).max(8).optional()
+    limit: z.number().int().min(1).max(12).optional()
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -164,7 +194,14 @@ export const evidenceTools: Record<string, AgentToolManifest> = {
           evidenceBudgetRemaining: remaining
         };
       }
-      const limit = Math.min(args.limit ?? 5, context.research.maxEvidencePerSearch, remaining);
+      const defaultLimit = isSynthesisQuery(args.query)
+        ? context.research.maxEvidencePerSearch
+        : Math.min(5, context.research.maxEvidencePerSearch);
+      const limit = Math.min(
+        args.limit ?? defaultLimit,
+        context.research.maxEvidencePerSearch,
+        remaining
+      );
       if (limit <= 0) {
         return { evidence: [], message: "evidence_budget_exhausted", evidenceBudgetRemaining: 0 };
       }

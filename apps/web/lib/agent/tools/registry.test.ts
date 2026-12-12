@@ -56,7 +56,11 @@ describe("M9-B research tool catalog", () => {
     expect(tool.inputSchema.safeParse({}).success).toBe(false);
     expect(tool.inputSchema.safeParse({ query: "" }).success).toBe(false);
     expect(tool.inputSchema.safeParse({ query: "x".repeat(2_001) }).success).toBe(false);
-    expect(tool.inputSchema.safeParse({ query: "evidence", limit: 9 }).success).toBe(false);
+    // M9-B.2 widens the ceiling to 12 so synthesis questions can request the
+    // full evidence window; anything above that is still rejected.
+    expect(tool.inputSchema.safeParse({ query: "evidence", limit: 9 }).success).toBe(true);
+    expect(tool.inputSchema.safeParse({ query: "evidence", limit: 12 }).success).toBe(true);
+    expect(tool.inputSchema.safeParse({ query: "evidence", limit: 13 }).success).toBe(false);
     expect(tool.inputSchema.safeParse({ query: "evidence", pageFrom: 5 }).success).toBe(false);
     expect(tool.inputSchema.safeParse({ query: "evidence", pageFrom: 9, pageTo: 3 }).success).toBe(false);
     expect(tool.inputSchema.safeParse({ query: "evidence", limit: 5 }).success).toBe(true);
@@ -76,5 +80,24 @@ describe("M9-B research tool catalog", () => {
     expect(paper.inputSchema.safeParse({ paperId: "p1", select: "*" }).success).toBe(false);
     const task = AGENT_TOOLS["research.get_task_context"]!;
     expect(task.inputSchema.safeParse({ taskId: "t1", includeAll: true }).success).toBe(false);
+  });
+});
+
+describe("M9-B.2 synthesis-aware evidence window", () => {
+  it("accepts the widened evidence limit and rejects an unbounded one", async () => {
+    const { getAgentTool } = await import("./registry");
+    const schema = getAgentTool("research.search_evidence")!.inputSchema;
+    expect(schema.safeParse({ query: "x", limit: 12 }).success).toBe(true);
+    expect(schema.safeParse({ query: "x", limit: 13 }).success).toBe(false);
+    expect(schema.safeParse({ query: "x", limit: 0 }).success).toBe(false);
+  });
+
+  it("recognises synthesis questions but not single-topic questions", async () => {
+    const { isSynthesisQuery } = await import("./evidence-tools");
+    expect(isSynthesisQuery("Compare how RAG and DPR obtain evidence.")).toBe(true);
+    expect(isSynthesisQuery("What retrieval limitations are reported across RAG and DPR?")).toBe(true);
+    expect(isSynthesisQuery("مقایسه روش بازیابی ترکیبی و برداری")).toBe(true);
+    expect(isSynthesisQuery("What does the Transformer use instead of recurrence?")).toBe(false);
+    expect(isSynthesisQuery("How does BERT pre-train?")).toBe(false);
   });
 });

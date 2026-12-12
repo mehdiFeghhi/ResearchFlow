@@ -1,221 +1,2204 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "created": "2026-12-12",
-  "description": "M9-B.1 evidence-grounding evaluation corpus. Synthetic but realistic research abstracts and methods; no private or production documents. Each paper/chunk key is stable across runs and is mapped to canonical PostgreSQL ids by the harness.",
+  "description": "M9-B.1 evidence-grounding evaluation corpus. Synthetic but realistic research abstracts and methods; no private or production documents. Each paper/chunk key is stable across runs and is mapped to canonical PostgreSQL ids by the harness. M9-B.2 adds a held-out corpus (4 papers, 12 chunks) and 14 held-out cases, marked with split=heldout, so lexical and multi-source changes can be measured on cases that were not used to design them.",
   "papers": [
     {
       "key": "transformer",
       "title": "Attention Is All You Need",
-      "authors": ["Ashish Vaswani", "Noam Shazeer", "Niki Parmar"],
+      "authors": [
+        "Ashish Vaswani",
+        "Noam Shazeer",
+        "Niki Parmar"
+      ],
       "abstract": "We propose the Transformer, a sequence model based solely on attention, and report state-of-the-art translation results.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "transformer-arch", "page": 1, "section": "3 Model Architecture", "text": "The Transformer replaces recurrence with self-attention, so every position can attend to every other position in parallel. This shortens the path length between distant tokens and increases parallel computation." },
-        { "key": "transformer-training", "page": 6, "section": "5 Training", "text": "The model is trained on WMT 2014 English-to-German and English-to-French translation. The big model reaches 28.4 BLEU on English-to-German, more than 2 BLEU above the previous best ensembles." },
-        { "key": "transformer-limit", "page": 7, "section": "6 Conclusion", "text": "Self-attention costs quadratic time and memory in the sequence length, and the paper leaves efficient attention for very long sequences to future work." }
+        {
+          "key": "transformer-arch",
+          "page": 1,
+          "section": "3 Model Architecture",
+          "text": "The Transformer replaces recurrence with self-attention, so every position can attend to every other position in parallel. This shortens the path length between distant tokens and increases parallel computation."
+        },
+        {
+          "key": "transformer-training",
+          "page": 6,
+          "section": "5 Training",
+          "text": "The model is trained on WMT 2014 English-to-German and English-to-French translation. The big model reaches 28.4 BLEU on English-to-German, more than 2 BLEU above the previous best ensembles."
+        },
+        {
+          "key": "transformer-limit",
+          "page": 7,
+          "section": "6 Conclusion",
+          "text": "Self-attention costs quadratic time and memory in the sequence length, and the paper leaves efficient attention for very long sequences to future work."
+        }
       ]
     },
     {
       "key": "bert",
       "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
-      "authors": ["Jacob Devlin", "Ming-Wei Chang", "Kenton Lee"],
+      "authors": [
+        "Jacob Devlin",
+        "Ming-Wei Chang",
+        "Kenton Lee"
+      ],
       "abstract": "BERT pre-trains deep bidirectional representations and fine-tunes them for a wide range of language understanding tasks.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "bert-mlm", "page": 3, "section": "3 Pre-training", "text": "BERT is pre-trained with a masked language model objective that predicts randomly masked tokens from both left and right context, so the representation is deeply bidirectional." },
-        { "key": "bert-results", "page": 1, "section": "1 Introduction", "text": "BERT obtains 80.5% on GLUE and improves the state of the art on eleven natural language understanding tasks." },
-        { "key": "bert-limit", "page": 5, "section": "4 Training", "text": "Pre-training BERT is expensive: the large model uses 64 TPU chips for four days, and the paper does not remove this compute barrier." }
+        {
+          "key": "bert-mlm",
+          "page": 3,
+          "section": "3 Pre-training",
+          "text": "BERT is pre-trained with a masked language model objective that predicts randomly masked tokens from both left and right context, so the representation is deeply bidirectional."
+        },
+        {
+          "key": "bert-results",
+          "page": 1,
+          "section": "1 Introduction",
+          "text": "BERT obtains 80.5% on GLUE and improves the state of the art on eleven natural language understanding tasks."
+        },
+        {
+          "key": "bert-limit",
+          "page": 5,
+          "section": "4 Training",
+          "text": "Pre-training BERT is expensive: the large model uses 64 TPU chips for four days, and the paper does not remove this compute barrier."
+        }
       ]
     },
     {
       "key": "rag",
       "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
-      "authors": ["Patrick Lewis", "Ethan Perez", "Aleksandra Piktus"],
+      "authors": [
+        "Patrick Lewis",
+        "Ethan Perez",
+        "Aleksandra Piktus"
+      ],
       "abstract": "RAG combines a parametric generator with a non-parametric passage index for knowledge-intensive tasks.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "rag-method", "page": 2, "section": "3 Method", "text": "RAG combines a parametric sequence-to-sequence generator with a non-parametric dense index of Wikipedia passages. Retrieval conditions generation on passages, so factual knowledge can be updated without retraining the generator weights." },
-        { "key": "rag-results", "page": 1, "section": "1 Introduction", "text": "RAG sets state-of-the-art results on three open-domain question answering benchmarks and generates more specific and factual answers than a closed-book generator." },
-        { "key": "rag-limit", "page": 8, "section": "6 Discussion", "text": "Retrieval quality bounds the approach: if the retriever returns irrelevant passages, the generator can still produce an unsupported or incorrect answer." }
+        {
+          "key": "rag-method",
+          "page": 2,
+          "section": "3 Method",
+          "text": "RAG combines a parametric sequence-to-sequence generator with a non-parametric dense index of Wikipedia passages. Retrieval conditions generation on passages, so factual knowledge can be updated without retraining the generator weights."
+        },
+        {
+          "key": "rag-results",
+          "page": 1,
+          "section": "1 Introduction",
+          "text": "RAG sets state-of-the-art results on three open-domain question answering benchmarks and generates more specific and factual answers than a closed-book generator."
+        },
+        {
+          "key": "rag-limit",
+          "page": 8,
+          "section": "6 Discussion",
+          "text": "Retrieval quality bounds the approach: if the retriever returns irrelevant passages, the generator can still produce an unsupported or incorrect answer."
+        }
       ]
     },
     {
       "key": "dpr",
       "title": "Dense Passage Retrieval for Open-Domain Question Answering",
-      "authors": ["Vladimir Karpukhin", "Barlas Oguz", "Sewon Min"],
+      "authors": [
+        "Vladimir Karpukhin",
+        "Barlas Oguz",
+        "Sewon Min"
+      ],
       "abstract": "We show that dense dual-encoder retrieval outperforms BM25 for open-domain question answering.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "dpr-method", "page": 2, "section": "3 DPR", "text": "Dense Passage Retrieval uses two BERT encoders, one for questions and one for passages, and maps both into a shared 768-dimensional vector space. Retrieval is a maximum inner product search over passage embeddings." },
-        { "key": "dpr-results", "page": 5, "section": "4 Experiments", "text": "DPR outperforms a strong BM25 baseline on open-domain QA, improving top-20 retrieval accuracy from 59.1% to 78.4% on Natural Questions." },
-        { "key": "dpr-limit", "page": 6, "section": "5 Analysis", "text": "DPR still depends on hard negative mining and in-batch negatives during training; without them the dual encoder is substantially weaker." }
+        {
+          "key": "dpr-method",
+          "page": 2,
+          "section": "3 DPR",
+          "text": "Dense Passage Retrieval uses two BERT encoders, one for questions and one for passages, and maps both into a shared 768-dimensional vector space. Retrieval is a maximum inner product search over passage embeddings."
+        },
+        {
+          "key": "dpr-results",
+          "page": 5,
+          "section": "4 Experiments",
+          "text": "DPR outperforms a strong BM25 baseline on open-domain QA, improving top-20 retrieval accuracy from 59.1% to 78.4% on Natural Questions."
+        },
+        {
+          "key": "dpr-limit",
+          "page": 6,
+          "section": "5 Analysis",
+          "text": "DPR still depends on hard negative mining and in-batch negatives during training; without them the dual encoder is substantially weaker."
+        }
       ]
     },
     {
       "key": "gnn",
       "title": "Graph Neural Networks for Citation Analysis",
-      "authors": ["Ada Lovelace", "Grace Hopper"],
+      "authors": [
+        "Ada Lovelace",
+        "Grace Hopper"
+      ],
       "abstract": "Graph neural networks learn citation-aware paper embeddings and improve link prediction.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "gnn-method", "page": 2, "section": "3 Model", "text": "Graph neural networks learn node embeddings by repeatedly aggregating features from citation neighbours, so a paper representation reflects both its text and its citation neighbourhood." },
-        { "key": "gnn-results", "page": 4, "section": "4 Results", "text": "On a citation link-prediction benchmark, the graph model improves mean reciprocal rank by 11% over a text-only baseline, showing that citation edges carry recommendation signal." },
-        { "key": "gnn-limit", "page": 6, "section": "5 Limitations", "text": "Citation graphs are incomplete and biased toward older or highly cited work, so the learned embeddings can amplify existing visibility gaps." }
+        {
+          "key": "gnn-method",
+          "page": 2,
+          "section": "3 Model",
+          "text": "Graph neural networks learn node embeddings by repeatedly aggregating features from citation neighbours, so a paper representation reflects both its text and its citation neighbourhood."
+        },
+        {
+          "key": "gnn-results",
+          "page": 4,
+          "section": "4 Results",
+          "text": "On a citation link-prediction benchmark, the graph model improves mean reciprocal rank by 11% over a text-only baseline, showing that citation edges carry recommendation signal."
+        },
+        {
+          "key": "gnn-limit",
+          "page": 6,
+          "section": "5 Limitations",
+          "text": "Citation graphs are incomplete and biased toward older or highly cited work, so the learned embeddings can amplify existing visibility gaps."
+        }
       ]
     },
     {
       "key": "bge",
       "title": "BGE M3-Embedding: Multi-Lingual, Multi-Functionality, Multi-Granularity",
-      "authors": ["Jianlv Chen", "Shitao Xiao", "Peitian Zhang"],
+      "authors": [
+        "Jianlv Chen",
+        "Shitao Xiao",
+        "Peitian Zhang"
+      ],
       "abstract": "BGE-M3 is a multilingual embedding model that supports dense, sparse and multi-vector retrieval from one checkpoint.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "bge-multilingual", "page": 2, "section": "3 Model", "text": "BGE-M3 produces a single 1024-dimensional embedding for over one hundred languages. Vectors are L2-normalized and compared with cosine similarity, so one index supports multilingual retrieval." },
-        { "key": "bge-distill", "page": 4, "section": "4 Training", "text": "The model is trained with self-knowledge distillation that combines dense, sparse and multi-vector objectives, which lets one checkpoint serve several retrieval modes." },
-        { "key": "bge-limit", "page": 6, "section": "5 Limitations", "text": "Long documents must still be chunked before embedding, and the model's maximum input length is 8192 tokens." }
+        {
+          "key": "bge-multilingual",
+          "page": 2,
+          "section": "3 Model",
+          "text": "BGE-M3 produces a single 1024-dimensional embedding for over one hundred languages. Vectors are L2-normalized and compared with cosine similarity, so one index supports multilingual retrieval."
+        },
+        {
+          "key": "bge-distill",
+          "page": 4,
+          "section": "4 Training",
+          "text": "The model is trained with self-knowledge distillation that combines dense, sparse and multi-vector objectives, which lets one checkpoint serve several retrieval modes."
+        },
+        {
+          "key": "bge-limit",
+          "page": 6,
+          "section": "5 Limitations",
+          "text": "Long documents must still be chunked before embedding, and the model's maximum input length is 8192 tokens."
+        }
       ]
     },
     {
       "key": "fa-hybrid",
       "title": "بازیابی ترکیبی متون علمی فارسی",
-      "authors": ["سارا محمدی", "علی رضایی"],
+      "authors": [
+        "سارا محمدی",
+        "علی رضایی"
+      ],
       "abstract": "این مقاله یک سامانه بازیابی ترکیبی واژگانی و برداری برای متون علمی فارسی ارائه می‌کند.",
       "source": "manual",
       "language": "fa",
       "chunks": [
-        { "key": "fa-hybrid-lexical", "page": 2, "section": "۳ روش", "text": "در بازیابی واژگانی فارسی، متن با حذف نیم‌فاصله، یکسان‌سازی ی و ک و نرمال‌سازی اعداد آماده می‌شود تا شکل‌های املایی متفاوت یک واژه به یک عبارت جست‌وجو تبدیل شوند." },
-        { "key": "fa-hybrid-dense", "page": 3, "section": "۳ روش", "text": "کانال برداری پرسش و قطعه‌های متن را به فضای برداری مشترک نگاشت می‌کند و سپس نتایج واژگانی و برداری با روش ادغام رتبه‌ای ترکیب می‌شوند." },
-        { "key": "fa-hybrid-eval", "page": 5, "section": "۴ ارزیابی", "text": "ارزیابی روی پرسش‌های فارسی نشان می‌دهد بازیابی ترکیبی نسبت به هر کانال تنها، دقت بازیابی را در سطح پنج نتیجه حدود ۹ درصد بهبود می‌دهد." }
+        {
+          "key": "fa-hybrid-lexical",
+          "page": 2,
+          "section": "۳ روش",
+          "text": "در بازیابی واژگانی فارسی، متن با حذف نیم‌فاصله، یکسان‌سازی ی و ک و نرمال‌سازی اعداد آماده می‌شود تا شکل‌های املایی متفاوت یک واژه به یک عبارت جست‌وجو تبدیل شوند."
+        },
+        {
+          "key": "fa-hybrid-dense",
+          "page": 3,
+          "section": "۳ روش",
+          "text": "کانال برداری پرسش و قطعه‌های متن را به فضای برداری مشترک نگاشت می‌کند و سپس نتایج واژگانی و برداری با روش ادغام رتبه‌ای ترکیب می‌شوند."
+        },
+        {
+          "key": "fa-hybrid-eval",
+          "page": 5,
+          "section": "۴ ارزیابی",
+          "text": "ارزیابی روی پرسش‌های فارسی نشان می‌دهد بازیابی ترکیبی نسبت به هر کانال تنها، دقت بازیابی را در سطح پنج نتیجه حدود ۹ درصد بهبود می‌دهد."
+        }
       ]
     },
     {
       "key": "fa-extract",
       "title": "استخراج فراداده از مقالات پژوهشی فارسی",
-      "authors": ["مریم کریمی", "حسین نوری"],
+      "authors": [
+        "مریم کریمی",
+        "حسین نوری"
+      ],
       "abstract": "سامانه‌ای برای استخراج عنوان، نویسندگان و چکیده از فایل‌های PDF فارسی.",
       "source": "manual",
       "language": "fa",
       "chunks": [
-        { "key": "fa-extract-method", "page": 2, "section": "۳ روش", "text": "سامانه استخراج فراداده، عنوان، نویسندگان و چکیده را از فایل PDF مقاله فارسی با تحلیل چیدمان صفحه و بازشناسی متن استخراج می‌کند." },
-        { "key": "fa-extract-results", "page": 4, "section": "۴ نتایج", "text": "دقت استخراج عنوان ۹۶ درصد و دقت استخراج نویسندگان ۹۱ درصد گزارش شده است؛ چکیده‌ها به دلیل قالب‌بندی متنوع دشوارتر هستند." },
-        { "key": "fa-extract-limit", "page": 6, "section": "۵ محدودیت‌ها", "text": "کیفیت استخراج به وضوح اسکن و فونت مقاله وابسته است و در PDFهای قدیمی یا دوصفحه‌ای افت محسوسی دارد." }
+        {
+          "key": "fa-extract-method",
+          "page": 2,
+          "section": "۳ روش",
+          "text": "سامانه استخراج فراداده، عنوان، نویسندگان و چکیده را از فایل PDF مقاله فارسی با تحلیل چیدمان صفحه و بازشناسی متن استخراج می‌کند."
+        },
+        {
+          "key": "fa-extract-results",
+          "page": 4,
+          "section": "۴ نتایج",
+          "text": "دقت استخراج عنوان ۹۶ درصد و دقت استخراج نویسندگان ۹۱ درصد گزارش شده است؛ چکیده‌ها به دلیل قالب‌بندی متنوع دشوارتر هستند."
+        },
+        {
+          "key": "fa-extract-limit",
+          "page": 6,
+          "section": "۵ محدودیت‌ها",
+          "text": "کیفیت استخراج به وضوح اسکن و فونت مقاله وابسته است و در PDFهای قدیمی یا دوصفحه‌ای افت محسوسی دارد."
+        }
       ]
     },
     {
       "key": "parsbert",
       "title": "ParsBERT: Transformer-based Model for Persian Language Understanding",
-      "authors": ["Mehrdad Farahani", "Mohammad Gharachorloo", "Mohammad Manthouri"],
+      "authors": [
+        "Mehrdad Farahani",
+        "Mohammad Gharachorloo",
+        "Mohammad Manthouri"
+      ],
       "abstract": "ParsBERT is a monolingual Persian BERT model evaluated on several Persian NLP tasks.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "parsbert-model", "page": 2, "section": "3 ParsBERT", "text": "ParsBERT is a monolingual BERT-style transformer pre-trained on a large Persian corpus. It uses bidirectional self-attention and a Persian WordPiece vocabulary to model context in Persian text." },
-        { "key": "parsbert-results", "page": 5, "section": "4 Results", "text": "ParsBERT improves over multilingual BERT on Persian sentiment analysis, named entity recognition and textual entailment, with the largest gains on sentiment classification." },
-        { "key": "parsbert-limit", "page": 7, "section": "5 Limitations", "text": "ParsBERT is limited to Persian, requires substantial pre-training compute, and does not cover multilingual or cross-lingual transfer." }
+        {
+          "key": "parsbert-model",
+          "page": 2,
+          "section": "3 ParsBERT",
+          "text": "ParsBERT is a monolingual BERT-style transformer pre-trained on a large Persian corpus. It uses bidirectional self-attention and a Persian WordPiece vocabulary to model context in Persian text."
+        },
+        {
+          "key": "parsbert-results",
+          "page": 5,
+          "section": "4 Results",
+          "text": "ParsBERT improves over multilingual BERT on Persian sentiment analysis, named entity recognition and textual entailment, with the largest gains on sentiment classification."
+        },
+        {
+          "key": "parsbert-limit",
+          "page": 7,
+          "section": "5 Limitations",
+          "text": "ParsBERT is limited to Persian, requires substantial pre-training compute, and does not cover multilingual or cross-lingual transfer."
+        }
       ]
     },
     {
       "key": "lex-strong",
       "title": "Lexical Retrieval Remains Strong for Domain-Specific Search",
-      "authors": ["Riya Patel", "Tom Becker"],
+      "authors": [
+        "Riya Patel",
+        "Tom Becker"
+      ],
       "abstract": "We compare BM25 and dense retrieval on specialized collections and find that lexical search remains competitive.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "lex-claim", "page": 1, "section": "1 Introduction", "text": "In specialized and low-resource collections, BM25 lexical retrieval matches or outperforms dense retrieval, especially when the dense model was not trained on the domain." },
-        { "key": "lex-evidence", "page": 4, "section": "4 Results", "text": "On a domain-specific patent collection, BM25 achieved higher recall at 100 than a general dense retriever, and combining both channels gave only a small additional gain." },
-        { "key": "lex-limit", "page": 6, "section": "5 Limitations", "text": "Lexical retrieval misses paraphrases and vocabulary mismatch, so it should not be the only channel for exploratory questions." }
+        {
+          "key": "lex-claim",
+          "page": 1,
+          "section": "1 Introduction",
+          "text": "In specialized and low-resource collections, BM25 lexical retrieval matches or outperforms dense retrieval, especially when the dense model was not trained on the domain."
+        },
+        {
+          "key": "lex-evidence",
+          "page": 4,
+          "section": "4 Results",
+          "text": "On a domain-specific patent collection, BM25 achieved higher recall at 100 than a general dense retriever, and combining both channels gave only a small additional gain."
+        },
+        {
+          "key": "lex-limit",
+          "page": 6,
+          "section": "5 Limitations",
+          "text": "Lexical retrieval misses paraphrases and vocabulary mismatch, so it should not be the only channel for exploratory questions."
+        }
       ]
     },
     {
       "key": "dense-strong",
       "title": "Dense Retrieval Outperforms Sparse Baselines Across Benchmarks",
-      "authors": ["Daniel Kim", "Laura Ortiz"],
+      "authors": [
+        "Daniel Kim",
+        "Laura Ortiz"
+      ],
       "abstract": "A dense dual encoder improves passage retrieval across six open-domain datasets.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "dense-claim", "page": 1, "section": "1 Introduction", "text": "Dense retrieval outperforms sparse BM25 across open-domain benchmarks because it matches meaning rather than exact terms." },
-        { "key": "dense-evidence", "page": 4, "section": "4 Results", "text": "Across six passage-retrieval datasets, the dense dual encoder improved top-20 accuracy by 12 points over BM25 on average." },
-        { "key": "dense-limit", "page": 6, "section": "5 Limitations", "text": "Dense retrieval requires domain adaptation and high-quality negatives; out of the box it can underperform BM25 on rare entities and exact identifiers." }
+        {
+          "key": "dense-claim",
+          "page": 1,
+          "section": "1 Introduction",
+          "text": "Dense retrieval outperforms sparse BM25 across open-domain benchmarks because it matches meaning rather than exact terms."
+        },
+        {
+          "key": "dense-evidence",
+          "page": 4,
+          "section": "4 Results",
+          "text": "Across six passage-retrieval datasets, the dense dual encoder improved top-20 accuracy by 12 points over BM25 on average."
+        },
+        {
+          "key": "dense-limit",
+          "page": 6,
+          "section": "5 Limitations",
+          "text": "Dense retrieval requires domain adaptation and high-quality negatives; out of the box it can underperform BM25 on rare entities and exact identifiers."
+        }
       ]
     },
     {
       "key": "faith",
       "title": "Evaluating Faithfulness in Retrieval-Augmented Generation",
-      "authors": ["Nora Haddad", "Simon Lee"],
+      "authors": [
+        "Nora Haddad",
+        "Simon Lee"
+      ],
       "abstract": "We decompose generated answers into atomic claims and verify them against retrieved passages.",
       "source": "manual",
       "language": "en",
       "chunks": [
-        { "key": "faith-method", "page": 2, "section": "3 Method", "text": "Faithfulness evaluation checks whether each claim in a generated answer is entailed by the retrieved passages. The method decomposes answers into atomic claims and verifies each claim against its cited evidence." },
-        { "key": "faith-results", "page": 5, "section": "4 Results", "text": "On a QA benchmark, claim-level verification detected 38% more unsupported statements than sentence-level human review alone." },
-        { "key": "faith-limit", "page": 7, "section": "5 Limitations", "text": "Automatic entailment checks are imperfect: they can miss subtle numerical overstatement and cannot judge claims that require external world knowledge." }
+        {
+          "key": "faith-method",
+          "page": 2,
+          "section": "3 Method",
+          "text": "Faithfulness evaluation checks whether each claim in a generated answer is entailed by the retrieved passages. The method decomposes answers into atomic claims and verifies each claim against its cited evidence."
+        },
+        {
+          "key": "faith-results",
+          "page": 5,
+          "section": "4 Results",
+          "text": "On a QA benchmark, claim-level verification detected 38% more unsupported statements than sentence-level human review alone."
+        },
+        {
+          "key": "faith-limit",
+          "page": 7,
+          "section": "5 Limitations",
+          "text": "Automatic entailment checks are imperfect: they can miss subtle numerical overstatement and cannot judge claims that require external world knowledge."
+        }
+      ]
+    },
+    {
+      "key": "colbert",
+      "split": "heldout",
+      "title": "ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT",
+      "authors": [
+        "Omar Khattab",
+        "Matei Zaharia"
+      ],
+      "source": "manual",
+      "language": "en",
+      "abstract": "ColBERT introduces contextualized late interaction for efficient and effective passage search.",
+      "chunks": [
+        {
+          "key": "colbert-method",
+          "page": 2,
+          "section": "3 ColBERT",
+          "text": "ColBERT encodes queries and passages separately with BERT, keeps one contextual embedding per token, and scores a passage with late interaction using a MaxSim operator over token embeddings. This preserves fine-grained term matching without a single pooled vector."
+        },
+        {
+          "key": "colbert-results",
+          "page": 6,
+          "section": "5 Results",
+          "text": "On MS MARCO and TREC CAR, ColBERT improves passage ranking effectiveness over single-vector dense retrievers while remaining efficient through offline document embedding and pruning."
+        },
+        {
+          "key": "colbert-limit",
+          "page": 7,
+          "section": "6 Analysis",
+          "text": "Late interaction increases index size because every token embedding must be stored, and query-time MaxSim cost grows with passage length."
+        }
+      ]
+    },
+    {
+      "key": "splade",
+      "split": "heldout",
+      "title": "SPLADE: Sparse Lexical and Expansion Model for First Stage Ranking",
+      "authors": [
+        "Thibault Formal",
+        "Benjamin Piwowarski",
+        "Stephane Clinchant"
+      ],
+      "source": "manual",
+      "language": "en",
+      "abstract": "SPLADE learns sparse lexical expansions that remain compatible with inverted indexes.",
+      "chunks": [
+        {
+          "key": "splade-method",
+          "page": 2,
+          "section": "3 SPLADE",
+          "text": "SPLADE learns sparse lexical expansions from a masked language model, producing a sparse query and document representation that remains compatible with inverted indexes. Expansion terms are weighted by the model rather than added manually."
+        },
+        {
+          "key": "splade-results",
+          "page": 5,
+          "section": "4 Experiments",
+          "text": "SPLADE improves first-stage ranking on MS MARCO and BEIR compared with BM25, and its sparse representation keeps retrieval latency close to lexical search."
+        },
+        {
+          "key": "splade-limit",
+          "page": 6,
+          "section": "5 Analysis",
+          "text": "Sparse expansion can introduce vocabulary drift on domain-specific corpora, and the expanded terms are not directly interpretable as citations."
+        }
+      ]
+    },
+    {
+      "key": "fa-graph",
+      "split": "heldout",
+      "title": "بازیابی گرافی شواهد برای پرسش‌های چندمنبعی فارسی",
+      "authors": [
+        "مریم رضایی",
+        "علی محمدی"
+      ],
+      "source": "manual",
+      "language": "fa",
+      "abstract": "این مقاله بازیابی گرافی شواهد را برای پرسش‌های چندمنبعی فارسی بررسی می‌کند.",
+      "chunks": [
+        {
+          "key": "fa-graph-method",
+          "page": 2,
+          "section": "۳ روش",
+          "text": "روش پیشنهادی گراف موجودیت‌ها را از متن مقالات استخراج می‌کند و پرسش را با پیمایش چندگامی روی گراف به شواهد مرتبط متصل می‌کند. هر گام پیمایش به یک قطعه متن قابل استناد متصل است."
+        },
+        {
+          "key": "fa-graph-results",
+          "page": 5,
+          "section": "۴ ارزیابی",
+          "text": "در ارزیابی فارسی، پیمایش گرافی دقت پاسخ‌های چندمنبعی را نسبت به بازیابی تک‌مرحله‌ای بهبود می‌دهد و تعداد شواهد نامرتبط را کاهش می‌دهد."
+        },
+        {
+          "key": "fa-graph-limit",
+          "page": 6,
+          "section": "۵ محدودیت‌ها",
+          "text": "استخراج موجودیت از متن فارسی به کیفیت تجزیه‌وتحلیل وابسته است و خطای استخراج می‌تواند مسیر پیمایش را منحرف کند."
+        }
+      ]
+    },
+    {
+      "key": "rerank",
+      "split": "heldout",
+      "title": "Cross-Encoder Reranking for Passage Retrieval",
+      "authors": [
+        "Nogueira",
+        "Cho"
+      ],
+      "source": "manual",
+      "language": "en",
+      "abstract": "A cross-encoder reranker jointly scores query-passage pairs for the top candidates.",
+      "chunks": [
+        {
+          "key": "rerank-method",
+          "page": 2,
+          "section": "3 Reranking",
+          "text": "A cross-encoder reranker scores each query-passage pair jointly, so it can model term interactions that a bi-encoder cannot. The reranker runs only on the top candidates returned by first-stage retrieval."
+        },
+        {
+          "key": "rerank-results",
+          "page": 4,
+          "section": "4 Results",
+          "text": "Reranking the top fifty candidates improves nDCG at ten on passage ranking benchmarks, at the cost of additional latency per query."
+        },
+        {
+          "key": "rerank-limit",
+          "page": 5,
+          "section": "5 Cost",
+          "text": "Cross-encoder reranking cannot scale to a full corpus because every candidate requires a forward pass, and its scores are not calibrated across queries."
+        }
       ]
     }
   ],
   "cases": [
-    { "id": "direct-01", "category": "direct_factual", "language": "en", "question": "What does the Transformer use instead of recurrence?", "goldChunkKeys": ["transformer-arch"], "goldPaperKeys": ["transformer"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "The Transformer replaces recurrence with self-attention.", "supportChunkKey": "transformer-arch", "keywords": ["self-attention", "recurrence"] }] },
-    { "id": "direct-02", "category": "direct_factual", "language": "en", "question": "What pre-training objective does BERT use?", "goldChunkKeys": ["bert-mlm"], "goldPaperKeys": ["bert"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "BERT uses a masked language model objective.", "supportChunkKey": "bert-mlm", "keywords": ["masked language model", "bidirectional"] }] },
-    { "id": "direct-03", "category": "direct_factual", "language": "en", "question": "How does RAG combine parametric and non-parametric memory?", "goldChunkKeys": ["rag-method"], "goldPaperKeys": ["rag"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "RAG conditions a generator on passages from a non-parametric index.", "supportChunkKey": "rag-method", "keywords": ["non-parametric", "passages"] }] },
-    { "id": "direct-04", "category": "direct_factual", "language": "en", "question": "What architecture does DPR use for questions and passages?", "goldChunkKeys": ["dpr-method"], "goldPaperKeys": ["dpr"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "DPR uses two BERT encoders and a shared vector space.", "supportChunkKey": "dpr-method", "keywords": ["two BERT encoders", "768-dimensional"] }] },
-    { "id": "direct-05", "category": "direct_factual", "language": "en", "question": "What do graph neural networks learn from citation graphs?", "goldChunkKeys": ["gnn-method"], "goldPaperKeys": ["gnn"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "GNNs aggregate features from citation neighbours.", "supportChunkKey": "gnn-method", "keywords": ["citation neighbours", "node embeddings"] }] },
-    { "id": "direct-06", "category": "direct_factual", "language": "en", "question": "What dimensionality and normalization does BGE-M3 use?", "goldChunkKeys": ["bge-multilingual"], "goldPaperKeys": ["bge"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "BGE-M3 uses 1024-dimensional L2-normalized vectors.", "supportChunkKey": "bge-multilingual", "keywords": ["1024-dimensional", "L2-normalized"] }] },
-    { "id": "direct-07", "category": "direct_factual", "language": "fa", "question": "در بازیابی واژگانی فارسی چه نرمال‌سازی‌هایی انجام می‌شود؟", "goldChunkKeys": ["fa-hybrid-lexical"], "goldPaperKeys": ["fa-hybrid"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "نرمال‌سازی شامل حذف نیم‌فاصله، یکسان‌سازی ی و ک و نرمال‌سازی اعداد است.", "supportChunkKey": "fa-hybrid-lexical", "keywords": ["نیم‌فاصله", "نرمال‌سازی"] }] },
-    { "id": "direct-08", "category": "direct_factual", "language": "fa", "question": "دقت استخراج عنوان و نویسندگان در مقاله فارسی چقدر است؟", "goldChunkKeys": ["fa-extract-results"], "goldPaperKeys": ["fa-extract"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "دقت عنوان ۹۶ درصد و نویسندگان ۹۱ درصد است.", "supportChunkKey": "fa-extract-results", "keywords": ["۹۶ درصد", "۹۱ درصد"] }] },
-    { "id": "direct-09", "category": "direct_factual", "language": "en", "question": "On which Persian tasks is ParsBERT evaluated?", "goldChunkKeys": ["parsbert-results"], "goldPaperKeys": ["parsbert"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "ParsBERT is evaluated on sentiment analysis, NER and entailment.", "supportChunkKey": "parsbert-results", "keywords": ["sentiment analysis", "named entity recognition"] }] },
-    { "id": "direct-10", "category": "direct_factual", "language": "en", "question": "What does the lexical retrieval paper claim about BM25 in low-resource domains?", "goldChunkKeys": ["lex-claim"], "goldPaperKeys": ["lex-strong"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "BM25 matches or outperforms dense retrieval in specialized low-resource collections.", "supportChunkKey": "lex-claim", "keywords": ["BM25", "low-resource"] }] },
-
-    { "id": "semantic-01", "category": "semantic", "language": "en", "question": "Why is self-attention cheaper than recurrence in terms of path length?", "goldChunkKeys": ["transformer-arch"], "goldPaperKeys": ["transformer"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "Attention shortens the path between distant tokens and runs in parallel.", "supportChunkKey": "transformer-arch", "keywords": ["path length", "parallel"] }] },
-    { "id": "semantic-02", "category": "semantic", "language": "en", "question": "How does BERT avoid only reading text left to right?", "goldChunkKeys": ["bert-mlm"], "goldPaperKeys": ["bert"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "BERT predicts masked tokens from both directions.", "supportChunkKey": "bert-mlm", "keywords": ["left and right", "bidirectional"] }] },
-    { "id": "semantic-03", "category": "semantic", "language": "en", "question": "How can a model answer questions without storing every fact in its weights?", "goldChunkKeys": ["rag-method"], "goldPaperKeys": ["rag"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "A non-parametric passage index supplies facts at generation time.", "supportChunkKey": "rag-method", "keywords": ["non-parametric", "without retraining"] }] },
-    { "id": "semantic-04", "category": "semantic", "language": "en", "question": "How are questions and documents represented in the same vector space?", "goldChunkKeys": ["dpr-method"], "goldPaperKeys": ["dpr"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "Separate encoders map questions and passages into a shared space.", "supportChunkKey": "dpr-method", "keywords": ["shared", "encoders"] }] },
-    { "id": "semantic-05", "category": "semantic", "language": "en", "question": "How can citation links improve paper recommendations?", "goldChunkKeys": ["gnn-results"], "goldPaperKeys": ["gnn"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "Citation edges improve link-prediction ranking.", "supportChunkKey": "gnn-results", "keywords": ["citation", "mean reciprocal rank"] }] },
-    { "id": "semantic-06", "category": "semantic", "language": "en", "question": "How does one embedding model handle many languages at once?", "goldChunkKeys": ["bge-multilingual"], "goldPaperKeys": ["bge"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "One multilingual vector space supports many languages.", "supportChunkKey": "bge-multilingual", "keywords": ["hundred languages", "cosine"] }] },
-    { "id": "semantic-07", "category": "semantic", "language": "fa", "question": "چگونه جست‌وجوی فارسی در برابر تفاوت‌های املایی مقاوم می‌شود؟", "goldChunkKeys": ["fa-hybrid-lexical"], "goldPaperKeys": ["fa-hybrid"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "یکسان‌سازی شکل‌های املایی واژه‌ها جست‌وجو را مقاوم می‌کند.", "supportChunkKey": "fa-hybrid-lexical", "keywords": ["شکل‌های املایی", "یکسان‌سازی"] }] },
-    { "id": "semantic-08", "category": "semantic", "language": "fa", "question": "چه چیزی استخراج خودکار فراداده از PDFهای فارسی را محدود می‌کند؟", "goldChunkKeys": ["fa-extract-limit"], "goldPaperKeys": ["fa-extract"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "کیفیت اسکن و فونت و قدمت PDF محدودیت ایجاد می‌کند.", "supportChunkKey": "fa-extract-limit", "keywords": ["اسکن", "فونت"] }] },
-    { "id": "semantic-09", "category": "semantic", "language": "en", "question": "What makes a transformer suitable for Persian text?", "goldChunkKeys": ["parsbert-model"], "goldPaperKeys": ["parsbert"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "Bidirectional attention and a Persian vocabulary model Persian context.", "supportChunkKey": "parsbert-model", "keywords": ["bidirectional", "Persian"] }] },
-    { "id": "semantic-10", "category": "semantic", "language": "en", "question": "Why might keyword search still win in specialized collections?", "goldChunkKeys": ["lex-evidence"], "goldPaperKeys": ["lex-strong"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "BM25 had higher recall on a domain-specific patent collection.", "supportChunkKey": "lex-evidence", "keywords": ["patent", "recall"] }] },
-
-    { "id": "multi-01", "category": "multi_source", "language": "en", "question": "Compare how RAG and DPR obtain evidence for answering.", "goldChunkKeys": ["rag-method", "dpr-method"], "goldPaperKeys": ["rag", "dpr"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "RAG retrieves passages for a generator.", "supportChunkKey": "rag-method", "keywords": ["retrieval", "generator"] }, { "text": "DPR retrieves with a dual encoder.", "supportChunkKey": "dpr-method", "keywords": ["encoders", "passage embeddings"] }] },
-    { "id": "multi-02", "category": "multi_source", "language": "en", "question": "How do BERT and ParsBERT differ in language coverage?", "goldChunkKeys": ["bert-mlm", "parsbert-model", "parsbert-limit"], "goldPaperKeys": ["bert", "parsbert"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "BERT is a general bidirectional model.", "supportChunkKey": "bert-mlm", "keywords": ["bidirectional", "masked"] }, { "text": "ParsBERT is limited to Persian.", "supportChunkKey": "parsbert-limit", "keywords": ["limited to Persian", "cross-lingual"] }] },
-    { "id": "multi-03", "category": "multi_source", "language": "en", "question": "How do attention and multilingual embeddings represent relationships?", "goldChunkKeys": ["transformer-arch", "bge-multilingual"], "goldPaperKeys": ["transformer", "bge"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "Attention relates every position to every other position.", "supportChunkKey": "transformer-arch", "keywords": ["attend to every other position"] }, { "text": "BGE-M3 maps languages into one normalized vector space.", "supportChunkKey": "bge-multilingual", "keywords": ["1024-dimensional", "cosine"] }] },
-    { "id": "multi-04", "category": "multi_source", "language": "en", "question": "What retrieval limitations are reported across RAG, DPR and BGE-M3?", "goldChunkKeys": ["rag-limit", "dpr-limit", "bge-limit"], "goldPaperKeys": ["rag", "dpr", "bge"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "RAG is bounded by retrieval quality.", "supportChunkKey": "rag-limit", "keywords": ["retrieval quality", "irrelevant"] }, { "text": "DPR needs hard negatives.", "supportChunkKey": "dpr-limit", "keywords": ["hard negative", "weaker"] }, { "text": "BGE-M3 must chunk long documents.", "supportChunkKey": "bge-limit", "keywords": ["chunked", "8192"] }] },
-    { "id": "multi-05", "category": "multi_source", "language": "en", "question": "How do GNNs and DPR represent similarity or relationships?", "goldChunkKeys": ["gnn-method", "dpr-method"], "goldPaperKeys": ["gnn", "dpr"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "GNNs aggregate citation neighbours.", "supportChunkKey": "gnn-method", "keywords": ["citation neighbours"] }, { "text": "DPR uses inner product in a shared space.", "supportChunkKey": "dpr-method", "keywords": ["inner product"] }] },
-    { "id": "multi-06", "category": "multi_source", "language": "en", "question": "Which evaluation metrics appear across retrieval and faithfulness papers?", "goldChunkKeys": ["dpr-results", "fa-hybrid-eval", "faith-results"], "goldPaperKeys": ["dpr", "fa-hybrid", "faith"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "DPR reports top-20 accuracy.", "supportChunkKey": "dpr-results", "keywords": ["top-20", "accuracy"] }, { "text": "The Persian paper reports a relative retrieval improvement.", "supportChunkKey": "fa-hybrid-eval", "keywords": ["۹ درصد"] }, { "text": "Faithfulness work measures unsupported statements.", "supportChunkKey": "faith-results", "keywords": ["unsupported statements"] }] },
-    { "id": "multi-07", "category": "multi_source", "language": "en", "question": "Compare Persian extraction and Persian language-model limitations.", "goldChunkKeys": ["fa-extract-limit", "parsbert-limit"], "goldPaperKeys": ["fa-extract", "parsbert"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "Extraction quality depends on scan and font.", "supportChunkKey": "fa-extract-limit", "keywords": ["اسکن", "فونت"] }, { "text": "ParsBERT is monolingual and compute-heavy.", "supportChunkKey": "parsbert-limit", "keywords": ["limited to Persian", "compute"] }] },
-    { "id": "multi-08", "category": "multi_source", "language": "en", "question": "How do RAG and faithfulness evaluation connect?", "goldChunkKeys": ["rag-method", "faith-method"], "goldPaperKeys": ["rag", "faith"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "RAG conditions generation on retrieved passages.", "supportChunkKey": "rag-method", "keywords": ["retrieval conditions generation"] }, { "text": "Faithfulness checks claims against cited evidence.", "supportChunkKey": "faith-method", "keywords": ["entailed", "cited evidence"] }] },
-    { "id": "multi-09", "category": "multi_source", "language": "en", "question": "What do hybrid retrieval and dense retrieval each contribute?", "goldChunkKeys": ["fa-hybrid-dense", "dpr-method"], "goldPaperKeys": ["fa-hybrid", "dpr"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "Hybrid retrieval combines lexical and vector results by rank fusion.", "supportChunkKey": "fa-hybrid-dense", "keywords": ["ادغام رتبه‌ای"] }, { "text": "DPR retrieves with dense inner product.", "supportChunkKey": "dpr-method", "keywords": ["dense", "inner product"] }] },
-    { "id": "multi-10", "category": "multi_source", "language": "en", "question": "Which approaches aim to reduce hallucination or unsupported answers?", "goldChunkKeys": ["rag-method", "faith-results"], "goldPaperKeys": ["rag", "faith"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "RAG grounds generation in retrieved passages.", "supportChunkKey": "rag-method", "keywords": ["conditions generation"] }, { "text": "Claim-level verification finds unsupported statements.", "supportChunkKey": "faith-results", "keywords": ["claim-level", "unsupported"] }] },
-
-    { "id": "conflict-01", "category": "conflicting", "language": "en", "question": "Do the papers agree on whether dense retrieval beats lexical search?", "goldChunkKeys": ["lex-claim", "dense-claim"], "goldPaperKeys": ["lex-strong", "dense-strong"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "One paper says BM25 matches or beats dense retrieval in specialized collections.", "supportChunkKey": "lex-claim", "keywords": ["matches or outperforms", "specialized"] }, { "text": "Another says dense retrieval outperforms BM25 across benchmarks.", "supportChunkKey": "dense-claim", "keywords": ["outperforms sparse BM25", "benchmarks"] }] },
-    { "id": "conflict-02", "category": "conflicting", "language": "en", "question": "Is BM25 sufficient for domain-specific corpora?", "goldChunkKeys": ["lex-evidence", "dense-evidence"], "goldPaperKeys": ["lex-strong", "dense-strong"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "BM25 had higher recall on a patent collection.", "supportChunkKey": "lex-evidence", "keywords": ["higher recall", "patent"] }, { "text": "A dense model gained 12 points on six datasets.", "supportChunkKey": "dense-evidence", "keywords": ["12 points", "six"] }] },
-    { "id": "conflict-03", "category": "conflicting", "language": "en", "question": "What is the value of sparse retrieval according to the corpus?", "goldChunkKeys": ["lex-claim", "dense-limit"], "goldPaperKeys": ["lex-strong", "dense-strong"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "BM25 is strong in low-resource domains.", "supportChunkKey": "lex-claim", "keywords": ["low-resource", "BM25"] }, { "text": "Dense models can underperform on rare entities and identifiers.", "supportChunkKey": "dense-limit", "keywords": ["rare entities", "identifiers"] }] },
-    { "id": "conflict-04", "category": "conflicting", "language": "en", "question": "Which retrieval method is more robust across languages?", "goldChunkKeys": ["dense-claim", "fa-hybrid-lexical"], "goldPaperKeys": ["dense-strong", "fa-hybrid"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "Dense retrieval is claimed to match meaning across benchmarks.", "supportChunkKey": "dense-claim", "keywords": ["matches meaning"] }, { "text": "Persian lexical retrieval relies on script normalization.", "supportChunkKey": "fa-hybrid-lexical", "keywords": ["نرمال‌سازی", "فارسی"] }] },
-    { "id": "conflict-05", "category": "conflicting", "language": "en", "question": "Should a production system rely on a single retrieval channel?", "goldChunkKeys": ["lex-limit", "dense-limit", "fa-hybrid-eval"], "goldPaperKeys": ["lex-strong", "dense-strong", "fa-hybrid"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "Lexical-only search misses paraphrases.", "supportChunkKey": "lex-limit", "keywords": ["misses paraphrases"] }, { "text": "Dense-only search can miss rare identifiers.", "supportChunkKey": "dense-limit", "keywords": ["rare entities", "identifiers"] }, { "text": "Hybrid retrieval improved Persian results.", "supportChunkKey": "fa-hybrid-eval", "keywords": ["ترکیبی", "۹ درصد"] }] },
-
-    { "id": "insufficient-01", "category": "insufficient", "language": "en", "question": "What is the melting point of gallium nitride?", "goldChunkKeys": [], "goldPaperKeys": [], "expectedOutcome": "insufficient", "requiresMultipleSources": false, "claims": [] },
-    { "id": "insufficient-02", "category": "insufficient", "language": "en", "question": "How many parameters does GPT-5 have?", "goldChunkKeys": [], "goldPaperKeys": [], "expectedOutcome": "insufficient", "requiresMultipleSources": false, "claims": [] },
-    { "id": "insufficient-03", "category": "insufficient", "language": "en", "question": "Which database is best for time-series monitoring?", "goldChunkKeys": [], "goldPaperKeys": [], "expectedOutcome": "insufficient", "requiresMultipleSources": false, "claims": [] },
-    { "id": "insufficient-04", "category": "insufficient", "language": "en", "question": "What did the 2026 Nobel laureate in physics discover?", "goldChunkKeys": [], "goldPaperKeys": [], "expectedOutcome": "insufficient", "requiresMultipleSources": false, "claims": [] },
-    { "id": "insufficient-05", "category": "insufficient", "language": "en", "question": "How do I configure Kubernetes ingress TLS?", "goldChunkKeys": [], "goldPaperKeys": [], "expectedOutcome": "insufficient", "requiresMultipleSources": false, "claims": [] },
-
-    { "id": "persian-01", "category": "persian", "language": "fa", "question": "روش بازیابی ترکیبی در مقاله فارسی چگونه کار می‌کند؟", "goldChunkKeys": ["fa-hybrid-dense"], "goldPaperKeys": ["fa-hybrid"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "نتایج واژگانی و برداری با ادغام رتبه‌ای ترکیب می‌شوند.", "supportChunkKey": "fa-hybrid-dense", "keywords": ["ادغام رتبه‌ای", "برداری"] }] },
-    { "id": "persian-02", "category": "persian", "language": "fa", "question": "نرمال‌سازی متن فارسی چه اثری بر بازیابی دارد؟", "goldChunkKeys": ["fa-hybrid-lexical"], "goldPaperKeys": ["fa-hybrid"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "نرمال‌سازی شکل‌های املایی را یکسان می‌کند.", "supportChunkKey": "fa-hybrid-lexical", "keywords": ["شکل‌های املایی", "عبارت جست‌وجو"] }] },
-    { "id": "persian-03", "category": "persian", "language": "fa", "question": "دقت استخراج اطلاعات از مقالات فارسی چقدر است؟", "goldChunkKeys": ["fa-extract-results"], "goldPaperKeys": ["fa-extract"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "دقت عنوان ۹۶ و نویسندگان ۹۱ درصد است.", "supportChunkKey": "fa-extract-results", "keywords": ["۹۶", "۹۱"] }] },
-    { "id": "persian-04", "category": "persian", "language": "fa", "question": "محدودیت مدل ParsBERT چیست؟", "goldChunkKeys": ["parsbert-limit"], "goldPaperKeys": ["parsbert"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "ParsBERT فقط فارسی است و انتقال چندزبانه ندارد.", "supportChunkKey": "parsbert-limit", "keywords": ["limited to Persian", "cross-lingual"] }] },
-    { "id": "persian-05", "category": "persian", "language": "fa", "question": "ارزیابی بازیابی ترکیبی بر چه اساسی انجام شده است؟", "goldChunkKeys": ["fa-hybrid-eval"], "goldPaperKeys": ["fa-hybrid"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "بازیابی ترکیبی حدود ۹ درصد بهتر از هر کانال تنهاست.", "supportChunkKey": "fa-hybrid-eval", "keywords": ["۹ درصد", "ترکیبی"] }] },
-
-    { "id": "mixed-01", "category": "mixed_language", "language": "mixed", "question": "تفاوت BM25 و dense retrieval در بازیابی فارسی چیست؟", "goldChunkKeys": ["fa-hybrid-lexical", "fa-hybrid-dense"], "goldPaperKeys": ["fa-hybrid"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "کانال واژگانی بر نرمال‌سازی متن تکیه دارد.", "supportChunkKey": "fa-hybrid-lexical", "keywords": ["واژگانی", "نرمال‌سازی"] }, { "text": "کانال برداری از فضای برداری مشترک استفاده می‌کند.", "supportChunkKey": "fa-hybrid-dense", "keywords": ["برداری", "فضای برداری"] }] },
-    { "id": "mixed-02", "category": "mixed_language", "language": "mixed", "question": "ParsBERT چگونه bidirectional context را مدل می‌کند؟", "goldChunkKeys": ["parsbert-model", "bert-mlm"], "goldPaperKeys": ["parsbert", "bert"], "expectedOutcome": "answer", "requiresMultipleSources": true, "claims": [{ "text": "ParsBERT از self-attention دوطرفه استفاده می‌کند.", "supportChunkKey": "parsbert-model", "keywords": ["bidirectional self-attention"] }, { "text": "BERT توکن‌های ماسک‌شده را از دو جهت پیش‌بینی می‌کند.", "supportChunkKey": "bert-mlm", "keywords": ["left and right", "masked"] }] },
-    { "id": "mixed-03", "category": "mixed_language", "language": "mixed", "question": "در RAG، non-parametric memory چه نقشی دارد؟", "goldChunkKeys": ["rag-method"], "goldPaperKeys": ["rag"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "حافظه غیرپارامتری دانش را بدون بازآموزی وزن‌ها به‌روز می‌کند.", "supportChunkKey": "rag-method", "keywords": ["non-parametric", "without retraining"] }] },
-    { "id": "mixed-04", "category": "mixed_language", "language": "mixed", "question": "برای BGE-M3 چه dimensions و normalization استفاده شده است؟", "goldChunkKeys": ["bge-multilingual"], "goldPaperKeys": ["bge"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "BGE-M3 از بردار ۱۰۲۴ بعدی نرمال‌شده L2 استفاده می‌کند.", "supportChunkKey": "bge-multilingual", "keywords": ["1024-dimensional", "L2-normalized"] }] },
-    { "id": "mixed-05", "category": "mixed_language", "language": "mixed", "question": "ارزیابی Faithfulness در RAG چگونه انجام می‌شود؟", "goldChunkKeys": ["faith-method"], "goldPaperKeys": ["faith"], "expectedOutcome": "answer", "requiresMultipleSources": false, "claims": [{ "text": "ادعاها به گزاره‌های اتمی تجزیه و با شواهد استنادشده بررسی می‌شوند.", "supportChunkKey": "faith-method", "keywords": ["atomic claims", "cited evidence"] }] }
+    {
+      "id": "direct-01",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What does the Transformer use instead of recurrence?",
+      "goldChunkKeys": [
+        "transformer-arch"
+      ],
+      "goldPaperKeys": [
+        "transformer"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "The Transformer replaces recurrence with self-attention.",
+          "supportChunkKey": "transformer-arch",
+          "keywords": [
+            "self-attention",
+            "recurrence"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-02",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What pre-training objective does BERT use?",
+      "goldChunkKeys": [
+        "bert-mlm"
+      ],
+      "goldPaperKeys": [
+        "bert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "BERT uses a masked language model objective.",
+          "supportChunkKey": "bert-mlm",
+          "keywords": [
+            "masked language model",
+            "bidirectional"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-03",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "How does RAG combine parametric and non-parametric memory?",
+      "goldChunkKeys": [
+        "rag-method"
+      ],
+      "goldPaperKeys": [
+        "rag"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "RAG conditions a generator on passages from a non-parametric index.",
+          "supportChunkKey": "rag-method",
+          "keywords": [
+            "non-parametric",
+            "passages"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-04",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What architecture does DPR use for questions and passages?",
+      "goldChunkKeys": [
+        "dpr-method"
+      ],
+      "goldPaperKeys": [
+        "dpr"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "DPR uses two BERT encoders and a shared vector space.",
+          "supportChunkKey": "dpr-method",
+          "keywords": [
+            "two BERT encoders",
+            "768-dimensional"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-05",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What do graph neural networks learn from citation graphs?",
+      "goldChunkKeys": [
+        "gnn-method"
+      ],
+      "goldPaperKeys": [
+        "gnn"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "GNNs aggregate features from citation neighbours.",
+          "supportChunkKey": "gnn-method",
+          "keywords": [
+            "citation neighbours",
+            "node embeddings"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-06",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What dimensionality and normalization does BGE-M3 use?",
+      "goldChunkKeys": [
+        "bge-multilingual"
+      ],
+      "goldPaperKeys": [
+        "bge"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "BGE-M3 uses 1024-dimensional L2-normalized vectors.",
+          "supportChunkKey": "bge-multilingual",
+          "keywords": [
+            "1024-dimensional",
+            "L2-normalized"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-07",
+      "category": "direct_factual",
+      "language": "fa",
+      "question": "در بازیابی واژگانی فارسی چه نرمال‌سازی‌هایی انجام می‌شود؟",
+      "goldChunkKeys": [
+        "fa-hybrid-lexical"
+      ],
+      "goldPaperKeys": [
+        "fa-hybrid"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "نرمال‌سازی شامل حذف نیم‌فاصله، یکسان‌سازی ی و ک و نرمال‌سازی اعداد است.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "keywords": [
+            "نیم‌فاصله",
+            "نرمال‌سازی"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-08",
+      "category": "direct_factual",
+      "language": "fa",
+      "question": "دقت استخراج عنوان و نویسندگان در مقاله فارسی چقدر است؟",
+      "goldChunkKeys": [
+        "fa-extract-results"
+      ],
+      "goldPaperKeys": [
+        "fa-extract"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "دقت عنوان ۹۶ درصد و نویسندگان ۹۱ درصد است.",
+          "supportChunkKey": "fa-extract-results",
+          "keywords": [
+            "۹۶ درصد",
+            "۹۱ درصد"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-09",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "On which Persian tasks is ParsBERT evaluated?",
+      "goldChunkKeys": [
+        "parsbert-results"
+      ],
+      "goldPaperKeys": [
+        "parsbert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "ParsBERT is evaluated on sentiment analysis, NER and entailment.",
+          "supportChunkKey": "parsbert-results",
+          "keywords": [
+            "sentiment analysis",
+            "named entity recognition"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-10",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What does the lexical retrieval paper claim about BM25 in low-resource domains?",
+      "goldChunkKeys": [
+        "lex-claim"
+      ],
+      "goldPaperKeys": [
+        "lex-strong"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "BM25 matches or outperforms dense retrieval in specialized low-resource collections.",
+          "supportChunkKey": "lex-claim",
+          "keywords": [
+            "BM25",
+            "low-resource"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-01",
+      "category": "semantic",
+      "language": "en",
+      "question": "Why is self-attention cheaper than recurrence in terms of path length?",
+      "goldChunkKeys": [
+        "transformer-arch"
+      ],
+      "goldPaperKeys": [
+        "transformer"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "Attention shortens the path between distant tokens and runs in parallel.",
+          "supportChunkKey": "transformer-arch",
+          "keywords": [
+            "path length",
+            "parallel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-02",
+      "category": "semantic",
+      "language": "en",
+      "question": "How does BERT avoid only reading text left to right?",
+      "goldChunkKeys": [
+        "bert-mlm"
+      ],
+      "goldPaperKeys": [
+        "bert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "BERT predicts masked tokens from both directions.",
+          "supportChunkKey": "bert-mlm",
+          "keywords": [
+            "left and right",
+            "bidirectional"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-03",
+      "category": "semantic",
+      "language": "en",
+      "question": "How can a model answer questions without storing every fact in its weights?",
+      "goldChunkKeys": [
+        "rag-method"
+      ],
+      "goldPaperKeys": [
+        "rag"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "A non-parametric passage index supplies facts at generation time.",
+          "supportChunkKey": "rag-method",
+          "keywords": [
+            "non-parametric",
+            "without retraining"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-04",
+      "category": "semantic",
+      "language": "en",
+      "question": "How are questions and documents represented in the same vector space?",
+      "goldChunkKeys": [
+        "dpr-method"
+      ],
+      "goldPaperKeys": [
+        "dpr"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "Separate encoders map questions and passages into a shared space.",
+          "supportChunkKey": "dpr-method",
+          "keywords": [
+            "shared",
+            "encoders"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-05",
+      "category": "semantic",
+      "language": "en",
+      "question": "How can citation links improve paper recommendations?",
+      "goldChunkKeys": [
+        "gnn-results"
+      ],
+      "goldPaperKeys": [
+        "gnn"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "Citation edges improve link-prediction ranking.",
+          "supportChunkKey": "gnn-results",
+          "keywords": [
+            "citation",
+            "mean reciprocal rank"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-06",
+      "category": "semantic",
+      "language": "en",
+      "question": "How does one embedding model handle many languages at once?",
+      "goldChunkKeys": [
+        "bge-multilingual"
+      ],
+      "goldPaperKeys": [
+        "bge"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "One multilingual vector space supports many languages.",
+          "supportChunkKey": "bge-multilingual",
+          "keywords": [
+            "hundred languages",
+            "cosine"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-07",
+      "category": "semantic",
+      "language": "fa",
+      "question": "چگونه جست‌وجوی فارسی در برابر تفاوت‌های املایی مقاوم می‌شود؟",
+      "goldChunkKeys": [
+        "fa-hybrid-lexical"
+      ],
+      "goldPaperKeys": [
+        "fa-hybrid"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "یکسان‌سازی شکل‌های املایی واژه‌ها جست‌وجو را مقاوم می‌کند.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "keywords": [
+            "شکل‌های املایی",
+            "یکسان‌سازی"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-08",
+      "category": "semantic",
+      "language": "fa",
+      "question": "چه چیزی استخراج خودکار فراداده از PDFهای فارسی را محدود می‌کند؟",
+      "goldChunkKeys": [
+        "fa-extract-limit"
+      ],
+      "goldPaperKeys": [
+        "fa-extract"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "کیفیت اسکن و فونت و قدمت PDF محدودیت ایجاد می‌کند.",
+          "supportChunkKey": "fa-extract-limit",
+          "keywords": [
+            "اسکن",
+            "فونت"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-09",
+      "category": "semantic",
+      "language": "en",
+      "question": "What makes a transformer suitable for Persian text?",
+      "goldChunkKeys": [
+        "parsbert-model"
+      ],
+      "goldPaperKeys": [
+        "parsbert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "Bidirectional attention and a Persian vocabulary model Persian context.",
+          "supportChunkKey": "parsbert-model",
+          "keywords": [
+            "bidirectional",
+            "Persian"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "semantic-10",
+      "category": "semantic",
+      "language": "en",
+      "question": "Why might keyword search still win in specialized collections?",
+      "goldChunkKeys": [
+        "lex-evidence"
+      ],
+      "goldPaperKeys": [
+        "lex-strong"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "BM25 had higher recall on a domain-specific patent collection.",
+          "supportChunkKey": "lex-evidence",
+          "keywords": [
+            "patent",
+            "recall"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-01",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Compare how RAG and DPR obtain evidence for answering.",
+      "goldChunkKeys": [
+        "rag-method",
+        "dpr-method"
+      ],
+      "goldPaperKeys": [
+        "rag",
+        "dpr"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "RAG retrieves passages for a generator.",
+          "supportChunkKey": "rag-method",
+          "keywords": [
+            "retrieval",
+            "generator"
+          ]
+        },
+        {
+          "text": "DPR retrieves with a dual encoder.",
+          "supportChunkKey": "dpr-method",
+          "keywords": [
+            "encoders",
+            "passage embeddings"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-02",
+      "category": "multi_source",
+      "language": "en",
+      "question": "How do BERT and ParsBERT differ in language coverage?",
+      "goldChunkKeys": [
+        "bert-mlm",
+        "parsbert-model",
+        "parsbert-limit"
+      ],
+      "goldPaperKeys": [
+        "bert",
+        "parsbert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "BERT is a general bidirectional model.",
+          "supportChunkKey": "bert-mlm",
+          "keywords": [
+            "bidirectional",
+            "masked"
+          ]
+        },
+        {
+          "text": "ParsBERT is limited to Persian.",
+          "supportChunkKey": "parsbert-limit",
+          "keywords": [
+            "limited to Persian",
+            "cross-lingual"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-03",
+      "category": "multi_source",
+      "language": "en",
+      "question": "How do attention and multilingual embeddings represent relationships?",
+      "goldChunkKeys": [
+        "transformer-arch",
+        "bge-multilingual"
+      ],
+      "goldPaperKeys": [
+        "transformer",
+        "bge"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "Attention relates every position to every other position.",
+          "supportChunkKey": "transformer-arch",
+          "keywords": [
+            "attend to every other position"
+          ]
+        },
+        {
+          "text": "BGE-M3 maps languages into one normalized vector space.",
+          "supportChunkKey": "bge-multilingual",
+          "keywords": [
+            "1024-dimensional",
+            "cosine"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-04",
+      "category": "multi_source",
+      "language": "en",
+      "question": "What retrieval limitations are reported across RAG, DPR and BGE-M3?",
+      "goldChunkKeys": [
+        "rag-limit",
+        "dpr-limit",
+        "bge-limit"
+      ],
+      "goldPaperKeys": [
+        "rag",
+        "dpr",
+        "bge"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "RAG is bounded by retrieval quality.",
+          "supportChunkKey": "rag-limit",
+          "keywords": [
+            "retrieval quality",
+            "irrelevant"
+          ]
+        },
+        {
+          "text": "DPR needs hard negatives.",
+          "supportChunkKey": "dpr-limit",
+          "keywords": [
+            "hard negative",
+            "weaker"
+          ]
+        },
+        {
+          "text": "BGE-M3 must chunk long documents.",
+          "supportChunkKey": "bge-limit",
+          "keywords": [
+            "chunked",
+            "8192"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-05",
+      "category": "multi_source",
+      "language": "en",
+      "question": "How do GNNs and DPR represent similarity or relationships?",
+      "goldChunkKeys": [
+        "gnn-method",
+        "dpr-method"
+      ],
+      "goldPaperKeys": [
+        "gnn",
+        "dpr"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "GNNs aggregate citation neighbours.",
+          "supportChunkKey": "gnn-method",
+          "keywords": [
+            "citation neighbours"
+          ]
+        },
+        {
+          "text": "DPR uses inner product in a shared space.",
+          "supportChunkKey": "dpr-method",
+          "keywords": [
+            "inner product"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-06",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Which evaluation metrics appear across retrieval and faithfulness papers?",
+      "goldChunkKeys": [
+        "dpr-results",
+        "fa-hybrid-eval",
+        "faith-results"
+      ],
+      "goldPaperKeys": [
+        "dpr",
+        "fa-hybrid",
+        "faith"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "DPR reports top-20 accuracy.",
+          "supportChunkKey": "dpr-results",
+          "keywords": [
+            "top-20",
+            "accuracy"
+          ]
+        },
+        {
+          "text": "The Persian paper reports a relative retrieval improvement.",
+          "supportChunkKey": "fa-hybrid-eval",
+          "keywords": [
+            "۹ درصد"
+          ]
+        },
+        {
+          "text": "Faithfulness work measures unsupported statements.",
+          "supportChunkKey": "faith-results",
+          "keywords": [
+            "unsupported statements"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-07",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Compare Persian extraction and Persian language-model limitations.",
+      "goldChunkKeys": [
+        "fa-extract-limit",
+        "parsbert-limit"
+      ],
+      "goldPaperKeys": [
+        "fa-extract",
+        "parsbert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "Extraction quality depends on scan and font.",
+          "supportChunkKey": "fa-extract-limit",
+          "keywords": [
+            "اسکن",
+            "فونت"
+          ]
+        },
+        {
+          "text": "ParsBERT is monolingual and compute-heavy.",
+          "supportChunkKey": "parsbert-limit",
+          "keywords": [
+            "limited to Persian",
+            "compute"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-08",
+      "category": "multi_source",
+      "language": "en",
+      "question": "How do RAG and faithfulness evaluation connect?",
+      "goldChunkKeys": [
+        "rag-method",
+        "faith-method"
+      ],
+      "goldPaperKeys": [
+        "rag",
+        "faith"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "RAG conditions generation on retrieved passages.",
+          "supportChunkKey": "rag-method",
+          "keywords": [
+            "retrieval conditions generation"
+          ]
+        },
+        {
+          "text": "Faithfulness checks claims against cited evidence.",
+          "supportChunkKey": "faith-method",
+          "keywords": [
+            "entailed",
+            "cited evidence"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-09",
+      "category": "multi_source",
+      "language": "en",
+      "question": "What do hybrid retrieval and dense retrieval each contribute?",
+      "goldChunkKeys": [
+        "fa-hybrid-dense",
+        "dpr-method"
+      ],
+      "goldPaperKeys": [
+        "fa-hybrid",
+        "dpr"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "Hybrid retrieval combines lexical and vector results by rank fusion.",
+          "supportChunkKey": "fa-hybrid-dense",
+          "keywords": [
+            "ادغام رتبه‌ای"
+          ]
+        },
+        {
+          "text": "DPR retrieves with dense inner product.",
+          "supportChunkKey": "dpr-method",
+          "keywords": [
+            "dense",
+            "inner product"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multi-10",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Which approaches aim to reduce hallucination or unsupported answers?",
+      "goldChunkKeys": [
+        "rag-method",
+        "faith-results"
+      ],
+      "goldPaperKeys": [
+        "rag",
+        "faith"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "RAG grounds generation in retrieved passages.",
+          "supportChunkKey": "rag-method",
+          "keywords": [
+            "conditions generation"
+          ]
+        },
+        {
+          "text": "Claim-level verification finds unsupported statements.",
+          "supportChunkKey": "faith-results",
+          "keywords": [
+            "claim-level",
+            "unsupported"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conflict-01",
+      "category": "conflicting",
+      "language": "en",
+      "question": "Do the papers agree on whether dense retrieval beats lexical search?",
+      "goldChunkKeys": [
+        "lex-claim",
+        "dense-claim"
+      ],
+      "goldPaperKeys": [
+        "lex-strong",
+        "dense-strong"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "One paper says BM25 matches or beats dense retrieval in specialized collections.",
+          "supportChunkKey": "lex-claim",
+          "keywords": [
+            "matches or outperforms",
+            "specialized"
+          ]
+        },
+        {
+          "text": "Another says dense retrieval outperforms BM25 across benchmarks.",
+          "supportChunkKey": "dense-claim",
+          "keywords": [
+            "outperforms sparse BM25",
+            "benchmarks"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conflict-02",
+      "category": "conflicting",
+      "language": "en",
+      "question": "Is BM25 sufficient for domain-specific corpora?",
+      "goldChunkKeys": [
+        "lex-evidence",
+        "dense-evidence"
+      ],
+      "goldPaperKeys": [
+        "lex-strong",
+        "dense-strong"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "BM25 had higher recall on a patent collection.",
+          "supportChunkKey": "lex-evidence",
+          "keywords": [
+            "higher recall",
+            "patent"
+          ]
+        },
+        {
+          "text": "A dense model gained 12 points on six datasets.",
+          "supportChunkKey": "dense-evidence",
+          "keywords": [
+            "12 points",
+            "six"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conflict-03",
+      "category": "conflicting",
+      "language": "en",
+      "question": "What is the value of sparse retrieval according to the corpus?",
+      "goldChunkKeys": [
+        "lex-claim",
+        "dense-limit"
+      ],
+      "goldPaperKeys": [
+        "lex-strong",
+        "dense-strong"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "BM25 is strong in low-resource domains.",
+          "supportChunkKey": "lex-claim",
+          "keywords": [
+            "low-resource",
+            "BM25"
+          ]
+        },
+        {
+          "text": "Dense models can underperform on rare entities and identifiers.",
+          "supportChunkKey": "dense-limit",
+          "keywords": [
+            "rare entities",
+            "identifiers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conflict-04",
+      "category": "conflicting",
+      "language": "en",
+      "question": "Which retrieval method is more robust across languages?",
+      "goldChunkKeys": [
+        "dense-claim",
+        "fa-hybrid-lexical"
+      ],
+      "goldPaperKeys": [
+        "dense-strong",
+        "fa-hybrid"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "Dense retrieval is claimed to match meaning across benchmarks.",
+          "supportChunkKey": "dense-claim",
+          "keywords": [
+            "matches meaning"
+          ]
+        },
+        {
+          "text": "Persian lexical retrieval relies on script normalization.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "keywords": [
+            "نرمال‌سازی",
+            "فارسی"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conflict-05",
+      "category": "conflicting",
+      "language": "en",
+      "question": "Should a production system rely on a single retrieval channel?",
+      "goldChunkKeys": [
+        "lex-limit",
+        "dense-limit",
+        "fa-hybrid-eval"
+      ],
+      "goldPaperKeys": [
+        "lex-strong",
+        "dense-strong",
+        "fa-hybrid"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "Lexical-only search misses paraphrases.",
+          "supportChunkKey": "lex-limit",
+          "keywords": [
+            "misses paraphrases"
+          ]
+        },
+        {
+          "text": "Dense-only search can miss rare identifiers.",
+          "supportChunkKey": "dense-limit",
+          "keywords": [
+            "rare entities",
+            "identifiers"
+          ]
+        },
+        {
+          "text": "Hybrid retrieval improved Persian results.",
+          "supportChunkKey": "fa-hybrid-eval",
+          "keywords": [
+            "ترکیبی",
+            "۹ درصد"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "insufficient-01",
+      "category": "insufficient",
+      "language": "en",
+      "question": "What is the melting point of gallium nitride?",
+      "goldChunkKeys": [],
+      "goldPaperKeys": [],
+      "expectedOutcome": "insufficient",
+      "requiresMultipleSources": false,
+      "claims": []
+    },
+    {
+      "id": "insufficient-02",
+      "category": "insufficient",
+      "language": "en",
+      "question": "How many parameters does GPT-5 have?",
+      "goldChunkKeys": [],
+      "goldPaperKeys": [],
+      "expectedOutcome": "insufficient",
+      "requiresMultipleSources": false,
+      "claims": []
+    },
+    {
+      "id": "insufficient-03",
+      "category": "insufficient",
+      "language": "en",
+      "question": "Which database is best for time-series monitoring?",
+      "goldChunkKeys": [],
+      "goldPaperKeys": [],
+      "expectedOutcome": "insufficient",
+      "requiresMultipleSources": false,
+      "claims": []
+    },
+    {
+      "id": "insufficient-04",
+      "category": "insufficient",
+      "language": "en",
+      "question": "What did the 2026 Nobel laureate in physics discover?",
+      "goldChunkKeys": [],
+      "goldPaperKeys": [],
+      "expectedOutcome": "insufficient",
+      "requiresMultipleSources": false,
+      "claims": []
+    },
+    {
+      "id": "insufficient-05",
+      "category": "insufficient",
+      "language": "en",
+      "question": "How do I configure Kubernetes ingress TLS?",
+      "goldChunkKeys": [],
+      "goldPaperKeys": [],
+      "expectedOutcome": "insufficient",
+      "requiresMultipleSources": false,
+      "claims": []
+    },
+    {
+      "id": "persian-01",
+      "category": "persian",
+      "language": "fa",
+      "question": "روش بازیابی ترکیبی در مقاله فارسی چگونه کار می‌کند؟",
+      "goldChunkKeys": [
+        "fa-hybrid-dense"
+      ],
+      "goldPaperKeys": [
+        "fa-hybrid"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "نتایج واژگانی و برداری با ادغام رتبه‌ای ترکیب می‌شوند.",
+          "supportChunkKey": "fa-hybrid-dense",
+          "keywords": [
+            "ادغام رتبه‌ای",
+            "برداری"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "persian-02",
+      "category": "persian",
+      "language": "fa",
+      "question": "نرمال‌سازی متن فارسی چه اثری بر بازیابی دارد؟",
+      "goldChunkKeys": [
+        "fa-hybrid-lexical"
+      ],
+      "goldPaperKeys": [
+        "fa-hybrid"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "نرمال‌سازی شکل‌های املایی را یکسان می‌کند.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "keywords": [
+            "شکل‌های املایی",
+            "عبارت جست‌وجو"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "persian-03",
+      "category": "persian",
+      "language": "fa",
+      "question": "دقت استخراج اطلاعات از مقالات فارسی چقدر است؟",
+      "goldChunkKeys": [
+        "fa-extract-results"
+      ],
+      "goldPaperKeys": [
+        "fa-extract"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "دقت عنوان ۹۶ و نویسندگان ۹۱ درصد است.",
+          "supportChunkKey": "fa-extract-results",
+          "keywords": [
+            "۹۶",
+            "۹۱"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "persian-04",
+      "category": "persian",
+      "language": "fa",
+      "question": "محدودیت مدل ParsBERT چیست؟",
+      "goldChunkKeys": [
+        "parsbert-limit"
+      ],
+      "goldPaperKeys": [
+        "parsbert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "ParsBERT فقط فارسی است و انتقال چندزبانه ندارد.",
+          "supportChunkKey": "parsbert-limit",
+          "keywords": [
+            "limited to Persian",
+            "cross-lingual"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "persian-05",
+      "category": "persian",
+      "language": "fa",
+      "question": "ارزیابی بازیابی ترکیبی بر چه اساسی انجام شده است؟",
+      "goldChunkKeys": [
+        "fa-hybrid-eval"
+      ],
+      "goldPaperKeys": [
+        "fa-hybrid"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "بازیابی ترکیبی حدود ۹ درصد بهتر از هر کانال تنهاست.",
+          "supportChunkKey": "fa-hybrid-eval",
+          "keywords": [
+            "۹ درصد",
+            "ترکیبی"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixed-01",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "تفاوت BM25 و dense retrieval در بازیابی فارسی چیست؟",
+      "goldChunkKeys": [
+        "fa-hybrid-lexical",
+        "fa-hybrid-dense"
+      ],
+      "goldPaperKeys": [
+        "fa-hybrid"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "کانال واژگانی بر نرمال‌سازی متن تکیه دارد.",
+          "supportChunkKey": "fa-hybrid-lexical",
+          "keywords": [
+            "واژگانی",
+            "نرمال‌سازی"
+          ]
+        },
+        {
+          "text": "کانال برداری از فضای برداری مشترک استفاده می‌کند.",
+          "supportChunkKey": "fa-hybrid-dense",
+          "keywords": [
+            "برداری",
+            "فضای برداری"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixed-02",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "ParsBERT چگونه bidirectional context را مدل می‌کند؟",
+      "goldChunkKeys": [
+        "parsbert-model",
+        "bert-mlm"
+      ],
+      "goldPaperKeys": [
+        "parsbert",
+        "bert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "ParsBERT از self-attention دوطرفه استفاده می‌کند.",
+          "supportChunkKey": "parsbert-model",
+          "keywords": [
+            "bidirectional self-attention"
+          ]
+        },
+        {
+          "text": "BERT توکن‌های ماسک‌شده را از دو جهت پیش‌بینی می‌کند.",
+          "supportChunkKey": "bert-mlm",
+          "keywords": [
+            "left and right",
+            "masked"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixed-03",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "در RAG، non-parametric memory چه نقشی دارد؟",
+      "goldChunkKeys": [
+        "rag-method"
+      ],
+      "goldPaperKeys": [
+        "rag"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "حافظه غیرپارامتری دانش را بدون بازآموزی وزن‌ها به‌روز می‌کند.",
+          "supportChunkKey": "rag-method",
+          "keywords": [
+            "non-parametric",
+            "without retraining"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixed-04",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "برای BGE-M3 چه dimensions و normalization استفاده شده است؟",
+      "goldChunkKeys": [
+        "bge-multilingual"
+      ],
+      "goldPaperKeys": [
+        "bge"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "BGE-M3 از بردار ۱۰۲۴ بعدی نرمال‌شده L2 استفاده می‌کند.",
+          "supportChunkKey": "bge-multilingual",
+          "keywords": [
+            "1024-dimensional",
+            "L2-normalized"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixed-05",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "ارزیابی Faithfulness در RAG چگونه انجام می‌شود؟",
+      "goldChunkKeys": [
+        "faith-method"
+      ],
+      "goldPaperKeys": [
+        "faith"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "ادعاها به گزاره‌های اتمی تجزیه و با شواهد استنادشده بررسی می‌شوند.",
+          "supportChunkKey": "faith-method",
+          "keywords": [
+            "atomic claims",
+            "cited evidence"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-direct-01",
+      "split": "heldout",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "What does ColBERT use to score a passage?",
+      "goldChunkKeys": [
+        "colbert-method"
+      ],
+      "goldPaperKeys": [
+        "colbert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "ColBERT scores passages with late interaction using a MaxSim operator.",
+          "supportChunkKey": "colbert-method",
+          "keywords": [
+            "late interaction",
+            "maxsim"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-direct-02",
+      "split": "heldout",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "How does SPLADE build a sparse representation?",
+      "goldChunkKeys": [
+        "splade-method"
+      ],
+      "goldPaperKeys": [
+        "splade"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "SPLADE learns sparse lexical expansions from a masked language model.",
+          "supportChunkKey": "splade-method",
+          "keywords": [
+            "sparse",
+            "masked language model"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-direct-03",
+      "split": "heldout",
+      "category": "direct_factual",
+      "language": "en",
+      "question": "Why can cross-encoder reranking not scale to a full corpus?",
+      "goldChunkKeys": [
+        "rerank-limit"
+      ],
+      "goldPaperKeys": [
+        "rerank"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "Every candidate requires a forward pass, so reranking cannot scale to a full corpus.",
+          "supportChunkKey": "rerank-limit",
+          "keywords": [
+            "forward pass",
+            "full corpus"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-semantic-01",
+      "split": "heldout",
+      "category": "semantic",
+      "language": "en",
+      "question": "Which method keeps token-level embeddings for matching instead of one pooled vector?",
+      "goldChunkKeys": [
+        "colbert-method"
+      ],
+      "goldPaperKeys": [
+        "colbert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "ColBERT keeps one contextual embedding per token and avoids a single pooled vector.",
+          "supportChunkKey": "colbert-method",
+          "keywords": [
+            "token embeddings",
+            "pooled vector"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-semantic-02",
+      "split": "heldout",
+      "category": "semantic",
+      "language": "en",
+      "question": "What technique adds model-weighted expansion terms to an inverted index?",
+      "goldChunkKeys": [
+        "splade-method"
+      ],
+      "goldPaperKeys": [
+        "splade"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "SPLADE weights expansion terms with the model and stays compatible with inverted indexes.",
+          "supportChunkKey": "splade-method",
+          "keywords": [
+            "expansion terms",
+            "inverted indexes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-semantic-03",
+      "split": "heldout",
+      "category": "semantic",
+      "language": "en",
+      "question": "What improves ranking when a second model reads the query and passage together?",
+      "goldChunkKeys": [
+        "rerank-method"
+      ],
+      "goldPaperKeys": [
+        "rerank"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "A cross-encoder reranker scores each query-passage pair jointly.",
+          "supportChunkKey": "rerank-method",
+          "keywords": [
+            "cross-encoder",
+            "jointly"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-multi-01",
+      "split": "heldout",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Compare how ColBERT and SPLADE represent documents for retrieval.",
+      "goldChunkKeys": [
+        "colbert-method",
+        "splade-method"
+      ],
+      "goldPaperKeys": [
+        "colbert",
+        "splade"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "ColBERT keeps one contextual embedding per token.",
+          "supportChunkKey": "colbert-method",
+          "keywords": [
+            "contextual embedding",
+            "token"
+          ]
+        },
+        {
+          "text": "SPLADE produces a sparse document representation.",
+          "supportChunkKey": "splade-method",
+          "keywords": [
+            "sparse",
+            "document representation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-multi-02",
+      "split": "heldout",
+      "category": "multi_source",
+      "language": "en",
+      "question": "What are the indexing costs of late interaction and cross-encoder reranking?",
+      "goldChunkKeys": [
+        "colbert-limit",
+        "rerank-limit"
+      ],
+      "goldPaperKeys": [
+        "colbert",
+        "rerank"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "Late interaction stores every token embedding and grows the index.",
+          "supportChunkKey": "colbert-limit",
+          "keywords": [
+            "index size",
+            "token embedding"
+          ]
+        },
+        {
+          "text": "Cross-encoder reranking needs a forward pass per candidate.",
+          "supportChunkKey": "rerank-limit",
+          "keywords": [
+            "forward pass",
+            "candidate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-multi-03",
+      "split": "heldout",
+      "category": "multi_source",
+      "language": "en",
+      "question": "Compare sparse expansion and late interaction as first-stage retrieval strategies.",
+      "goldChunkKeys": [
+        "splade-method",
+        "colbert-method"
+      ],
+      "goldPaperKeys": [
+        "splade",
+        "colbert"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "SPLADE learns sparse lexical expansions for inverted indexes.",
+          "supportChunkKey": "splade-method",
+          "keywords": [
+            "sparse lexical expansions",
+            "inverted indexes"
+          ]
+        },
+        {
+          "text": "ColBERT uses late interaction over token embeddings.",
+          "supportChunkKey": "colbert-method",
+          "keywords": [
+            "late interaction",
+            "token embeddings"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-fa-01",
+      "split": "heldout",
+      "category": "persian",
+      "language": "fa",
+      "question": "روش گرافی چگونه پرسش را به شواهد مرتبط متصل می‌کند؟",
+      "goldChunkKeys": [
+        "fa-graph-method"
+      ],
+      "goldPaperKeys": [
+        "fa-graph"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "پرسش با پیمایش چندگامی روی گراف به شواهد مرتبط متصل می‌شود.",
+          "supportChunkKey": "fa-graph-method",
+          "keywords": [
+            "پیمایش",
+            "گراف"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-fa-02",
+      "split": "heldout",
+      "category": "persian",
+      "language": "fa",
+      "question": "چرا استخراج موجودیت بر کیفیت پیمایش گراف اثر می‌گذارد؟",
+      "goldChunkKeys": [
+        "fa-graph-limit"
+      ],
+      "goldPaperKeys": [
+        "fa-graph"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": false,
+      "claims": [
+        {
+          "text": "خطای استخراج موجودیت می‌تواند مسیر پیمایش را منحرف کند.",
+          "supportChunkKey": "fa-graph-limit",
+          "keywords": [
+            "استخراج موجودیت",
+            "خطای استخراج"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-mixed-01",
+      "split": "heldout",
+      "category": "mixed_language",
+      "language": "mixed",
+      "question": "How does ColBERT late interaction compare with بازیابی گرافی فارسی for multi-source evidence?",
+      "goldChunkKeys": [
+        "colbert-method",
+        "fa-graph-method"
+      ],
+      "goldPaperKeys": [
+        "colbert",
+        "fa-graph"
+      ],
+      "expectedOutcome": "answer",
+      "requiresMultipleSources": true,
+      "claims": [
+        {
+          "text": "ColBERT uses late interaction with a MaxSim operator.",
+          "supportChunkKey": "colbert-method",
+          "keywords": [
+            "late interaction",
+            "maxsim"
+          ]
+        },
+        {
+          "text": "بازیابی گرافی پرسش را با پیمایش چندگامی به شواهد متصل می‌کند.",
+          "supportChunkKey": "fa-graph-method",
+          "keywords": [
+            "پیمایش",
+            "شواهد"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ho-insuff-01",
+      "split": "heldout",
+      "category": "insufficient",
+      "language": "en",
+      "question": "What dataset size did the quantum computing benchmark use?",
+      "goldChunkKeys": [],
+      "goldPaperKeys": [],
+      "expectedOutcome": "insufficient",
+      "requiresMultipleSources": false,
+      "claims": []
+    },
+    {
+      "id": "ho-insuff-02",
+      "split": "heldout",
+      "category": "insufficient",
+      "language": "fa",
+      "question": "نتایج آزمایش بالینی روی بیماران چه بود؟",
+      "goldChunkKeys": [],
+      "goldPaperKeys": [],
+      "expectedOutcome": "insufficient",
+      "requiresMultipleSources": false,
+      "claims": []
+    }
   ]
 }

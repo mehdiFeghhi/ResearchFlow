@@ -246,6 +246,24 @@ M9-B.1 added, without changing the architecture:
   verified. The full Hermes path and the final image remain blocked by the
   environment (see `audits/M9-B1-FINAL-REPORT.md`).
 
+## 11b. M9-B.2 retrieval and security follow-up (2026-12-12)
+
+- **Natural-language lexical retrieval.** The lexical channel now runs the
+  strict `websearch_to_tsquery` conjunction first and falls back to a
+  stopword-free `OR` plan (`packages/core/src/lexical-query.ts`) only when it
+  matches nothing. Natural-question recall went from 0.000 to 0.830 with no
+  zero-result cases; keyword and identifier behaviour is unchanged.
+- **Multi-source retrieval.** Misses were diagnosed as top-K truncation
+  (complementary chunks at rank 9–14). Aspect decomposition was measured and
+  rejected. The shipped fix is a synthesis-aware evidence window: comparison
+  questions default to the configured per-search ceiling (12) while single-topic
+  questions keep 5. Multi-source recall rose to 0.650 tuning / 1.000 held-out.
+- **Evaluation.** Dataset v1.1.0 adds a 4-paper, 12-chunk, 14-case held-out
+  split; `audits/M9-B2-EVALUATION.json` records every mode.
+- **Runtime.** The Hermes runtime, image and full provider path could not be
+  recovered on this host (no container runtime, no `newuidmap`, source download
+  stalls). See `audits/M9-B2-FINAL-REPORT.md` for the exact blockers.
+
 ## 12. Known limitations
 
 - Dense retrieval requires a configured embedding contract and a compatible

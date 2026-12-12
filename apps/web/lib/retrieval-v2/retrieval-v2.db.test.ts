@@ -946,6 +946,48 @@ describeDb("T3-7 canonical retrieval over PostgreSQL", () => {
     });
   });
 
+  it("answers a natural-language question through the bounded relaxed lexical fallback", async () => {
+    // The strict `websearch_to_tsquery` conjunction includes the question's
+    // function words, so it matches nothing; the M9-B.2 fallback removes them
+    // and ORs the content terms, still under the same canonical predicates.
+    const natural = await retrieveCanonicalV2(
+      baseRequest({ query: "How does graph retrieval improve search quality?" }),
+      prisma
+    );
+    expect(natural.items.map((item) => item.chunkId)).toContain(
+      chunkIds.get(`${paperIds.main}:intro`)
+    );
+    expect(natural.retrieval.mode).toBe("lexical");
+
+    // A keyword query still uses the strict conjunction first.
+    const keyword = await retrieveCanonicalV2(
+      baseRequest({ query: "graph retrieval" }),
+      prisma
+    );
+    expect(keyword.items.map((item) => item.chunkId)).toContain(
+      chunkIds.get(`${paperIds.main}:intro`)
+    );
+
+    // The fallback must not widen authorization: a PRIVATE paper stays
+    // invisible to a non-owner even when the question names its content.
+    const otherMember = await retrieveCanonicalV2(
+      baseRequest({
+        viewerId: U2,
+        query: "How does the private graph secret retrieval work?"
+      }),
+      prisma
+    );
+    expect(otherMember.items.map((item) => item.chunkId)).not.toContain(
+      chunkIds.get(`${paperIds.private}:secret`)
+    );
+
+    // Stopword-only and punctuation-only queries must not match the corpus.
+    for (const query of ["the and of", "?!..."]) {
+      const empty = await retrieveCanonicalV2(baseRequest({ query }), prisma);
+      expect(empty.items).toEqual([]);
+    }
+  });
+
   it("enforces PRIVATE owner-only visibility with no OWNER/ADMIN override", async () => {
     const owner = await retrieveCanonicalV2(
       baseRequest({ viewerId: U1, query: "private secret" }),

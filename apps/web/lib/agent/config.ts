@@ -136,7 +136,7 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
     toolTimeoutMs: intFromEnv(env, "AGENT_TOOL_TIMEOUT_MS", 30_000, 1_000, 300_000),
     toolMaxResultBytes: intFromEnv(env, "AGENT_TOOL_MAX_RESULT_BYTES", 65_536, 1_024, 1_048_576),
     maxEvidence: intFromEnv(env, "AGENT_MAX_EVIDENCE", 40, 5, 200),
-    maxEvidencePerSearch: intFromEnv(env, "AGENT_MAX_EVIDENCE_PER_SEARCH", 6, 1, 8),
+    maxEvidencePerSearch: intFromEnv(env, "AGENT_MAX_EVIDENCE_PER_SEARCH", 12, 1, 12),
     maxContextChunks: intFromEnv(env, "AGENT_MAX_CONTEXT_CHUNKS", 2, 0, 3),
     evidenceExcerptChars: intFromEnv(env, "AGENT_EVIDENCE_EXCERPT_CHARS", 1_200, 200, 4_000),
     maxRetrievalOps: intFromEnv(env, "AGENT_MAX_RETRIEVAL_OPS", 8, 1, 50),
