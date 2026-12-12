@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AGENT_TOOLS, AGENT_TOOL_NAMES } from "./registry";
+import { getAgentActionPolicy, listAgentActionPolicies } from "../actions/policy";
 
 const IDENTITY_FIELDS = [
   "userId",
@@ -12,19 +13,33 @@ const IDENTITY_FIELDS = [
   "runId"
 ];
 
-describe("M9-B research tool catalog", () => {
-  it("registers only read-only, bounded, domain tools", () => {
-    expect(AGENT_TOOL_NAMES.length).toBeGreaterThanOrEqual(13);
+describe("M9-B/M9-D research tool catalog", () => {
+  it("registers bounded domain tools with an explicit server policy", () => {
+    expect(AGENT_TOOL_NAMES.length).toBeGreaterThanOrEqual(28);
+    const policies = listAgentActionPolicies();
+    expect(policies).toHaveLength(AGENT_TOOL_NAMES.length);
     for (const name of AGENT_TOOL_NAMES) {
       const tool = AGENT_TOOLS[name]!;
-      expect(tool.sideEffect, name).toBe("READ");
+      const policy = getAgentActionPolicy(name);
+      expect(policy, name).not.toBeNull();
       expect(name.startsWith("research."), name).toBe(true);
-      expect(name).not.toMatch(/write|delete|create|update|execute|shell|terminal|browser/);
+      expect(name).not.toMatch(/delete|shell|terminal|browser|exec/);
       expect(tool.timeoutMs, name).toBeGreaterThan(0);
       expect(tool.maxResultBytes, name).toBeGreaterThan(0);
       expect(tool.activityLabel.length, name).toBeGreaterThan(0);
       expect(name).toBe(tool.name);
       expect(tool.version).toMatch(/^\d+\.\d+\.\d+$/);
+      if (tool.sideEffect === "READ") {
+        expect(policy!.category, name).toBe("READ");
+        expect(policy!.approval, name).toBe("NEVER");
+      } else if (tool.sideEffect === "WRITE") {
+        expect(policy!.category, name).toBe("LOW_RISK");
+        expect(policy!.approval, name).toBe("AUTO");
+      } else {
+        expect(tool.sideEffect, name).toBe("SENSITIVE");
+        expect(policy!.category, name).toBe("SENSITIVE");
+        expect(policy!.approval, name).toBe("REQUIRED");
+      }
     }
   });
 
@@ -49,6 +64,28 @@ describe("M9-B research tool catalog", () => {
     expect(AGENT_TOOL_NAMES).toContain("research.list_research_tasks");
     expect(AGENT_TOOL_NAMES).toContain("research.get_task_context");
     expect(AGENT_TOOL_NAMES).toContain("research.list_library");
+    expect(AGENT_TOOL_NAMES).toContain("research.create_note");
+    expect(AGENT_TOOL_NAMES).toContain("research.create_finding");
+    expect(AGENT_TOOL_NAMES).toContain("research.create_report_draft");
+    expect(AGENT_TOOL_NAMES).toContain("research.add_task_progress_note");
+    expect(AGENT_TOOL_NAMES).toContain("research.record_task_work");
+  });
+
+  it("keeps the sensitive surface small and approval-gated", () => {
+    const sensitive = AGENT_TOOL_NAMES.filter(
+      (name) => AGENT_TOOLS[name]!.sideEffect === "SENSITIVE"
+    );
+    expect(sensitive.sort()).toEqual(
+      [
+        "research.propose_finding_publication",
+        "research.propose_report_publication",
+        "research.propose_task_assignment",
+        "research.propose_task_completion"
+      ].sort()
+    );
+    for (const name of sensitive) {
+      expect(getAgentActionPolicy(name)!.approval).toBe("REQUIRED");
+    }
   });
 
   it("requires a query for evidence search and bounds it", () => {

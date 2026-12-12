@@ -1,4 +1,5 @@
 import { prisma } from "@paper-viewer/db";
+import { createHash } from "node:crypto";
 import {
   bankRunningSegment,
   canConfirmActivity,
@@ -1185,10 +1186,169 @@ export async function createManualActivity(params: {
   return toActivitySessionDto(row, actor, role);
 }
 
+export type AgentWorkRecord = {
+  sessionId: string;
+  created: boolean;
+  startedAt: string;
+  endedAt: string;
+  durationSeconds: number;
+  reviewStatus: ActivityReviewStatusValue;
+};
+
+/**
+ * M9-D — record an Agent's actual execution interval against an assigned task.
+ *
+ * This writes the same canonical `ActivitySession` journal as human tracking,
+ * but with `actorType=AGENT` and `actorKey=agent:<agentId>`. It never starts an
+ * open timer, never fabricates a duration, and is idempotent per run + task via
+ * a deterministic id. Manual human entries remain distinguishable by actor and
+ * source, and the entry stays PENDING_REVIEW until a human confirms it.
+ */
+export async function recordAgentWork(params: {
+  workspaceId: string;
+  actor: ActivityActor;
+  agentId: string;
+  runId: string;
+  taskId: string;
+  description: string;
+  startedAt: Date;
+  endedAt: Date;
+}): Promise<AgentWorkRecord> {
+  const description = params.description.trim().slice(0, 2_000);
+  if (!description) {
+    throw new ActivityError("INVALID_INPUT", "A work description is required.", 400);
+  }
+  const task = await prisma.researchTask.findFirst({
+    where: { id: params.taskId, workspaceId: params.workspaceId, archivedAt: null },
+    select: {
+      id: true,
+      status: true,
+      projectId: true,
+      assignments: {
+        where: { removedAt: null, assigneeMembershipId: { not: null } },
+        select: { assigneeId: true },
+        take: 1
+      }
+    }
+  });
+  if (!task) {
+    throw new ActivityError("TASK_NOT_FOUND", "Task not found.", 404);
+  }
+  if (task.status === "CANCELLED") {
+    throw new ActivityError("TASK_CANCELLED", "The task is cancelled.", 409);
+  }
+  if (!task.assignments.some((assignment) => assignment.assigneeId === params.actor.id)) {
+    throw new ActivityError("TASK_NOT_ASSIGNED", "Work can only be recorded on your assigned task.", 403);
+  }
+
+  const startedAt = params.startedAt;
+  const endedAt = params.endedAt;
+  if (!(endedAt.getTime() > startedAt.getTime())) {
+    throw new ActivityError("INVALID_INPUT", "The execution interval is empty.", 400);
+  }
+  const seconds = Math.max(1, Math.round((endedAt.getTime() - startedAt.getTime()) / 1000));
+  if (seconds > 24 * 60 * 60) {
+    throw new ActivityError("INVALID_INPUT", "A single entry cannot exceed 24 hours.", 400);
+  }
+
+  const sessionId = `agent-${createHash("sha256")
+    .update(`agent-work:v1:${params.runId}:${params.taskId}`)
+    .digest("hex")
+    .slice(0, 24)}`;
+  const existing = await prisma.activitySession.findUnique({
+    where: { id: sessionId },
+    select: { id: true, reviewStatus: true, startedAt: true, endedAt: true, accumulatedSeconds: true }
+  });
+  if (existing) {
+    if (existing.reviewStatus === "CONFIRMED") {
+      return {
+        sessionId: existing.id,
+        created: false,
+        startedAt: existing.startedAt.toISOString(),
+        endedAt: (existing.endedAt ?? endedAt).toISOString(),
+        durationSeconds: existing.accumulatedSeconds,
+        reviewStatus: existing.reviewStatus
+      };
+    }
+    const updated = await prisma.activitySession.update({
+      where: { id: existing.id },
+      data: {
+        description,
+        endedAt,
+        accumulatedSeconds: seconds,
+        projectId: task.projectId,
+        taskId: task.id,
+        version: { increment: 1 }
+      }
+    });
+    return {
+      sessionId: updated.id,
+      created: false,
+      startedAt: updated.startedAt.toISOString(),
+      endedAt: endedAt.toISOString(),
+      durationSeconds: updated.accumulatedSeconds,
+      reviewStatus: updated.reviewStatus
+    };
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    const row = await tx.activitySession.create({
+      data: {
+        id: sessionId,
+        workspaceId: params.workspaceId,
+        actorType: "AGENT",
+        actorKey: `agent:${params.agentId}`,
+        userId: params.actor.id,
+        userNameSnapshot: (params.actor.name ?? params.actor.id).slice(0, 200),
+        userEmailSnapshot: params.actor.email,
+        createdById: params.actor.id,
+        createdByNameSnapshot: (params.actor.name ?? params.actor.id).slice(0, 200),
+        description,
+        startedAt,
+        endedAt,
+        pausedAt: null,
+        resumedAt: null,
+        accumulatedSeconds: seconds,
+        timezone: "UTC",
+        source: "TIMER",
+        reviewStatus: "PENDING_REVIEW",
+        projectId: task.projectId,
+        taskId: task.id
+      }
+    });
+    await tx.activitySessionEvent.create({
+      data: {
+        workspaceId: params.workspaceId,
+        sessionId: row.id,
+        action: "CREATED",
+        actorId: params.actor.id,
+        actorNameSnapshot: (params.actor.name ?? params.actor.id).slice(0, 200),
+        changes: {
+          source: "AGENT",
+          actorType: "AGENT",
+          agentId: params.agentId,
+          runId: params.runId,
+          taskId: task.id,
+          projectId: task.projectId,
+          seconds
+        } as Prisma.InputJsonValue
+      }
+    });
+    return row;
+  });
+  return {
+    sessionId: created.id,
+    created: true,
+    startedAt: startedAt.toISOString(),
+    endedAt: endedAt.toISOString(),
+    durationSeconds: seconds,
+    reviewStatus: created.reviewStatus
+  };
+}
+
 /* ------------------------------------------------------------------------- *
  * Journal
  * ------------------------------------------------------------------------- */
-
 export type ActivitySessionFilters = {
   from?: Date;
   toExclusive?: Date;

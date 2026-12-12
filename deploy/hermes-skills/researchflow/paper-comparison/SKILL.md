@@ -57,6 +57,10 @@ by prestige or to compare papers outside the authorized Workspace.
 4. Add a short "where they agree" and "where they diverge" section.
 5. State which comparison is apples-to-apples and which is not.
 6. Recommend a choice only for the user's stated context.
+7. Persist useful atomic conclusions with `research_create_finding`:
+   `claimKind: "EVIDENCE"` when the cited passages directly support the claim,
+   otherwise `"INTERPRETATION"`. Pass the supporting handles in `evidenceIds`.
+8. A comparison report may be saved with `research_create_report_draft`.
 
 ## Pitfalls
 

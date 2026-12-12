@@ -54,6 +54,9 @@ use it to generate new citations for a claim that has no evidence.
 4. Check numbers, units, populations and direction of effect.
 5. Rewrite only the unsupported part; keep supported content unchanged.
 6. Report unresolved citations explicitly; never silently drop them.
+7. If the finding is still a DRAFT this Agent created, update it with
+   `research_update_finding` and pass the verified handles in `evidenceIds`.
+   Never edit a human-authored or published finding.
 
 ## Pitfalls
 

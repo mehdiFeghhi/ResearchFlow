@@ -84,7 +84,11 @@ enum AuditAction {
   AGENT_RUN_CANCELLED
   AGENT_TOOL_CALLED
   AGENT_TOOL_DENIED
+  /// M9-D — a sensitive action was staged for explicit human approval.
+  AGENT_APPROVAL_REQUESTED
   AGENT_APPROVAL_DECIDED
+  /// M9-D — an authorized Agent action produced a canonical domain artifact.
+  AGENT_ARTIFACT_CREATED
   AGENT_SANDBOX_PROVISIONED
 }
 
@@ -307,6 +311,19 @@ enum ReadingReportStatus {
 enum ResearchFindingStatus {
   DRAFT
   PUBLISHED
+}
+
+/**
+ * M9-D — the epistemic status of a finding. The model may propose any of these,
+ * but an EVIDENCE finding must carry at least one validated canonical citation.
+ * Interpretation, hypothesis and unverified claims are never presented as
+ * established evidence.
+ */
+enum ResearchClaimKind {
+  EVIDENCE
+  INTERPRETATION
+  HYPOTHESIS
+  UNVERIFIED
 }
 
 /// P5-T01 — provenance is visible data, never inferred from author role.
@@ -2028,6 +2045,8 @@ model ReadingReport {
   body                  String              @default("")
   status                ReadingReportStatus @default(DRAFT)
   visibility            Visibility          @default(WORKSPACE)
+  /// M9-D — bounded, validated canonical source pointers attached by the Agent.
+  citations             Json?
   sharedAt              DateTime?
   publishedAt           DateTime?
   archivedAt            DateTime?
@@ -2066,6 +2085,10 @@ model ResearchFinding {
   detail                String?
   status                ResearchFindingStatus      @default(DRAFT)
   provenance            ResearchFindingProvenance  @default(HUMAN)
+  /// M9-D — evidence | interpretation | hypothesis | unverified.
+  claimKind             ResearchClaimKind?
+  /// M9-D — bounded, validated canonical source pointers attached by the Agent.
+  citations             Json?
   confidence            Float?
   visibility            Visibility                 @default(WORKSPACE)
   sharedAt              DateTime?
@@ -2977,6 +3000,8 @@ model AgentApproval {
   status            AgentApprovalStatus @default(PENDING)
   payloadHash       String
   payload           Json?
+  /// M9-D — stable key so a retried tool call cannot stage a second approval.
+  idempotencyKey    String?             @unique
   requestedByUserId String
   decidedByUserId   String?
   expiresAt         DateTime
@@ -3003,12 +3028,18 @@ model AgentArtifact {
   payload       Json?
   canonicalType String?
   canonicalId   String?
+  /// M9-D — stable key so a retried action cannot create a duplicate artifact.
+  idempotencyKey String?            @unique
+  errorCode     String?
+  errorMessage  String?
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
 
   run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 
   @@index([runId, createdAt])
+  @@index([runId, status])
+  @@index([canonicalType, canonicalId])
 }
 
 /// M9-B — one canonical, authorized evidence item retrieved during a run.

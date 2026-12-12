@@ -37,12 +37,14 @@ export type ToolExecutionContext = {
   research: ResearchToolLimits;
 };
 
+export type AgentToolSideEffect = "READ" | "WRITE" | "SENSITIVE";
+
 export type AgentToolManifest = {
   name: string;
   version: string;
   description: string;
   inputSchema: z.ZodType<Record<string, unknown>>;
-  sideEffect: "READ";
+  sideEffect: AgentToolSideEffect;
   timeoutMs: number;
   maxResultBytes: number;
   /** Short, UI-safe label for the activity timeline. */

@@ -2,13 +2,17 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
+import { isAppLocale } from "@/i18n/config";
 import { writeLocaleCookie, type LanguagePreference } from "@/lib/locale-cookie";
 
 const LABELS: Record<LanguagePreference, string> = {
   system: "System",
   en: "English",
   fa: "فارسی",
-  zh: "中文"
+  zh: "中文",
+  ar: "العربية",
+  fr: "Français",
+  de: "Deutsch"
 };
 
 /**
@@ -23,7 +27,7 @@ export function AgentLanguageSwitch() {
   const locale = useLocale();
   const t = useTranslations("agent");
   const router = useRouter();
-  const value: LanguagePreference = locale === "fa" || locale === "zh" || locale === "en" ? locale : "system";
+  const value: LanguagePreference = isAppLocale(locale) ? locale : "system";
 
   return (
     <label className="flex items-center gap-2 text-sm text-muted">
@@ -38,7 +42,7 @@ export function AgentLanguageSwitch() {
         }}
         value={value}
       >
-        {(["en", "fa", "zh"] as const).map((option) => (
+        {(["en", "fa", "zh", "ar", "fr", "de"] as const).map((option) => (
           <option key={option} value={option}>
             {LABELS[option]}
           </option>

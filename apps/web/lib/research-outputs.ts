@@ -18,7 +18,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { buildAuditEventData } from "./audit";
 import { recordActivity } from "./background/activities";
-import { libraryResourceReadScopeWhere } from "./library-access";
+import { libraryResourceReadScopeWhere, listReadableLibraryPaperIds } from "./library-access";
 
 /**
  * P5-T01 — Workspace-scoped service for reading reports, findings and the
@@ -43,6 +43,8 @@ export type ReadingReportDto = {
   body: string;
   status: ReadingReportStatusValue;
   visibility: "PERSONAL" | "WORKSPACE";
+  /** M9-D — validated canonical source pointers, null for human-authored output. */
+  citations: Prisma.JsonValue | null;
   sharedAt: string | null;
   publishedAt: string | null;
   archivedAt: string | null;
@@ -59,6 +61,10 @@ export type ResearchFindingDto = {
   detail: string | null;
   status: ResearchFindingStatusValue;
   provenance: ResearchFindingProvenanceValue;
+  /** M9-D — evidence | interpretation | hypothesis | unverified. */
+  claimKind: "EVIDENCE" | "INTERPRETATION" | "HYPOTHESIS" | "UNVERIFIED" | null;
+  /** M9-D — validated canonical source pointers, null when not evidence-backed. */
+  citations: Prisma.JsonValue | null;
   confidence: number | null;
   visibility: "PERSONAL" | "WORKSPACE";
   sharedAt: string | null;
@@ -110,6 +116,7 @@ function reportSelect(viewerId: string) {
     body: true,
     status: true,
     visibility: true,
+    citations: true,
     sharedAt: true,
     publishedAt: true,
     archivedAt: true,
@@ -133,6 +140,8 @@ function findingSelect(viewerId: string) {
     detail: true,
     status: true,
     provenance: true,
+    claimKind: true,
+    citations: true,
     confidence: true,
     visibility: true,
     sharedAt: true,
@@ -162,6 +171,33 @@ function toIso(value: Date | null): string | null {
   return value === null ? null : value.toISOString();
 }
 
+/**
+ * M9-D — revalidate Agent citation snapshots against current Library access.
+ * A citation whose paper is no longer readable is removed before display; the
+ * canonical output row stays intact for audit.
+ */
+function filterVisibleCitations(
+  citations: Prisma.JsonValue | null,
+  readablePaperIds: ReadonlySet<string>
+): Prisma.JsonValue | null {
+  if (!Array.isArray(citations)) return citations;
+  return citations.filter((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+    const paper = (entry as { paper?: unknown }).paper;
+    if (!paper || typeof paper !== "object" || Array.isArray(paper)) return false;
+    const id = (paper as { id?: unknown }).id;
+    return typeof id === "string" && readablePaperIds.has(id);
+  }) as Prisma.JsonValue;
+}
+
+async function readablePaperSet(
+  db: PrismaClient,
+  workspaceId: string,
+  viewerId: string
+): Promise<Set<string>> {
+  return new Set(await listReadableLibraryPaperIds(viewerId, workspaceId, db));
+}
+
 function authorDto(row: {
   authorId: string | null;
   authorNameSnapshot: string;
@@ -186,6 +222,7 @@ export function serializeReadingReport(row: ReportRow): ReadingReportDto {
     body: row.body,
     status: row.status as ReadingReportStatusValue,
     visibility: row.visibility,
+    citations: row.citations,
     sharedAt: toIso(row.sharedAt),
     publishedAt: toIso(row.publishedAt),
     archivedAt: toIso(row.archivedAt),
@@ -210,6 +247,8 @@ export function serializeResearchFinding(
     detail: row.detail,
     status: row.status as ResearchFindingStatusValue,
     provenance: row.provenance as ResearchFindingProvenanceValue,
+    claimKind: row.claimKind,
+    citations: row.citations,
     confidence: row.confidence,
     visibility: row.visibility,
     sharedAt: toIso(row.sharedAt),
@@ -387,9 +426,15 @@ export async function listReadingReports(
   });
   const hasMore = rows.length > params.filters.limit;
   const pageRows = hasMore ? rows.slice(0, params.filters.limit) : rows;
+  const readable = await readablePaperSet(db, params.workspaceId, params.viewerId);
   const last = pageRows.at(-1);
   return {
-    items: pageRows.map(serializeReadingReport),
+    items: pageRows.map((row) =>
+      serializeReadingReport({
+        ...row,
+        citations: filterVisibleCitations(row.citations, readable)
+      })
+    ),
     nextCursor:
       hasMore && last
         ? encodeCursor({ v: 1, updatedAt: last.updatedAt.toISOString(), id: last.id })
@@ -438,9 +483,15 @@ export async function listResearchFindings(
   });
   const hasMore = rows.length > params.filters.limit;
   const pageRows = hasMore ? rows.slice(0, params.filters.limit) : rows;
+  const readable = await readablePaperSet(db, params.workspaceId, params.viewerId);
   const last = pageRows.at(-1);
   return {
-    items: pageRows.map((row) => serializeResearchFinding(row, params.viewerId)),
+    items: pageRows.map((row) =>
+      serializeResearchFinding(
+        { ...row, citations: filterVisibleCitations(row.citations, readable) },
+        params.viewerId
+      )
+    ),
     nextCursor:
       hasMore && last
         ? encodeCursor({ v: 1, updatedAt: last.updatedAt.toISOString(), id: last.id })
@@ -477,7 +528,13 @@ export async function getReadingReport(
   if (!row) {
     throw new ResearchOutputError("Report not found", 404, "REPORT_NOT_FOUND");
   }
-  return serializeReadingReport(row);
+  const readable = row.citations
+    ? await readablePaperSet(db, params.workspaceId, params.viewerId)
+    : null;
+  return serializeReadingReport({
+    ...row,
+    citations: readable ? filterVisibleCitations(row.citations, readable) : row.citations
+  });
 }
 
 export async function getResearchFinding(
@@ -508,7 +565,16 @@ export async function getResearchFinding(
   if (!row) {
     throw new ResearchOutputError("Finding not found", 404, "FINDING_NOT_FOUND");
   }
-  return serializeResearchFinding(row, params.viewerId);
+  const readable = row.citations
+    ? await readablePaperSet(db, params.workspaceId, params.viewerId)
+    : null;
+  return serializeResearchFinding(
+    {
+      ...row,
+      citations: readable ? filterVisibleCitations(row.citations, readable) : row.citations
+    },
+    params.viewerId
+  );
 }
 
 async function assertPaperInWorkspace(
@@ -558,6 +624,8 @@ export type CreateReadingReportInput = {
   body?: string | undefined;
   paperId?: string | null | undefined;
   visibility?: "PERSONAL" | "WORKSPACE" | undefined;
+  /** M9-D — validated canonical citations (Agent-created output only). */
+  citations?: Prisma.InputJsonValue | undefined;
 };
 
 export async function createReadingReport(
@@ -577,6 +645,7 @@ export async function createReadingReport(
         title,
         body: input.body?.trim() ?? "",
         ...(input.paperId ? { paperId: input.paperId } : {}),
+        ...(input.citations !== undefined ? { citations: input.citations } : {}),
         visibility,
         authorId: input.actor.id,
         authorNameSnapshot: (input.actor.name?.trim() || input.actor.id).slice(0, 200)
@@ -607,6 +676,8 @@ export type CreateResearchFindingInput = {
   paperId?: string | null | undefined;
   reportId?: string | null | undefined;
   provenance?: ResearchFindingProvenanceValue | undefined;
+  claimKind?: "EVIDENCE" | "INTERPRETATION" | "HYPOTHESIS" | "UNVERIFIED" | undefined;
+  citations?: Prisma.InputJsonValue | undefined;
   confidence?: number | null | undefined;
   visibility?: "PERSONAL" | "WORKSPACE" | undefined;
 };
@@ -631,6 +702,8 @@ export async function createResearchFinding(
         ...(input.paperId ? { paperId: input.paperId } : {}),
         ...(input.reportId ? { reportId: input.reportId } : {}),
         ...(input.provenance ? { provenance: input.provenance } : {}),
+        ...(input.claimKind ? { claimKind: input.claimKind } : {}),
+        ...(input.citations !== undefined ? { citations: input.citations } : {}),
         ...(input.confidence === undefined ? {} : { confidence: input.confidence }),
         visibility,
         authorId: input.actor.id,
@@ -674,6 +747,7 @@ export type UpdateReadingReportInput = {
   title?: string | undefined;
   body?: string | undefined;
   paperId?: string | null | undefined;
+  citations?: Prisma.InputJsonValue | null | undefined;
 };
 
 export async function updateReadingReport(
@@ -704,6 +778,9 @@ export async function updateReadingReport(
   if (input.paperId !== undefined) {
     await assertPaperInWorkspace(db, input.workspaceId, input.paperId, input.actor.id);
     data.paperId = input.paperId;
+  }
+  if (input.citations !== undefined) {
+    data.citations = input.citations === null ? Prisma.DbNull : input.citations;
   }
   if (Object.keys(data).length === 0) {
     throw new ResearchOutputError("No changes supplied", 400, "INVALID_INPUT");
@@ -749,6 +826,8 @@ export type UpdateResearchFindingInput = {
   detail?: string | null | undefined;
   paperId?: string | null | undefined;
   reportId?: string | null | undefined;
+  claimKind?: "EVIDENCE" | "INTERPRETATION" | "HYPOTHESIS" | "UNVERIFIED" | undefined;
+  citations?: Prisma.InputJsonValue | null | undefined;
   confidence?: number | null | undefined;
 };
 
@@ -786,6 +865,10 @@ export async function updateResearchFinding(
     data.reportId = input.reportId;
   }
   if (input.confidence !== undefined) data.confidence = input.confidence;
+  if (input.claimKind !== undefined) data.claimKind = input.claimKind;
+  if (input.citations !== undefined) {
+    data.citations = input.citations === null ? Prisma.DbNull : input.citations;
+  }
   if (Object.keys(data).length === 0) {
     throw new ResearchOutputError("No changes supplied", 400, "INVALID_INPUT");
   }

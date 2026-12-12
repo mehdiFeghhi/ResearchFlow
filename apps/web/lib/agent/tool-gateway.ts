@@ -21,6 +21,13 @@ import {
   verifySandboxToken
 } from "./security";
 import { getAgentTool } from "./tools/registry";
+import {
+  actionPermissionAllows,
+  getAgentActionPolicy,
+  mayExecuteAutomatically,
+  requiresApproval
+} from "./actions/policy";
+import { stageApproval } from "./actions/approvals";
 
 const ACTIVE_RUN_STATUSES = ["QUEUED", "RUNNING", "CANCELLING", "WAITING_APPROVAL"] as const;
 
@@ -244,6 +251,73 @@ export async function executeToolCall(input: {
     throw new AgentError("INVALID_ARGUMENT", "Tool arguments are invalid");
   }
 
+  const policy = getAgentActionPolicy(manifest.name);
+  if (!policy) {
+    await deny({
+      db: input.db,
+      identity: input.identity,
+      toolName: input.toolName,
+      reason: "unsupported_action",
+      run: context.run,
+      workspaceId: context.workspace.id,
+      workspaceName: context.workspace.name
+    });
+    throw new AgentError("FORBIDDEN", "This action is not supported");
+  }
+  if (manifest.sideEffect === "READ" && policy.category !== "READ") {
+    await deny({
+      db: input.db,
+      identity: input.identity,
+      toolName: input.toolName,
+      reason: "policy_mismatch",
+      run: context.run,
+      workspaceId: context.workspace.id,
+      workspaceName: context.workspace.name
+    });
+    throw new AgentError("FORBIDDEN", "Tool policy is not consistent");
+  }
+  if (manifest.sideEffect !== "READ") {
+    if (!actionPermissionAllows(policy.permission, context.membership.role as "owner" | "admin" | "member")) {
+      await deny({
+        db: input.db,
+        identity: input.identity,
+        toolName: input.toolName,
+        reason: "permission_denied",
+        run: context.run,
+        workspaceId: context.workspace.id,
+        workspaceName: context.workspace.name
+      });
+      throw new AgentError("FORBIDDEN", "You are not allowed to perform this action");
+    }
+    if (
+      (requiresApproval(policy) && manifest.sideEffect !== "SENSITIVE") ||
+      (mayExecuteAutomatically(policy) && manifest.sideEffect !== "WRITE")
+    ) {
+      await deny({
+        db: input.db,
+        identity: input.identity,
+        toolName: input.toolName,
+        reason: "policy_mismatch",
+        run: context.run,
+        workspaceId: context.workspace.id,
+        workspaceName: context.workspace.name
+      });
+      throw new AgentError("FORBIDDEN", "Tool policy is not consistent");
+    }
+    if (!requiresApproval(policy) && !mayExecuteAutomatically(policy)) {
+      await deny({
+        db: input.db,
+        identity: input.identity,
+        toolName: input.toolName,
+        reason: "mutation_not_authorized",
+        run: context.run,
+        workspaceId: context.workspace.id,
+        workspaceName: context.workspace.name
+      });
+      throw new AgentError("FORBIDDEN", "This mutation is not authorized");
+    }
+  }
+
   const used = await input.db.agentToolCall.count({ where: { runId: context.run.id } });
   if (used >= input.config.maxToolCalls) {
     await deny({
@@ -344,6 +418,82 @@ export async function executeToolCall(input: {
         });
       }
       if (!toolCall) throw error;
+    }
+  }
+
+  if (!toolCall) throw new Error("Tool call was not recorded");
+
+  if (requiresApproval(policy)) {
+    const startedAt = Date.now();
+    try {
+      const staged = await stageApproval({
+        db: input.db,
+        config: input.config,
+        run: context.run,
+        conversation: context.conversation,
+        workspace: context.workspace,
+        membership: context.membership,
+        toolCallId: toolCall.id,
+        manifest,
+        args: parsed.data
+      });
+      const data = {
+        status: "approval_required",
+        approvalId: staged.approval.id,
+        artifactId: staged.artifact.id,
+        tool: manifest.name,
+        target: staged.payload.target,
+        consequences: staged.payload.consequences,
+        expiresAt: staged.approval.expiresAt.toISOString(),
+        replayed: staged.replayed,
+        message:
+          "The action was staged for explicit user approval. It has not been executed. Tell the user what is waiting for approval and do not claim it succeeded."
+      };
+      const maxBytes = Math.min(manifest.maxResultBytes, input.config.toolMaxResultBytes);
+      const bounded = boundToolResult(data, maxBytes);
+      await input.db.agentToolCall.update({
+        where: { id: toolCall.id },
+        data: {
+          status: "SUCCEEDED",
+          outputPreview: bounded.value,
+          resultBytes: bounded.bytes,
+          latencyMs: Date.now() - startedAt
+        }
+      });
+      return {
+        ok: true,
+        data: bounded.value,
+        truncated: false,
+        replayed: staged.replayed,
+        toolCallId: toolCall.id,
+        usage: { resultBytes: bounded.bytes }
+      };
+    } catch (error) {
+      const message = error instanceof AgentError ? error.message : sanitizeError(error);
+      await input.db.agentToolCall
+        .update({
+          where: { id: toolCall.id },
+          data: {
+            status: "FAILED",
+            errorCode: errorCodeOf(error, "APPROVAL_FAILED"),
+            latencyMs: Date.now() - startedAt
+          }
+        })
+        .catch(() => undefined);
+      await recordAuditSafe({
+        workspaceId: context.workspace.id,
+        workspaceName: context.workspace.name,
+        actor: { id: context.identity.user.id, name: context.identity.user.name },
+        action: "AGENT_TOOL_CALLED",
+        targetType: "AgentToolCall",
+        targetId: toolCall.id,
+        outcome: "FAILURE",
+        errorCode: errorCodeOf(error, "APPROVAL_FAILED"),
+        metadata: { tool: manifest.name, runId: context.run.id, error: redactText(message, 160) }
+      });
+      throw error instanceof AgentError
+        ? error
+        : new AgentError("UNAVAILABLE", "The approval could not be staged");
     }
   }
 

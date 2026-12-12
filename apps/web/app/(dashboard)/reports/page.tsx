@@ -8,8 +8,17 @@ import { libraryResourceReadScopeWhere } from "@/lib/library-access";
  * P5-T01 — reading reports and findings. Workspace tenancy is resolved
  * server-side; paper anchors are loaded bounded and visibility-scoped.
  */
-export default async function ReportsPage() {
-  const context = await getWorkspaceContext({ allowSessionDefault: true });
+export default async function ReportsPage({
+  searchParams
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const routeWorkspaceId = (await searchParams)?.workspaceId;
+  const context = await getWorkspaceContext(
+    typeof routeWorkspaceId === "string" && routeWorkspaceId
+      ? { routeWorkspaceId, allowSessionDefault: false }
+      : { allowSessionDefault: true }
+  );
   if (!context.ok) {
     if (context.reason === "UNAUTHENTICATED") redirect("/login");
     if (context.reason === "NO_WORKSPACE") redirect("/onboarding");

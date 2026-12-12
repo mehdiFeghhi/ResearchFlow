@@ -5,17 +5,17 @@
  * request-time loader in `request.ts` adds the server-only cookie/header
  * resolution on top of it.
  */
-export const locales = ["zh", "en", "fa"] as const;
+export const locales = ["zh", "en", "fa", "ar", "fr", "de"] as const;
 export type AppLocale = (typeof locales)[number];
 
 export const defaultLocale: AppLocale = "en";
 export const LOCALE_COOKIE_NAME = "NEXT_LOCALE";
 
 /** Locales rendered right-to-left. */
-export const RTL_LOCALES: ReadonlySet<AppLocale> = new Set<AppLocale>(["fa"]);
+export const RTL_LOCALES: ReadonlySet<AppLocale> = new Set<AppLocale>(["fa", "ar"]);
 
 export function isAppLocale(value: string | undefined): value is AppLocale {
-  return value === "zh" || value === "en" || value === "fa";
+  return value === "zh" || value === "en" || value === "fa" || value === "ar" || value === "fr" || value === "de";
 }
 
 export function isRtlLocale(locale: string): boolean {

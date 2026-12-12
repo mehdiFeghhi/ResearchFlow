@@ -39,6 +39,11 @@ user asks about a single paper; use `research_get_paper` directly.
    query, then `research_read_evidence` for the most relevant chunks.
 4. Synthesize by theme, not paper by paper. Cite every claim with the
    canonical citation returned by the tool.
+5. Create the review with `research_create_report_draft`, passing the evidence
+   handles used in the synthesis in `evidenceIds`. Keep inference and
+   evidence-backed statements visibly separate.
+6. Offer publication; call `research_propose_report_publication` only when the
+   user asks to publish. That tool stages an approval and does not publish.
 
 ## Quick Reference
 
@@ -48,7 +53,9 @@ user asks about a single paper; use `research_get_paper` directly.
 | Find papers | `research_search_papers`, `research_list_library` |
 | Find passages | `research_search_evidence` |
 | Read a passage | `research_read_evidence` |
-| Project context | `research_get_project_context` |
+| Save the review | `research_create_report_draft` |
+| Add a section | `research_update_report_draft` |
+| Offer publication | `research_propose_report_publication` |
 
 ## Procedure
 
@@ -74,4 +81,6 @@ Before answering, check that:
 - every finding has a citation returned by the tools;
 - page numbers and quoted text match `research_read_evidence`;
 - the answer states the scope and any coverage limit;
-- no citation refers to a paper the user cannot read.
+- no citation refers to a paper the user cannot read;
+- a DRAFT report, if created, contains only validated evidence handles;
+- publication was proposed, not claimed as completed.

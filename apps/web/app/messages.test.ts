@@ -14,6 +14,9 @@ import { LIBRARY_RESOURCE_CATEGORIES, LIBRARY_SHELVES } from "@/lib/library-cata
 import en from "../messages/en.json";
 import zh from "../messages/zh.json";
 import fa from "../messages/fa.json";
+import ar from "../messages/ar.json";
+import fr from "../messages/fr.json";
+import de from "../messages/de.json";
 
 type Messages = Record<string, Record<string, string>>;
 
@@ -78,6 +81,32 @@ describe("message catalogs", () => {
     expect(isRtlLocale("fa")).toBe(true);
     expect(isRtlLocale("en")).toBe(false);
     expect(isRtlLocale("zh")).toBe(false);
+  });
+
+  it("supports Arabic, French and German Agent locales with valid fallback keys", () => {
+    for (const [locale, catalog] of [
+      ["ar", ar],
+      ["fr", fr],
+      ["de", de]
+    ] as const) {
+      expect(Object.keys(catalog), locale).toEqual(["agent"]);
+      expect(Object.keys((catalog as Messages).agent!).sort()).toEqual(
+        Object.keys((en as Messages).agent!).sort()
+      );
+      for (const [key, message] of Object.entries((catalog as Messages).agent!)) {
+        expect(placeholders(message), `${locale} agent.${key}`).toEqual(
+          placeholders((en as Messages).agent![key]!)
+        );
+      }
+    }
+  });
+
+  it("keeps Arabic and Persian right-to-left", async () => {
+    const { isRtlLocale, matchAcceptLanguage } = await import("@/i18n/config");
+    expect(isRtlLocale("ar")).toBe(true);
+    expect(matchAcceptLanguage("ar-EG,en;q=0.7")).toBe("ar");
+    expect(matchAcceptLanguage("fr-FR")).toBe("fr");
+    expect(matchAcceptLanguage("de-DE")).toBe("de");
   });
 
   it("translates every reading state, which is looked up by its raw enum value", () => {

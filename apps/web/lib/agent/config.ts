@@ -43,6 +43,8 @@ export type AgentConfig = {
   readonly sandboxReadyTimeoutMs: number;
   readonly sandboxStopGraceMs: number;
   readonly llmRequestsPerMinute: number;
+  /** M9-D — lifetime of a pending exact-payload domain approval. */
+  readonly approvalTtlMs: number;
   /** M9-B.4 — OCI runtime (crun) integration. Empty values fail closed. */
   readonly ociRuntimePath: string;
   readonly ociUnsharePath: string;
@@ -176,6 +178,7 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
     sandboxReadyTimeoutMs: intFromEnv(env, "AGENT_SANDBOX_READY_TIMEOUT_MS", 60_000, 5_000, 600_000),
     sandboxStopGraceMs: intFromEnv(env, "AGENT_SANDBOX_STOP_GRACE_MS", 10_000, 1_000, 120_000),
     llmRequestsPerMinute: intFromEnv(env, "AGENT_LLM_REQUESTS_PER_MINUTE", 120, 1, 10_000),
+    approvalTtlMs: intFromEnv(env, "AGENT_APPROVAL_TTL_MS", 1_800_000, 60_000, 86_400_000),
     ociRuntimePath: (env.AGENT_OCI_RUNTIME ?? "").trim(),
     ociUnsharePath: (env.AGENT_OCI_UNSHARE ?? "unshare").trim(),
     ociSystemdRunPath: (env.AGENT_OCI_SYSTEMD_RUN ?? "systemd-run").trim(),

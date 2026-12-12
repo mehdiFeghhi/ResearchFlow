@@ -40,6 +40,15 @@ def _tool(name: str, description: str, parameters: dict[str, Any]) -> dict[str, 
     }
 
 
+def _evidence_ids() -> dict[str, Any]:
+    """Stable within-run evidence handles such as E1 (never raw chunk ids)."""
+    return {
+        "type": "array",
+        "items": {"type": "string", "pattern": "^E[0-9]{1,4}$"},
+        "maxItems": 12,
+    }
+
+
 TOOLS: tuple[dict[str, Any], ...] = (
     _tool(
         "research_get_run_context",
@@ -191,5 +200,194 @@ TOOLS: tuple[dict[str, Any], ...] = (
                 "limit": {"type": "integer", "minimum": 1, "maximum": 25},
             }
         ),
+    ),
+    # ------------------------------------------------------------------
+    # M9-D authorized research actions. Low-risk actions execute through the
+    # canonical domain services; approval-gated tools only stage an approval.
+    # ------------------------------------------------------------------
+    _tool(
+        "research_create_note",
+        "Create a DRAFT research note in this Workspace. Optionally attach validated "
+        "evidence handles. No publication occurs.",
+        _object(
+            {
+                "title": {"type": "string", "minLength": 1, "maxLength": 300},
+                "body": {"type": "string", "maxLength": 50000},
+                "paperId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "evidenceIds": _evidence_ids(),
+            },
+            ["title"],
+        ),
+    ),
+    _tool(
+        "research_update_note",
+        "Update a DRAFT note that this Agent created for the user. Only drafts.",
+        _object(
+            {
+                "noteId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "title": {"type": "string", "minLength": 1, "maxLength": 300},
+                "body": {"type": "string", "maxLength": 50000},
+                "evidenceIds": _evidence_ids(),
+            },
+            ["noteId"],
+        ),
+    ),
+    _tool(
+        "research_create_finding",
+        "Create a DRAFT finding with AI_ASSISTED provenance. EVIDENCE findings require "
+        "validated evidence handles from this run.",
+        _object(
+            {
+                "statement": {"type": "string", "minLength": 1, "maxLength": 2000},
+                "detail": {"type": "string", "maxLength": 20000},
+                "claimKind": {
+                    "type": "string",
+                    "enum": ["EVIDENCE", "INTERPRETATION", "HYPOTHESIS", "UNVERIFIED"],
+                },
+                "paperId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "reportId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "evidenceIds": _evidence_ids(),
+                "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+            },
+            ["statement", "claimKind"],
+        ),
+    ),
+    _tool(
+        "research_update_finding",
+        "Update a DRAFT finding that this Agent created for the user.",
+        _object(
+            {
+                "findingId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "statement": {"type": "string", "minLength": 1, "maxLength": 2000},
+                "detail": {"type": ["string", "null"], "maxLength": 20000},
+                "claimKind": {
+                    "type": "string",
+                    "enum": ["EVIDENCE", "INTERPRETATION", "HYPOTHESIS", "UNVERIFIED"],
+                },
+                "paperId": {"type": ["string", "null"], "maxLength": 200},
+                "reportId": {"type": ["string", "null"], "maxLength": 200},
+                "evidenceIds": _evidence_ids(),
+                "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            },
+            ["findingId"],
+        ),
+    ),
+    _tool(
+        "research_create_report_draft",
+        "Create a DRAFT research report with optional validated citations. Publication "
+        "requires a separate explicit approval.",
+        _object(
+            {
+                "title": {"type": "string", "minLength": 1, "maxLength": 300},
+                "body": {"type": "string", "maxLength": 50000},
+                "paperId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "evidenceIds": _evidence_ids(),
+            },
+            ["title"],
+        ),
+    ),
+    _tool(
+        "research_update_report_draft",
+        "Update a DRAFT report that this Agent created for the user. Use append to add "
+        "a section; supplied evidence handles add validated citations.",
+        _object(
+            {
+                "reportId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "title": {"type": "string", "minLength": 1, "maxLength": 300},
+                "body": {"type": "string", "maxLength": 50000},
+                "append": {"type": "string", "minLength": 1, "maxLength": 20000},
+                "evidenceIds": _evidence_ids(),
+            },
+            ["reportId"],
+        ),
+    ),
+    _tool(
+        "research_add_task_progress_note",
+        "Add a Workspace-visible progress note to an active task's discussion thread.",
+        _object(
+            {
+                "taskId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "body": {"type": "string", "minLength": 1, "maxLength": 20000},
+            },
+            ["taskId", "body"],
+        ),
+    ),
+    _tool(
+        "research_update_task",
+        "Edit title, description, priority or due date of a task you created or manage.",
+        _object(
+            {
+                "taskId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "title": {"type": "string", "minLength": 1, "maxLength": 300},
+                "description": {"type": ["string", "null"], "maxLength": 20000},
+                "priority": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"]},
+                "dueAt": {"type": ["string", "null"]},
+            },
+            ["taskId"],
+        ),
+    ),
+    _tool(
+        "research_update_task_status",
+        "Move a task between TODO, IN_PROGRESS and BLOCKED. DONE is approval-gated.",
+        _object(
+            {
+                "taskId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "status": {"type": "string", "enum": ["TODO", "IN_PROGRESS", "BLOCKED"]},
+            },
+            ["taskId", "status"],
+        ),
+    ),
+    _tool(
+        "research_create_task",
+        "Create an unassigned research task in this Workspace, optionally inside a Project.",
+        _object(
+            {
+                "title": {"type": "string", "minLength": 1, "maxLength": 300},
+                "description": {"type": ["string", "null"], "maxLength": 20000},
+                "priority": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"]},
+                "dueAt": {"type": ["string", "null"]},
+                "projectId": {"type": ["string", "null"], "maxLength": 200},
+            },
+            ["title"],
+        ),
+    ),
+    _tool(
+        "research_record_task_work",
+        "Record the Agent's actual execution interval against a task assigned to you. "
+        "Duration is server-derived and remains PENDING_REVIEW.",
+        _object(
+            {
+                "taskId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "description": {"type": "string", "minLength": 1, "maxLength": 2000},
+            },
+            ["taskId", "description"],
+        ),
+    ),
+    _tool(
+        "research_propose_report_publication",
+        "Propose publishing a DRAFT report. Stages an approval; does not publish.",
+        _object({"reportId": {"type": "string", "minLength": 1, "maxLength": 200}}, ["reportId"]),
+    ),
+    _tool(
+        "research_propose_finding_publication",
+        "Propose publishing a DRAFT finding. Stages an approval; does not publish.",
+        _object({"findingId": {"type": "string", "minLength": 1, "maxLength": 200}}, ["findingId"]),
+    ),
+    _tool(
+        "research_propose_task_assignment",
+        "Propose assigning a task to an active Workspace member by email. OWNER/ADMIN only; "
+        "stages an approval.",
+        _object(
+            {
+                "taskId": {"type": "string", "minLength": 1, "maxLength": 200},
+                "assigneeEmail": {"type": "string", "format": "email", "maxLength": 320},
+            },
+            ["taskId", "assigneeEmail"],
+        ),
+    ),
+    _tool(
+        "research_propose_task_completion",
+        "Propose marking an IN_PROGRESS task DONE. Stages an approval.",
+        _object({"taskId": {"type": "string", "minLength": 1, "maxLength": 200}}, ["taskId"]),
     ),
 )

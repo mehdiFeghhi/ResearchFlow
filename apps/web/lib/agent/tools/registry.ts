@@ -12,6 +12,8 @@ import { emptySchema, type AgentToolManifest, type ToolExecutionContext } from "
 import { paperTools } from "./paper-tools";
 import { evidenceTools } from "./evidence-tools";
 import { contextTools } from "./context-tools";
+import { actionTools } from "./action-tools";
+import { listAgentActionPolicies } from "../actions/policy";
 
 export type { AgentToolManifest, ToolExecutionContext, ResearchToolLimits } from "./types";
 
@@ -44,7 +46,15 @@ const CORE_TOOLS: Record<string, AgentToolManifest> = {
         toolPolicy: {
           remainingToolCalls: context.remainingToolCalls,
           maxEvidence: context.research.maxEvidence,
-          readOnly: true
+          readOnly: false,
+          actions: listAgentActionPolicies()
+            .filter((policy) => policy.category !== "READ")
+            .map((policy) => ({
+              tool: policy.tool,
+              category: policy.category,
+              approval: policy.approval,
+              scope: policy.scope
+            }))
         }
       };
     }
@@ -52,7 +62,7 @@ const CORE_TOOLS: Record<string, AgentToolManifest> = {
   "research.list_allowed_tools": {
     name: "research.list_allowed_tools",
     version: "1.0.0",
-    description: "List the read-only ResearchFlow tools available to this run.",
+    description: "List the ResearchFlow tools available to this run, including write and approval-gated capabilities.",
     inputSchema: emptySchema as unknown as z.ZodType<Record<string, unknown>>,
     sideEffect: "READ",
     timeoutMs: 10_000,
@@ -76,7 +86,8 @@ export const AGENT_TOOLS: Readonly<Record<string, AgentToolManifest>> = Object.f
   ...CORE_TOOLS,
   ...paperTools,
   ...evidenceTools,
-  ...contextTools
+  ...contextTools,
+  ...actionTools
 });
 
 export const AGENT_TOOL_NAMES = Object.freeze(Object.keys(AGENT_TOOLS));

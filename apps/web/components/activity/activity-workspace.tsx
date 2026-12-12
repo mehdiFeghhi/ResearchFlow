@@ -917,7 +917,14 @@ export function ActivityWorkspace({
                     <td className="py-1.5 pr-3 text-xs text-muted">{item.task?.title ?? "—"}</td>
                     <td className="py-1.5 pr-3 text-xs text-muted">{item.category?.name ?? "—"}</td>
                     <td className="py-1.5 pr-3 text-xs text-ink">{formatDuration(item.durationSeconds)}</td>
-                    <td className="py-1.5 pr-3 text-xs text-muted">{t(`source_${item.source}`)}</td>
+                    <td className="py-1.5 pr-3 text-xs text-muted">
+                      <span>{t(`source_${item.source}`)}</span>
+                      {item.actorType === "AGENT" ? (
+                        <span className="ms-1 rounded bg-accent/10 px-1.5 py-0.5 text-[11px] text-accent">
+                          {t("actorAgent")}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="py-1.5 pr-3 text-xs">
                       <span
                         className={`rounded px-1.5 py-0.5 ${

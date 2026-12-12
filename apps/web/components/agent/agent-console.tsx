@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AgentActivityTimeline, type AgentActivityItem } from "./agent-activity-timeline";
 import { AgentResearchMessage, type AgentMessageView } from "./agent-research-message";
+import { AgentApprovalPanel, type AgentApprovalItem } from "./agent-approval-panel";
+import { AgentArtifactsPanel, type AgentArtifactItem } from "./agent-artifacts-panel";
 
 type Conversation = {
   id: string;
@@ -63,7 +65,22 @@ const TOOL_LABEL_KEYS: Record<string, string> = {
   get_task_context: "toolGetTaskContext",
   list_library: "toolListLibrary",
   get_run_context: "toolGetRunContext",
-  list_allowed_tools: "toolListAllowedTools"
+  list_allowed_tools: "toolListAllowedTools",
+  create_note: "toolCreateNote",
+  update_note: "toolUpdateNote",
+  create_finding: "toolCreateFinding",
+  update_finding: "toolUpdateFinding",
+  create_report_draft: "toolCreateReport",
+  update_report_draft: "toolUpdateReport",
+  add_task_progress_note: "toolTaskProgressNote",
+  update_task: "toolUpdateTask",
+  update_task_status: "toolUpdateTaskStatus",
+  create_task: "toolCreateTask",
+  record_task_work: "toolRecordTaskWork",
+  propose_report_publication: "toolProposeReportPublication",
+  propose_finding_publication: "toolProposeFindingPublication",
+  propose_task_assignment: "toolProposeTaskAssignment",
+  propose_task_completion: "toolProposeTaskCompletion"
 };
 
 function eventData(event: Event): Record<string, unknown> {
@@ -93,6 +110,8 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
   const [streamingRunId, setStreamingRunId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [activity, setActivity] = useState<AgentActivityItem[]>([]);
+  const [approvals, setApprovals] = useState<AgentApprovalItem[]>([]);
+  const [artifacts, setArtifacts] = useState<AgentArtifactItem[]>([]);
   const sourceRef = useRef<EventSource | null>(null);
   const activeIdRef = useRef<string | null>(null);
   const completedRunsRef = useRef<Set<string>>(new Set());
@@ -100,7 +119,8 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
   const toolLabel = useCallback(
     (name: string): string => {
       const segment = toolSegment(name);
-      const key = TOOL_LABEL_KEYS[segment];
+      const withoutPrefix = name.startsWith("research_") ? name.slice("research_".length) : name;
+      const key = TOOL_LABEL_KEYS[segment] ?? TOOL_LABEL_KEYS[withoutPrefix];
       return key ? t(key) : name;
     },
     [t]
@@ -154,8 +174,35 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
     [t, toolLabel, workspaceId]
   );
 
-  const loadDetail = useCallback(
-    async (conversationId: string) => {
+  const loadApprovals = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(workspaceId)}/agent/approvals`,
+        { cache: "no-store" }
+      );
+      if (!response.ok) return;
+      const data = (await response.json()) as { approvals: AgentApprovalItem[] };
+      setApprovals(data.approvals);
+    } catch {
+      // Approvals are an inspection surface; a failed fetch must not break chat.
+    }
+  }, [workspaceId]);
+
+  const loadArtifacts = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(workspaceId)}/agent/artifacts?limit=20`,
+        { cache: "no-store" }
+      );
+      if (!response.ok) return;
+      const data = (await response.json()) as { artifacts: AgentArtifactItem[] };
+      setArtifacts(data.artifacts);
+    } catch {
+      // Artifacts are an inspection surface; a failed fetch must not break chat.
+    }
+  }, [workspaceId]);
+
+  const loadDetail = useCallback(    async (conversationId: string) => {
       const response = await fetch(`/api/w/${workspaceId}/agent/conversations/${conversationId}`, {
         cache: "no-store"
       });
@@ -186,6 +233,8 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
 
   useEffect(() => {
     if (!enabled) return;
+    void loadApprovals();
+    void loadArtifacts();
     let cancelled = false;
     void (async () => {
       try {
@@ -236,6 +285,8 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
       setStreamingRunId(null);
       setBusy(false);
       setCancelling(false);
+      void loadApprovals();
+      void loadArtifacts();
       const conversationId = activeIdRef.current;
       if (conversationId) {
         void loadDetail(conversationId).catch(() => undefined);
@@ -247,7 +298,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         }, 1_000);
       }
     },
-    [closeStream, loadDetail]
+    [closeStream, loadApprovals, loadArtifacts, loadDetail]
   );
 
   const subscribe = useCallback(
@@ -309,6 +360,26 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
           ];
         });
       });
+      on("approval.requested", () => {
+        void loadApprovals();
+      });
+      on("approval.executed", () => {
+        void loadApprovals();
+        void loadArtifacts();
+      });
+      on("approval.rejected", () => {
+        void loadApprovals();
+      });
+      on("approval.expired", () => {
+        void loadApprovals();
+      });
+      on("approval.cancelled", () => {
+        void loadApprovals();
+      });
+      on("approval.failed", () => {
+        void loadApprovals();
+        void loadArtifacts();
+      });
       on("run.completed", (data) => {
         const payload = (data.payload ?? {}) as Record<string, unknown>;
         if (typeof payload.output === "string" && payload.output.length > 0) {
@@ -335,7 +406,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         // in the canonical view, otherwise let it reconnect.
       };
     },
-    [closeStream, finishRun, toolLabel, workspaceId]
+    [closeStream, finishRun, loadApprovals, loadArtifacts, toolLabel, workspaceId]
   );
 
   // Resume the canonical event stream after a refresh or a navigation back to
@@ -504,6 +575,16 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
       </section>
 
       <div className="space-y-4">
+        <AgentApprovalPanel
+          workspaceId={workspaceId}
+          approvals={approvals}
+          onDecided={() => {
+            void loadApprovals();
+            void loadArtifacts();
+            const conversationId = activeIdRef.current;
+            if (conversationId) void loadDetail(conversationId).catch(() => undefined);
+          }}
+        />
         <AgentActivityTimeline items={activity} />
         <section className="rounded-lg border border-border bg-surface p-3">
           <h2 className="mb-2 text-sm font-semibold">{t("runHistory")}</h2>
@@ -522,6 +603,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
             <p className="text-xs text-muted">{t("noRuns")}</p>
           )}
         </section>
+        <AgentArtifactsPanel artifacts={artifacts} />
       </div>
     </div>
   );

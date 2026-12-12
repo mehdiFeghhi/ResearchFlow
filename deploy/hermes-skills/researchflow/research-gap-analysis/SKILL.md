@@ -56,7 +56,13 @@ Do not use it as a generic brainstorm with no evidence.
    and a falsifiable next step.
 4. Separate "explicitly stated by authors" from "inferred across papers".
 5. Mark every inference as an inference.
-6. End with 2-3 concrete research questions, not a generic call for more work.
+6. Create a DRAFT analysis with `research_create_report_draft` and pass the
+   supporting evidence handles in `evidenceIds`. If the analysis includes
+   atomic claims, use `research_create_finding` with
+   `claimKind: "HYPOTHESIS"` or `"INTERPRETATION"` rather than `"EVIDENCE"`.
+7. End with 2-3 concrete research questions, not a generic call for more work.
+8. Publication requires `research_propose_report_publication` and explicit
+   user approval; never claim it was published automatically.
 
 ## Pitfalls
 

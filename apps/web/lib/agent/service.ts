@@ -14,6 +14,7 @@ import { createTask } from "../background/store";
 import { AgentError } from "./errors";
 import { AGENT_RUN_TASK_TYPE } from "./config";
 import { buildContextCard, renderContextCard } from "./context";
+import { cancelRunApprovals } from "./actions/approvals";
 
 type Db = PrismaClient;
 
@@ -344,6 +345,23 @@ export async function getRun(input: {
     errorCode: string | null;
     createdAt: Date;
   }>;
+  approvals: Array<{
+    id: string;
+    status: string;
+    payload: unknown;
+    expiresAt: Date;
+    decidedAt: Date | null;
+  }>;
+  artifacts: Array<{
+    id: string;
+    kind: string;
+    status: string;
+    canonicalType: string | null;
+    canonicalId: string | null;
+    errorCode: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }>;
   eventCount: number;
 }> {
   const db = input.db ?? defaultPrisma;
@@ -351,7 +369,7 @@ export async function getRun(input: {
     where: { id: input.runId, workspaceId: input.workspaceId, runAsUserId: input.userId }
   });
   if (!run) throw new AgentError("NOT_FOUND", "Run not found");
-  const [steps, toolCalls, eventCount] = await Promise.all([
+  const [steps, toolCalls, eventCount, approvals, artifacts] = await Promise.all([
     db.agentStep.findMany({
       where: { runId: run.id },
       orderBy: { seq: "asc" },
@@ -362,7 +380,28 @@ export async function getRun(input: {
       orderBy: { createdAt: "asc" },
       take: 500
     }),
-    db.agentRunEvent.count({ where: { runId: run.id } })
+    db.agentRunEvent.count({ where: { runId: run.id } }),
+    db.agentApproval.findMany({
+      where: { runId: run.id },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, status: true, payload: true, expiresAt: true, decidedAt: true }
+    }),
+    db.agentArtifact.findMany({
+      where: { runId: run.id },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        kind: true,
+        status: true,
+        canonicalType: true,
+        canonicalId: true,
+        errorCode: true,
+        createdAt: true,
+        updatedAt: true
+      }
+    })
   ]);
   return {
     run,
@@ -385,6 +424,14 @@ export async function getRun(input: {
       errorCode: call.errorCode,
       createdAt: call.createdAt
     })),
+    approvals: approvals.map((approval) => ({
+      id: approval.id,
+      status: approval.status,
+      payload: approval.payload,
+      expiresAt: approval.expiresAt,
+      decidedAt: approval.decidedAt
+    })),
+    artifacts,
     eventCount
   };
 }
@@ -456,6 +503,7 @@ export async function cancelRun(input: {
         targetType: "AgentRun",
         targetId: run.id
       });
+      await cancelRunApprovals({ db, runId: run.id }).catch(() => undefined);
       const fresh = await db.agentRun.findUnique({ where: { id: run.id } });
       return fresh ?? run;
     }
@@ -465,6 +513,7 @@ export async function cancelRun(input: {
     where: { id: run.id, status: { in: ["RUNNING", "WAITING_APPROVAL", "QUEUED"] } },
     data: { status: "CANCELLING" }
   });
+  await cancelRunApprovals({ db, runId: run.id }).catch(() => undefined);
   if (run.hermesRunId && input.stopHermes) {
     await input.stopHermes(run).catch(() => undefined);
   }

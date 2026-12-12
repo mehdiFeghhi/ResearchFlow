@@ -8,7 +8,14 @@ import { isLanguagePreference, writeLocaleCookie, type LanguagePreference } from
 export type { LanguagePreference } from "@/lib/locale-cookie";
 
 /** Option labels stay in their own language; only descriptions are translated. */
-const NATIVE_LANGUAGE_NAME = { zh: "中文", en: "English", fa: "فارسی" } as const;
+const NATIVE_LANGUAGE_NAME = {
+  zh: "中文",
+  en: "English",
+  fa: "فارسی",
+  ar: "العربية",
+  fr: "Français",
+  de: "Deutsch"
+} as const;
 
 export function LanguageSettingsForm({ current }: { current: LanguagePreference }) {
   const t = useTranslations("settingsGeneral");
@@ -27,7 +34,10 @@ export function LanguageSettingsForm({ current }: { current: LanguagePreference 
     { value: "system", label: t("languageSystemLabel"), description: t("languageSystemDescription") },
     { value: "en", label: NATIVE_LANGUAGE_NAME.en, description: t("languageEnDescription") },
     { value: "fa", label: NATIVE_LANGUAGE_NAME.fa, description: t("languageFaDescription") },
-    { value: "zh", label: NATIVE_LANGUAGE_NAME.zh, description: t("languageZhDescription") }
+    { value: "zh", label: NATIVE_LANGUAGE_NAME.zh, description: t("languageZhDescription") },
+    { value: "ar", label: NATIVE_LANGUAGE_NAME.ar, description: t("languageArDescription") },
+    { value: "fr", label: NATIVE_LANGUAGE_NAME.fr, description: t("languageFrDescription") },
+    { value: "de", label: NATIVE_LANGUAGE_NAME.de, description: t("languageDeDescription") }
   ];
 
   const resolvedName = isLanguagePreference(locale)

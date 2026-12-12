@@ -61,31 +61,45 @@ class PluginContractTests(unittest.TestCase):
         researchflow_hermes.register(self.ctx)
 
     def test_registers_only_researchflow_toolset(self) -> None:
-        self.assertEqual(
-            sorted(self.ctx.tools),
-            [
-                "research_get_paper",
-                "research_get_project_context",
-                "research_get_run_context",
-                "research_get_task_context",
-                "research_get_topic",
-                "research_list_allowed_tools",
-                "research_list_library",
-                "research_list_projects",
-                "research_list_research_tasks",
-                "research_list_topics",
-                "research_read_evidence",
-                "research_search_evidence",
-                "research_search_papers",
-            ],
-        )
+        expected = [
+            "research_add_task_progress_note",
+            "research_create_finding",
+            "research_create_note",
+            "research_create_report_draft",
+            "research_create_task",
+            "research_get_paper",
+            "research_get_project_context",
+            "research_get_run_context",
+            "research_get_task_context",
+            "research_get_topic",
+            "research_list_allowed_tools",
+            "research_list_library",
+            "research_list_projects",
+            "research_list_research_tasks",
+            "research_list_topics",
+            "research_propose_finding_publication",
+            "research_propose_report_publication",
+            "research_propose_task_assignment",
+            "research_propose_task_completion",
+            "research_read_evidence",
+            "research_record_task_work",
+            "research_search_evidence",
+            "research_search_papers",
+            "research_update_finding",
+            "research_update_note",
+            "research_update_report_draft",
+            "research_update_task",
+            "research_update_task_status",
+        ]
+        self.assertEqual(sorted(self.ctx.tools), expected)
         for name, entry in self.ctx.tools.items():
             self.assertEqual(entry["toolset"], "researchflow", name)
             self.assertEqual(entry["schema"]["parameters"]["additionalProperties"], False, name)
             self.assertNotIn("terminal", name)
             self.assertNotIn("browser", name)
-            self.assertNotIn("write", name)
             self.assertNotIn("delete", name)
+            self.assertNotIn("shell", name)
+            self.assertNotIn("exec", name)
 
     def test_no_tool_schema_accepts_identity_fields(self) -> None:
         forbidden = {
