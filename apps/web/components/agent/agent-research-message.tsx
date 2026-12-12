@@ -73,7 +73,8 @@ function CitationLink({
   return (
     <Link
       href={paperSourceHref(citation.paper.id, citation.pageNumber, "agent")}
-      className="mx-0.5 rounded bg-accent/10 px-1 text-xs font-medium text-accent hover:underline"
+      className="mx-0.5 inline-block rounded bg-accent/10 px-1 text-xs font-medium text-accent hover:underline"
+      dir="ltr"
       title={`${citation.paper.title} · p. ${citation.pageNumber}`}
       data-testid={testId}
     >
@@ -96,9 +97,21 @@ export function AgentResearchMessage({ message }: { message: AgentMessageView })
   // are left as plain text rather than silently turning into a citation.
   const rendered = message.content.split(/(\[E\d{1,4}\])/g).map((part, position) => {
     const match = /^\[(E\d{1,4})\]$/.exec(part);
-    if (!match) return <span key={position}>{part}</span>;
+    if (!match) {
+      return (
+        <span dir="auto" key={position}>
+          {part}
+        </span>
+      );
+    }
     const citation = byHandle.get(match[1]!);
-    if (!citation) return <span key={position}>{part}</span>;
+    if (!citation) {
+      return (
+        <bdi key={position}>
+          {part}
+        </bdi>
+      );
+    }
     return <CitationLink key={position} citation={citation} label={String(citation.index)} />;
   });
 
@@ -118,7 +131,9 @@ export function AgentResearchMessage({ message }: { message: AgentMessageView })
         ) : null}
       </div>
 
-      <div className="whitespace-pre-wrap text-sm leading-relaxed">{rendered}</div>
+      <div className="whitespace-pre-wrap text-start text-sm leading-relaxed" data-testid="agent-message-content">
+        {rendered}
+      </div>
 
       {structured?.findings?.length ? (
         <section className="rounded-md border border-border bg-background p-3">
@@ -129,7 +144,7 @@ export function AgentResearchMessage({ message }: { message: AgentMessageView })
             {structured.findings.map((finding, index) => (
               <li key={index} className="flex gap-2">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
-                <span>
+                <span dir="auto">
                   {finding.text}
                   {(finding.evidence ?? []).map((handle) => {
                     const citation = byHandle.get(handle);
@@ -143,7 +158,7 @@ export function AgentResearchMessage({ message }: { message: AgentMessageView })
                     ) : null;
                   })}
                   {finding.unverified ? (
-                    <span className="ml-1 text-xs text-amber-700">{t("researchUnverifiedFinding")}</span>
+                    <span className="ms-1 text-xs text-amber-700">{t("researchUnverifiedFinding")}</span>
                   ) : null}
                 </span>
               </li>
@@ -157,9 +172,9 @@ export function AgentResearchMessage({ message }: { message: AgentMessageView })
           <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
             {t("researchLimitations")}
           </h3>
-          <ul className="list-disc space-y-0.5 pl-4 text-sm text-amber-900">
+          <ul className="list-disc space-y-0.5 ps-4 text-sm text-amber-900">
             {structured.limitations.map((limitation, index) => (
-              <li key={index}>{limitation}</li>
+              <li dir="auto" key={index}>{limitation}</li>
             ))}
           </ul>
         </section>
@@ -170,9 +185,9 @@ export function AgentResearchMessage({ message }: { message: AgentMessageView })
           <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
             {t("researchNextSteps")}
           </h3>
-          <ul className="list-disc space-y-0.5 pl-4">
+          <ul className="list-disc space-y-0.5 ps-4">
             {structured.nextSteps.map((step, index) => (
-              <li key={index}>{step}</li>
+              <li dir="auto" key={index}>{step}</li>
             ))}
           </ul>
         </section>
@@ -208,19 +223,20 @@ export function AgentResearchMessage({ message }: { message: AgentMessageView })
                     href={paperSourceHref(citation.paper.id, citation.pageNumber, "agent")}
                     className="font-medium text-accent hover:underline"
                     data-testid="agent-source-link"
+                    dir="auto"
                   >
                     {citation.paper.title}
                   </Link>
-                  <span className="text-xs text-muted">
+                  <span className="inline-block text-xs text-muted" dir="ltr">
                     {citation.pageNumber === citation.endPage
                       ? t("researchPage", { page: citation.pageNumber })
                       : t("researchPages", { from: citation.pageNumber, to: citation.endPage })}
                   </span>
                   {citation.sectionPath ? (
-                    <span className="text-xs text-muted">{citation.sectionPath}</span>
+                    <span className="text-xs text-muted" dir="auto">{citation.sectionPath}</span>
                   ) : null}
                 </div>
-                <p className="line-clamp-3 text-xs text-muted">{citation.excerpt}</p>
+                <p className="line-clamp-3 text-start text-xs text-muted" dir="auto">{citation.excerpt}</p>
               </li>
             ))}
           </ol>

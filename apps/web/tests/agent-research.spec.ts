@@ -129,3 +129,92 @@ test.describe("M9-B live research copilot", () => {
     await context.close();
   });
 });
+
+test.describe("M9-B.1 Persian and RTL research copilot", () => {
+  test.describe.configure({ timeout: 300_000 });
+  test.skip(!enabled || !aWorkspace, "live research E2E is opt-in");
+
+  test("Persian locale renders RTL, answers, cites, persists and switches back", async ({ page }) => {
+    await login(page, aEmail);
+    await page.goto(`/w/${aWorkspace}/agent`);
+    await expect(page.getByRole("heading", { name: "Research Agent" })).toBeVisible();
+
+    await page.getByTestId("agent-language-select").selectOption("fa");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByRole("heading", { name: "دستیار پژوهش" })).toBeVisible();
+    expect(await page.locator("html").evaluate((el) => getComputedStyle(el).direction)).toBe("rtl");
+
+    const created = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/agent/conversations") &&
+        response.request().method() === "POST" &&
+        response.status() === 201
+    );
+    await page.getByRole("button", { name: "گفتگوی جدید" }).first().click();
+    const createdBody = (await (await created).json()) as { conversation: { id: string } };
+    await expect(page.locator("[data-active-conversation]")).toHaveAttribute(
+      "data-active-conversation",
+      createdBody.conversation.id,
+      { timeout: 30_000 }
+    );
+
+    const input = page.getByPlaceholder("از دستیار بپرسید…");
+    await expect(input).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/یک پرسش پژوهشی بپرسید/)).toBeVisible({ timeout: 30_000 });
+
+    await input.fill("روش بازیابی ترکیبی چگونه کار می‌کند؟");
+    const send = page.getByRole("button", { name: "ارسال" });
+    await expect(send).toBeEnabled({ timeout: 30_000 });
+    await send.click();
+    await expect(input).toHaveValue("", { timeout: 15_000 });
+
+    await expect(page.getByText(/M9B-HERMES-OK/).first()).toBeVisible({ timeout: 180_000 });
+    await expect(page.getByTestId("agent-assistant-message")).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.getByTestId("agent-sources").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("agent-evidence-status").first()).toHaveText(/شواهد|منبع/);
+
+    // The Persian answer must actually be RTL, while citation handles stay LTR
+    // and the source title is bidi-isolated rather than reversed.
+    expect(
+      await page.getByTestId("agent-message-content").first().evaluate((el) => getComputedStyle(el).direction)
+    ).toBe("rtl");
+    const inlineCitation = page.getByTestId("agent-inline-citation").first();
+    await expect(inlineCitation).toHaveAttribute("dir", "ltr");
+    const sourceLink = page.getByTestId("agent-source-link").first();
+    await expect(sourceLink).toHaveAttribute("dir", "auto");
+    const href = await sourceLink.getAttribute("href");
+    expect(href).toMatch(/^\/papers\/[^?]+\?from=agent&page=\d+$/);
+
+    // The document grid must mirror: the conversation rail is on the right of
+    // the chat panel when the document direction is RTL.
+    const railBox = await page.locator("aside").first().boundingBox();
+    const chatBox = await page.locator("section").first().boundingBox();
+    expect(railBox && chatBox && railBox.x > chatBox.x).toBeTruthy();
+
+    await sourceLink.click();
+    await page.waitForURL(/\/papers\/.+\?from=agent&page=\d+/);
+    await page.goBack();
+    await page.goto(`/w/${aWorkspace}/agent`);
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByTestId("agent-assistant-message")).toHaveCount(1, { timeout: 30_000 });
+
+    // Persian follow-up: conversation continuity.
+    const followUp = page.getByPlaceholder("از دستیار بپرسید…");
+    await expect(followUp).toBeVisible({ timeout: 30_000 });
+    await followUp.fill("نرمال‌سازی متن فارسی شامل چه چیزی است؟");
+    const sendAgain = page.getByRole("button", { name: "ارسال" });
+    await expect(sendAgain).toBeEnabled({ timeout: 30_000 });
+    await sendAgain.click();
+    await expect(page.getByTestId("agent-assistant-message")).toHaveCount(2, { timeout: 180_000 });
+    await expect(page.getByTestId("agent-sources")).toHaveCount(2, { timeout: 30_000 });
+
+    // Switch back to English and then Chinese: the root direction and the
+    // Agent copy must change together.
+    await page.getByTestId("agent-language-select").selectOption("en");
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    await expect(page.getByRole("heading", { name: "Research Agent" })).toBeVisible();
+    await page.getByTestId("agent-language-select").selectOption("zh");
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    await expect(page.getByRole("heading", { name: "研究智能体" })).toBeVisible();
+  });
+});

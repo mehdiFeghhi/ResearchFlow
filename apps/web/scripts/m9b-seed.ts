@@ -10,8 +10,17 @@ import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import { Prisma, PrismaClient } from "@prisma/client";
+import {
+  collectionNameForFingerprint,
+  computeConfigFingerprint,
+  uuidV5
+} from "@paper-viewer/db/embedding-identity";
 import { normalizeLexicalText } from "@paper-viewer/core/lexical-normalization";
 import { deriveSandboxToken } from "../lib/agent/security";
+import { resolveEmbeddingConfig, resolveEmbeddingContract } from "../lib/embedding/config";
+import { createEmbeddingProvider } from "../lib/embedding/provider";
+import { createConfiguredEmbeddingSink } from "../lib/embedding/sink";
+import { buildDensePayloadV2 } from "../lib/qdrant/payload";
 
 const databaseUrl = process.env.DATABASE_URL ?? "";
 if (!/m9|test/i.test(new URL(databaseUrl).pathname)) {
@@ -22,6 +31,7 @@ const secretRaw = process.env.AGENT_INTERNAL_SECRET;
 if (!secretRaw || secretRaw.length < 32) throw new Error("AGENT_INTERNAL_SECRET required");
 const secret: string = secretRaw;
 const providerUrl = process.env.M9B_PROVIDER_URL ?? "http://127.0.0.1:39001/v1";
+const providerModel = process.env.M9B_PROVIDER_MODEL ?? "test-researchflow";
 const password = "M9B-test-password!";
 const prisma = new PrismaClient();
 
@@ -57,7 +67,7 @@ async function makeUser(label: string) {
     data: {
       workspaceId: workspace.id,
       baseUrl: providerUrl,
-      model: "test-researchflow",
+      model: providerModel,
       apiKey: "test-provider-key",
       apiKeyDestination: providerUrl
     }
@@ -73,14 +83,24 @@ async function makeUser(label: string) {
   };
 }
 
+type SeededDoc = {
+  paperId: string;
+  documentId: string;
+  versionId: string;
+  extractionRunId: string;
+  chunkSetId: string;
+  chunkerVersion: string;
+  chunks: Array<{ id: string; text: string; page: number; blockKind: string }>;
+};
+
 async function seedPaper(input: {
   workspaceId: string;
   paperId: string;
   title: string;
   authors: string[];
   abstract: string;
-  chunks?: Array<{ key: string; ord: number; text: string }>;
-}) {
+  chunks?: Array<{ key: string; ord: number; text: string; page?: number; section?: string }>;
+}): Promise<SeededDoc | null> {
   await prisma.paper.create({
     data: {
       id: input.paperId,
@@ -151,18 +171,26 @@ async function seedPaper(input: {
     where: { workspaceId_id: { workspaceId: input.workspaceId, id: extractionRun.id } },
     data: { status: "RUNNING", startedAt: now }
   });
-  const page = await prisma.extractedPage.create({
-    data: {
-      workspaceId: input.workspaceId,
-      extractionRunId: extractionRun.id,
-      pageNumber: 1,
-      widthPt: 600,
-      heightPt: 800,
-      rotation: 0,
-      text: input.chunks.map((chunk) => chunk.text).join("\n"),
-      textSha256: `sha-page-${input.paperId}`
-    }
-  });
+  const pageNumbers = [...new Set(input.chunks.map((chunk) => chunk.page ?? 1))].sort((a, b) => a - b);
+  const pageIdByNumber = new Map<number, string>();
+  for (const pageNumber of pageNumbers) {
+    const page = await prisma.extractedPage.create({
+      data: {
+        workspaceId: input.workspaceId,
+        extractionRunId: extractionRun.id,
+        pageNumber,
+        widthPt: 600,
+        heightPt: 800,
+        rotation: 0,
+        text: input.chunks
+          .filter((chunk) => (chunk.page ?? 1) === pageNumber)
+          .map((chunk) => chunk.text)
+          .join("\n"),
+        textSha256: `sha-page-${input.paperId}-${pageNumber}`
+      }
+    });
+    pageIdByNumber.set(pageNumber, page.id);
+  }
   await prisma.extractionRun.update({
     where: { workspaceId_id: { workspaceId: input.workspaceId, id: extractionRun.id } },
     data: { status: "SUCCEEDED", finishedAt: now }
@@ -176,20 +204,20 @@ async function seedPaper(input: {
       configHash: "hash"
     }
   });
-  await prisma.documentChunk.createMany({
+  const created = await prisma.documentChunk.createManyAndReturn({
     data: input.chunks.map((chunk) => ({
       workspaceId: input.workspaceId,
       chunkSetId: chunkSet.id,
       documentVersionId: version.id,
       extractionRunId: extractionRun.id,
-      pageId: page.id,
+      pageId: pageIdByNumber.get(chunk.page ?? 1)!,
       ord: chunk.ord,
       text: chunk.text,
       ...lexicalFields(chunk.text),
       blockKind: "PARAGRAPH" as const,
-      pageNumber: 1,
-      endPage: 1,
-      sectionPath: "1 Introduction",
+      pageNumber: chunk.page ?? 1,
+      endPage: chunk.page ?? 1,
+      sectionPath: chunk.section ?? "1 Introduction",
       bbox: { x: 12, y: 24, w: 240, h: 48 } as Prisma.InputJsonValue,
       charStart: 0,
       charEnd: chunk.text.length,
@@ -209,7 +237,145 @@ async function seedPaper(input: {
     where: { workspaceId_id: { workspaceId: input.workspaceId, id: document.id } },
     data: { currentVersionId: version.id }
   });
-  return { documentId: document.id, chunkSetId: chunkSet.id };
+  return {
+    paperId: input.paperId,
+    documentId: document.id,
+    versionId: version.id,
+    extractionRunId: extractionRun.id,
+    chunkSetId: chunkSet.id,
+    chunkerVersion: "m9b-seed",
+    chunks: created.map((row) => {
+      const spec = input.chunks!.find((chunk) => chunk.ord === row.ord)!;
+      return { id: row.id, text: row.text, page: spec.page ?? 1, blockKind: "PARAGRAPH" };
+    })
+  };
+}
+
+/**
+ * M9-B.1 — real BGE-M3 embeddings + real Qdrant points for the live browser
+ * scenario. Only runs when EMBEDDING_SERVICE_URL is configured; otherwise the
+ * run stays honestly lexical-only.
+ */
+async function seedDense(workspaceId: string, docs: SeededDoc[]): Promise<string | null> {
+  if (!(process.env.EMBEDDING_SERVICE_URL ?? "").trim()) return null;
+  const contract = await resolveEmbeddingContract(workspaceId, prisma);
+  if (!contract) return null;
+  const runtime = await resolveEmbeddingConfig(workspaceId, prisma);
+  const provider = createEmbeddingProvider(runtime, { retryDelaysMs: [] });
+  const sink = createConfiguredEmbeddingSink();
+  const fingerprint = computeConfigFingerprint({
+    provider: contract.provider,
+    model: contract.model,
+    modelRevision: contract.modelRevision,
+    dimensions: contract.dimensions,
+    distanceMetric: contract.distanceMetric,
+    normalization: contract.normalization,
+    representationType: contract.representationType
+  });
+  const collectionName = collectionNameForFingerprint(fingerprint);
+  await sink.ensureCollection({
+    collectionName,
+    dimensions: contract.dimensions,
+    distanceMetric: contract.distanceMetric
+  });
+  for (const doc of docs) {
+    const generation = await prisma.embeddingGeneration.create({
+      data: {
+        workspaceId,
+        documentId: doc.documentId,
+        documentVersionId: doc.versionId,
+        extractionRunId: doc.extractionRunId,
+        chunkSetId: doc.chunkSetId,
+        provider: contract.provider,
+        model: contract.model,
+        modelRevision: contract.modelRevision,
+        dimensions: contract.dimensions,
+        distanceMetric: contract.distanceMetric,
+        normalization: contract.normalization,
+        representationType: contract.representationType,
+        configFingerprint: fingerprint,
+        collectionName,
+        status: "PENDING",
+        expectedChunkCount: doc.chunks.length
+      }
+    });
+    await prisma.embeddingGeneration.update({
+      where: { workspaceId_id: { workspaceId, id: generation.id } },
+      data: { status: "EMBEDDING" }
+    });
+    const vectors = await provider.embedBatch(doc.chunks.map((chunk) => chunk.text));
+    const points = [];
+    for (let index = 0; index < doc.chunks.length; index += 1) {
+      const chunk = doc.chunks[index]!;
+      const embedding = await prisma.embedding.create({
+        data: {
+          workspaceId,
+          embeddingGenerationId: generation.id,
+          documentId: doc.documentId,
+          documentVersionId: doc.versionId,
+          extractionRunId: doc.extractionRunId,
+          chunkSetId: doc.chunkSetId,
+          documentChunkId: chunk.id,
+          representationType: contract.representationType,
+          inputFingerprint: `sha256:${"a".repeat(64)}`,
+          provider: contract.provider,
+          model: contract.model,
+          modelRevision: contract.modelRevision,
+          dimensions: contract.dimensions,
+          distanceMetric: contract.distanceMetric,
+          normalization: contract.normalization,
+          configFingerprint: fingerprint,
+          collectionName,
+          qdrantPointId: uuidV5(`${generation.id}:${chunk.id}`),
+          syncStatus: "PENDING"
+        }
+      });
+      points.push({
+        id: embedding.qdrantPointId,
+        vector: vectors[index]!,
+        payload: buildDensePayloadV2({
+          workspaceId,
+          paperId: doc.paperId,
+          documentId: doc.documentId,
+          documentVersionId: doc.versionId,
+          extractionRunId: doc.extractionRunId,
+          chunkSetId: doc.chunkSetId,
+          documentChunkId: chunk.id,
+          embeddingGenerationId: generation.id,
+          embeddingId: embedding.id,
+          representationType: contract.representationType,
+          provider: contract.provider,
+          model: contract.model,
+          modelRevision: contract.modelRevision,
+          dimensions: contract.dimensions,
+          distanceMetric: contract.distanceMetric,
+          normalization: contract.normalization,
+          configFingerprint: fingerprint,
+          chunkerVersion: doc.chunkerVersion,
+          blockKind: chunk.blockKind,
+          pageNumber: chunk.page,
+          endPage: chunk.page,
+          indexedAt: new Date()
+        })
+      });
+    }
+    const syncedAt = new Date();
+    await sink.upsert({ collectionName, points });
+    await prisma.embedding.updateMany({
+      where: { workspaceId, embeddingGenerationId: generation.id },
+      data: { syncStatus: "UPSERTED", embeddedAt: syncedAt, syncedAt }
+    });
+    await prisma.embeddingGeneration.update({
+      where: { workspaceId_id: { workspaceId, id: generation.id } },
+      data: {
+        status: "READY",
+        embeddedChunkCount: doc.chunks.length,
+        syncedChunkCount: doc.chunks.length,
+        qdrantSyncedAt: syncedAt
+      }
+    });
+  }
+  return collectionName;
 }
 
 async function main() {
@@ -218,7 +384,9 @@ async function main() {
 
   const paperA = `${randomUUID()}-paper-a`;
   const paperB = `${randomUUID()}-paper-b`;
-  await seedPaper({
+  const paperFa = `${randomUUID()}-paper-fa`;
+  const seededDocs: SeededDoc[] = [];
+  const seededA = await seedPaper({
     workspaceId: a.workspaceId,
     paperId: paperA,
     title: "Graph Neural Networks for Citation Analysis",
@@ -237,6 +405,31 @@ async function main() {
       }
     ]
   });
+  if (seededA) seededDocs.push(seededA);
+  const seededFa = await seedPaper({
+    workspaceId: a.workspaceId,
+    paperId: paperFa,
+    title: "بازیابی ترکیبی متون علمی فارسی",
+    authors: ["سارا محمدی", "علی رضایی"],
+    abstract: "یک سامانه بازیابی ترکیبی واژگانی و برداری برای متون علمی فارسی.",
+    chunks: [
+      {
+        key: "fa-method",
+        ord: 0,
+        page: 1,
+        section: "۳ روش",
+        text: "بازیابی ترکیبی نتایج واژگانی و برداری را با ادغام رتبه‌ای ترکیب می‌کند و دقت بازیابی پرسش‌های فارسی را بهبود می‌دهد."
+      },
+      {
+        key: "fa-normalize",
+        ord: 1,
+        page: 2,
+        section: "۳ روش",
+        text: "نرمال‌سازی متن فارسی شامل حذف نیم‌فاصله، یکسان‌سازی ی و ک و نرمال‌سازی اعداد است تا شکل‌های املایی متفاوت یک واژه یکسان شوند."
+      }
+    ]
+  });
+  if (seededFa) seededDocs.push(seededFa);
   await seedPaper({
     workspaceId: b.workspaceId,
     paperId: paperB,
@@ -297,10 +490,14 @@ async function main() {
     data: { workspaceId: a.workspaceId, paperId: paperA, topicId: topic.id, createdById: a.userId }
   });
 
+  const denseCollection = await seedDense(a.workspaceId, seededDocs);
+
   const output = {
     providerUrl,
+    providerModel,
     password,
-    a: { ...a, paperId: paperA, projectId: project.id, taskId: task.id, topicId: topic.id },
+    denseCollection,
+    a: { ...a, paperId: paperA, paperFaId: paperFa, projectId: project.id, taskId: task.id, topicId: topic.id },
     b: { ...b, paperId: paperB },
     createdAt: new Date().toISOString()
   };

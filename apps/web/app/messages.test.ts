@@ -13,6 +13,7 @@ import { RESEARCH_TASK_ACTIVITY_TYPES } from "@/lib/research-task-activity";
 import { LIBRARY_RESOURCE_CATEGORIES, LIBRARY_SHELVES } from "@/lib/library-catalog";
 import en from "../messages/en.json";
 import zh from "../messages/zh.json";
+import fa from "../messages/fa.json";
 
 type Messages = Record<string, Record<string, string>>;
 
@@ -40,9 +41,43 @@ describe("message catalogs", () => {
     for (const [namespace, group] of Object.entries(en as Messages)) {
       for (const [key, message] of Object.entries(group)) {
         const translated = (zh as Messages)[namespace]![key]!;
-        expect(placeholders(translated), `${namespace}.${key}`).toEqual(placeholders(message));
+        expect(placeholders(translated), `zh ${namespace}.${key}`).toEqual(placeholders(message));
       }
     }
+  });
+
+  it("keeps Persian placeholders compatible for every translated key", () => {
+    for (const [namespace, group] of Object.entries(fa as Messages)) {
+      for (const [key, message] of Object.entries(group)) {
+        const english = (en as Messages)[namespace]?.[key];
+        expect(english, `fa ${namespace}.${key} has no English source key`).toBeDefined();
+        expect(placeholders(message), `fa ${namespace}.${key}`).toEqual(placeholders(english!));
+      }
+    }
+  });
+
+  it("translates the full Agent surface, shell and language settings into Persian", () => {
+    for (const namespace of ["agent", "nav", "common", "settingsGeneral"]) {
+      expect(Object.keys(fa as Messages), namespace).toContain(namespace);
+      expect(Object.keys((fa as Messages)[namespace]!), namespace).toEqual(
+        Object.keys((en as Messages)[namespace]!)
+      );
+    }
+    // The Agent surface must not silently fall back to English for its own
+    // labels; compare against English and require a genuine Persian value.
+    for (const key of ["title", "newConversation", "researchSources", "activityTitle", "send"]) {
+      expect((fa as Messages).agent![key], `agent.${key}`).not.toBe((en as Messages).agent![key]);
+    }
+  });
+
+  it("maps the Persian language tag and regional variants", async () => {
+    const { matchAcceptLanguage, isRtlLocale } = await import("@/i18n/config");
+    expect(matchAcceptLanguage("fa-IR,en;q=0.8")).toBe("fa");
+    expect(matchAcceptLanguage("fa-AF")).toBe("fa");
+    expect(matchAcceptLanguage("fa;q=0.9,en;q=0.8")).toBe("fa");
+    expect(isRtlLocale("fa")).toBe(true);
+    expect(isRtlLocale("en")).toBe(false);
+    expect(isRtlLocale("zh")).toBe(false);
   });
 
   it("translates every reading state, which is looked up by its raw enum value", () => {

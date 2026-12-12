@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { AgentActivityTimeline, type AgentActivityItem } from "./agent-activity-timeline";
 import { AgentResearchMessage, type AgentMessageView } from "./agent-research-message";
 
@@ -81,6 +81,8 @@ function toolSegment(name: string): string {
 
 export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; enabled: boolean }) {
   const t = useTranslations("agent");
+  const locale = useLocale();
+  const dateLocale = locale === "fa" ? "fa-IR" : locale === "zh" ? "zh-CN" : "en-US";
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
@@ -384,7 +386,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
 
   if (!enabled) {
     return (
-      <div className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
+      <div className="rounded-lg border border-border bg-surface p-4 text-start text-sm text-muted">
         {t("disabled")}
       </div>
     );
@@ -416,11 +418,11 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
                     setActivity([]);
                     void loadDetail(conversation.id).catch(() => setError(t("loadFailed")));
                   }}
-                  className={`w-full truncate rounded-md px-2 py-1.5 text-left text-sm ${
+                  className={`w-full truncate rounded-md px-2 py-1.5 text-start text-sm ${
                     conversation.id === activeId ? "bg-accent/10 font-medium" : "hover:bg-muted/10"
                   }`}
                 >
-                  {conversation.title ?? t("newConversation")}
+                  <bdi>{conversation.title ?? t("newConversation")}</bdi>
                 </button>
               </li>
             ))}
@@ -434,13 +436,13 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
       >
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {messages.length === 0 && !showStreaming ? (
-            <p className="text-sm text-muted">{t("emptyConversation")}</p>
+            <p className="text-start text-sm text-muted">{t("emptyConversation")}</p>
           ) : null}
           {messages.map((message) =>
             message.role === "USER" ? (
               <article key={message.id} className="space-y-1">
                 <p className="text-xs font-medium uppercase tracking-wide text-muted">{t("you")}</p>
-                <div className="whitespace-pre-wrap text-sm">{message.content}</div>
+                <div className="whitespace-pre-wrap text-start text-sm" dir="auto">{message.content}</div>
               </article>
             ) : (
               <AgentResearchMessage key={message.id} message={message} />
@@ -449,18 +451,18 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
           {showStreaming ? (
             <article className="space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-muted">{t("assistant")}</p>
-              <div className="whitespace-pre-wrap text-sm">
+              <div className="whitespace-pre-wrap text-start text-sm" dir="auto">
                 {streamingText || <span className="text-muted">{t("sending")}</span>}
               </div>
             </article>
           ) : null}
-          {error ? <p className="text-sm text-red-600">{error}</p> : null}
+          {error ? <p className="text-start text-sm text-red-600" dir="auto">{error}</p> : null}
         </div>
 
         <div className="space-y-2 border-t border-border p-3">
           <div className="flex items-center gap-2 text-xs text-muted">
             <span>
-              {t("status")}: {activeRun?.status ?? (detail?.runs[0]?.status ?? "—")}
+              {t("status")}: <bdi>{activeRun?.status ?? (detail?.runs[0]?.status ?? "—")}</bdi>
             </span>
             {activeRun ? (
               <button
@@ -479,7 +481,8 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
               onChange={(event) => setInput(event.target.value)}
               placeholder={t("placeholder")}
               rows={2}
-              className="min-h-[44px] flex-1 resize-y rounded-md border border-border bg-background px-3 py-2 text-sm"
+              dir="auto"
+              className="min-h-[44px] flex-1 resize-y rounded-md border border-border bg-background px-3 py-2 text-start text-sm"
             />
             <button
               type="button"
@@ -501,10 +504,10 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
             <ul className="space-y-1 text-xs">
               {detail.runs.map((run) => (
                 <li key={run.id} className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono">{run.id.slice(0, 10)}</span>
-                  <span className="rounded bg-muted/10 px-1.5 py-0.5">{run.status}</span>
-                  {run.errorCode ? <span className="text-red-600">{run.errorCode}</span> : null}
-                  <span className="text-muted">{new Date(run.createdAt).toLocaleString()}</span>
+                  <span className="font-mono" dir="ltr">{run.id.slice(0, 10)}</span>
+                  <span className="rounded bg-muted/10 px-1.5 py-0.5" dir="ltr">{run.status}</span>
+                  {run.errorCode ? <span className="text-red-600" dir="ltr">{run.errorCode}</span> : null}
+                  <span className="text-muted">{new Date(run.createdAt).toLocaleString(dateLocale)}</span>
                 </li>
               ))}
             </ul>

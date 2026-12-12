@@ -44,12 +44,13 @@ export function AgentActivityTimeline({ items }: { items: AgentActivityItem[] })
                 className={`rounded px-1.5 py-0.5 font-medium ${
                   STATUS_STYLE[item.status] ?? "bg-muted/10 text-muted"
                 }`}
+                dir="auto"
               >
                 {t(STATUS_KEYS[item.status] ?? "activityStatusPending")}
               </span>
-              <span>{item.label}</span>
+              <span dir="auto">{item.label}</span>
               {typeof item.latencyMs === "number" ? (
-                <span className="text-muted">{Math.round(item.latencyMs)} ms</span>
+                <span className="text-muted" dir="ltr">{Math.round(item.latencyMs)} ms</span>
               ) : null}
             </li>
           ))}

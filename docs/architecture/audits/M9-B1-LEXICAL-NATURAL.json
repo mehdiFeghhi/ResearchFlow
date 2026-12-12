@@ -1,0 +1,423 @@
+{
+  "version": "1.0.0",
+  "generatedAt": "2026-12-12T08:11:35.360Z",
+  "queryMode": "natural-language question, unchanged",
+  "lexicalSemantics": "websearch_to_tsquery AND of normalized terms",
+  "limit": 8,
+  "overall": {
+    "cases": 45,
+    "casesWithAnyResult": 0,
+    "meanRecall": 0
+  },
+  "byCategory": {
+    "direct_factual": {
+      "cases": 10,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    },
+    "semantic": {
+      "cases": 10,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    },
+    "multi_source": {
+      "cases": 10,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    },
+    "conflicting": {
+      "cases": 5,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    },
+    "persian": {
+      "cases": 5,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    },
+    "mixed_language": {
+      "cases": 5,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    }
+  },
+  "byLanguage": {
+    "en": {
+      "cases": 31,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    },
+    "fa": {
+      "cases": 9,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    },
+    "mixed": {
+      "cases": 5,
+      "casesWithAnyResult": 0,
+      "meanRecall": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "direct-01",
+      "category": "direct_factual",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-02",
+      "category": "direct_factual",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-03",
+      "category": "direct_factual",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-04",
+      "category": "direct_factual",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-05",
+      "category": "direct_factual",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-06",
+      "category": "direct_factual",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-07",
+      "category": "direct_factual",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-08",
+      "category": "direct_factual",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-09",
+      "category": "direct_factual",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "direct-10",
+      "category": "direct_factual",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-01",
+      "category": "semantic",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-02",
+      "category": "semantic",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-03",
+      "category": "semantic",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-04",
+      "category": "semantic",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-05",
+      "category": "semantic",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-06",
+      "category": "semantic",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-07",
+      "category": "semantic",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-08",
+      "category": "semantic",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-09",
+      "category": "semantic",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "semantic-10",
+      "category": "semantic",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-01",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-02",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-03",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-04",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-05",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-06",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-07",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-08",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-09",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "multi-10",
+      "category": "multi_source",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "conflict-01",
+      "category": "conflicting",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "conflict-02",
+      "category": "conflicting",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "conflict-03",
+      "category": "conflicting",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "conflict-04",
+      "category": "conflicting",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "conflict-05",
+      "category": "conflicting",
+      "language": "en",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "persian-01",
+      "category": "persian",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "persian-02",
+      "category": "persian",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "persian-03",
+      "category": "persian",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "persian-04",
+      "category": "persian",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "persian-05",
+      "category": "persian",
+      "language": "fa",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "mixed-01",
+      "category": "mixed_language",
+      "language": "mixed",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "mixed-02",
+      "category": "mixed_language",
+      "language": "mixed",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "mixed-03",
+      "category": "mixed_language",
+      "language": "mixed",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "mixed-04",
+      "category": "mixed_language",
+      "language": "mixed",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    },
+    {
+      "id": "mixed-05",
+      "category": "mixed_language",
+      "language": "mixed",
+      "returned": 0,
+      "hits": 0,
+      "recall": 0
+    }
+  ]
+}
