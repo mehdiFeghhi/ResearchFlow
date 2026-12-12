@@ -292,11 +292,11 @@ claim otherwise.
 | Item | SHA |
 |---|---|
 | Feature branch | `feat/m9b4-oci-security` |
-| Feature commit | `PENDING` |
-| Remote feature | `PENDING` |
-| Merge commit (`--no-ff`) | `PENDING` |
-| Post-merge tree equality | `PENDING` |
-| Final remote `main` | `PENDING` |
+| Feature commit | `fb25565474e576d2035e57f30083c256ddc5bab0` |
+| Remote feature | `fb25565474e576d2035e57f30083c256ddc5bab0` |
+| Merge commit (`--no-ff`) | `6f6012246f9eec1619152b1691e6d1a36852fcfa` |
+| Post-merge tree equality | `beaa951853c8871a1bd6b7527249070d918fd20a` (feature = main) |
+| Final remote `main` | docs-only metadata commit containing this table; exact SHA in the delivery response |
 
 No force push, reset, clean, broad restore, unsafe stash, `git add .` or
 `git add -A` was used.

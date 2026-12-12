@@ -250,4 +250,13 @@ browser toolset is disabled; the pinned runtime was not altered.
 
 ## 10. Git delivery
 
-Recorded in `M9-B4-FINAL-REPORT.md` §18.
+| Item | SHA |
+|---|---|
+| Feature commit | `fb25565474e576d2035e57f30083c256ddc5bab0` |
+| Remote feature | `fb25565474e576d2035e57f30083c256ddc5bab0` |
+| Merge commit (`--no-ff`) | `6f6012246f9eec1619152b1691e6d1a36852fcfa` |
+| Post-merge tree equality | `beaa951853c8871a1bd6b7527249070d918fd20a` |
+| Final remote `main` | docs-only metadata commit; exact SHA in the delivery response |
+
+Post-merge verification: web **1493 passed / 491 skipped**, core **233 passed**,
+`git diff --check` clean, worktree clean.
