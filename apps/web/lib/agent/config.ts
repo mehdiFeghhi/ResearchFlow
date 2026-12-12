@@ -55,6 +55,12 @@ export type AgentConfig = {
   readonly ociMemoryMaxBytes: number;
   readonly ociTasksMax: number;
   readonly ociSandboxUid: number;
+  /** M9-B.5 — CPU ceiling per sandbox (hard core limit via affinity). */
+  readonly ociCpuCores: number;
+  /** Cgroup CPU quota in microseconds per 100 ms period, when delegated. */
+  readonly ociCpuQuotaMicros: number;
+  /** Refuse to run if the kernel did not report an active Landlock domain. */
+  readonly ociRequireLandlock: boolean;
 };
 
 export const HERMES_PINNED_COMMIT = "2e0157dd930767521e3f9ed1a7f61a7b59a0576d";
@@ -169,7 +175,10 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
     ociImageDigest: (env.AGENT_OCI_IMAGE_DIGEST ?? "").trim(),
     ociMemoryMaxBytes: intFromEnv(env, "AGENT_OCI_MEMORY_MAX_BYTES", 1_073_741_824, 67_108_864, 8_589_934_592),
     ociTasksMax: intFromEnv(env, "AGENT_OCI_TASKS_MAX", 512, 32, 4096),
-    ociSandboxUid: intFromEnv(env, "AGENT_OCI_SANDBOX_UID", 10001, 1000, 65535)
+    ociSandboxUid: intFromEnv(env, "AGENT_OCI_SANDBOX_UID", 10001, 1000, 65535),
+    ociCpuCores: intFromEnv(env, "AGENT_OCI_CPU_CORES", 1, 1, 64),
+    ociCpuQuotaMicros: intFromEnv(env, "AGENT_OCI_CPU_QUOTA_MICROS", 100_000, 10_000, 6_400_000),
+    ociRequireLandlock: boolFromEnv(env, "AGENT_OCI_REQUIRE_LANDLOCK", true)
   };
 }
 

@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import stat
 import subprocess
@@ -90,10 +91,119 @@ def ldd_closure(binaries: list[pathlib.Path]) -> set[str]:
     return libs
 
 
+def package_owner(image_path: str) -> str | None:
+    """Return the Ubuntu package that owns this path on the build host."""
+    candidates = [image_path]
+    for prefix, alternate in (
+        ("/lib/", "/usr/lib/"),
+        ("/usr/lib/", "/lib/"),
+        ("/bin/", "/usr/bin/"),
+        ("/usr/bin/", "/bin/"),
+    ):
+        if image_path.startswith(prefix):
+            candidates.append(alternate + image_path[len(prefix):])
+    for candidate in candidates:
+        result = subprocess.run(["dpkg", "-S", candidate], capture_output=True, text=True)
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.split(":", 1)[0].strip()
+    return None
+
+
+def write_package_manifest(
+    root: pathlib.Path, version_overrides: dict[str, str] | None = None
+) -> list[dict[str, str]]:
+    """Record the exact packages whose files are bundled in the image.
+
+    The image is not a distribution install, but every shared library and the
+    BusyBox binary are copied verbatim from a versioned Ubuntu package. Writing
+    real package provenance lets an OS-package vulnerability scanner match the
+    bundled files against the distribution advisory database instead of
+    guessing from binary strings. It does not claim files the image omits.
+    """
+    packages: set[str] = set()
+    library_names: set[str] = set()
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        relative = "/" + str(path.relative_to(root))
+        if relative.startswith(("/opt/", "/proc/", "/sys/", "/var/lib/dpkg/")):
+            continue
+        if ".so" in path.name:
+            library_names.add(path.name)
+        owner = package_owner(relative)
+        if owner:
+            packages.add(owner.split(":")[0])
+    # Files copied as a unit from a package that dpkg does not track by path.
+    for explicit in ("ca-certificates", "tzdata", "busybox-static"):
+        packages.add(explicit)
+    # The image ships only openssl.cnf, not libssl/libcrypto: claiming the
+    # openssl package would report CVEs for code that is not present. CPython
+    # links its TLS stack statically; that is recorded separately in the SBOM.
+    if not any(name.startswith(("libssl", "libcrypto")) for name in library_names):
+        packages.discard("openssl")
+
+    overrides = version_overrides or {}
+    entries: list[dict[str, str]] = []
+    stanzas: list[str] = []
+    for name in sorted(packages):
+        result = subprocess.run(
+            ["dpkg-query", "-s", name], capture_output=True, text=True
+        )
+        if result.returncode != 0 or not result.stdout.strip():
+            continue
+        stanza = result.stdout.strip()
+        if name in overrides:
+            stanza = re.sub(r"^Version: .*$", f"Version: {overrides[name]}", stanza, count=1, flags=re.M)
+        stanzas.append(stanza)
+        fields: dict[str, str] = {}
+        for line in stanza.splitlines():
+            if line.startswith((" ", "\t")):
+                continue
+            key, _, value = line.partition(":")
+            fields[key.strip()] = value.strip()
+        entries.append(
+            {
+                "name": fields.get("Package", name),
+                "version": overrides.get(name, fields.get("Version", "")),
+                "architecture": fields.get("Architecture", ""),
+                "source": fields.get("Source", fields.get("Package", name)),
+            }
+        )
+
+    dpkg = root / "var/lib/dpkg"
+    dpkg.mkdir(parents=True, exist_ok=True)
+    # dpkg separates records with a blank line; without it every package after
+    # the first would be parsed as fields of the first.
+    (dpkg / "status").write_text("\n\n".join(stanzas) + "\n\n")
+
+    os_release = (
+        'PRETTY_NAME="Ubuntu 22.04.5 LTS"\n'
+        'NAME="Ubuntu"\n'
+        'VERSION_ID="22.04"\n'
+        'VERSION="22.04.5 LTS (Jammy Jellyfish)"\n'
+        "VERSION_CODENAME=jammy\n"
+        "ID=ubuntu\n"
+        "ID_LIKE=debian\n"
+        'HOME_URL="https://www.ubuntu.com/"\n'
+        'SUPPORT_URL="https://help.ubuntu.com/"\n'
+        'BUG_REPORT_URL="https://bugs.launchpad.net/ubuntu/"\n'
+        "UBUNTU_CODENAME=jammy\n"
+    )
+    (root / "etc/os-release").write_text(os_release)
+    usr_lib = root / "usr/lib"
+    usr_lib.mkdir(parents=True, exist_ok=True)
+    (usr_lib / "os-release").write_text(os_release)
+
+    evidence = root / "opt/researchflow/packages.json"
+    evidence.parent.mkdir(parents=True, exist_ok=True)
+    evidence.write_text(json.dumps(entries, indent=2) + "\n")
+    return entries
+
+
 def build_helpers(source_dir: pathlib.Path, root: pathlib.Path) -> None:
     bin_dir = root / "usr/local/bin"
     bin_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("netup", "capsdrop", "sandbox-probe"):
+    for name in ("netup", "capsdrop", "sandbox-probe", "landlock-confine"):
         run([
             "gcc", "-static", "-O2", "-Wall", "-o", str(bin_dir / name),
             str(source_dir / f"{name}.c"),
@@ -181,7 +291,15 @@ def build_rootfs(args: argparse.Namespace) -> pathlib.Path:
     binaries = [python]
     binaries += list((venv / "lib/python3.14/site-packages").rglob("*.so*"))
     binaries += list((root / "opt/python/lib/python3.14").rglob("*.so"))
-    libs = ldd_closure([b for b in binaries if b.is_file()])
+    root_prefix = str(root.resolve()) + os.sep
+    # ldd runs against the copied tree, so a library resolved through $ORIGIN
+    # already lives inside the image. Copying it again under its absolute image
+    # path would create a nested tree and make the layer depend on --out.
+    libs = {
+        lib
+        for lib in ldd_closure([b for b in binaries if b.is_file()])
+        if not str(pathlib.Path(lib).resolve()).startswith(root_prefix)
+    }
     for extra in EXTRA_LIBS:
         for base in ("/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu"):
             candidate = pathlib.Path(base) / extra
@@ -225,6 +343,64 @@ def build_rootfs(args: argparse.Namespace) -> pathlib.Path:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(pathlib.Path("/usr/share/zoneinfo") / zone, target)
     (etc / "localtime").symlink_to("/usr/share/zoneinfo/UTC")
+
+    # Security updates overlay: replace only files the image already ships, so
+    # an update cannot silently add surface. The overlay is verified by digest
+    # before the build and the versions are recorded in the package manifest.
+    if args.overlay_dir:
+        applied = 0
+        for path in sorted(args.overlay_dir.rglob("*")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            relative = path.relative_to(args.overlay_dir)
+            target = root / relative
+            if not target.exists():
+                continue
+            shutil.copy2(path, target, follow_symlinks=True)
+            target.chmod(0o755 if path.stat().st_mode & 0o111 else 0o644)
+            applied += 1
+        # The loader is shipped as one real file under /lib64.
+        loader = args.overlay_dir / "lib/x86_64-linux-gnu/ld-linux-x86-64.so.2"
+        loader_target = root / "lib64/ld-linux-x86-64.so.2"
+        if loader.is_file() and loader_target.exists():
+            shutil.copy2(loader, loader_target)
+            applied += 1
+        print(f"applied {applied} security-update files", flush=True)
+
+    # The editable install records version 0.0.0 while the runtime is the
+    # pinned v1.0.0 tag. Correct the metadata so SBOM and CVE matching use the
+    # real version; no Hermes code is changed. The source egg-info is a build
+    # artifact with the same stale version and is not used at runtime.
+    shutil.rmtree(root / "opt/hermes/hermes_agent.egg-info", ignore_errors=True)
+    dist = root / "opt/hermes/.venv/lib/python3.14/site-packages"
+    for metadata in dist.glob("hermes_agent-*.dist-info/METADATA"):
+        text = metadata.read_text()
+        metadata.write_text(
+            re.sub(r"^Version: .*$", f"Version: {HERMES_TAG.lstrip('v')}", text, count=1, flags=re.M)
+        )
+
+    # pip is a build-time installer, never used by the locked runtime and never
+    # reachable in the sandbox. Removing it removes an unnecessary attack
+    # surface and its advisories from the image.
+    for leftover in (
+        root / "opt/python/lib/python3.14/site-packages/pip",
+        *root.glob("opt/python/lib/python3.14/site-packages/pip-*.dist-info"),
+    ):
+        if leftover.is_dir():
+            shutil.rmtree(leftover, ignore_errors=True)
+        elif leftover.exists():
+            leftover.unlink()
+    for script in ("pip", "pip3", "pip3.14"):
+        candidate = root / "opt/python/bin" / script
+        if candidate.exists() or candidate.is_symlink():
+            candidate.unlink()
+
+    print("writing package provenance", flush=True)
+    overrides = {}
+    if args.package_versions:
+        overrides = json.loads(args.package_versions.read_text())
+    packages = write_package_manifest(root, overrides)
+    print(f"recorded {len(packages)} OS packages", flush=True)
 
     print("building sandbox helpers", flush=True)
     build_helpers(args.sandbox_dir, root)
@@ -300,6 +476,10 @@ def write_json(path: pathlib.Path, value: dict) -> tuple[str, int]:
 
 
 def build_image(args: argparse.Namespace, root: pathlib.Path) -> dict:
+    security_label = ""
+    if args.package_versions and args.package_versions.exists():
+        versions = json.loads(args.package_versions.read_text())
+        security_label = ",".join(f"{name}={version}" for name, version in versions.items())
     layer_tar = args.out / f"layer-{args.tag}.tar"
     print("creating deterministic layer", flush=True)
     layer_digest, layer_size = deterministic_tar(root, layer_tar)
@@ -341,6 +521,14 @@ def build_image(args: argparse.Namespace, root: pathlib.Path) -> dict:
                 "com.researchflow.plugin.version": PLUGIN_VERSION,
                 "com.researchflow.python.version": PYTHON_VERSION,
                 "com.researchflow.sandbox.uid": str(SANDBOX_UID),
+                "com.researchflow.mac": "landlock",
+                "com.researchflow.cpu.governor": "affinity+optional-cgroup-quota",
+                "com.researchflow.packages.manifest": "/var/lib/dpkg/status",
+                **(
+                    {"com.researchflow.security.updates": security_label}
+                    if security_label
+                    else {}
+                ),
             },
         },
         "rootfs": {"type": "layers", "diff_ids": [f"sha256:{layer_digest}"]},
@@ -442,7 +630,9 @@ def main() -> None:
     parser.add_argument("--sandbox-dir", type=pathlib.Path, required=True)
     parser.add_argument("--seccomp", type=pathlib.Path, required=True)
     parser.add_argument("--out", type=pathlib.Path, required=True)
-    parser.add_argument("--tag", default="1.0.0-rf.2")
+    parser.add_argument("--overlay-dir", type=pathlib.Path)
+    parser.add_argument("--package-versions", type=pathlib.Path)
+    parser.add_argument("--tag", default="1.0.0-rf.3")
     parser.add_argument("--extract", action="store_true")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

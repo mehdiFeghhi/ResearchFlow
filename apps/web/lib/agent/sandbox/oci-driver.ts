@@ -20,7 +20,7 @@
  */
 import { execFile, spawn } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
-import { cp, mkdir, rm, unlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer, request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { connect as netConnect, createServer as createTcpServer } from "node:net";
@@ -142,7 +142,9 @@ export function buildOciSpec(input: OciSpecInput): Record<string, unknown> {
       readonlyPaths: ["/proc/sys", "/proc/sysrq-trigger"]
     },
     annotations: {
-      "com.researchflow.sandbox.uid": String(input.uid)
+      "com.researchflow.sandbox.uid": String(input.uid),
+      "com.researchflow.mac": "landlock",
+      "com.researchflow.cpu.governor": "affinity+optional-cgroup-quota"
     }
   };
 }
@@ -166,6 +168,168 @@ function pathPrefix(rawUrl: string): string {
   const parsed = new URL(rawUrl);
   const path = parsed.pathname.endsWith("/") ? parsed.pathname : `${parsed.pathname}/`;
   return path;
+}
+
+/** Self-attestation written by landlock-confine inside the sandbox. */
+export type RuntimeFacts = {
+  uid: number;
+  gid: number;
+  landlockAbi: number;
+  landlockEnforced: boolean;
+  cpuCores: number;
+  apiPort: number;
+  cpusAllowed: string;
+  cgroup: string;
+  memoryMax: string;
+  pidsMax: string;
+  cpuMax: string;
+  seccomp: string;
+  seccompFilters: string;
+};
+
+export type RuntimeExpectation = {
+  uid: number;
+  cpuCores: number;
+  memoryMaxBytes: number;
+  pidsMax: number;
+  apiPort: number;
+  requireLandlock: boolean;
+};
+
+/** Count CPUs in a kernel "0-2,5" style list. */
+export function countCpuList(list: string): number {
+  let total = 0;
+  for (const part of list.split(",")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const dash = trimmed.indexOf("-");
+    if (dash === -1) {
+      if (Number.isFinite(Number(trimmed))) total += 1;
+      continue;
+    }
+    const start = Number(trimmed.slice(0, dash));
+    const end = Number(trimmed.slice(dash + 1));
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue;
+    total += end - start + 1;
+  }
+  return total;
+}
+
+/**
+ * Validate the posture the sandbox reports about itself. Returns the list of
+ * violated expectations; an empty list means the sandbox is confined.
+ */
+export function validateRuntimeFacts(
+  facts: Partial<RuntimeFacts>,
+  expected: RuntimeExpectation
+): string[] {
+  const problems: string[] = [];
+  if (facts.uid !== expected.uid) problems.push(`uid ${facts.uid} != ${expected.uid}`);
+  const abi = Number(facts.landlockAbi ?? 0);
+  if (expected.requireLandlock) {
+    if (facts.landlockEnforced !== true) problems.push("Landlock domain is not enforced");
+    if (abi < 4) problems.push(`Landlock ABI ${abi} does not mediate TCP ports`);
+  } else if (!Number.isFinite(abi)) {
+    problems.push("Landlock ABI is not reported");
+  }
+  if (facts.memoryMax !== String(expected.memoryMaxBytes)) {
+    problems.push(`memory.max ${facts.memoryMax} != ${expected.memoryMaxBytes}`);
+  }
+  if (facts.pidsMax !== String(expected.pidsMax)) {
+    problems.push(`pids.max ${facts.pidsMax} != ${expected.pidsMax}`);
+  }
+  const allowed = countCpuList(String(facts.cpusAllowed ?? ""));
+  if (allowed < 1) problems.push("no CPU is allowed");
+  if (allowed > expected.cpuCores) {
+    problems.push(`affinity allows ${allowed} CPUs, ceiling is ${expected.cpuCores}`);
+  }
+  if (Number(facts.apiPort) !== expected.apiPort) {
+    problems.push(`apiPort ${facts.apiPort} != ${expected.apiPort}`);
+  }
+  if (Number(facts.seccomp) !== 2) problems.push("seccomp filter mode is not 2");
+  return problems;
+}
+
+/** Parse the kernel status file into a field map. */
+function parseStatus(status: string): Map<string, string> {
+  const fields = new Map<string, string>();
+  for (const line of status.split("\n")) {
+    const index = line.indexOf(":");
+    if (index > 0) fields.set(line.slice(0, index), line.slice(index + 1).trim());
+  }
+  return fields;
+}
+
+/** Verify from the host that the container process has the intended posture. */
+export async function verifyHostPosture(pid: number, cpuCores: number): Promise<string[]> {
+  const problems: string[] = [];
+  const status = parseStatus(await readFile(`/proc/${pid}/status`, "utf8"));
+  for (const field of ["CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb"]) {
+    const value = status.get(field) ?? "";
+    if (!/^0+$/.test(value)) problems.push(`${field} is ${value}, expected 0`);
+  }
+  if (status.get("NoNewPrivs") !== "1") problems.push("NoNewPrivs is not 1");
+  if (status.get("Seccomp") !== "2") problems.push("seccomp filter mode is not 2");
+  const allowed = countCpuList(status.get("Cpus_allowed_list") ?? "");
+  if (allowed > cpuCores) {
+    problems.push(`host affinity allows ${allowed} CPUs, ceiling is ${cpuCores}`);
+  }
+  const uid = status.get("Uid") ?? "";
+  if (uid.split(/\s+/)[0] === "0") problems.push("container process runs as host uid 0");
+  return problems;
+}
+
+export type CpuGovernance = {
+  controllerAvailable: boolean;
+  quotaApplied: boolean;
+  detail: string;
+};
+
+/**
+ * Apply a cgroup CPU quota when the cpu controller is delegated to the user
+ * slice. When it is not, the affinity ceiling (enforced inside the sandbox and
+ * verified above) remains the effective limit; this is reported honestly.
+ */
+export async function applyCpuQuota(
+  pid: number,
+  quotaMicros: number,
+  periodMicros = 100_000
+): Promise<CpuGovernance> {
+  try {
+    const cgroup = await readFile(`/proc/${pid}/cgroup`, "utf8");
+    const line = cgroup.split("\n").find((entry) => entry.startsWith("0::"));
+    const relative = line ? line.slice(3) : "";
+    if (!relative) {
+      return { controllerAvailable: false, quotaApplied: false, detail: "no cgroup v2 path" };
+    }
+    const cpuMaxPath = `/sys/fs/cgroup${relative}/cpu.max`;
+    try {
+      await writeFile(cpuMaxPath, `${quotaMicros} ${periodMicros}\n`);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? "unknown";
+      return {
+        controllerAvailable: false,
+        quotaApplied: false,
+        detail: `cpu.max is not writable (${code}); cpu controller not delegated`
+      };
+    }
+    const applied = (await readFile(cpuMaxPath, "utf8")).trim();
+    const expected = `${quotaMicros} ${periodMicros}`;
+    if (applied !== expected) {
+      return {
+        controllerAvailable: true,
+        quotaApplied: false,
+        detail: `cpu.max is "${applied}", expected "${expected}"`
+      };
+    }
+    return { controllerAvailable: true, quotaApplied: true, detail: applied };
+  } catch (error) {
+    return {
+      controllerAvailable: false,
+      quotaApplied: false,
+      detail: error instanceof Error ? error.message : String(error)
+    };
+  }
 }
 
 type Relay = { close: () => Promise<void> };
@@ -404,6 +568,7 @@ export class OciSandboxDriver implements SandboxDriver {
       RESEARCHFLOW_TOOL_GATEWAY_URL: this.config.toolGatewayBaseUrl,
       RESEARCHFLOW_TOOL_GATEWAY_TOKEN: input.token,
       RESEARCHFLOW_EGRESS_ALLOWLIST: this.config.egressAllowlist.join(","),
+      RESEARCHFLOW_CPU_CORES: String(this.config.ociCpuCores),
       ...(process.env.RESEARCHFLOW_SECURITY_PROBE === "1"
         ? { RESEARCHFLOW_SECURITY_PROBE: "1" }
         : {})
@@ -443,6 +608,11 @@ export class OciSandboxDriver implements SandboxDriver {
         `MemoryMax=${this.config.ociMemoryMaxBytes}`,
         "-p",
         `TasksMax=${this.config.ociTasksMax}`,
+        // Declarative quota: effective only when the cpu controller is
+        // delegated. The effective result is verified after start; the
+        // affinity ceiling is enforced unconditionally inside the sandbox.
+        "-p",
+        `CPUQuota=${this.config.ociCpuQuotaMicros / 1000}%`,
         this.config.ociUnsharePath,
         "-Ur",
         this.config.ociRuntimePath,
@@ -465,11 +635,62 @@ export class OciSandboxDriver implements SandboxDriver {
       throw new AgentError("UNAVAILABLE", "The OCI Hermes sandbox did not become healthy");
     }
     const pid = await this.containerPid(input.sandboxId);
+    if (!pid) {
+      await this.teardown(input.sandboxId);
+      throw new AgentError("UNAVAILABLE", "The OCI sandbox did not report a container process");
+    }
+
+    // Fail closed unless the live sandbox actually reports the intended
+    // posture and the host independently confirms it.
+    let facts: RuntimeFacts;
+    try {
+      facts = JSON.parse(await readFile(join(home, "runtime-facts.json"), "utf8")) as RuntimeFacts;
+    } catch {
+      await this.teardown(input.sandboxId);
+      throw new AgentError("UNAVAILABLE", "The OCI sandbox did not publish its runtime facts");
+    }
+    const problems = validateRuntimeFacts(facts, {
+      uid: this.config.ociSandboxUid,
+      cpuCores: this.config.ociCpuCores,
+      memoryMaxBytes: this.config.ociMemoryMaxBytes,
+      pidsMax: this.config.ociTasksMax,
+      apiPort: port,
+      requireLandlock: this.config.ociRequireLandlock
+    });
+    try {
+      problems.push(...(await verifyHostPosture(pid, this.config.ociCpuCores)));
+    } catch (error) {
+      problems.push(
+        `host posture could not be read: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+    const cpu = await applyCpuQuota(pid, this.config.ociCpuQuotaMicros);
+    if (cpu.controllerAvailable && !cpu.quotaApplied) {
+      problems.push(`CPU quota was applied but is not effective: ${cpu.detail}`);
+    }
+    await writeFile(
+      join(home, "runtime-verification.json"),
+      `${JSON.stringify(
+        { sandboxId: input.sandboxId, pid, facts, cpu, problems, verifiedAt: new Date().toISOString() },
+        null,
+        2
+      )}\n`,
+      { mode: 0o600 }
+    );
+    if (problems.length > 0) {
+      await this.teardown(input.sandboxId);
+      throw new AgentError(
+        "UNAVAILABLE",
+        `The OCI sandbox posture is invalid: ${problems.join("; ")}`
+      );
+    }
     return {
       endpoint,
       homePath: home,
       pid,
-      runtimeVersion: `${this.config.hermesVersion}@${this.config.ociImageDigest.replace(/^sha256:/, "").slice(0, 19)}`
+      runtimeVersion: `${this.config.hermesVersion}@${this.config.ociImageDigest
+        .replace(/^sha256:/, "")
+        .slice(0, 19)}+ll${facts.landlockAbi}`
     };
   }
 

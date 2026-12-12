@@ -29,6 +29,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dependencies", type=pathlib.Path, required=True)
     parser.add_argument("--meta", type=pathlib.Path, required=True)
+    parser.add_argument("--packages", type=pathlib.Path)
     parser.add_argument("--out", type=pathlib.Path, required=True)
     args = parser.parse_args()
 
@@ -68,6 +69,21 @@ def main() -> None:
     components.append(
         {"type": "platform", "name": "python", "version": meta["python_version"]}
     )
+    if args.packages and args.packages.exists():
+        for entry in json.loads(args.packages.read_text()):
+            name = entry.get("name", "")
+            version = entry.get("version", "")
+            if not name or not version:
+                continue
+            arch = entry.get("architecture") or "amd64"
+            components.append(
+                {
+                    "type": "operating-system",
+                    "name": name,
+                    "version": version,
+                    "purl": f"pkg:deb/ubuntu/{name}@{version}?arch={arch}&distro=ubuntu-22.04",
+                }
+            )
 
     bom = {
         "bomFormat": "CycloneDX",

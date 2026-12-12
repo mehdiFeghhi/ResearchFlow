@@ -206,3 +206,29 @@ user 10001:10001  entrypoint /usr/local/bin/hermes-entrypoint.sh
 profile load), CPU cgroup quota (not delegated), OS-package CVE scan (no distro
 DB; Trivy DB host blocked), hosted provider (no credential), multi-UID mapping
 (no `newuidmap`).
+
+## M9-B.5 host security, CPU governance and supply chain (2026-12-12)
+
+```text
+researchflow/hermes-agent:1.0.0-rf.3
+manifest sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882
+```
+
+- **MAC:** Landlock ABI 7 is applied inside the sandbox by
+  `sandbox/landlock-confine.c` (filesystem, execute, TCP bind/connect and
+  signal/abstract-socket scopes). AppArmor cannot be loaded unprivileged on the
+  build host; that remains a deployment gate.
+- **CPU:** `sched_setaffinity` enforces `AGENT_OCI_CPU_CORES` (default 1) before
+  Hermes starts; a cgroup `cpu.max` quota is applied and verified only when the
+  cpu controller is delegated. Benchmark: 1.00 core governed vs 7.99 control.
+- **Fail-closed:** the driver validates the sandbox's `runtime-facts.json` and
+  `/proc/<pid>` and refuses to run an unconfined or mis-limited sandbox.
+- **Supply chain:** real `/etc/os-release` + `/var/lib/dpkg/status`, pinned
+  signed security updates (`security-updates.json`,
+  `fetch-security-updates.py`), `pip` removed, Hermes metadata corrected to
+  1.0.0, SBOM with 25 OS components, Trivy 0.77.0 (0 critical, 0 high).
+- **Verification:** `verify-runtime.py` and `sandbox/cpu-bench.py` reproduce the
+  MAC and CPU evidence; `sandbox/sandbox-probe.c` records it in the live
+  sandbox.
+- **Evidence:** `docs/architecture/audits/M9-B5-*` and
+  `docs/architecture/HERMES-OCI-OPERATIONS.md`.

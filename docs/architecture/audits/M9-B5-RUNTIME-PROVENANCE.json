@@ -1,0 +1,268 @@
+{
+  "milestone": "M9-B.5",
+  "date": "2026-12-12",
+  "image": {
+    "name": "researchflow/hermes-agent:1.0.0-rf.3",
+    "tag": "1.0.0-rf.3",
+    "manifest_digest": "sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882",
+    "index_digest": "sha256:eb2b427ce296d1b1608f42320d902ccca1a381374ae652a9f578b94a984de9fa",
+    "config_digest": "sha256:e8a8148a25b6b8240d5932b188f4d82b2009ce08b3ecc471db17b8ae03516484",
+    "layer_digest": "sha256:56ba6b3a8ff324e7b29934857d924fa9f3eba777678c688a5b8392f310832d3f",
+    "layer_size": 373227520,
+    "archive": "/var/tmp/m9b5/image/researchflow-hermes-agent-1.0.0-rf.3.oci.tar",
+    "archive_sha256": "7b83a21c96dba7b168a9cd7aee5213da0eb193c3b3ae35dcfe382e2d66242975",
+    "reproducibility": "two builds with different --out directories produced the identical manifest digest",
+    "user": "10001:10001",
+    "entrypoint": "/usr/local/bin/hermes-entrypoint.sh",
+    "labels": {
+      "hermes.commit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+      "hermes.tag": "v1.0.0",
+      "plugin.version": "1.1.0",
+      "python.version": "3.14.0",
+      "mac": "landlock",
+      "cpu.governor": "affinity+optional-cgroup-quota",
+      "packages.manifest": "/var/lib/dpkg/status",
+      "security.updates": "libc6=2.35-0ubuntu3.19,libbrotli1=1.0.9-2ubuntu0.1"
+    }
+  },
+  "hermes": {
+    "tag": "v1.0.0",
+    "commit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "source_files": 7214,
+    "verified_git_blobs": 7213,
+    "metadata_correction": "editable dist-info version rewritten from 0.0.0 to 1.0.0; no code change"
+  },
+  "plugin": {
+    "name": "researchflow_hermes",
+    "version": "1.1.0",
+    "tools": 13,
+    "hooks": 0
+  },
+  "python": {
+    "version": "3.14.0",
+    "packages": 77,
+    "pip": "removed from the image"
+  },
+  "os_packages": [
+    {
+      "name": "busybox-static",
+      "version": "1:1.30.1-7ubuntu3.1",
+      "architecture": "amd64",
+      "source": "busybox"
+    },
+    {
+      "name": "ca-certificates",
+      "version": "20240203~22.04.1",
+      "architecture": "all",
+      "source": "ca-certificates"
+    },
+    {
+      "name": "libbrotli1",
+      "version": "1.0.9-2ubuntu0.1",
+      "architecture": "amd64",
+      "source": "brotli"
+    },
+    {
+      "name": "libbsd0",
+      "version": "0.11.5-1",
+      "architecture": "amd64",
+      "source": "libbsd"
+    },
+    {
+      "name": "libc6",
+      "version": "2.35-0ubuntu3.19",
+      "architecture": "amd64",
+      "source": "glibc"
+    },
+    {
+      "name": "libexpat1",
+      "version": "2.4.7-1ubuntu0.6",
+      "architecture": "amd64",
+      "source": "expat"
+    },
+    {
+      "name": "libfontconfig1",
+      "version": "2.13.1-4.2ubuntu5",
+      "architecture": "amd64",
+      "source": "fontconfig"
+    },
+    {
+      "name": "libfreetype6",
+      "version": "2.11.1+dfsg-1ubuntu0.3",
+      "architecture": "amd64",
+      "source": "freetype"
+    },
+    {
+      "name": "libgcc-s1",
+      "version": "12.3.0-1ubuntu1~22.04.2",
+      "architecture": "amd64",
+      "source": "gcc-12"
+    },
+    {
+      "name": "libmd0",
+      "version": "1.0.4-1build1",
+      "architecture": "amd64",
+      "source": "libmd"
+    },
+    {
+      "name": "libpng16-16",
+      "version": "1.6.37-3ubuntu0.3",
+      "architecture": "amd64",
+      "source": "libpng1.6"
+    },
+    {
+      "name": "libstdc++6",
+      "version": "12.3.0-1ubuntu1~22.04.2",
+      "architecture": "amd64",
+      "source": "gcc-12"
+    },
+    {
+      "name": "libtcl8.6",
+      "version": "8.6.12+dfsg-1build1",
+      "architecture": "amd64",
+      "source": "tcl8.6"
+    },
+    {
+      "name": "libtk8.6",
+      "version": "8.6.12-1build1",
+      "architecture": "amd64",
+      "source": "tk8.6"
+    },
+    {
+      "name": "libuuid1",
+      "version": "2.37.2-4ubuntu3.4",
+      "architecture": "amd64",
+      "source": "util-linux"
+    },
+    {
+      "name": "libx11-6",
+      "version": "2:1.7.5-1ubuntu0.3",
+      "architecture": "amd64",
+      "source": "libx11"
+    },
+    {
+      "name": "libxau6",
+      "version": "1:1.0.9-1build5",
+      "architecture": "amd64",
+      "source": "libxau"
+    },
+    {
+      "name": "libxcb1",
+      "version": "1.14-3ubuntu3",
+      "architecture": "amd64",
+      "source": "libxcb"
+    },
+    {
+      "name": "libxdmcp6",
+      "version": "1:1.1.3-0ubuntu5",
+      "architecture": "amd64",
+      "source": "libxdmcp"
+    },
+    {
+      "name": "libxext6",
+      "version": "2:1.3.4-1build1",
+      "architecture": "amd64",
+      "source": "libxext"
+    },
+    {
+      "name": "libxft2",
+      "version": "2.3.4-1",
+      "architecture": "amd64",
+      "source": "xft"
+    },
+    {
+      "name": "libxrender1",
+      "version": "1:0.9.10-1build4",
+      "architecture": "amd64",
+      "source": "libxrender"
+    },
+    {
+      "name": "libxss1",
+      "version": "1:1.2.3-1build2",
+      "architecture": "amd64",
+      "source": "libxss"
+    },
+    {
+      "name": "tzdata",
+      "version": "2025b-0ubuntu0.22.04.1",
+      "architecture": "all",
+      "source": "tzdata"
+    },
+    {
+      "name": "zlib1g",
+      "version": "1:1.2.11.dfsg-2ubuntu9.2",
+      "architecture": "amd64",
+      "source": "zlib"
+    }
+  ],
+  "security_updates": {
+    "distribution": "ubuntu-22.04",
+    "purpose": "Security updates applied over the host-provided library closure at image build time. Only files already present in the image are replaced.",
+    "packages": [
+      {
+        "name": "libc6",
+        "version": "2.35-0ubuntu3.19",
+        "url": "https://security.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.35-0ubuntu3.19_amd64.deb",
+        "sha256": "9ee418dd0a499842f5b59f9698c49ed7a94e2e10b0ca6110563a6ab7a0f9e44a",
+        "size": 3234982,
+        "fixes": [
+          "CVE-2026-136270"
+        ],
+        "filesReplaced": 10
+      },
+      {
+        "name": "libbrotli1",
+        "version": "1.0.9-2ubuntu0.1",
+        "url": "https://security.ubuntu.com/ubuntu/pool/main/b/brotli/libbrotli1_1.0.9-2ubuntu0.1_amd64.deb",
+        "sha256": "908295e77a65219a62114c3c79690a3c99712274d1317c3ba47ffa2f8ea52ca5",
+        "size": 315370,
+        "fixes": [
+          "CVE-2026-111497"
+        ],
+        "filesReplaced": 2
+      }
+    ]
+  },
+  "runtime": {
+    "oci_runtime": "crun 1.31",
+    "launcher": "systemd-run --user --scope + unshare -Ur",
+    "mac": "Landlock ABI 7",
+    "seccomp": "services/hermes/seccomp.json: default ERRNO(38), 41 rules, 56 explicit EPERM denials",
+    "cpu": {
+      "ceiling_cores": 1,
+      "mechanism": "sched_setaffinity",
+      "cgroup_quota": "not delegated on this host"
+    },
+    "memory_max_bytes": 1073741824,
+    "pids_max": 512,
+    "rootfs": "read-only image layer; per-user /home/hermes; private 64 MiB tmpfs /tmp",
+    "network": "private netns; no IP route; two per-sandbox UNIX sockets; host broker allowlists exact proxy/gateway paths",
+    "uid_mapping": {
+      "model": "single-ID user namespace: container UID 10001 -> unprivileged host UID 1000",
+      "newuidmap_required": false,
+      "reasoning": "Each sandbox runs exactly one untrusted UID inside its own user, mount, PID, IPC, UTS and network namespaces. Subordinate ranges are only needed for multi-UID rootless containers. The driver passes uidMappings directly to crun inside the outer user namespace, so newuidmap/newgidmap are not required."
+    }
+  },
+  "sbom": {
+    "path": "docs/architecture/audits/M9-B5-SBOM.cdx.json",
+    "format": "CycloneDX 1.5",
+    "components": 104
+  },
+  "vulnerability_scan": {
+    "path": "docs/architecture/audits/M9-B5-VULNERABILITY-SCAN.json",
+    "scanner": "trivy 0.77.0 + OSV",
+    "summary": {
+      "total": 64,
+      "CRITICAL": 0,
+      "HIGH": 0,
+      "MEDIUM": 62,
+      "LOW": 2,
+      "UNKNOWN": 0
+    }
+  },
+  "blocked": [
+    "AppArmor profile enforcement: kernel denies unprivileged load and the user manager cannot attach a profile (Landlock is the enforced equivalent).",
+    "cgroup CPU quota: the cpu controller is not delegated to the user slice on this host; affinity provides the enforced ceiling.",
+    "Multi-UID subordinate mapping is not validated because the supported deployment model is single-UID."
+  ]
+}
