@@ -219,7 +219,10 @@ export const evidenceTools: Record<string, AgentToolManifest> = {
       }
 
       const filters: RetrievalV2Filters = {};
-      if (args.paperIds) filters.paperIds = args.paperIds;
+      // The server-pinned paper/project scope is authoritative. A model-supplied
+      // paperIds filter (frequently a title rather than an id) must not narrow,
+      // widen or redirect that scope, so it is ignored while pinned.
+      if (!pinnedScope && args.paperIds) filters.paperIds = args.paperIds;
       if (args.pageFrom !== undefined && args.pageTo !== undefined) {
         filters.pageRange = { from: args.pageFrom, to: args.pageTo };
       }

@@ -21,7 +21,7 @@ import { AgentError } from "./errors";
 import { HermesApiError, HermesClient } from "./hermes/client";
 import { TERMINAL_HERMES_STATUSES } from "./hermes/types";
 import { createSandboxSupervisor, type SandboxSupervisor } from "./sandbox/supervisor";
-import { createSandboxDriver } from "./sandbox/driver";
+import { createSandboxDriver } from "./sandbox/factory";
 
 type Db = PrismaClient;
 

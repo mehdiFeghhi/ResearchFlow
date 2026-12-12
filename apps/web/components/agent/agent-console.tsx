@@ -195,10 +195,13 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
         if (cancelled) return;
         setConversations(data.conversations);
         const first = data.conversations[0];
-        if (first) {
+        // Only auto-select when nothing is active. Re-running this effect after
+        // "New conversation" must not switch back to the first conversation and
+        // make the next Send target the wrong conversation.
+        if (first && !activeIdRef.current) {
           selectConversation(first.id);
           await loadDetail(first.id);
-        } else {
+        } else if (!first && !activeIdRef.current) {
           await createConversation();
         }
       } catch {
@@ -209,7 +212,11 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
       cancelled = true;
       closeStream();
     };
-  }, [closeStream, createConversation, enabled, loadDetail, t, workspaceId]);
+    // Intentionally once per Workspace: depending on callback identities makes
+    // the effect re-run after a new conversation is created and re-select the
+    // first conversation (a real race observed in the browser E2E).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, workspaceId]);
 
   const activeRun = useMemo(() => {
     const runs = detail?.runs ?? [];

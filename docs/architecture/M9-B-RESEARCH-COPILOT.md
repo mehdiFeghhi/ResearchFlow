@@ -287,6 +287,25 @@ M9-B.1 added, without changing the architecture:
   egress policy; this host has no container runtime and no `newuidmap`. See
   `audits/M9-B3-FINAL-REPORT.md`.
 
+## 11d. M9-B.4 production runtime security (2026-12-12)
+
+- **Final OCI image built and validated.** `researchflow/hermes-agent:1.0.0-rf.2`,
+  manifest `sha256:a02d5463…`; Podman independently reports the same digest,
+  `User=10001:10001`, the pinned Hermes commit, plugin 1.1.0 and Python 3.14.0.
+- **Executed under a real OCI runtime.** `crun 1.31` (OCI spec 1.0.2) with a
+  read-only root, UID 10001, zero capabilities, `NoNewPrivs`, the hardened
+  seccomp profile (`Seccomp: 2`), memory/PID cgroup limits and a private network
+  namespace.
+- **Default-deny egress.** The container has no IP route; two per-sandbox UNIX
+  sockets are the only paths. The broker allows only the LLM Proxy and Tool
+  Gateway prefixes (401 without a token), denies other paths (403), and cannot
+  reach Ollama, PostgreSQL, the internet or host services.
+- **Functional regression under OCI.** English (3 citations), Persian
+  paper-scoped (Persian answer + citation), insufficient evidence, two-user
+  isolation 15/15, SSE replay, cancellation, kill/recover and browser E2E 4/4.
+- **Still blocked.** AppArmor/equivalent MAC, CPU quota, OS-package CVE scan and
+  a hosted-provider run. See `audits/M9-B4-FINAL-REPORT.md`.
+
 ## 12. Known limitations
 
 - Dense retrieval requires a configured embedding contract and a compatible

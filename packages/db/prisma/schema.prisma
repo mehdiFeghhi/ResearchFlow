@@ -2762,6 +2762,7 @@ enum AgentSandboxStatus {
 enum AgentSandboxDriver {
   EXTERNAL
   PROCESS
+  OCI
 }
 
 /// One Personal Agent per user in v1. The Agent has no independent authority:

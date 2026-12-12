@@ -501,7 +501,10 @@ describeDb("M9-B research copilot", () => {
     const result = await call(scoped, "research.search_evidence", {
       query: "citation graph neural network",
       scope: "paper",
-      scopeId: "Graph Neural Networks for Citation Analysis"
+      scopeId: "Graph Neural Networks for Citation Analysis",
+      // The model sometimes sends a title as a paperIds filter; the pinned
+      // conversation paper must remain authoritative.
+      paperIds: ["Graph Neural Networks for Citation Analysis"]
     });
     const evidence = result.evidence as Array<{ paper: { id: string } }>;
     expect(evidence.length).toBeGreaterThan(0);
