@@ -78,7 +78,7 @@ range endpoints.
 | Web application | Yes | `app` service, bound to `127.0.0.1:3000` |
 | Background worker | Yes | `worker` service, same image |
 | PostgreSQL | Yes | persistent volume, health check |
-| MinIO | Yes | persistent volume, bucket bootstrap |
+| MinIO | Yes | built from the pinned official binary; persistent volume; bucket bootstrap |
 | Qdrant | Yes | API key required, persistent volume |
 | Embedding service | Optional profile `embedding` | requires the BGE-M3 model directory |
 | SearXNG + external search | Optional profile `external-search` | no public port |
