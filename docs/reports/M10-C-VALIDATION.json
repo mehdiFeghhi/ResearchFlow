@@ -1,0 +1,171 @@
+{
+  "milestone": "M10-C",
+  "title": "Hermes External Search & Fetch Tool Integration",
+  "date": "2026-12-13",
+  "verdict": "PASS WITH DOCUMENTED LIMITATIONS",
+  "branch": "feat/m10c-hermes-external-search",
+  "git": {
+    "baseline": "54c6628d47655243e1e23d36381ceba27350fcd2",
+    "implementationCommit": "36bafeff7e7317cb439b54f74953df41331f2cb2",
+    "documentationCommit": "recorded in the final metadata commit",
+    "remoteMain": "verified with git ls-remote after merge",
+    "forcePush": false,
+    "historyRewrite": false,
+    "broadStaging": false,
+    "unrelatedWorktreeChangesPreserved": true
+  },
+  "tools": {
+    "research.external_search": {
+      "hermesName": "research_external_search",
+      "sideEffect": "READ",
+      "inputs": ["query", "language", "category", "maxResults"],
+      "strictSchema": true,
+      "identityFieldsRejected": true,
+      "untrustedLabel": true,
+      "evidencePersistence": false
+    },
+    "research.external_fetch": {
+      "hermesName": "research_external_fetch",
+      "sideEffect": "READ",
+      "inputs": ["url"],
+      "strictSchema": true,
+      "identityFieldsRejected": true,
+      "safeFetchUrlReused": true,
+      "rawHtmlReturned": false,
+      "pdfTextExtraction": false
+    },
+    "batchToolAdded": false
+  },
+  "consent": {
+    "model": "WorkspaceAgentSettings.externalResearchEnabled",
+    "default": false,
+    "existingWorkspaces": "fail closed (no row)",
+    "authority": "Workspace OWNER/ADMIN",
+    "api": "GET/PUT /api/settings/agent",
+    "ui": "/settings/agent",
+    "auditAction": "AGENT_EXTERNAL_RESEARCH_CONSENT_UPDATED",
+    "revocationAbortsActiveCalls": true,
+    "migration": "20261213140000_m10c_external_research_consent",
+    "secondPermissionSystem": false
+  },
+  "authorization": {
+    "sandboxTokenAuthentication": true,
+    "runConversationWorkspaceMembershipResolution": true,
+    "identityFieldsRejected": true,
+    "toolPolicy": "READ",
+    "serviceTokenExposedToHermes": false,
+    "directHermesToSearxngPath": false,
+    "directHermesToServicePath": false
+  },
+  "budgets": {
+    "searchMaxPerRun": 6,
+    "fetchMaxPerRun": 4,
+    "maxResultsPerSearch": 6,
+    "maxTotalBytes": 262144,
+    "pageMaxBytes": 262144,
+    "maxFetchTextChars": 12000,
+    "searchTimeoutMs": 15000,
+    "fetchTimeoutMs": 20000,
+    "totalTimeoutMs": 60000,
+    "maxConcurrency": 2,
+    "raceSafeReservation": "PostgreSQL pg_advisory_xact_lock per run",
+    "automaticRetries": false,
+    "failedCallReleasesReservation": true
+  },
+  "cancellation": {
+    "runCancellingWatcher": true,
+    "consentRevocationWatcher": true,
+    "callerDisconnectSignal": true,
+    "timeoutAbortsUnderlyingOperation": true,
+    "propagatesToService": true
+  },
+  "trustBoundary": {
+    "searchResultsUntrusted": true,
+    "searchResultsUnverified": true,
+    "pageContentUntrusted": true,
+    "contentTrust": "UNTRUSTED_EXTERNAL",
+    "sourceType": "UNKNOWN",
+    "evidencePromotion": false,
+    "citationPromotion": false,
+    "promptInjectionModelBehaviorLiveTested": false,
+    "gatewayEnforcementTested": true
+  },
+  "tests": {
+    "m10cDb": {
+      "command": "DATABASE_URL=... M10C_TEST_DATABASE_URL=... pnpm --filter @paper-viewer/web exec vitest run lib/agent/m10c-external-research.db.test.ts",
+      "passed": 13,
+      "failed": 0
+    },
+    "m10cLiveExternal": {
+      "command": "M10C_TEST_DATABASE_URL=... M10C_LIVE_SEARCH_URL=http://127.0.0.1:18090 EXTERNAL_SEARCH_INTERNAL_TOKEN=... pnpm --filter @paper-viewer/web exec vitest run lib/agent/m10c-live-external.db.test.ts",
+      "passed": 3,
+      "failed": 0,
+      "note": "Real Tool Gateway + M10-B client/service + pinned SearXNG; no Hermes model."
+    },
+    "settingsRoute": {
+      "passed": 6,
+      "failed": 0
+    },
+    "hermesPluginContract": {
+      "passed": 8,
+      "skipped": 1,
+      "skippedReason": "Pinned Hermes runtime not installed"
+    },
+    "m10bRegression": {
+      "passed": 180,
+      "skipped": 4
+    },
+    "existingAgentDb": {
+      "passed": 58,
+      "suites": ["agent-foundation", "agent-research", "agent-actions", "llm-proxy", "worker"]
+    },
+    "existingUnitRegression": {
+      "passed": 87,
+      "suites": ["embedding", "qdrant", "docling", "topics", "agent answer/context/memory"]
+    },
+    "lint": "pass",
+    "nextBuild": "pass",
+    "prismaValidate": "pass",
+    "gitDiffCheck": "pass"
+  },
+  "liveValidation": {
+    "realPostgres": true,
+    "realToolGateway": true,
+    "realM10bClient": true,
+    "realM10bService": true,
+    "realSearxng": true,
+    "searxngCommit": "24d2ed53d4df3d2693700beae5c2db3a610e67e3",
+    "englishSearch": "pass",
+    "persianSearch": "pass",
+    "realPageFetch": "pass (https://example.com/)",
+    "hermesModelRun": false,
+    "hermesRuntimeInstall": {
+      "sourceCommitFetched": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+      "uvSyncFrozen": "failed: uv 0.9.4 cannot parse 2026 lockfile exclude-newer",
+      "uvPipInstall": "failed: browser-harness==0.1.13 / pillow==12.3.0 vs pillow==13.0.0 conflict"
+    }
+  },
+  "notPerformed": [
+    "Live Hermes model run",
+    "Live model-level prompt-injection evaluation",
+    "Multi-step Hermes research conversation",
+    "Container/Compose runtime validation",
+    "systemd runtime validation",
+    "M10-D external source/evidence persistence",
+    "Canonical citation graph",
+    "New research UI"
+  ],
+  "limitations": [
+    "No live Hermes model run in this environment",
+    "Prompt-injection model behavior not measured",
+    "No run-scoped candidate handle store; fetch accepts a validated public URL",
+    "No canonical external source/evidence/citation persistence",
+    "No JavaScript rendering",
+    "HTTPS-only pages by default",
+    "PDF text extraction deferred",
+    "External text retained in bounded AgentToolCall output preview as execution provenance",
+    "Model could still compose a sensitive query; semantic query classification not implemented",
+    "AGPL distribution review remains for SearXNG"
+  ],
+  "m10dStarted": false
+}
