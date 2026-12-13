@@ -694,7 +694,7 @@ once with `pnpm --filter @paper-viewer/web exec playwright install chromium`. Th
 | Fresh PostgreSQL migration chain | Passed (72 migrations, zero drift) |
 | Production Next.js build | Passed |
 | `pnpm test` | Passed: 1,997 passed / 731 skipped (301 files) in the default run |
-| DB-gated Vitest suites | Passed with all DB gate variables: 2,708 passed / 20 skipped overall |
+| DB-enabled Vitest run | Passed with all DB gates: 2,708 passed / 20 skipped across all packages |
 | Python contract tests | Passed (Hermes plugin, embedding fake embedder) |
 | `pnpm audit` | 0 critical; 3 high + 1 dev-only moderate advisory records remain (Zod 3 runtime, two Prisma CLI-only, PostCSS selector) |
 | Playwright E2E | Not run (requires a seeded stack, Chromium, and a disposable server) |
