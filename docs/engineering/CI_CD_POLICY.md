@@ -110,6 +110,10 @@ change before required checks can be enforced and before any release.
 A green `Production build` does not make `main` releasable. Build success is
 necessary, not sufficient.
 
+The governance PR #5 (`78f7257`) reproduced the same result: the two test jobs
+failed and `Production build` succeeded. The governance change introduced no new
+CI failure.
+
 ## 3. Required checks for `main`
 
 After the two failures are fixed, configure these as required status checks:
