@@ -6,6 +6,7 @@
 **Branch:** `feat/m10b-external-search-foundation`
 **Implementation commit:** `f55dc22fb15be65fef72de2a2da5cdd7b083dc2f`
 **Documentation commit:** `df6e3b07cd7b992e65718951530b768d1be7323a`
+**Hardening commit:** `9be8690f9e8d0631284b0b1878a3cf0f346f9484`
 
 **Verdict: PASS WITH DOCUMENTED LIMITATIONS**
 
@@ -142,7 +143,9 @@ not touched.
 
 `POST /v1/search` with `query`, optional `language`, `category`, `maxResults`,
 `timeoutMs`, `requestId`. `safeSearch` may be omitted or `true`. Unknown fields
-are rejected. The response contains:
+are rejected. The service forwards the query to SearXNG in a `POST /search`
+form body, so it does not appear in request URLs or ordinary access logs. The
+response contains:
 
 - `rank`, `title`, `url`, `displayUrl`, `snippet`, `engine`, `engines`,
   `category`, `publishedAt`;
@@ -378,6 +381,7 @@ verified.
 - Branch: `feat/m10b-external-search-foundation`
 - Implementation commit: `f55dc22fb15be65fef72de2a2da5cdd7b083dc2f`
 - Documentation commit: `df6e3b07cd7b992e65718951530b768d1be7323a`
+- Hardening commit (POST query body, read-only home): `9be8690f9e8d0631284b0b1878a3cf0f346f9484`
 - Validation metadata commit: the final commit containing this report; the
   remote branch and `main` were verified with `git ls-remote` after push/merge.
 - Base: `d4788453014b3c1f21b5094e5614744c7710720b`
