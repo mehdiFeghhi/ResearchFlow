@@ -79,6 +79,31 @@ async function seedContext(): Promise<{
   return { userId: user.id, workspaceId: workspace.id, paperId: paper.id };
 }
 
+/**
+ * Reset the disposable upgrade database to an empty fixture state.
+ *
+ * `ActivitySessionEvent` is append-only in production. The rehearsal needs an
+ * empty database, and TRUNCATE ... CASCADE reaches that table through its
+ * Workspace foreign key. Disable only the TRUNCATE guard for this disposable
+ * database, then re-enable it immediately. UPDATE/DELETE guards are untouched,
+ * and `assertDisposableUpgradeDatabase` guarantees the target is not the
+ * application database.
+ */
+async function resetFixtureTables(): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    'ALTER TABLE "ActivitySessionEvent" DISABLE TRIGGER "ActivitySessionEvent_no_truncate"'
+  );
+  try {
+    await prisma.$executeRawUnsafe(
+      'TRUNCATE TABLE "AnnotationLabel", "Comment", "Annotation", "WorkspacePaper", "Paper", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
+    );
+  } finally {
+    await prisma.$executeRawUnsafe(
+      'ALTER TABLE "ActivitySessionEvent" ENABLE TRIGGER "ActivitySessionEvent_no_truncate"'
+    );
+  }
+}
+
 describeDb("P3-T01 upgrade backfill", () => {
   beforeAll(() => {
     prisma = new PrismaClient({ datasourceUrl: databaseUrl! });
@@ -89,9 +114,7 @@ describeDb("P3-T01 upgrade backfill", () => {
   });
 
   it("backfills a legacy annotation to WORKSPACE with sharedAt null and preserves its data", async () => {
-    await prisma.$executeRawUnsafe(
-      'TRUNCATE TABLE "AnnotationLabel", "Comment", "Annotation", "WorkspacePaper", "Paper", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
-    );
+    await resetFixtureTables();
 
     // Simulate the pre-T01 shape.
     await prisma.$executeRawUnsafe('ALTER TABLE "Annotation" DROP COLUMN IF EXISTS "visibility"');
