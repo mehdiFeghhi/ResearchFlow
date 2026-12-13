@@ -103,6 +103,21 @@ class PluginContractTests(unittest.TestCase):
             self.assertNotIn("shell", name)
             self.assertNotIn("exec", name)
 
+    def test_manifest_lists_every_registered_tool(self) -> None:
+        """The Hermes manifest must not drift from the registered toolset.
+
+        Hermes reads `provides_tools` for discovery; a partial list silently
+        hides tools that the plugin actually registers.
+        """
+        manifest_path = Path(__file__).resolve().parents[1] / "researchflow_hermes" / "plugin.yaml"
+        manifest = manifest_path.read_text(encoding="utf-8")
+        declared = {
+            line.strip()[2:].strip()
+            for line in manifest.splitlines()
+            if line.strip().startswith("- research_")
+        }
+        self.assertEqual(declared, set(self.ctx.tools))
+
     def test_no_tool_schema_accepts_identity_fields(self) -> None:
         forbidden = {
             "userId",

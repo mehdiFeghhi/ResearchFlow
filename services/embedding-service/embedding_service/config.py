@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-DEFAULT_MODEL_PATH = "/home/mehd/models/bge-m3"
+DEFAULT_MODEL_PATH = "/models/bge-m3"
 DEFAULT_MODEL_ID = "BAAI/bge-m3"
 DEFAULT_MODEL_REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
 DEFAULT_DIMENSIONS = 1024

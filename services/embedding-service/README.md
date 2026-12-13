@@ -21,7 +21,7 @@ ResearchFlow can reuse its existing hardened provider client. Extra fields
 
 - Python 3.10+
 - `sentence-transformers`, `torch`, `numpy`
-- A local model directory (default `/home/mehd/models/bge-m3`)
+- A local model directory (default `/models/bge-m3`)
 
 No model is downloaded by this service. The default local model is
 `BAAI/bge-m3` at revision `5617a9f61b028005a4858fdac845db406aefb181`
@@ -34,12 +34,12 @@ Use an existing environment that already has the model runtime. For example:
 ```bash
 cd services/embedding-service
 
-EMBEDDING_MODEL_PATH=/home/mehd/models/bge-m3 \
+EMBEDDING_MODEL_PATH=/models/bge-m3 \
 EMBEDDING_SERVICE_HOST=127.0.0.1 \
 EMBEDDING_SERVICE_PORT=8001 \
 EMBEDDING_SERVICE_MODEL_ID=BAAI/bge-m3 \
 EMBEDDING_SERVICE_MODEL_REVISION=5617a9f61b028005a4858fdac845db406aefb181 \
-/home/mehd/open-webui/.venv/bin/python -m embedding_service
+python3 -m embedding_service
 ```
 
 The model is loaded once at startup in a background thread. `/health` returns
@@ -68,7 +68,7 @@ curl -s -X POST http://127.0.0.1:8001/v1/embeddings \
 |---|---|---|
 | `EMBEDDING_SERVICE_HOST` | `127.0.0.1` | Bind host |
 | `EMBEDDING_SERVICE_PORT` | `8001` | Bind port |
-| `EMBEDDING_MODEL_PATH` | `/home/mehd/models/bge-m3` | Local model directory |
+| `EMBEDDING_MODEL_PATH` | `/models/bge-m3` | Local model directory |
 | `EMBEDDING_SERVICE_MODEL_ID` | `BAAI/bge-m3` | Model identity reported to clients |
 | `EMBEDDING_SERVICE_MODEL_REVISION` | `5617a9f...` | Immutable revision |
 | `EMBEDDING_SERVICE_DIMENSIONS` | `1024` | Expected vector size |
@@ -157,5 +157,5 @@ The optional real-model smoke test loads the local BGE-M3 model:
 
 ```bash
 EMBEDDING_SERVICE_RUN_REAL=1 \
-/home/mehd/open-webui/.venv/bin/python -m unittest tests.test_bge_m3_smoke -v
+python3 -m unittest tests.test_bge_m3_smoke -v
 ```

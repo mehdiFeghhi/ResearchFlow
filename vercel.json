@@ -1,6 +1,6 @@
 {
   "buildCommand": "pnpm db:generate && pnpm --filter @paper-viewer/web build",
-  "installCommand": "pnpm install",
+  "installCommand": "pnpm install --frozen-lockfile",
   "outputDirectory": "apps/web/.next",
   "framework": "nextjs",
   "crons": [

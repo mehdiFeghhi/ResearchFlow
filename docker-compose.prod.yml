@@ -1,8 +1,11 @@
 # Production self-hosting stack for ResearchFlow.
 #
-#   cp deploy/env/production.env.example .env
-#   # fill in every REQUIRED value, then:
+#   cp .env.example .env
+#   # replace every development default and fill in every REQUIRED value, then:
 #   docker compose -f docker-compose.prod.yml up -d --build
+#
+# The host-native systemd path uses deploy/env/production.env.example instead;
+# that template is not a drop-in `.env` for this Compose stack.
 #
 # Scope of this file
 # ------------------
@@ -69,6 +72,7 @@ services:
       retries: 10
       start_period: 15s
     restart: unless-stopped
+    stop_grace_period: 30s
     logging: *default-logging
 
   minio:
@@ -86,6 +90,7 @@ services:
       retries: 10
       start_period: 15s
     restart: unless-stopped
+    stop_grace_period: 30s
     logging: *default-logging
 
   # One-shot bucket creation; no console/API port is published.
@@ -120,6 +125,7 @@ services:
       retries: 10
       start_period: 15s
     restart: unless-stopped
+    stop_grace_period: 30s
     logging: *default-logging
 
   # BGE-M3 embedding service. Enable with `--profile embedding` after placing
@@ -152,6 +158,7 @@ services:
       retries: 20
       start_period: 120s
     restart: unless-stopped
+    stop_grace_period: 30s
     logging: *default-logging
 
   # One-shot idempotent migration on every start.
@@ -177,6 +184,10 @@ services:
       - --schema
       - prisma/schema.prisma
     restart: "no"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
   app:
@@ -220,6 +231,10 @@ services:
       start_period: 60s
     restart: unless-stopped
     stop_grace_period: 40s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
   # Independent task worker: same image, no published ports. Optimistic claims
@@ -260,6 +275,10 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 60s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
   # ---------------------------------------------------------------------------

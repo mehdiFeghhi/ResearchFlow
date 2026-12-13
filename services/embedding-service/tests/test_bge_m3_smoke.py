@@ -5,7 +5,7 @@ once and verifies dimensions, finiteness, L2 normalization and multilingual
 behavior. Run with an environment that has sentence-transformers + torch:
 
     EMBEDDING_SERVICE_RUN_REAL=1 \
-    /home/mehd/open-webui/.venv/bin/python -m unittest tests.test_bge_m3_smoke -v
+    python3 -m unittest tests.test_bge_m3_smoke -v
 """
 
 from __future__ import annotations

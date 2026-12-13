@@ -14,9 +14,10 @@ ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     NEXT_TELEMETRY_DISABLED=1
 
-# openssl/ca-certificates are required by Prisma engines and outbound TLS.
+# openssl/ca-certificates are required by Prisma engines and outbound TLS;
+# procps provides `pgrep`, which the Compose worker healthcheck uses.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates openssl \
+ && apt-get install -y --no-install-recommends ca-certificates openssl procps \
  && rm -rf /var/lib/apt/lists/* \
  && corepack enable \
  && corepack prepare pnpm@10.30.3 --activate \
@@ -50,7 +51,12 @@ RUN pnpm --filter @paper-viewer/db prisma:generate \
 # Next compiles a production bundle, while the running server uses strict
 # production behavior (secure session cookies, test seams disabled).
 ENV NODE_ENV=production
-RUN chown -R nextjs:nodejs /app
+# Create the log directory in the image before the named volume is mounted.
+# Docker copies ownership from an existing image directory; without this the
+# mounted `app_logs` volume can be root-owned and the unprivileged app cannot
+# write its logs or the audit spool.
+RUN mkdir -p /app/logs/audit-spool \
+ && chown -R nextjs:nodejs /app
 USER nextjs
 
 EXPOSE 3000

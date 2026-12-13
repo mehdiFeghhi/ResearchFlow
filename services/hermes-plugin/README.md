@@ -1,13 +1,13 @@
 # researchflow_hermes — ResearchFlow plugin for Hermes Agent
 
-M9-C plugin package (version 1.2.0). It uses only the published Hermes plugin
+M9-C plugin package (version 1.3.0). It uses only the published Hermes plugin
 API and never imports ResearchFlow application code.
 
 ## What it registers
 
-| Surface | M9-B |
+| Surface | M9-C / M9-D / M10-C |
 |---|---|
-| Toolset `researchflow` | 13 read-only tools (below) |
+| Toolset `researchflow` | 30 tools: 15 read-only, 11 automatic low-risk writes, 4 approval-gated sensitive writes (below) |
 | Manifest | `kind: standalone` and explicit `provides_tools` (so Hermes does not auto-detect it as an exclusive memory provider) |
 | Memory provider | None. M9-C enables Hermes' native `MEMORY.md`/`USER.md` in the sandbox config; the plugin does not register a second provider. |
 | Provider profile | Written by the supervisor into `$HERMES_HOME/plugins/model-providers/researchflow/` |
@@ -21,6 +21,19 @@ Read-only tools:
 - `research_list_research_tasks`, `research_get_task_context`
 - `research_list_library`
 - `research_get_run_context`, `research_list_allowed_tools`
+- `research_external_search`, `research_external_fetch` (untrusted external data, consent-gated)
+
+Automatic low-risk writes (11): `research_create_note`, `research_update_note`,
+`research_create_finding`, `research_update_finding`,
+`research_create_report_draft`, `research_update_report_draft`,
+`research_add_task_progress_note`, `research_update_task`,
+`research_update_task_status`, `research_create_task`,
+`research_record_task_work`.
+
+Approval-gated sensitive writes (4): `research_propose_report_publication`,
+`research_propose_finding_publication`, `research_propose_task_assignment`,
+`research_propose_task_completion`. These stage an exact-payload approval; the
+Gateway never executes them directly.
 
 Every tool handler receives the Hermes-injected `session_id` and
 `tool_call_id`, posts `{session_id, hermes_tool_call_id, args}` to the
@@ -52,7 +65,7 @@ The image entrypoint performs this copy after the per-user home volume mounts.
 python3.12 -m unittest discover -s services/hermes-plugin/tests -v
 ```
 
-The suite covers registration of all 13 tools, toolset isolation, strict
+The suite covers registration of all 30 tools and their manifest, toolset isolation, strict
 schemas, identity-field rejection, required arguments, missing-session
 rejection, real HTTP posting to a fake gateway, and the absence of an external
 memory provider. When the pinned Hermes runtime is installed, it also verifies

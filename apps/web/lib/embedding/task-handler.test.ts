@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { TaskHandlerContext } from "../background/handlers";
 import type { EmbeddingClient } from "./client";
 import { createEmbeddingTaskHandler, EMBEDDING_HANDLERS, EMBEDDING_TASK_TYPE } from "./task-handler";
@@ -22,9 +22,16 @@ const CONFIG: EmbeddingRuntimeConfig = {
 };
 
 function setup(overrides: {
-  findPaper?: ReturnType<typeof vi.fn>;
-  loadFullText?: ReturnType<typeof vi.fn>;
-  embedBatch?: ReturnType<typeof vi.fn>;
+  findPaper?: Mock<
+    (workspaceId: string, paperId: string) => Promise<{ paper: { title: string; abstract: string | null } } | null>
+  >;
+  loadFullText?: Mock<(paperId: string, workspaceId: string) => Promise<string | null>>;
+  embedBatch?: Mock<
+    (
+      texts: readonly string[],
+      options?: { onProgress?: (done: number, total: number) => void }
+    ) => Promise<number[][]>
+  >;
 } = {}) {
   const embedBatch =
     overrides.embedBatch ??

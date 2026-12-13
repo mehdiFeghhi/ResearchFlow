@@ -3,7 +3,7 @@
 Usage (existing local runtime, no model download):
 
   cd services/embedding-service
-  EMBEDDING_MODEL_PATH=/home/mehd/models/bge-m3 \
+  EMBEDDING_MODEL_PATH=/models/bge-m3 \
   EMBEDDING_SERVICE_HOST=127.0.0.1 \
   EMBEDDING_SERVICE_PORT=8001 \
   /home/mehd/open-webui/.venv/bin/python -m embedding_service
