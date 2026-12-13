@@ -42,9 +42,13 @@ export type FakeServer = {
 };
 
 export async function startFakeServer(
-  handler: (req: IncomingMessage, res: ServerResponse) => void
+  handler: (req: IncomingMessage, res: ServerResponse, body: string) => void
 ): Promise<FakeServer> {
-  const server = createServer(handler);
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+    req.on("end", () => handler(req, res, Buffer.concat(chunks).toString("utf8")));
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("fake server has no TCP address");

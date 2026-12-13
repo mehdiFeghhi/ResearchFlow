@@ -333,6 +333,8 @@ services:
     # embedding, Hermes or LLM secret is passed to it.
     environment:
       NODE_ENV: production
+      # The root filesystem is read-only; tsx/pnpm must not need a home write.
+      HOME: /tmp
       LOG_SERVICE_NAME: researchflow-external-search
       LOG_LEVEL: ${EXTERNAL_SEARCH_LOG_LEVEL:-INFO}
       EXTERNAL_SEARCH_SERVICE_HOST: "0.0.0.0"

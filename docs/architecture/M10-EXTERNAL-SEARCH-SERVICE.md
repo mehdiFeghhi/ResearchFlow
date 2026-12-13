@@ -186,6 +186,10 @@ Rules:
 - `safeSearch`: may be omitted or `true`; `false` is rejected.
 - `timeoutMs`: 1–60 s, clamped by the service's configured search timeout.
 
+The service sends the query to SearXNG in a `POST /search` form body, not in a
+URL. This keeps research queries out of request lines and ordinary access logs.
+The service itself never logs query text.
+
 Response:
 
 ```json

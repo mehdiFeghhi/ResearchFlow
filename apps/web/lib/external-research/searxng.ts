@@ -37,19 +37,29 @@ export type SearxngQuery = {
   readonly safeSearch: true;
 };
 
-function searchUrl(baseUrl: string, query: SearxngQuery): URL {
+function searchEndpoint(baseUrl: string): URL {
   const url = new URL(baseUrl);
   const basePath = url.pathname.replace(/\/+$/, "");
   url.pathname = `${basePath}/search`.replace(/\/{2,}/g, "/");
   url.search = "";
   url.hash = "";
-  url.searchParams.set("q", query.query);
-  url.searchParams.set("format", "json");
-  url.searchParams.set("language", query.language);
-  url.searchParams.set("categories", query.category);
-  url.searchParams.set("safesearch", "1");
-  url.searchParams.set("pageno", "1");
   return url;
+}
+
+/**
+ * Send the query in a POST body, not the URL. SearXNG accepts the same form
+ * fields on POST; keeping the query out of the request line prevents it from
+ * appearing in proxy/access logs on either side of the internal boundary.
+ */
+function searchForm(query: SearxngQuery): string {
+  return new URLSearchParams({
+    q: query.query,
+    format: "json",
+    language: query.language,
+    categories: query.category,
+    safesearch: "1",
+    pageno: "1"
+  }).toString();
 }
 
 function contentTypeIsJson(value: string | null): boolean {
@@ -89,23 +99,25 @@ export async function searchSearxng(
   options: SearxngClientOptions,
   signal: AbortSignal
 ): Promise<NormalizedSearxng> {
-  const url = searchUrl(options.baseUrl, query);
+  const endpoint = searchEndpoint(options.baseUrl);
   const bodyController = new AbortController();
   const bodyTimer = setTimeout(() => bodyController.abort(), options.timeoutMs);
   const combined = AbortSignal.any([signal, bodyController.signal]);
 
   try {
     const response = await safeFetchUrl(
-      url.toString(),
+      endpoint.toString(),
       {
-        method: "GET",
+        method: "POST",
         headers: {
           accept: "application/json",
+          "content-type": "application/x-www-form-urlencoded",
           "user-agent": options.userAgent,
           // Never negotiate compression: a decompression bomb is impossible
           // when no compressed body is requested or decoded.
           "accept-encoding": "identity"
         },
+        body: searchForm(query),
         signal: combined
       },
       baseOptions(options)

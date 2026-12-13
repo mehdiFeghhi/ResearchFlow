@@ -154,9 +154,9 @@ does **not** deploy Perplexica. Therefore:
 - there is no chat store, upload path, provider registry or LLM key;
 - there is no browser/scraper process;
 - SearXNG's own HTML UI and `/config` route exist but are unreachable: the
-  service calls only `/search?format=json` and `/healthz`, and no host port is
-  published. Network isolation is the control; the service does not proxy or
-  expose SearXNG routes.
+  service calls only `POST /search` (JSON format, query in the form body) and
+  `GET /healthz`, and no host port is published. Network isolation is the
+  control; the service does not proxy or expose SearXNG routes.
 
 SearXNG has no authentication. The deployment compensates with:
 

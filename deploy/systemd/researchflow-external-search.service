@@ -12,6 +12,8 @@ WorkingDirectory=@REPO@
 # Dedicated file: no database, storage, Qdrant, embedding, Hermes or LLM key.
 EnvironmentFile=@DATA_ROOT@/config/external-search.env
 Environment=NODE_ENV=production
+# PrivateTmp provides a writable, isolated home for the tsx transform cache.
+Environment=HOME=/tmp
 ExecStart=@PNPM@ --filter @paper-viewer/db exec tsx --tsconfig ../../apps/web/tsconfig.json ../../apps/web/scripts/external-search-server.ts
 Restart=on-failure
 RestartSec=5

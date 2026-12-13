@@ -153,7 +153,7 @@ Compose path.
 | `SEARXNG_LIMITER` | `false` | Private instance |
 | `SEARXNG_PUBLIC_INSTANCE` | `false` | |
 | `SEARXNG_IMAGE_PROXY` | `false` | |
-| `SEARXNG_METHOD` | `GET` | JSON API |
+| `SEARXNG_METHOD` | `GET` | SearXNG's browser form method; the internal adapter uses `POST /search` regardless, so query text stays out of request lines |
 | `SEARXNG_URL` | service | Internal SearXNG base URL |
 | `EXTERNAL_SEARCH_SEARXNG_ALLOW_HTTP` | `true` for internal HTTP | Explicit cleartext opt-in |
 

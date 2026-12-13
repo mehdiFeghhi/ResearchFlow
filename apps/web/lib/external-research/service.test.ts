@@ -23,8 +23,10 @@ async function searxng(handler: Parameters<typeof startFakeServer>[0]): Promise<
 describe("external search service", () => {
   it("normalizes SearXNG candidates and marks them unverified", async () => {
     let seenUrl = "";
-    const fake = await searxng((req, res) => {
+    let seenBody = "";
+    const fake = await searxng((req, res, body) => {
       seenUrl = req.url ?? "";
+      seenBody = body;
       res.writeHead(200, { "content-type": "application/json" });
       res.end(
         searchBody(
@@ -48,17 +50,21 @@ describe("external search service", () => {
     expect(response.results[0]).toMatchObject({ rank: 1, title: "A", unverified: true, sourceType: "UNKNOWN" });
     expect(response.degradedEngines).toEqual(["arxiv"]);
     expect(response.warnings).toContain("unverified_external_candidates");
-    expect(seenUrl).toContain("format=json");
-    expect(seenUrl).toContain("categories=general");
-    expect(seenUrl).toContain("language=en");
-    expect(seenUrl).toContain("safesearch=1");
-    expect(seenUrl).toContain("q=external+research");
+    expect(seenUrl).toBe("/search");
+    const form = new URLSearchParams(seenBody);
+    expect(form.get("format")).toBe("json");
+    expect(form.get("categories")).toBe("general");
+    expect(form.get("language")).toBe("en");
+    expect(form.get("safesearch")).toBe("1");
+    expect(form.get("q")).toBe("external research");
   });
 
-  it("passes Persian language and a science category upstream", async () => {
+  it("keeps the query out of the URL and passes Persian + science in the body", async () => {
     let seenUrl = "";
-    const fake = await searxng((req, res) => {
+    let seenBody = "";
+    const fake = await searxng((req, res, body) => {
       seenUrl = req.url ?? "";
+      seenBody = body;
       res.writeHead(200, { "content-type": "application/json" });
       res.end(searchBody([{ title: "مقاله", url: "https://example.org/fa", engine: "openalex", category: "science" }]));
     });
@@ -68,10 +74,11 @@ describe("external search service", () => {
       { signal: new AbortController().signal }
     );
 
-    const parsed = new URL(`http://internal${seenUrl}`);
-    expect(parsed.searchParams.get("language")).toBe("fa");
-    expect(parsed.searchParams.get("categories")).toBe("science");
-    expect(parsed.searchParams.get("q")).toBe("بازیابی اطلاعات");
+    expect(seenUrl).toBe("/search");
+    const form = new URLSearchParams(seenBody);
+    expect(form.get("language")).toBe("fa");
+    expect(form.get("categories")).toBe("science");
+    expect(form.get("q")).toBe("بازیابی اطلاعات");
     expect(response.results[0]!.title).toBe("مقاله");
   });
 

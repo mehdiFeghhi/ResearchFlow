@@ -134,6 +134,8 @@ export async function fetchPageContent(
     );
 
     const fetchedAt = new Date().toISOString();
+    // Normalize the final URL even when no redirect occurred, so provenance is
+    // stable for the same destination regardless of the caller's spelling.
     const finalUrl = canonical(redirects.at(-1)?.to ?? requestedUrl);
     const status = response.status;
     if (status < 200 || status >= 300) {
