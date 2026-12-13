@@ -574,7 +574,7 @@ real `crun` sandboxes.
 | Approval concurrency | **Verified** | Real PostgreSQL concurrent test: one execution, one replay/conflict, one canonical mutation |
 | Backup and restore | **Verified** | Encrypted backup (5 artifacts); restore into separate DB/bucket; app login and PDF SHA-256 match |
 | Monitoring and alerting | **Verified** | Bearer-protected metrics; test alert and forced health/stale-backup alerts delivered to a local webhook |
-| Docker image build and Compose stack | **Verified (M11 CI)** | Run `49159721139`; M12 modifies the stack and requires a new CI run |
+| Docker image build and Compose stack | **Verified** | M12 deployment smoke `49177334115`: image build, SBOM/scan, full stack, scoped MinIO, migrations, first use, restart |
 | GitHub branch protection / scanning | **Not verified** | Requires repository administrator authentication; network was unavailable |
 | Full Playwright suite | **Partial** | Release-critical suites pass; the remaining broad suite still has pre-existing strict-locator and HTTP-PDF fixture defects |
 

@@ -18,7 +18,7 @@ release blockers on top of the M11 branch. The current status is tracked in
 
 | Finding area | Audit value | M12 status |
 |---|---|---|
-| Deployment artifact | NOT VERIFIED | Docker image/Compose verified in M11 CI; M12 changed the stack and requires a new CI run |
+| Deployment artifact | NOT VERIFIED | Verified in M11 and again in M12 deployment smoke `49177334115` |
 | Browser evidence | NOT VERIFIED | Release-critical Playwright suites pass; broad suite has pre-existing harness defects |
 | OCI sandbox | NOT VERIFIED | **Verified** on two real `crun` sandboxes (51/51 checks) |
 | GitHub controls | FAIL | Still **NOT VERIFIED** (no authenticated administrator; no rulesets, PVR disabled); CODEOWNERS and a CodeQL workflow were added |
