@@ -1,0 +1,230 @@
+{
+  "milestone": "M10-B",
+  "title": "External Search Infrastructure Foundation",
+  "date": "2026-12-13",
+  "verdict": "PASS WITH DOCUMENTED LIMITATIONS",
+  "branch": "feat/m10b-external-search-foundation",
+  "git": {
+    "baseline": "d4788453014b3c1f21b5094e5614744c7710720b",
+    "implementationCommit": "f55dc22fb15be65fef72de2a2da5cdd7b083dc2f",
+    "documentationCommit": "recorded in the final metadata commit",
+    "remoteMain": "verified with git ls-remote after merge",
+    "forcePush": false,
+    "historyRewrite": false,
+    "broadStaging": false,
+    "unrelatedWorktreeChangesPreserved": true
+  },
+  "architecture": {
+    "decision": "M10-A Approach C prime: ResearchFlow-owned adapter over SearXNG",
+    "perplexicaUsed": false,
+    "perplexicaAgentIntroduced": false,
+    "perplexicaWriterIntroduced": false,
+    "perplexicaChatIntroduced": false,
+    "perplexicaUploadsIntroduced": false,
+    "perplexicaLlmProviderIntroduced": false,
+    "secondSsrfImplementation": false,
+    "databaseAccess": false,
+    "qdrantAccess": false,
+    "minioAccess": false,
+    "embeddingAccess": false,
+    "hermesCredentialAccess": false,
+    "llmAccess": false,
+    "persistenceAdded": false,
+    "schemaChanges": false,
+    "migrations": false,
+    "dependencyChanges": false,
+    "hermesToolsAdded": false,
+    "userFacingSearchRouteAdded": false
+  },
+  "searxng": {
+    "project": "https://github.com/searxng/searxng",
+    "versionTag": "2026.12.12-24d2ed53d",
+    "commit": "24d2ed53d4df3d2693700beae5c2db3a610e67e3",
+    "image": "ghcr.io/searxng/searxng:2026.12.12-24d2ed53d",
+    "indexDigest": "sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0",
+    "amd64ManifestDigest": "sha256:3ef88db494711025b27edfc1139f172ac0963b9672d4bd207420d929594146a8",
+    "license": "AGPL-3.0-or-later",
+    "modifiedSource": false,
+    "sourceRuntimeVerified": true,
+    "containerImageRuntimeVerified": false,
+    "enginesConfigured": [
+      "duckduckgo",
+      "mojeek",
+      "wikipedia",
+      "arxiv",
+      "crossref",
+      "pubmed",
+      "semantic scholar",
+      "openalex"
+    ],
+    "engineObservation": {
+      "working": ["duckduckgo", "mojeek", "pubmed", "openalex"],
+      "timeoutInThisEnvironment": ["arxiv", "crossref"],
+      "accessDeniedInThisEnvironment": ["semantic scholar"],
+      "wikipediaRequiresContactUrl": true
+    }
+  },
+  "changedFiles": {
+    "added": [
+      "apps/web/lib/external-research/types.ts",
+      "apps/web/lib/external-research/errors.ts",
+      "apps/web/lib/external-research/config.ts",
+      "apps/web/lib/external-research/validation.ts",
+      "apps/web/lib/external-research/normalize.ts",
+      "apps/web/lib/external-research/html-text.ts",
+      "apps/web/lib/external-research/searxng.ts",
+      "apps/web/lib/external-research/page-fetch.ts",
+      "apps/web/lib/external-research/service.ts",
+      "apps/web/lib/external-research/server.ts",
+      "apps/web/lib/external-research/client.ts",
+      "apps/web/lib/external-research/metrics.ts",
+      "apps/web/lib/external-research/index.ts",
+      "apps/web/lib/external-research/test-support.ts",
+      "apps/web/lib/external-research/validation.test.ts",
+      "apps/web/lib/external-research/normalize.test.ts",
+      "apps/web/lib/external-research/html-text.test.ts",
+      "apps/web/lib/external-research/page-fetch.test.ts",
+      "apps/web/lib/external-research/service.test.ts",
+      "apps/web/lib/external-research/server.test.ts",
+      "apps/web/lib/external-research/client.test.ts",
+      "apps/web/lib/external-research/live-searxng.test.ts",
+      "apps/web/scripts/external-search-server.ts",
+      "deploy/searxng/settings.yml",
+      "deploy/searxng/limiter.toml",
+      "deploy/searxng/entrypoint.sh",
+      "deploy/searxng/README.md",
+      "deploy/env/external-search.env.example",
+      "deploy/systemd/researchflow-external-search.service",
+      "docs/architecture/M10-EXTERNAL-SEARCH-SERVICE.md",
+      "docs/architecture/M10-EXTERNAL-SEARCH-SECURITY.md",
+      "docs/architecture/M10-SEARXNG-DEPLOYMENT.md",
+      "docs/reports/M10-B-FINAL-REPORT.md",
+      "docs/reports/M10-B-VALIDATION.json"
+    ],
+    "modified": [
+      "apps/web/lib/safe-fetch-url.ts",
+      "apps/web/lib/safe-fetch-url.test.ts",
+      "apps/web/package.json",
+      "package.json",
+      "docker-compose.prod.yml",
+      "deploy/env/production.env.example",
+      "deploy/scripts/healthcheck.py",
+      ".env.example"
+    ]
+  },
+  "safeFetchExtensions": [
+    "allowedPorts destination policy",
+    "validated onRedirect provenance",
+    "pull-based cancelable capBody"
+  ],
+  "tests": {
+    "newSuites": {
+      "command": "pnpm --filter @paper-viewer/web exec vitest run lib/external-research lib/safe-fetch-url.test.ts lib/safe-fetch-integration.test.ts",
+      "passed": 178,
+      "failed": 0,
+      "skipped": 4,
+      "files": {
+        "validation.test.ts": 29,
+        "normalize.test.ts": 11,
+        "html-text.test.ts": 9,
+        "page-fetch.test.ts": 24,
+        "service.test.ts": 11,
+        "server.test.ts": 13,
+        "client.test.ts": 8,
+        "safe-fetch-url.test.ts": 70,
+        "safe-fetch-integration.test.ts": 3,
+        "live-searxng.test.ts": "4 skipped by default"
+      }
+    },
+    "liveSearxng": {
+      "command": "EXTERNAL_SEARCH_LIVE_URL=http://127.0.0.1:18081 pnpm --filter @paper-viewer/web exec vitest run lib/external-research/live-searxng.test.ts",
+      "passed": 4,
+      "failed": 0,
+      "note": "Real pinned upstream source run host-native; Docker/Podman unavailable."
+    },
+    "regressions": {
+      "safeFetchCallers": {
+        "command": "pnpm --filter @paper-viewer/web exec vitest run lib/embedding/client.test.ts lib/embedding/service-metadata.test.ts lib/documents/docling/client.test.ts lib/qdrant/client.test.ts lib/qdrant/payload.test.ts lib/topics.test.ts",
+        "passed": 69,
+        "failed": 0
+      },
+      "agentCore": {
+        "command": "pnpm --filter @paper-viewer/web exec vitest run lib/agent/answer.test.ts lib/agent/context.test.ts lib/agent/memory-policy.test.ts lib/agent/memory.test.ts",
+        "passed": 18,
+        "failed": 0
+      }
+    },
+    "static": {
+      "typecheck": "pass (pnpm --filter @paper-viewer/web lint)",
+      "nextBuild": "pass (placeholder build-time DB env)",
+      "composeYamlParse": "pass",
+      "searxngSettingsYamlParse": "pass",
+      "searxngLimiterTomlParse": "pass",
+      "gitDiffCheck": "pass"
+    }
+  },
+  "runtimeValidation": {
+    "serviceProcessStarted": true,
+    "serviceEndpoint": "http://127.0.0.1:18090",
+    "searxngEndpoint": "http://127.0.0.1:18081",
+    "health": "200 status=ok",
+    "readiness": "200 providerOk=true",
+    "unauthenticatedSearch": "401 unauthorized",
+    "englishSearch": "200, 3 normalized DuckDuckGo/Wikipedia candidates, untrusted=true",
+    "persianSearch": "200, language=fa, 2 Persian candidates",
+    "scienceSearch": "200, PubMed/OpenAlex results plus degraded engine names",
+    "pageFetch": "200 https://example.com/, HTML snapshot, 577 bytes, sha256 content hash",
+    "ssrfMetadata": "403 blocked_url",
+    "ssrfLoopback": "403 blocked_url",
+    "ssrfNonStandardPort": "403 blocked_url",
+    "metrics": "authenticated counters and latency only",
+    "logLeakScan": "0 occurrences of token, query text or page text"
+  },
+  "deploymentValidation": {
+    "searxngSourceAtPinnedCommitRan": true,
+    "searxngImagePulledOrRan": false,
+    "composeStarted": false,
+    "systemdUnitInstalledOrStarted": false,
+    "containerHardeningRuntimeVerified": false,
+    "systemdHardeningRuntimeVerified": false,
+    "reason": "Docker and Podman are not available on this host; the pinned upstream source was run host-native for contract validation."
+  },
+  "notPerformed": [
+    "Pulling or running the pinned SearXNG container image",
+    "Starting the Compose external-search profile",
+    "Installing or starting the systemd unit",
+    "Runtime verification of read-only rootfs, cap_drop, no-new-privileges, cgroup limits or IPAddressDeny",
+    "Container image SBOM or vulnerability scan for the new profile",
+    "Legal review of AGPL distribution obligations",
+    "Penetration testing",
+    "Live Hermes integration",
+    "External evidence/citation persistence",
+    "Prompt-injection evaluation at the model boundary"
+  ],
+  "limitations": [
+    "Search quality and engine availability are provider-dependent",
+    "No JavaScript rendering",
+    "HTTPS-only page retrieval by default",
+    "PDF text extraction deferred to Document Intelligence",
+    "No external source/evidence/citation persistence",
+    "No Hermes tools or Agent workflows",
+    "Per-process rate limit multiplies across replicas",
+    "Container and systemd hardening configured but not runtime-verified",
+    "Queries leave the deployment for third-party search engines",
+    "AGPL distribution obligations require legal review",
+    "Target hosts appear in operational logs",
+    "No credibility scoring; all results are unverified candidates"
+  ],
+  "m10cDependencies": [
+    "Register external_search and external_fetch through the Tool Gateway",
+    "Add an explicit external-egress policy category and workspace opt-in",
+    "Add per-run query/fetch/result budgets",
+    "Add the untrusted-content envelope and prompt-injection instructions",
+    "Map service errors to bounded AgentError codes",
+    "Audit queries by hash/host, not content",
+    "Do not treat candidates as evidence"
+  ],
+  "m10cStarted": false,
+  "m10dPersistenceStarted": false,
+  "unrelatedWorktreeChangesPreserved": true
+}
