@@ -5,6 +5,7 @@
 **Baseline:** `54c6628d47655243e1e23d36381ceba27350fcd2` (M10-B merged main)
 **Branch:** `feat/m10c-hermes-external-search`
 **Implementation commit:** `36bafeff7e7317cb439b54f74953df41331f2cb2`
+**Documentation commit:** `8f7dba7ca76624ddc6b803d91c728218e967f5a3`
 
 **Verdict: PASS WITH DOCUMENTED LIMITATIONS**
 
@@ -300,8 +301,9 @@ existing locale layout.
 
 - Branch: `feat/m10c-hermes-external-search`
 - Implementation: `36bafeff7e7317cb439b54f74953df41331f2cb2`
-- Documentation: recorded in `M10-C-VALIDATION.json` and the final metadata
-  commit.
+- Documentation: `8f7dba7ca76624ddc6b803d91c728218e967f5a3`
+- Validation metadata commit: the final commit containing this report; remote
+  branch and `main` verified with `git ls-remote` after push/merge.
 - Base: `54c6628d47655243e1e23d36381ceba27350fcd2`
 
 No force-push, reset, clean, broad restore or broad staging. Explicit files only.

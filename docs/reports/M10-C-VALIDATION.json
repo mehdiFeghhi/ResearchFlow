@@ -7,7 +7,8 @@
   "git": {
     "baseline": "54c6628d47655243e1e23d36381ceba27350fcd2",
     "implementationCommit": "36bafeff7e7317cb439b54f74953df41331f2cb2",
-    "documentationCommit": "recorded in the final metadata commit",
+    "documentationCommit": "8f7dba7ca76624ddc6b803d91c728218e967f5a3",
+    "metadataCommit": "the final commit containing this validation record",
     "remoteMain": "verified with git ls-remote after merge",
     "forcePush": false,
     "historyRewrite": false,
