@@ -213,11 +213,14 @@ without a lockfile change is a broken build. Both must be explained.
 
 ## 7. Dependabot and automation
 
-M11 adds `.github/dependabot.yml` (weekly npm/Actions/Docker/pip updates, grouped
-patch/minor npm updates, no auto-merge). The repository owner must still enable
-Dependabot alerts and security updates in GitHub; the config alone does not
-enable them. Follow [`SECURITY_POSTURE.md`](./SECURITY_POSTURE.md). Configure it
-conservatively:
+M11 trialled a `.github/dependabot.yml` (weekly npm/Actions/Docker/pip updates,
+no auto-merge). GitHub immediately opened seven simultaneous major-version PRs
+(Node 26, Actions v7, torch/numpy/sentence-transformers majors) that cannot be
+merged safely without review, so the config was removed in the same milestone
+to preserve the one-long-lived-branch policy. Dependabot remains a documented
+owner action: enable alerts/security updates and, if version PRs are wanted,
+add a config that ignores major updates. Follow
+[`SECURITY_POSTURE.md`](./SECURITY_POSTURE.md). Configure it conservatively:
 
 - weekly schedule, not daily;
 - grouped patch/minor updates per ecosystem;
