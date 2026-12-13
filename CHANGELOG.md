@@ -25,6 +25,17 @@ are closed.
   `.github/workflows/ci.yml` and disabled persisted checkout credentials.
 - Extended `.gitignore` to cover local environment variants (`.env.*`, keeping
   `.env.example`) and standalone `*.log` files.
+- Removed `prisma migrate deploy` from the Vercel build command; production
+  migrations now run explicitly through `pnpm db:migrate:deploy`.
+
+### Fixed
+
+- Updated the Arabic/French/German fallback test for the intentional
+  `settingsNav` and `settingsAgent` namespaces.
+- Added a shared disposable-database helper that disables only `BEFORE TRUNCATE`
+  guards for one reset and restores them immediately. Every DB-gated suite now
+  truncates fixtures without violating the append-only
+  `ActivitySessionEvent` invariant.
 
 ### Security
 
@@ -35,7 +46,8 @@ are closed.
 
 ### Known issues
 
-- `main` CI is failing: one unit-test contract mismatch and one DB-gated test
-  that conflicts with the append-only `ActivitySessionEvent` trigger.
+- Branch protection and the recommended GitHub security settings are still not
+  enabled.
 - `next`, `sharp`, `zod`, `undici`, and `tar` have unresolved production
   advisory records.
+- No tagged release, image scan, or SBOM exists yet.

@@ -45,7 +45,9 @@ endpoint with `CRON_SECRET` and `APP_URL`. It can cause production data changes
 (digest generation and push). It is **operational automation**, not CI and not a
 release workflow. It must never be repurposed to deploy a build.
 
-## 2. Current CI result
+## 2. CI status
+
+### 2.1 Baseline failure (resolved)
 
 GitHub Actions run **`49047367553`** on `main` at `b085c72` concluded
 `failure`:
@@ -56,63 +58,42 @@ GitHub Actions run **`49047367553`** on `main` at `b085c72` concluded
 | `PostgreSQL migrations and DB-gated tests` | failure | `DB-gated packages/db tests` |
 | `Production build` | success | — |
 
-### 2.1 Reproduced database failure
+The database job failed because several DB-gated suites truncate `Workspace`
+or `User`, and PostgreSQL fires `TRUNCATE ... CASCADE` into the append-only
+`ActivitySessionEvent` table. The unit job failed because the Arabic, French,
+and German catalogs gained the intentional `settingsNav` and `settingsAgent`
+namespaces while the fallback test still asserted that `agent` was the only
+top-level key.
 
-Command (mirrors CI, using disposable local PostgreSQL databases):
+### 2.2 Resolution (PR #6)
 
-```bash
-DATABASE_URL=postgresql://mehd@localhost:5432/ci_app_test \
-DIRECT_URL=postgresql://mehd@localhost:5432/ci_app_test \
-P3_T01_UPGRADE_DATABASE_URL=postgresql://mehd@localhost:5432/ci_p3t01_upgrade_test \
-  pnpm --filter @paper-viewer/db exec vitest run --maxWorkers=1 --no-file-parallelism
-```
+PR [#6](https://github.com/mehdiFeghhi/ResearchFlow/pull/6) merged at
+`af19d5b5c4a78264c54c6925cfdd9f432ffdcc2b`:
 
-Result: `1 failed | 17 passed | 15 skipped` test files.
+- `apps/web/app/messages.test.ts` now accepts the intentional namespaces,
+  requires complete `agent`/`settingsAgent` parity, and validates ICU
+  placeholders for every translated key.
+- `test-support/truncate-fixtures.ts` disables only `BEFORE TRUNCATE` triggers
+  for the duration of one disposable-database reset and re-enables them in
+  `finally`. UPDATE/DELETE append-only guards are never disabled.
+- Every DB-gated suite that truncates `Workspace`/`User` uses that helper and
+  retains its disposable-database assertion.
 
-```text
-FAIL tests/annotation-visibility-upgrade.test.ts
-P3-T01 upgrade backfill > backfills a legacy annotation to WORKSPACE ...
-Raw query failed. Code: P0001. Message: ERROR: ActivitySessionEvent is append-only
-  at tests/annotation-visibility-upgrade.test.ts:92
-```
+Verification on fresh disposable PostgreSQL 16 databases:
 
-The test truncates tables at line 92, but an append-only trigger on
-`ActivitySessionEvent` now rejects the truncate. The test setup and the database
-guard are inconsistent.
+| Check | Result |
+|---|---|
+| `Static checks and standard tests` | success |
+| `PostgreSQL migrations and DB-gated tests` | success |
+| `Production build` | success |
+| Full DB suite (`32 passed | 1 skipped` files) | `306 passed | 9 skipped` |
+| Full unit suite | `1,991 passed | 727 skipped` |
 
-### 2.2 Reproduced unit failure
+### 2.3 Current state
 
-Command:
-
-```bash
-DATABASE_URL=postgresql://ci:ci@localhost:5432/ci \
-DIRECT_URL=postgresql://ci:ci@localhost:5432/ci \
-  pnpm -r test
-```
-
-Result: `1 failed | 192 passed | 50 skipped` test files (web).
-
-```text
-FAIL app/messages.test.ts > message catalogs > supports Arabic, French and German ...
-AssertionError: ar: expected [ 'agent', 'settingsNav', …(1) ] to deeply equal [ 'agent' ]
- ❯ app/messages.test.ts:92:44
-```
-
-The locale catalogs gained `settingsNav` and `settingsAgent`, but the test still
-asserts that `agent` is the only top-level key.
-
-### 2.3 Assessment
-
-Both failures are deterministic contract drift between tests and code. They are
-**not** caused by this governance milestone. They must be fixed in a dedicated
-change before required checks can be enforced and before any release.
-
-A green `Production build` does not make `main` releasable. Build success is
-necessary, not sufficient.
-
-The governance PR #5 (`78f7257`) reproduced the same result: the two test jobs
-failed and `Production build` succeeded. The governance change introduced no new
-CI failure.
+`main` at `af19d5b` is green: all three CI jobs pass on the same commit. A green
+`Production build` alone is still not a release authorisation; see
+[`RELEASE_PROCESS.md`](./RELEASE_PROCESS.md).
 
 ## 3. Required checks for `main`
 
@@ -219,24 +200,29 @@ repositories on 2026-12-13.
 There is no deployment workflow in this repository. Two mechanisms can still
 affect production:
 
-1. **Vercel Git integration.** `vercel.json` runs
-   `prisma migrate deploy` when `VERCEL_ENV=production`. If `main` is connected
-   to a Vercel production project, a merge can deploy and migrate production
-   immediately.
+1. **Vercel Git integration.** If `main` is connected to a Vercel production
+   project, a merge can deploy the app. Since PR #6, the Vercel build no longer
+   runs `prisma migrate deploy`; it only generates Prisma Client and builds
+   Next.js. Schema changes must be applied explicitly with
+   `pnpm db:migrate:deploy` before deployment.
 2. **digest-trigger.** The scheduled workflow calls a production endpoint with a
    real secret.
 
 Therefore:
 
-- Do not merge a change to `main` until the Vercel production-branch mapping is
-  confirmed by the owner.
+- Keep production migrations out of build commands. A build, preview, or Git
+  push must never mutate the production database.
 - Do not add an automatic deploy job. If deployment automation is introduced,
   it must use a protected `release` environment, a manual approval, and an
   explicit image digest.
 - A release workflow may publish artifacts but must not deploy them.
-- Production migrations must be an explicit step, not a side effect of a build.
+- Confirm the Vercel production-branch mapping before relying on a merge as a
+  deployment trigger. No GitHub deployments, deployment hooks, or deployment
+  statuses were observed at audit time.
 
-This milestone did not add deployment automation and did not merge to `main`.
+This milestone did not add deployment automation. The merge that integrated
+PR #6 could not run a production migration because the build command no longer
+contains one.
 
 ## 8. Caching, concurrency, and artifacts
 
@@ -279,4 +265,5 @@ schema-level workflow validation.
 - the failing tests in §2 are fixed and have a regression test;
 - the workflow file itself is reviewed and pinned.
 
-At audit time `main` did not meet this definition.
+At M10-C.3 close, all three jobs pass on `main` at `af19d5b`. The remaining
+enforcement step is branch protection, which is still absent.

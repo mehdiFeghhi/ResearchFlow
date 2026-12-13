@@ -119,7 +119,7 @@ the result.
 |---|---|---|---|---|
 | SEC-01 | High | No branch protection or ruleset on `main` | Any collaborator or compromised token can push directly, force-push, or delete the default branch | Enable the ruleset in §5 with required checks and no force-push |
 | SEC-02 | High | Production dependency vulnerabilities unresolved (`next`, `sharp`, `zod`, `undici`, `tar`) | Potential RCE/SSRF/DoS exposure in a deployed app | Triage and upgrade per [`DEPENDENCY_GOVERNANCE.md`](./DEPENDENCY_GOVERNANCE.md) before a stable release |
-| SEC-03 | High | Vercel production build runs `prisma migrate deploy` | A merge can mutate the production database without a release gate | Remove migration from build or gate it behind the release environment |
+| SEC-03 | ~~High~~ **Resolved in PR #6** | Vercel production build ran `prisma migrate deploy` | A merge could have mutated the production database without a release gate | Migration removed from the build; use `pnpm db:migrate:deploy` explicitly |
 | SEC-04 | Medium | Secret scanning / push protection unverified | A future credential could be pushed without blocking | Enable and verify push protection |
 | SEC-05 | Medium | Private vulnerability reporting disabled | No private channel for reporters | Enable it and document it in `SECURITY.md` |
 | SEC-06 | Medium | No code scanning | Regressions are found late | Enable CodeQL default setup for JavaScript/TypeScript |

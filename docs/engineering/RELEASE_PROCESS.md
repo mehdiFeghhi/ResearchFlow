@@ -31,14 +31,15 @@ evidence must still be recorded in the release PR.
 
 | ID | Blocker | Evidence | Required before |
 |---|---|---|---|
-| REL-01 | `main` CI fails | Actions run `49047367553`; `Standard unit tests` and `DB-gated packages/db tests` fail. Reproduced locally. | Any tag |
+| REL-01 | ~~`main` CI fails~~ **Resolved in PR #6 (`af19d5b`)** | All three CI jobs pass on the merge commit | — |
 | REL-02 | Branch protection absent | `main.protected = false`; 0 rulesets | Any tag |
 | REL-03 | Production dependency vulnerabilities unresolved | `pnpm audit --prod`: 69 advisory records, 5 critical / 45 high affected package instances | Runtime release |
 | REL-04 | Docker build/scan not executable here | `docker` not installed; no image digest or SBOM for the app image | Image publication |
-| REL-05 | Vercel production build runs migrations | `vercel.json` buildCommand runs `prisma migrate deploy` when `VERCEL_ENV=production` | Any merge that could auto-deploy |
-| REL-06 | No prior release rehearsal | 0 tags, 0 releases, no changelog | First stable release |
+| REL-05 | ~~Vercel production build runs migrations~~ **Resolved in PR #6** | `vercel.json` now only generates Prisma Client and builds Next.js; migrations use `pnpm db:migrate:deploy` | — |
+| REL-06 | No prior release rehearsal | 0 tags, 0 releases, no changelog entry for a version | First stable release |
 
-Until REL-01 through REL-06 are closed, the release decision is **NO-GO**.
+REL-01 and REL-05 are closed. Until REL-02, REL-03, REL-04, and REL-06 are
+closed, the release decision is **NO-GO**.
 
 ## 3. Release criteria (all must pass)
 
@@ -291,24 +292,28 @@ It is **not added in this milestone** because:
    exactly the "workflow succeeded, therefore release" failure this policy
    forbids.
 
-The workflow may be added only after REL-01 through REL-04 are closed.
+The workflow may be added only after REL-02 through REL-04 are closed.
 
 ## 9. Production-deployment safety
 
-Two existing mechanisms can deploy or mutate production outside a release:
+Two mechanisms can still affect production outside a release:
 
-1. `vercel.json` runs `prisma migrate deploy` during a **production** Vercel
-   build. If the GitHub repository is connected to Vercel, merging to `main`
-   can deploy and migrate production immediately.
+1. **Vercel Git integration.** If `main` is connected to Vercel production, a
+   merge can deploy the app. Since PR #6, the Vercel build does **not** run
+   `prisma migrate deploy`; it only generates Prisma Client and builds Next.js.
+   Schema changes require an explicit `pnpm db:migrate:deploy` before
+   deployment.
 2. `.github/workflows/digest-trigger.yml` calls the production digest endpoint
    on a schedule using repository secrets/variables.
 
 Therefore:
 
-- Do not merge release or governance work to `main` until the Vercel
-  integration and its production branch are confirmed.
-- Prefer an explicit deployment workflow with environment protection over
-  build-time migration.
+- Keep migrations out of build commands. A build, preview, or Git push must not
+  mutate production.
+- Confirm the Vercel production-branch mapping before treating a merge as a
+  deployment trigger. No GitHub deployments, hooks, or deployment statuses were
+  observed at audit time.
+- Prefer an explicit deployment workflow with environment protection.
 - The `digest-trigger` workflow is operational automation, not a release
   workflow. It must not be repurposed for releases.
 

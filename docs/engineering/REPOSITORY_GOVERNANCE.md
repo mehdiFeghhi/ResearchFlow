@@ -34,12 +34,12 @@ product, a deployment, or unrelated local work.
 | Visibility | Public |
 | License | AGPL-3.0 |
 | Created | 2026-11-21 |
-| Default-branch HEAD at audit | `b085c72` (2026-12-13) |
+| Default-branch HEAD at audit | `b085c72` (2026-12-13); M10-C.3 integration `af19d5b` |
 | Remote HEAD | `refs/heads/main` |
 | Tags | None |
 | GitHub Releases | None |
-| Open pull requests | 0 |
-| Closed pull requests | 4 (all merged) |
+| Open pull requests | 2 at audit (#5, #6); both resolved by M10-C.3 |
+| Closed pull requests | 4 merged before M10-C.3 |
 
 `upstream` is a read-only reference to the project this repository was derived
 from. It is not a release target and must not receive ResearchFlow commits.
@@ -51,21 +51,21 @@ changes are adopted only through an explicit, reviewed decision.
 
 | Metric | Value |
 |---|---|
-| Tracked files on `main` | 1,410 |
-| Commits on `main` | 262 (2026-06-16 → 2026-12-13) |
-| Object pack size | 3.66 MiB |
-| Remote branches | 27 (including `main`) |
-| Local branches | 28 before this milestone; 29 including this work branch |
-| Open PRs | 0 |
-| Merged PRs | 4 |
+| Tracked files on `main` | 1,410 at baseline; grows with governance and test-support files |
+| Commits on `main` | 262 at baseline; M10-C.3 adds the integration commits |
+| Object pack size | 3.66 MiB at baseline |
+| Remote branches | 28 at audit; consolidated to `main` by M10-C.3 cleanup |
+| Local branches | Reduced to `main` plus branches held by preserved worktrees |
+| Open PRs | #5 and #6 at audit; both integrated |
+| Merged PRs | 4 before M10-C.3; +2 during M10-C.3 |
 | Stashes | 0 |
 | Tags / releases | 0 / 0 |
 | GitHub rulesets | 0 |
 | `main` protected | `false` (`GET /repos/.../branches` at audit) |
-| CI status at audit | **Failing on `main`** (see §10) |
+| CI status | **Green at `af19d5b`** after PR #6 (see §10) |
 
-No history was rewritten, no branch was deleted, and no tag was created during
-this audit.
+No history was rewritten, no tag was created, and no branch was deleted before
+its commits were verified as ancestors of `main`.
 
 ## 3. Ownership and access
 
@@ -244,17 +244,21 @@ configuration, including public-repository plan caveats, is in
 
 ## 10. CI status as a governance signal
 
-`main` CI was red at audit time. GitHub Actions run `49047367553` at `b085c72`
-completed with `failure`:
+`main` was red at the start of M10-C.2. GitHub Actions run `49047367553` at
+`b085c72` failed:
 
 - `Static checks and standard tests` failed at `Standard unit tests`.
 - `PostgreSQL migrations and DB-gated tests` failed at `DB-gated packages/db tests`.
 - `Production build` succeeded.
 
-Both failures were reproduced locally from `origin/main`; the exact failing
-tests and errors are recorded in [`CI_CD_POLICY.md`](./CI_CD_POLICY.md). They are
-pre-existing product/test defects, not effects of this governance milestone.
-They block enforcing required status checks and block the first release.
+PR #6 resolved both failures and removed build-time production migrations. It
+merged at `af19d5b5c4a78264c54c6925cfdd9f432ffdcc2b`; all three CI jobs then
+passed on the same commit. The detailed root causes, the shared TRUNCATE-trigger
+fixture helper, and the local verification counts are recorded in
+[`CI_CD_POLICY.md`](./CI_CD_POLICY.md).
+
+A green CI run does not make a release. Branch protection is still absent, and
+the security and dependency findings in this document remain.
 
 ## 11. Audit cadence
 
@@ -272,12 +276,12 @@ audit that cannot verify a setting must say so, as §9 does.
 
 | ID | Finding | Severity | Owner action |
 |---|---|---|---|
-| RG-01 | `main` CI is failing; two reproducible test failures | High | Fix before branch protection and release |
-| RG-02 | No branch protection or ruleset on `main` | High | Enable after CI is green |
+| RG-01 | ~~`main` CI failing on two tests~~ **Resolved in PR #6 (`af19d5b`)** | — | Keep required checks green |
+| RG-02 | No branch protection or ruleset on `main` | High | Enable now that CI is green |
 | RG-03 | No tags or releases; no version source of truth | Medium | Adopt [`VERSIONING_POLICY.md`](./VERSIONING_POLICY.md) |
-| RG-04 | 27 merged feature branches remain remote | Low | Archive/delete using the checklist |
+| RG-04 | Merged feature branches remained remote at audit | Low | Consolidated by M10-C.3; only `main` remains |
 | RG-05 | GitHub security features unverifiable without admin auth | Medium | Owner verifies and enables |
-| RG-06 | Production Vercel build runs `prisma migrate deploy` on every deployment | High | Separate migration from build or gate it |
+| RG-06 | ~~Production Vercel build ran `prisma migrate deploy`~~ **Resolved in PR #6** | — | Keep migrations explicit |
 | RG-07 | No CODEOWNERS, no protected-path review rules | Medium | Add before expanding contributors |
 | RG-08 | Repository settings changes were not applied | Documented limitation | Owner applies §9 baseline |
 

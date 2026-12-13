@@ -184,29 +184,55 @@ Local-only branch not present on `origin`:
 |---|---|---|---|---|---|
 | `feat/m10c1-hermes-live-validation` | `b085c72` | 2026-12-13 | 0 | Equal to `main`; no remote | Delete local branch after its worktree is removed |
 
-**No deletion was performed in this milestone.** The inventory establishes that
-deletion would be safe in terms of merge state, but the safety checklist above
-also requires confirmation of deployment/workflow references and owner
-authorisation. Both are outside this milestone's scope.
+**No deletion was performed in the M10-C.2 audit.** The inventory established
+that deletion was safe in terms of merge state, but the safety checklist also
+required confirmation of deployment/workflow references and owner
+authorisation. Both were outside that milestone's scope.
+
+### 7.1 M10-C.3 consolidation result
+
+M10-C.3 verified every branch again, integrated PR #6 and the governance PR,
+and deleted the merged remote branches. Final state:
+
+- **Remote:** `main` only. No feature, fix, release, or milestone branch
+  remains.
+- **Local `main`:** one canonical branch, checked out in the canonical
+  worktree.
+- **Local branches intentionally preserved with uncommitted user work:**
+  - `feat/m2-multilingual-lexical` in the primary worktree (14 unrelated
+    porcelain entries);
+  - `feat/m10c1-hermes-live-validation` (uncommitted M10-C.1 live-validation
+    changes and scripts);
+  - `feat/m7-private-pdf-storage` (worktree holds an ignored local `.env`);
+  - `docs/readme-modernization` (uncommitted README rewrite).
+- These four branches contain no commits that are absent from `main`; they are
+  retained only because deleting the branch would require removing or
+  repurposing a worktree that holds user work.
+- No remote branch is required by a workflow, deployment unit, open PR, or
+  release tag.
+
+Deletion evidence and the per-branch ledger are in the M10-C.3 final report.
 
 ## 8. Stale and duplicate branches
 
-- **Stale:** all branches older than 30 days are merged. Age alone is not a
-  reason to delete; use §5.
-- **Duplicates:** none detected. No two branches have the same tip with a
-  materially different name.
-- **Abandoned feature work:** none detected. Every branch is merged and has
-  zero unique commits.
-- **Unknown ownership/purpose:** none. All names map to a documented
-  milestone.
+After M10-C.3, there are no stale remote branches. Historical branches were
+fully merged, had zero unique commits, were not referenced by any open PR or
+deployment, and were deleted.
+
+- **Stale:** none remote. Any future branch older than 30 days is reviewed with
+  §5; age alone is not a reason to delete.
+- **Duplicates:** none detected.
+- **Abandoned feature work:** no remote branch. Local deferred work is listed in
+  §7.1 and is preserved, not abandoned.
+- **Unknown ownership/purpose:** none.
 - **Release-related:** none. There are no `release/*` branches and no tags.
 
 ## 9. Branches that must be preserved
 
 - `main`.
-- Any branch with a protected worktree holding uncommitted user work
-  (`feat/m2-multilingual-lexical` at
-  `/home/mehd/Researcher_Lab/paper-viewer`).
+- Any branch with a worktree holding uncommitted user work:
+  `feat/m2-multilingual-lexical`, `feat/m10c1-hermes-live-validation`,
+  `feat/m7-private-pdf-storage`, and `docs/readme-modernization`.
 - M10 branches until the M10 milestone is formally closed.
 - Any branch referenced by an open PR, a release record, or a deployment
   runbook.
