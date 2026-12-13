@@ -203,9 +203,10 @@ and deleted the merged remote branches. Final state:
     porcelain entries);
   - `feat/m10c1-hermes-live-validation` (uncommitted M10-C.1 live-validation
     changes and scripts);
-  - `feat/m7-private-pdf-storage` (worktree holds an ignored local `.env`);
-  - `docs/readme-modernization` (uncommitted README rewrite).
-- These four branches contain no commits that are absent from `main`; they are
+  - `feat/m7-private-pdf-storage` (worktree holds an ignored local `.env`).
+- The README modernization branch was completed and merged through PR #7; its
+  worktree became clean, so the branch was deleted after integration.
+- These three branches contain no commits that are absent from `main`; they are
   retained only because deleting the branch would require removing or
   repurposing a worktree that holds user work.
 - No remote branch is required by a workflow, deployment unit, open PR, or
@@ -231,8 +232,8 @@ deployment, and were deleted.
 
 - `main`.
 - Any branch with a worktree holding uncommitted user work:
-  `feat/m2-multilingual-lexical`, `feat/m10c1-hermes-live-validation`,
-  `feat/m7-private-pdf-storage`, and `docs/readme-modernization`.
+  `feat/m2-multilingual-lexical`, `feat/m10c1-hermes-live-validation`, and
+  `feat/m7-private-pdf-storage`.
 - M10 branches until the M10 milestone is formally closed.
 - Any branch referenced by an open PR, a release record, or a deployment
   runbook.
