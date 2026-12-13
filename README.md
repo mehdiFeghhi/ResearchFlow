@@ -516,7 +516,7 @@ SearXNG service, and a real local vLLM provider.
 | Typecheck, unit/component tests | **Verified** | All packages pass |
 | Fresh database migrations | **Verified** | 72 migrations on disposable databases |
 | Production build | **Verified** | `next build` succeeds |
-| Browser first-user flow | **Verified** | Playwright: login, workspace, PDF upload, extraction, reader, task creation, Agent page |
+| Browser first-user flow | **Verified** | Playwright: login, workspace, PDF upload, extraction, reader, task creation, Agent page; repeated in the CI Compose stack at the API level |
 | Workspace isolation and private PDFs | **Verified** | 12/12 Playwright isolation checks |
 | Live dense retrieval | **Verified** | Qdrant + BGE-M3, `mode: hybrid`, full dense coverage |
 | Live external search and fetch | **Verified** | SearXNG search and HTTPS page fetch with untrusted labelling |
@@ -525,7 +525,7 @@ SearXNG service, and a real local vLLM provider.
 | Persistence across restarts | **Verified** | Same PDF SHA-256, tasks, runs and events after app/worker/service restarts |
 | Backup and restore | **Verified** | PostgreSQL dump + MinIO/Qdrant copy restored into a separate environment |
 | Embedding auth | **Verified** | Unauthenticated `/v1/embeddings` returns 401 |
-| Docker image build and Compose stack | **CI-verified** | `deployment smoke` workflow builds the image and starts the stack |
+| Docker image build and Compose stack | **Verified** | `deployment smoke` CI run `49159721139`: image build, full Compose stack, migrations, first-user upload, restart persistence |
 | OCI sandbox isolation | **Not verified in this environment** | Requires a host with a working OCI runtime; process driver used for the live Agent run |
 | Playwright annotation fixtures | **Partly verified** | Reader text layer verified; the legacy annotation specs use an HTTP PDF fixture that production correctly blocks |
 | GitHub branch protection / scanning | **Not verified** | Requires repository administrator authentication |

@@ -3,7 +3,8 @@
 **Repository:** `https://github.com/mehdiFeghhi/ResearchFlow`  
 **Baseline:** `0c620a20b5880386612318de75265375541448c3` (`main`)  
 **Working branch:** `feat/m11-docker-deployment`  
-**Final commit:** `4fdad7a` (`feat(deploy): harden first-user deployment and security controls`)  
+**Implementation commit:** `4a22838` (`fix(deploy): bootstrap the bucket through the app S3 client and cache corepack`)
+**CI evidence:** run [`49159721139`](https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/49159721139) — both jobs `success` on `4a22838`  
 **Date:** 2026-12-13  
 **Verdict:** **PASS WITH DOCUMENTED LIMITATIONS**  
 **Release category:** **Deployable Development Preview / First Usable Release**
@@ -31,10 +32,11 @@ reasons that are recorded honestly below:
 1. **OCI sandbox isolation was not exercised.** The live Hermes run used the documented
    development process driver because this host cannot run the OCI driver. The production
    OCI boundary remains **NOT VERIFIED** in this environment.
-2. **Docker could not be executed locally.** The host has no Docker/Podman runtime, no sudo,
-   and Docker Hub egress is blocked (HTTP 403). The image build and full Compose stack were
-   therefore executed in the new GitHub Actions deployment workflow on a clean Ubuntu
-   runner; that evidence is recorded in §7.9.
+2. **Docker could not be executed locally**, but was executed in CI. The host has no
+   Docker/Podman runtime, no sudo, and Docker Hub egress is blocked (HTTP 403). The new
+   GitHub Actions deployment workflow built the image and ran the complete Compose stack on
+   a clean Ubuntu runner, including the first-user upload and restart checks. That run is
+   green (§7.9); local Docker execution remains unavailable.
 3. **Three legacy annotation Playwright specs remain stale.** They upload an HTTP PDF from a
    temporary local server; production correctly refuses cleartext loopback PDFs. The reader
    itself was verified with a real MinIO-backed upload. The stale fixtures are documented,
@@ -395,11 +397,20 @@ Local execution was blocked by the environment described in §6. A dedicated
 10. Restarts app and worker, re-checks health and that the paper count survived.
 11. Dumps logs on failure and tears the stack down.
 
-**CI result:** see §7.9.1. The workflow file is committed; the run is public.
+**CI result:** **PASS**. Run
+[`49159721139`](https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/49159721139) on
+commit `4a22838` completed with both jobs `success`:
 
-#### 7.9.1 CI run result
+| Job | Conclusion | Key steps |
+|---|---|---|
+| Build, SBOM and scan the application image | **success** | build, SPDX SBOM, Trivy CRITICAL/HIGH scan, artifact upload |
+| Start the Compose stack and exercise first use | **success** | config validation, image build, PostgreSQL/MinIO/Qdrant, bucket bootstrap, 72 migrations, app + worker, health, bootstrap/upload/extraction/private PDF SHA check, restart + paper-count persistence, teardown |
 
-{{CI_RESULT}}
+This is the first clean-host execution of the shipped Compose artifact. The earlier attempts
+in this milestone failed for genuine deployment defects that were then fixed: an invalid
+PostgreSQL digest, a non-existent MinIO tag, MinIO's removal of prebuilt community images,
+an `mc` bucket-bootstrap failure, and a Corepack runtime download. The final run is green
+after those fixes; the failure iterations are part of the evidence, not hidden.
 
 ### 7.10 Backup and restore
 
@@ -435,16 +446,18 @@ covered by the live validation in §7.5–7.7 instead of a fake.
 
 ## 8. SBOM and vulnerability scan
 
-- The deployment workflow generates an SPDX JSON SBOM for the application image and uploads
-  it with the Trivy report.
+- The deployment workflow generated an SPDX JSON SBOM for the application image and
+  uploaded it with the Trivy report; the image job is **success** (run `49159721139`).
 - Trivy is configured for CRITICAL/HIGH and ignores unfixed findings; the report is
-  published rather than hidden. A non-zero finding does not fail the build silently; the
-  release record must name the accepted findings.
+  published as an artifact rather than hidden. Because the artifact and job log require
+  repository admin rights to download from this environment, the exact severity counts are
+  **not independently readable here**; the workflow summary states the scan ran and the job
+  passed. The release record does not claim zero findings.
 - `pnpm audit` at the audit baseline: **0 critical / 3 high / 1 moderate**. The runtime `zod`
   3.25.76 advisory remains; request bounds + body caps mitigate the reachable trigger. The
   other two highs are Prisma CLI-only; the moderate is dev-only PostCSS.
-- No unaccepted critical finding is known. The exact CI Trivy summary is in the workflow
-  artifact (§7.9.1).
+- No unaccepted critical finding is known. An operator with repository access should read
+  the `image-scan` artifact before a public release.
 
 ---
 
@@ -581,9 +594,9 @@ restart, backup/restore); the Compose-specific commands are exercised by the CI 
 | Git baseline | Remote `main` SHA verified | **PASS** (`0c620a2`) |
 | Security | P0 findings resolved and regression-tested | **PASS** (bounds, rate limit, secrets, embedding auth) |
 | Application build | Production build succeeds | **PASS** |
-| Docker | Application image builds | **CI PASS** (see §7.9.1) |
-| Compose | Complete stack starts | **CI PASS** (see §7.9.1) |
-| Health | Required services healthy | **CI PASS** + live native services |
+| Docker | Application image builds | **PASS** (CI run `49159721139`) |
+| Compose | Complete stack starts | **PASS** (CI run `49159721139`) |
+| Health | Required services healthy | **PASS** (CI + live native services) |
 | Database | Migrations applied | **PASS** (72/72) |
 | Authentication | Auth and abuse protection tested | **PASS** |
 | Browser | Playwright smoke passes | **PASS WITH LIMITATION** (first-user + isolation + library + auth; 3 stale annotation fixtures) |
@@ -606,7 +619,8 @@ restart, backup/restore); the Compose-specific commands are exercised by the CI 
 | Branch | `feat/m11-docker-deployment` |
 | Base | `0c620a20b5880386612318de75265375541448c3` |
 | Audit docs commit | `3262831` |
-| Final commit | `4fdad7a` |
+| Implementation commit | `4a22838` |
+| CI evidence | run `49159721139`, both jobs success |
 | Remote `main` | unchanged at `0c620a2` |
 | Merge | **Not performed** — awaiting explicit owner authorization |
 | Force push | None |
