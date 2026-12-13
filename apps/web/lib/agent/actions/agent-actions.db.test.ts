@@ -763,6 +763,47 @@ describeDb("M9-D authorized actions and approvals", () => {
     ).toBe("DRAFT");
   });
 
+  it("invalidates an approval when the target body changes after staging", async () => {
+    const seeded = await seedWorkspace();
+    const ctx = context(seeded);
+    const created = await callTool(ctx, "research.create_report_draft", {
+      title: "Changed target report",
+      body: "Reviewed body"
+    });
+    const staged = await gateway(seeded, "research.propose_report_publication", {
+      reportId: created.reportId
+    });
+    const approvalId = (staged.data as { approvalId: string }).approvalId;
+
+    // A low-risk update tool can edit the draft while the approval is pending.
+    await prisma.readingReport.update({
+      where: { id: created.reportId as string },
+      data: { body: "A different body the reviewer never saw" }
+    });
+
+    await expect(
+      decideApproval({
+        db: prisma,
+        config,
+        approvalId,
+        workspaceId: seeded.workspaceId,
+        userId: seeded.userId,
+        decision: "APPROVE"
+      })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(
+      (await prisma.readingReport.findUniqueOrThrow({ where: { id: created.reportId as string } }))
+        .status
+    ).toBe("DRAFT");
+    expect(
+      (
+        await prisma.agentArtifact.findFirstOrThrow({
+          where: { runId: seeded.runId, kind: "research.propose_report_publication" }
+        })
+      ).status
+    ).toBe("PROPOSED");
+  });
+
   it("invalidates an approval when the stored payload is modified", async () => {
     const seeded = await seedWorkspace();
     const ctx = context(seeded);

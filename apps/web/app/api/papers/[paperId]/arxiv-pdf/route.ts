@@ -1,6 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
 import { canAccessPaperForUser } from "@/lib/paper-access";
+import { getEnv } from "@/lib/env";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
@@ -20,7 +21,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
   const pdfRes = await safeFetchUrl(
     `https://arxiv.org/pdf/${paper.arxivId}`,
     { headers: { "User-Agent": "PaperViewer/1.0" } },
-    { timeoutMs: 60_000 }
+    {
+      timeoutMs: 60_000,
+      allowedPorts: [80, 443],
+      maxResponseBytes: getEnv().MAX_PDF_UPLOAD_MB * 1024 * 1024
+    }
   );
 
   if (!pdfRes.ok || !pdfRes.body) {

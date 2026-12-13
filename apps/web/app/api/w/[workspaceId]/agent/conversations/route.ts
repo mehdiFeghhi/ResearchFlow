@@ -45,7 +45,9 @@ export async function GET(_request: Request, { params }: Params) {
 
 export async function POST(request: Request, { params }: Params) {
   const { workspaceId } = await params;
-  const resolved = await resolveApiWorkspace(workspaceId);
+  // Creating a conversation starts durable Agent work; an ARCHIVED workspace
+  // is read-only for every member.
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   if (!getAgentConfig().enabled) {
     return Response.json({ error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });

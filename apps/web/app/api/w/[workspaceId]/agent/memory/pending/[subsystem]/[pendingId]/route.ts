@@ -40,7 +40,9 @@ export async function GET(_request: Request, { params }: Params) {
 /** Approve or reject a staged write. Approval replays Hermes' native applier. */
 export async function POST(request: Request, { params }: Params) {
   const { workspaceId, subsystem, pendingId } = await params;
-  const resolved = await resolveApiWorkspace(workspaceId);
+  // Approving a pending memory/skill write mutates the user's Hermes home; an
+  // ARCHIVED workspace must not permit it.
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   if (!getAgentConfig().enabled) {
     return Response.json({ error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });

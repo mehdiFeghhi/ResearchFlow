@@ -48,6 +48,12 @@ export type ApprovalPayload = {
   toolVersion: string;
   args: Record<string, unknown>;
   target: { type: string; id: string | null; label: string };
+  /**
+   * Hash of the canonical target content/version at staging time. When present,
+   * the decision re-reads the target and refuses if it changed after the user
+   * was shown the approval.
+   */
+  targetHash?: string;
   consequences: string[];
   artifactId?: string;
   runId: string;
@@ -96,12 +102,17 @@ export function approvalPayloadHash(input: {
   return hashPayload({ tool: input.tool, toolVersion: input.toolVersion, args: input.args });
 }
 
+type DescribedTarget = {
+  target: { type: string; id: string | null; label: string };
+  targetHash?: string;
+};
+
 async function describeTarget(input: {
   db: Db;
   workspaceId: string;
   userId: string;
   args: Record<string, unknown>;
-}): Promise<{ type: string; id: string | null; label: string }> {
+}): Promise<DescribedTarget> {
   const args = input.args;
   if (typeof args.taskId === "string") {
     const task = await getResearchTask(
@@ -109,7 +120,17 @@ async function describeTarget(input: {
       input.db
     ).catch(() => null);
     if (!task) throw new AgentError("NOT_FOUND", "Task not found or not readable");
-    return { type: "task", id: args.taskId, label: task.title };
+    return {
+      target: { type: "task", id: args.taskId, label: task.title },
+      targetHash: hashPayload({
+        title: task.title,
+        description: task.description,
+        status: task.status,
+        priority: task.priority,
+        dueAt: task.dueAt,
+        assigneeId: task.assignee?.id ?? null
+      })
+    };
   }
   if (typeof args.reportId === "string") {
     const report = await getReadingReport(
@@ -122,7 +143,16 @@ async function describeTarget(input: {
       input.db
     ).catch(() => null);
     if (!report) throw new AgentError("NOT_FOUND", "Report not found or not readable");
-    return { type: "report", id: args.reportId, label: report.title };
+    return {
+      target: { type: "report", id: args.reportId, label: report.title },
+      targetHash: hashPayload({
+        title: report.title,
+        body: report.body,
+        status: report.status,
+        visibility: report.visibility,
+        citations: report.citations
+      })
+    };
   }
   if (typeof args.findingId === "string") {
     const finding = await getResearchFinding(
@@ -136,9 +166,18 @@ async function describeTarget(input: {
     ).catch(() => null);
     if (!finding) throw new AgentError("NOT_FOUND", "Finding not found or not readable");
     return {
-      type: "finding",
-      id: args.findingId,
-      label: finding.statement.slice(0, 200)
+      target: {
+        type: "finding",
+        id: args.findingId,
+        label: finding.statement.slice(0, 200)
+      },
+      targetHash: hashPayload({
+        statement: finding.statement,
+        detail: finding.detail,
+        status: finding.status,
+        claimKind: finding.claimKind,
+        citations: finding.citations
+      })
     };
   }
   if (typeof args.paperId === "string") {
@@ -146,12 +185,12 @@ async function describeTarget(input: {
       where: { id: args.paperId },
       select: { title: true }
     });
-    return { type: "paper", id: args.paperId, label: paper?.title ?? args.paperId };
+    return { target: { type: "paper", id: args.paperId, label: paper?.title ?? args.paperId } };
   }
   if (typeof args.assigneeEmail === "string") {
-    return { type: "member", id: null, label: args.assigneeEmail.slice(0, 200) };
+    return { target: { type: "member", id: null, label: args.assigneeEmail.slice(0, 200) } };
   }
-  return { type: "workspace", id: null, label: "Workspace" };
+  return { target: { type: "workspace", id: null, label: "Workspace" } };
 }
 
 export type StageApprovalResult = {
@@ -202,7 +241,7 @@ export async function stageApproval(input: {
     return { approval: existing, artifact, payload, replayed: true };
   }
 
-  const target = await describeTarget({
+  const described = await describeTarget({
     db: input.db,
     workspaceId: input.workspace.id,
     userId: input.run.runAsUserId,
@@ -218,12 +257,14 @@ export async function stageApproval(input: {
   });
   const now = new Date();
   const expiresAt = new Date(now.getTime() + input.config.approvalTtlMs);
+  const target = described.target;
   const payload: ApprovalPayload = {
     version: 1,
     tool: input.manifest.name,
     toolVersion: input.manifest.version,
     args: input.args,
     target,
+    ...(described.targetHash ? { targetHash: described.targetHash } : {}),
     consequences: [...policy.consequences],
     runId: input.run.id,
     workspaceId: input.workspace.id,
@@ -571,11 +612,57 @@ export async function decideApproval(input: {
   }
 
   // APPROVE path -----------------------------------------------------------
-  if (approval.status === "PENDING") {
-    if (approval.expiresAt.getTime() <= Date.now()) {
-      await expirePendingApprovals({ db: input.db, workspaceId: input.workspaceId, limit: 1 });
-      throw new AgentError("CONFLICT", "Approval has expired");
+  // A replay of an already-executed approval is safe and must remain idempotent
+  // even though execution intentionally changed the target (for example
+  // DRAFT -> PUBLISHED). Check this before the content binding.
+  if (artifact?.status === "EXECUTED") {
+    return {
+      approval,
+      artifact,
+      replayed: true,
+      canonical: { type: artifact.canonicalType, id: artifact.canonicalId }
+    };
+  }
+
+  // Bind execution to the canonical target content the user reviewed, not just
+  // to the resource id. Drafts can be edited by AUTO tools while an approval is
+  // pending; a changed body must be re-proposed and re-reviewed. Rejection is
+  // always allowed, even when the target has changed.
+  if (payload.targetHash) {
+    const current = await describeTarget({
+      db: input.db,
+      workspaceId: input.workspaceId,
+      userId: approval.run.runAsUserId,
+      args: payload.args
+    }).catch(() => null);
+    if (!current?.targetHash || current.targetHash !== payload.targetHash) {
+      throw new AgentError("CONFLICT", "The approval target changed after it was proposed");
     }
+  }
+
+  // Expiry applies to an already-APPROVED row too. A decision that was queued
+  // but not executed before the TTL must not execute after it.
+  if (
+    (approval.status === "PENDING" || approval.status === "APPROVED") &&
+    approval.expiresAt.getTime() <= Date.now()
+  ) {
+    if (approval.status === "PENDING") {
+      await expirePendingApprovals({ db: input.db, workspaceId: input.workspaceId, limit: 1 });
+    } else {
+      const expired = await input.db.agentApproval.updateMany({
+        where: { id: approval.id, status: "APPROVED" },
+        data: { status: "EXPIRED", decidedAt: new Date() }
+      });
+      if (expired.count === 1 && artifact) {
+        await input.db.agentArtifact.updateMany({
+          where: { id: artifact.id, status: { in: ["PROPOSED", "APPROVED"] } },
+          data: { status: "REJECTED", errorCode: "APPROVAL_EXPIRED", errorMessage: "Approval expired" }
+        });
+      }
+    }
+    throw new AgentError("CONFLICT", "Approval has expired");
+  }
+  if (approval.status === "PENDING") {
     const changed = await input.db.agentApproval.updateMany({
       where: { id: approval.id, status: "PENDING" },
       data: { status: "APPROVED", decidedByUserId: input.userId, decidedAt: new Date() }
@@ -590,14 +677,6 @@ export async function decideApproval(input: {
   if (["CANCELLING", "CANCELLED", "PAUSED", "FAILED"].includes(run.status)) {
     await cancelRunApprovals({ db: input.db, runId: run.id }).catch(() => undefined);
     throw new AgentError("CONFLICT", "The Agent run is no longer executable");
-  }
-  if (artifact?.status === "EXECUTED") {
-    return {
-      approval: approved,
-      artifact,
-      replayed: true,
-      canonical: { type: artifact.canonicalType, id: artifact.canonicalId }
-    };
   }
   if (artifact?.status === "REJECTED") {
     throw new AgentError("CONFLICT", "This approval artifact was rejected");

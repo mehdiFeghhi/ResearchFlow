@@ -23,7 +23,9 @@ const deleteSchema = z
  */
 export async function DELETE(request: Request, { params }: Params) {
   const { workspaceId } = await params;
-  const resolved = await resolveApiWorkspace(workspaceId);
+  // Personal memory is edited through the Workspace surface; an ARCHIVED
+  // workspace remains read-only.
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   if (!getAgentConfig().enabled) {
     return Response.json({ error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });

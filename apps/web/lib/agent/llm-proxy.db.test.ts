@@ -185,6 +185,21 @@ describeDb("ResearchFlow LLM proxy", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
+  it("rejects model calls for an archived workspace", async () => {
+    const seeded = await seedRunningRun();
+    await prisma.workspace.update({
+      where: { id: seeded.workspaceId },
+      data: { status: "ARCHIVED" }
+    });
+    await expect(
+      handleChatCompletions({
+        request: proxyRequest(seeded.token, { messages: [{ role: "user", content: "hi" }] }),
+        db: prisma,
+        config
+      })
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
   it("rejects an invalid sandbox token", async () => {
     await expect(
       handleChatCompletions({

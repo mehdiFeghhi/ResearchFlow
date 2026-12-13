@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { requireCurrentUser } from "@/lib/auth";
 import { storePrivatePdf } from "@/lib/private-storage";
+import { getEnv } from "@/lib/env";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 import { enqueuePaperFileProcessing } from "@/lib/documents/document-lifecycle";
@@ -53,7 +54,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   const pdfResponse = await safeFetchUrl(
     `https://arxiv.org/pdf/${parsed.data.arxivId}`,
     {},
-    { timeoutMs: 60_000 }
+    {
+      timeoutMs: 60_000,
+      allowedPorts: [80, 443],
+      maxResponseBytes: getEnv().MAX_PDF_UPLOAD_MB * 1024 * 1024
+    }
   );
   if (!pdfResponse.ok) {
     return Response.json({ error: `Failed to download PDF: ${pdfResponse.status}` }, { status: 502 });

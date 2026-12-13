@@ -1,7 +1,15 @@
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
 import { canAccessPaperForUser } from "@/lib/paper-access";
+import { getEnv } from "@/lib/env";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
+
+const ACCEPTED_PDF_TYPES = new Set(["application/pdf", "application/octet-stream"]);
+
+function isPdfContentType(value: string | null): boolean {
+  if (!value) return false;
+  return ACCEPTED_PDF_TYPES.has(value.split(";")[0]!.trim().toLowerCase());
+}
 
 export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
@@ -25,11 +33,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
       headers: { "User-Agent": "PaperViewer/1.0" },
       redirect: "follow"
     },
-    { timeoutMs: 60_000 }
+    {
+      timeoutMs: 60_000,
+      allowedPorts: [80, 443],
+      maxResponseBytes: getEnv().MAX_PDF_UPLOAD_MB * 1024 * 1024
+    }
   );
 
   if (!pdfRes.ok || !pdfRes.body) {
     return new Response("Failed to fetch PDF from source", { status: 502 });
+  }
+  if (!isPdfContentType(pdfRes.headers.get("content-type"))) {
+    await pdfRes.body.cancel().catch(() => undefined);
+    return new Response("Source did not return a PDF", { status: 502 });
   }
 
   return new Response(pdfRes.body, {

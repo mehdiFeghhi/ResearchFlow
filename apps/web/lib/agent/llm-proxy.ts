@@ -60,6 +60,28 @@ export async function resolveActiveRun(input: {
   if (!run || run.runAsUserId !== input.identity.user.id) {
     throw new AgentError("FORBIDDEN", "No active run for this sandbox");
   }
+  // A model call is a billable, external side effect. Re-check the canonical
+  // Workspace and membership here as well as at the Tool Gateway, so an
+  // ARCHIVED workspace or a removed member cannot keep consuming provider
+  // budget through an already-created run.
+  const [workspace, membership] = await Promise.all([
+    input.db.workspace.findUnique({
+      where: { id: run.workspaceId },
+      select: { status: true, deletedAt: true }
+    }),
+    input.db.workspaceMembership.findUnique({
+      where: {
+        workspaceId_userId: { workspaceId: run.workspaceId, userId: run.runAsUserId }
+      },
+      select: { status: true }
+    })
+  ]);
+  if (!workspace || workspace.status !== "ACTIVE" || workspace.deletedAt !== null) {
+    throw new AgentError("FORBIDDEN", "Workspace is not available");
+  }
+  if (!membership || membership.status !== "ACTIVE") {
+    throw new AgentError("FORBIDDEN", "Workspace membership is no longer active");
+  }
   return run;
 }
 

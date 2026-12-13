@@ -381,6 +381,49 @@ describeDb("M8 real PostgreSQL activity journal", () => {
     expect(report.byTask.some((row) => row.key === taskA)).toBe(true);
   });
 
+  it("does not let a member filter a project report by another member", async () => {
+    const member = await prisma.user.create({
+      data: {
+        email: `m8-member-${run}@example.com`,
+        name: "M8 Member",
+        passwordHash,
+        memberships: { create: { workspaceId: wsA, role: "member" } }
+      }
+    });
+    try {
+      await expect(
+        getActivityReport({
+          workspaceId: wsA,
+          viewer: { id: member.id },
+          role: "member",
+          scope: "project",
+          preset: "custom",
+          fromKey: "2026-12-01",
+          toKey: "2026-12-05",
+          timezone: "UTC",
+          filters: { projectId: projectA, userId: userA }
+        })
+      ).rejects.toMatchObject({ code: "INVALID_INPUT", status: 403 });
+
+      // The member may still read the team project totals unfiltered, and may
+      // explicitly filter to their own (currently empty) member row.
+      const own = await getActivityReport({
+        workspaceId: wsA,
+        viewer: { id: member.id },
+        role: "member",
+        scope: "project",
+        preset: "custom",
+        fromKey: "2026-12-01",
+        toKey: "2026-12-05",
+        timezone: "UTC",
+        filters: { projectId: projectA, userId: member.id }
+      });
+      expect(own.totals.recordedSeconds).toBe(0);
+    } finally {
+      await prisma.user.delete({ where: { id: member.id } }).catch(() => undefined);
+    }
+  });
+
   it("isolates another Workspace from a session", async () => {
     const session = await prisma.activitySession.findFirst({
       where: { workspaceId: wsA },

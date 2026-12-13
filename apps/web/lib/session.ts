@@ -7,6 +7,8 @@ import { LOG_EVENTS } from "./logging/types";
 const log = createLogger({ category: "AUTHENTICATION", subsystem: "AUTH" });
 
 const cookieName = "paper_viewer_session";
+/** 30 days. Cookies without an `exp` claim are legacy sessions and still verify. */
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 /**
  * The signed session carries the authenticated user plus a *hint* for the
@@ -16,6 +18,8 @@ const cookieName = "paper_viewer_session";
 export type SessionPayload = {
   userId: string;
   defaultWorkspaceId?: string;
+  /** Unix seconds. Present on every session created after M11. */
+  exp?: number;
 };
 
 function sign(value: string): string {
@@ -23,7 +27,11 @@ function sign(value: string): string {
 }
 
 export function createSessionToken(payload: SessionPayload): string {
-  const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const withExpiry: SessionPayload = {
+    ...payload,
+    exp: payload.exp ?? Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS
+  };
+  const body = Buffer.from(JSON.stringify(withExpiry), "utf8").toString("base64url");
   return `${body}.${sign(body)}`;
 }
 
@@ -69,7 +77,31 @@ export function readSessionToken(token: string | undefined): SessionPayload | nu
       typeof payload.defaultWorkspaceId === "string" && payload.defaultWorkspaceId.length > 0
         ? payload.defaultWorkspaceId
         : undefined;
-    return { userId: payload.userId, ...(defaultWorkspaceId ? { defaultWorkspaceId } : {}) };
+    let exp: number | undefined;
+    if (payload.exp !== undefined) {
+      if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) {
+        log.warn(LOG_EVENTS.AUTH_TOKEN_INVALID, {
+          message: "Session token rejected: invalid expiry",
+          outcome: "DENIED",
+          metadata: { reason: "expiry" }
+        });
+        return null;
+      }
+      if (payload.exp <= Date.now() / 1000) {
+        log.warn(LOG_EVENTS.AUTH_TOKEN_INVALID, {
+          message: "Session token rejected: expired",
+          outcome: "DENIED",
+          metadata: { reason: "expired" }
+        });
+        return null;
+      }
+      exp = payload.exp;
+    }
+    return {
+      userId: payload.userId,
+      ...(defaultWorkspaceId ? { defaultWorkspaceId } : {}),
+      ...(exp !== undefined ? { exp } : {})
+    };
   } catch {
     log.warn(LOG_EVENTS.AUTH_TOKEN_INVALID, {
       message: "Session token rejected: unreadable payload",
@@ -80,14 +112,29 @@ export function readSessionToken(token: string | undefined): SessionPayload | nu
   }
 }
 
-export async function setSession(userId: string, defaultWorkspaceId?: string) {
+export async function setSession(
+  userId: string,
+  defaultWorkspaceId?: string,
+  expiresAtSeconds?: number
+) {
   const cookieStore = await cookies();
-  cookieStore.set(cookieName, createSessionToken({ userId, ...(defaultWorkspaceId ? { defaultWorkspaceId } : {}) }), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/"
-  });
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const exp = expiresAtSeconds ?? nowSeconds + SESSION_TTL_SECONDS;
+  cookieStore.set(
+    cookieName,
+    createSessionToken({
+      userId,
+      ...(defaultWorkspaceId ? { defaultWorkspaceId } : {}),
+      exp
+    }),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: Math.max(0, exp - nowSeconds)
+    }
+  );
 }
 
 /** Update only the default-workspace hint; the user id and signature are re-signed. */
@@ -96,7 +143,7 @@ export async function setSessionDefaultWorkspace(workspaceId: string | null): Pr
   if (!payload) {
     return false;
   }
-  await setSession(payload.userId, workspaceId ?? undefined);
+  await setSession(payload.userId, workspaceId ?? undefined, payload.exp);
   return true;
 }
 

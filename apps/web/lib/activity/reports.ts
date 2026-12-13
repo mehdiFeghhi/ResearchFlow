@@ -119,6 +119,18 @@ export async function getActivityReport(params: {
     task = row;
   }
 
+  // A member may read team project/task totals, but must not narrow those
+  // reports to another member's sessions. Only OWNER/ADMIN can use the member
+  // filter; the UI already hides it, and this is the server-side enforcement
+  // for the JSON and CSV endpoints.
+  if (
+    scope !== "personal" &&
+    typeof filters.userId === "string" &&
+    filters.userId !== viewer.id &&
+    !canViewAllActivity(role)
+  ) {
+    throw new ActivityError("INVALID_INPUT", "Only OWNER/ADMIN can filter another member.", 403);
+  }
   const scopeUserId =
     scope === "personal" ? viewer.id : filters.userId;
   const conditions: Prisma.Sql[] = [

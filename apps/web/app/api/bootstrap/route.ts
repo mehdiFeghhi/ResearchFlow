@@ -41,6 +41,19 @@ export async function POST(request: Request) {
   // or a user without a membership.
   const created = await prisma
     .$transaction(async (tx) => {
+      // Two first-run requests can both pass the pre-check above. Serialize the
+      // authoritative check and the writes on one transaction-scoped lock, then
+      // re-check inside the transaction so a second request cannot create a
+      // second initial OWNER.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('researchflow:bootstrap-owner'))`;
+      const owner = await tx.workspaceMembership.findFirst({
+        where: { role: "owner", status: "ACTIVE", workspace: { deletedAt: null } },
+        select: { id: true }
+      });
+      if (owner) {
+        throw new Error("An owner already exists");
+      }
+
       const user = await tx.user.create({
         data: {
           name: input.name,

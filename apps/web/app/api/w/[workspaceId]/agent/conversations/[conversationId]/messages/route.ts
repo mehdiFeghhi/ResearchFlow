@@ -18,7 +18,9 @@ const schema = z
 
 export async function POST(request: Request, { params }: Params) {
   const { workspaceId, conversationId } = await params;
-  const resolved = await resolveApiWorkspace(workspaceId);
+  // A message creates a run and a durable background task, so an ARCHIVED
+  // workspace must reject it.
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   if (!getAgentConfig().enabled) {
     return Response.json({ error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });
