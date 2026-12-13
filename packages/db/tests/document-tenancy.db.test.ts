@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
 
 /**
  * T3-1/D-22 database-invariant tests.
@@ -142,7 +143,8 @@ describeDb("T3-1 Workspace-owned document tenancy invariants", () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "DocumentVersion", "Document", "PaperFile", "WorkspacePaper", "Paper", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });
