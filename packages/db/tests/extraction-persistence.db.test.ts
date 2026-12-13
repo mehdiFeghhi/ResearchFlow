@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
 import type { ExtractionRun } from "@prisma/client";
 import {
   ExtractionConflictError,
@@ -249,7 +250,8 @@ describeDb("T3-2 extraction persistence and remediation invariants", () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "ExtractionBlock", "ExtractedPage", "ExtractionRun", "DocumentVersion", "Document", "PaperFile", "WorkspacePaper", "Paper", "BackgroundTask", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
 import { runTopicBackfill } from "../src/topic-backfill";
 
 /**
@@ -116,7 +117,8 @@ describeDb("P2-T02 legacy topic backfill", () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "WorkspacePaperTopic", "Topic", "WorkspacePaper", "ResearchPreferences", "Paper", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });

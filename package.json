@@ -10,6 +10,7 @@
     "test:e2e": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/web test:e2e",
     "db:generate": "corepack pnpm --filter @paper-viewer/db prisma:generate",
     "db:migrate": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/db prisma:migrate",
+    "db:migrate:deploy": "corepack pnpm --filter @paper-viewer/db exec prisma migrate deploy --schema prisma/schema.prisma",
     "db:seed": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/db prisma:seed",
     "llm:keys:migrate": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/db llm:keys:migrate",
     "llm:keys:rotate": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/db llm:keys:rotate",

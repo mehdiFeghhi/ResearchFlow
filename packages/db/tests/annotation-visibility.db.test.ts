@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
 
 /**
  * P3-T01 database behaviour tests.
@@ -85,7 +86,8 @@ describeDb("P3-T01 annotation visibility database invariants", () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "AnnotationLabel", "Comment", "Annotation", "WorkspacePaper", "Paper", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });

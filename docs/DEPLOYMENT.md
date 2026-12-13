@@ -54,8 +54,8 @@ Fork this repo to your own GitHub account. Deploying from a fork is what lets yo
 ## 3. Import the project into Vercel
 
 1. **Add New → Project**, import your fork.
-2. Leave the build settings alone — `vercel.json` at the repo root already sets the install command, build command, output directory, region and cron schedules.
-3. Add the environment variables below, then deploy.
+2. Leave the build settings alone — `vercel.json` at the repo root already sets the install command, build command, output directory, region and cron schedules. The build generates Prisma Client and builds Next.js only; it never runs migrations.
+3. Add the environment variables below. Apply migrations explicitly (step 6) before the first deployment or whenever a release adds one, then deploy.
 
 ## 4. Environment variables
 
@@ -85,11 +85,18 @@ In **Vercel → Storage → Create → Blob**, create a store and connect it to 
 
 This is not optional in practice: serverless functions have no persistent disk, and pinned PDF snapshots are what keeps annotation anchors stable when a preprint is revised.
 
-## 6. Deploy, then create the owner account
+## 6. Apply migrations, then deploy
 
-Database migrations run automatically as part of every **production** build (`prisma migrate deploy` sits in the build command), so the schema is ready when the deploy finishes. Preview builds skip migrations on purpose.
+Production builds do **not** run migrations. This prevents an ordinary build, preview deployment, or Git push from mutating the production database. Apply schema changes explicitly from a trusted machine or deployment job whose `DIRECT_URL` points at the direct (non-pooled) connection:
 
-Then open `https://your-app.vercel.app/bootstrap` and create the first account (password ≥12 characters). It becomes the workspace **owner**. The route disables itself the moment an owner exists, so it cannot be used twice.
+```bash
+pnpm install --frozen-lockfile
+pnpm db:migrate:deploy
+```
+
+`prisma migrate deploy` is forward-only and idempotent; it records applied migrations in `_prisma_migrations`. Verify the target database, take a backup when the release changes data, and retain the command output. Do not run migrations from a Vercel build, a preview deployment, or a local development command.
+
+Then deploy the application (push to the connected branch or run `vercel deploy --prod`) and open `https://your-app.vercel.app/bootstrap` to create the first account (password ≥12 characters). It becomes the workspace **owner**. The route disables itself the moment an owner exists, so it cannot be used twice.
 
 ## 7. Configure the workspace in-app
 
@@ -256,7 +263,7 @@ Running it alongside the Vercel crons is safe. The endpoint gates on each worksp
 ## 9. Custom domain and updates
 
 - Adding a custom domain? Update `APP_URL` (and the Actions `APP_URL` variable) or Feishu card links will still point at the old host.
-- To update: pull upstream into your fork and let Vercel redeploy. Migrations apply themselves on production builds.
+- To update: pull upstream into your fork, run `pnpm db:migrate:deploy` with the production `DIRECT_URL` if the release includes migrations, then let Vercel redeploy.
 
 ---
 
@@ -443,4 +450,5 @@ ResearchFlow can run durable asynchronous work with no additional service: a `Ba
 | "Failed to get a reply" in chat | The model rejected the request — most often concurrency limits while a digest is running, or an invalid key in Settings → LLM |
 | PDFs open from the catalog but not after upload | No Blob store connected, so there is nowhere to persist the bytes |
 | Importing a `dl.acm.org` / `ieeexplore.ieee.org` link is refused | Those hosts block automated PDF fetches. Download the PDF and upload the file instead |
-| Build fails on `prisma migrate deploy` | `DIRECT_URL` is missing or points at the pooled endpoint |
+| The app reports missing tables or columns after a deploy | Migrations were not applied before the deployment. Run `pnpm db:migrate:deploy` with the production `DIRECT_URL`, then redeploy |
+| `pnpm db:migrate:deploy` fails | `DIRECT_URL` is missing or points at the pooled endpoint |

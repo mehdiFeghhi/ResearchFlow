@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
 import { wouldCreateCycle, type TopicHierarchyNode } from "@paper-viewer/core/topic-tree";
 
 /**
@@ -93,7 +94,8 @@ describeDb("P2-T01 topic hierarchy database invariants", () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "WorkspacePaperTopic", "Topic", "WorkspacePaper", "Paper", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });

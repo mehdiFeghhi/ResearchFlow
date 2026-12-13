@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../../test-support/truncate-fixtures";
 import { setLogSinkForTests } from "@/lib/logging/sink";
 import type { LogRecord } from "@/lib/logging/types";
 import { extractionRuntime } from "./extraction-runtime";
@@ -91,7 +92,8 @@ describeDb("T3-2 extraction runtime observability", () => {
 
   beforeEach(async () => {
     records = [];
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "ExtractionBlock", "ExtractedPage", "ExtractionRun", "DocumentVersion", "Document", "PaperFile", "WorkspacePaper", "Paper", "BackgroundTask", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });
