@@ -84,19 +84,35 @@ describe("message catalogs", () => {
   });
 
   it("supports Arabic, French and German Agent locales with valid fallback keys", () => {
+    const namespaces = ["agent", "settingsNav", "settingsAgent"];
+    // These locales intentionally translate only the Agent surface; every
+    // other key falls back to English. The Agent namespaces must be complete,
+    // while settingsNav may translate only a subset (currently `agent`).
+    const completeNamespaces = ["agent", "settingsAgent"];
     for (const [locale, catalog] of [
       ["ar", ar],
       ["fr", fr],
       ["de", de]
     ] as const) {
-      expect(Object.keys(catalog), locale).toEqual(["agent"]);
-      expect(Object.keys((catalog as Messages).agent!).sort()).toEqual(
-        Object.keys((en as Messages).agent!).sort()
-      );
-      for (const [key, message] of Object.entries((catalog as Messages).agent!)) {
-        expect(placeholders(message), `${locale} agent.${key}`).toEqual(
-          placeholders((en as Messages).agent![key]!)
-        );
+      expect(Object.keys(catalog), locale).toEqual(namespaces);
+      for (const namespace of namespaces) {
+        const translatedKeys = Object.keys((catalog as Messages)[namespace]!).sort();
+        const englishKeys = Object.keys((en as Messages)[namespace]!).sort();
+        if (completeNamespaces.includes(namespace)) {
+          expect(translatedKeys, `${locale} ${namespace}`).toEqual(englishKeys);
+        } else {
+          expect(
+            translatedKeys.filter((key) => !englishKeys.includes(key)),
+            `${locale} ${namespace} unknown keys`
+          ).toEqual([]);
+          expect(translatedKeys.length, `${locale} ${namespace}`).toBeGreaterThan(0);
+        }
+        for (const [key, message] of Object.entries((catalog as Messages)[namespace]!)) {
+          expect(englishKeys, `${locale} ${namespace}.${key} has no English source key`).toContain(key);
+          expect(placeholders(message), `${locale} ${namespace}.${key}`).toEqual(
+            placeholders((en as Messages)[namespace]![key]!)
+          );
+        }
       }
     }
   });
