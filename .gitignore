@@ -1,5 +1,7 @@
 .superpowers/
 .env
+.env.*
+!.env.example
 .next/
 node_modules/
 coverage/
@@ -11,6 +13,7 @@ playwright-report/
 logs/
 **/logs/
 .audit-spool/
+*.log
 
 # Python bytecode (Hermes plugin)
 __pycache__/
