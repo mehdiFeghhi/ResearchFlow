@@ -201,7 +201,7 @@ evidence it responds to.
 |---|---|---|---|---|
 | `postgres` | `postgres:16-alpine` | `pg_isready` | `postgres_data` | 1 GB / 512 pids |
 | `minio` | built from the pinned upstream source tag `RELEASE.2025-10-15T17-29-55Z` | `/minio/health/ready` | `minio_data` | 512 MB / 256 pids; all caps dropped |
-| `create-bucket` | built from the pinned upstream source tag `RELEASE.2025-08-13T08-35-41Z` | one-shot | — | creates the bucket, then exits |
+| `create-bucket` | app image | one-shot | — | creates the bucket through the application S3 client, then exits |
 | `qdrant` | `qdrant/qdrant:v1.20.3` | authenticated `/readyz` | `qdrant_data`, `qdrant_snapshots` | 2 GB / 512 pids |
 | `migrate` | app image | one-shot | — | `prisma migrate deploy` after PostgreSQL is healthy |
 | `app` | `researchflow-app:1.0.0` | `/api/health` | `app_logs` | `127.0.0.1:3000`, cap drop ALL, no-new-privileges |

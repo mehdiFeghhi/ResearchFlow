@@ -13,6 +13,7 @@
 FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 ENV PNPM_HOME=/pnpm \
+    COREPACK_HOME=/opt/corepack \
     PATH=/pnpm:$PATH \
     NEXT_TELEMETRY_DISABLED=1
 
@@ -21,8 +22,10 @@ ENV PNPM_HOME=/pnpm \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates openssl procps \
  && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /opt/corepack \
  && corepack enable \
  && corepack prepare pnpm@10.30.3 --activate \
+ && chmod -R a+rX /opt/corepack \
  && groupadd --gid 1001 nodejs \
  && useradd --uid 1001 --gid nodejs --create-home nextjs
 

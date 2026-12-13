@@ -109,21 +109,31 @@ services:
       - no-new-privileges:true
     logging: *default-logging
 
-  # One-shot bucket creation; no console/API port is published.
+  # One-shot bucket creation; no console/API port is published. Uses the same
+  # AWS SDK and S3 configuration as the application, so the bootstrap cannot
+  # drift from the runtime storage contract.
   create-bucket:
-    image: researchflow-mc:RELEASE.2025-08-13T08-35-41Z
+    image: *app-image
     build:
-      context: ./deploy/minio-mc
-      args:
-        MC_VERSION: RELEASE.2025-08-13T08-35-41Z
+      context: .
+      dockerfile: Dockerfile
     depends_on:
       minio:
         condition: service_healthy
+    working_dir: /app/packages/storage
     environment:
-      MC_HOST_local: http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@minio:9000
-    entrypoint: ["/bin/sh", "-c"]
-    command: "mc mb --ignore-existing local/${S3_BUCKET:-paper-pdfs}"
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      S3_BUCKET: ${S3_BUCKET:-paper-pdfs}
+      S3_FORCE_PATH_STYLE: "true"
+    command: ["node", "scripts/create-bucket.mjs"]
     restart: "no"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
   qdrant:

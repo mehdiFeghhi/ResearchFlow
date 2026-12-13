@@ -114,8 +114,8 @@ jobs:
       - name: Pull PostgreSQL
         run: docker pull postgres:16-alpine
 
-      - name: Build pinned MinIO and mc images
-        run: docker compose -f docker-compose.prod.yml build minio create-bucket
+      - name: Build the pinned MinIO image
+        run: docker compose -f docker-compose.prod.yml build minio
 
       - name: Pull Qdrant
         run: docker pull qdrant/qdrant:v1.20.3
