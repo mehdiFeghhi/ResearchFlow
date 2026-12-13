@@ -200,8 +200,8 @@ evidence it responds to.
 | Service | Image | Health | Persistence | Notes |
 |---|---|---|---|---|
 | `postgres` | `postgres:16-alpine@sha256:38fc…79d6` | `pg_isready` | `postgres_data` | 1 GB / 512 pids |
-| `minio` | `minio/minio:RELEASE.2025-10-15T17-29-55Z` | `/minio/health/ready` | `minio_data` | 512 MB / 256 pids |
-| `create-bucket` | `minio/mc:RELEASE.2025-08-13T08-35-41Z` | one-shot | — | creates the bucket, then exits |
+| `minio` | `quay.io/minio/minio:RELEASE.2025-10-15T17-29-55Z` | `/minio/health/ready` | `minio_data` | 512 MB / 256 pids |
+| `create-bucket` | `quay.io/minio/mc:RELEASE.2025-08-13T08-35-41Z` | one-shot | — | creates the bucket, then exits |
 | `qdrant` | `qdrant/qdrant:v1.20.3` | authenticated `/readyz` | `qdrant_data`, `qdrant_snapshots` | 2 GB / 512 pids |
 | `migrate` | app image | one-shot | — | `prisma migrate deploy` after PostgreSQL is healthy |
 | `app` | `researchflow-app:1.0.0` | `/api/health` | `app_logs` | `127.0.0.1:3000`, cap drop ALL, no-new-privileges |
@@ -419,7 +419,17 @@ Local execution was blocked by the environment described in §6. A dedicated
 
 ### 7.11 DB-gated suite
 
-{{GATE_RESULT}}
+Executed against three freshly created disposable databases with the CI gate variables and
+`--maxWorkers=1 --no-file-parallelism`:
+
+| Suite | Result |
+|---|---|
+| `packages/db` DB-gated | **33 files passed, 315/315 tests passed**, 0 skipped |
+| `apps/web` DB-gated | **244 files passed / 5 skipped, 2,185 tests passed / 20 skipped**, exit 0 |
+| Combined with `packages/core` (233) and `packages/storage` (2) | **2,735 passed / 20 skipped** |
+
+The 20 skipped cases are service gates (live Qdrant/SearXNG/BGE-M3) that are intentionally
+covered by the live validation in §7.5–7.7 instead of a fake.
 
 ---
 
