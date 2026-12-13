@@ -137,6 +137,22 @@ jobs:
       - name: Create the bucket and scoped identities
         run: docker compose -f docker-compose.prod.yml up -d minio-provision
 
+      - name: Wait for MinIO provisioning to finish
+        run: |
+          set -euo pipefail
+          cid=$(docker compose -f docker-compose.prod.yml ps -q minio-provision)
+          [ -n "$cid" ] || { echo 'minio-provision container missing' >&2; exit 1; }
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{.State.Status}}' "$cid")
+            if [ "$status" = "exited" ]; then break; fi
+            sleep 2
+          done
+          status=$(docker inspect --format '{{.State.Status}}' "$cid")
+          code=$(docker inspect --format '{{.State.ExitCode}}' "$cid")
+          echo "minio-provision status=$status exit=$code"
+          test "$status" = "exited"
+          test "$code" = "0"
+
       - name: Verify the application identity is bucket-scoped
         run: |
           set -euo pipefail
