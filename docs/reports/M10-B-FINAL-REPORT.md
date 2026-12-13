@@ -5,6 +5,7 @@
 **Baseline:** `d4788453014b3c1f21b5094e5614744c7710720b` (M10-A merged main)
 **Branch:** `feat/m10b-external-search-foundation`
 **Implementation commit:** `f55dc22fb15be65fef72de2a2da5cdd7b083dc2f`
+**Documentation commit:** `df6e3b07cd7b992e65718951530b768d1be7323a`
 
 **Verdict: PASS WITH DOCUMENTED LIMITATIONS**
 
@@ -376,8 +377,9 @@ verified.
 
 - Branch: `feat/m10b-external-search-foundation`
 - Implementation commit: `f55dc22fb15be65fef72de2a2da5cdd7b083dc2f`
-- Documentation commit: recorded in `M10-B-VALIDATION.json` and the final
-  remote state after push/merge.
+- Documentation commit: `df6e3b07cd7b992e65718951530b768d1be7323a`
+- Validation metadata commit: the final commit containing this report; the
+  remote branch and `main` were verified with `git ls-remote` after push/merge.
 - Base: `d4788453014b3c1f21b5094e5614744c7710720b`
 
 No force-push, reset, clean, broad restore or broad staging was used. Only
