@@ -1,14 +1,16 @@
 <h1 align="center">ResearchFlow</h1>
 
 <p align="center">
-  <strong>An open-source research workspace for connected scientific knowledge.</strong><br/>
-  From paper discovery to evidence, tasks, and published findings — without losing the thread between them.
+  <strong>A collaborative research workstation for connected scientific knowledge.</strong><br/>
+  Collect sources, read and discuss them, organize the work, trace the journey, and produce
+  evidence-backed deliverables — without losing the thread between them.
 </p>
 
 <p align="center">
-  ResearchFlow is a self-hostable, Workspace-scoped environment for research teams. It connects the papers a
-  team reads, the annotations and discussions around them, the topics and projects that organize them, the tasks
-  that move the work forward, and the reports and findings that come out the other side.
+  ResearchFlow is a self-hostable, Workspace-scoped research environment. It connects a shared
+  research library, document intelligence, topics and projects, research tasks, a personal research
+  journey, time tracking, and a Hermes-powered research agent that operates under ResearchFlow's
+  identity, authorization, approval, and audit model.
 </p>
 
 <p align="center">
@@ -22,460 +24,508 @@
 </p>
 
 <p align="center">
-  <a href="#the-problem">Why</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#what-is-researchflow">Overview</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#core-capabilities">Capabilities</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#research-library">Research Library</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#ai-and-research-intelligence">AI</a>&nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#architecture">Architecture</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#roadmap">Roadmap</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#getting-started">Get started</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#security-and-data-isolation">Security</a>
+  <a href="#external-research-and-search">External research</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#ai-agents-and-hermes">Agents</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#document-intelligence">Document intelligence</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#installation-and-setup">Setup</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#deployment-status">Status</a>&nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#contributors">Contributors</a>
 </p>
 
 <p align="center">
   <sub>
-    ResearchFlow is under active development. This README separates what is implemented today from what is
-    designed or planned. The status labels are intentional: <code>Implemented</code>,
-    <code>In Progress</code>, and <code>Planned</code>.
+    Active development. No tagged release exists yet. This README separates implemented behavior,
+    partially validated behavior, and planned work. See <a href="#deployment-status">Deployment status</a>
+    for the current verification record.
   </sub>
 </p>
 
 ---
 
-## The Problem
+## What is ResearchFlow?
 
-Modern research is not short of tools. It is short of continuity between them.
+ResearchFlow is a **Collaborative Research Workstation**, not a PDF viewer, a reference manager, a
+generic task board, or a general-purpose chatbot. Those capabilities exist because research needs
+them, but the product's identity comes from connecting them around a shared research record.
 
-| Where the work lives | What gets lost |
-|---|---|
-| Papers sit in reference managers, publisher sites, arXiv tabs, and group-chat links. | The team's shared reading history is scattered across personal libraries. |
-| Notes and highlights sit inside one person's PDF reader. | The most careful reading in the group is invisible to everyone else. |
-| Findings sit in slide decks, documents, and chat threads. | The path from a claim back to its source evidence is reconstructed by memory. |
-| Tasks sit in a generic project tracker. | Work is disconnected from the paper, annotation, or finding it is supposed to produce. |
-| AI tools see a prompt or an uploaded file, not the team's structured research context. | Answers are hard to verify, hard to scope, and impossible to audit. |
+It is designed for research groups, labs, and small organizations that need more control than a
+hosted reference manager and more research context than a general project tracker.
 
-The cost is not storage. It is **context**: the relationships between a paper, the passage that mattered, the
-question someone asked, the task it created, and the finding that eventually cited it.
-
-ResearchFlow is built around a different premise: a research team should work inside one connected system, where
-artifacts keep their provenance and access rules as they move through the research lifecycle. Discovery should
-lead to reading; reading should produce evidence; evidence should inform tasks and outputs; and AI should operate
-inside that structure rather than beside it.
-
----
-
-## What Is ResearchFlow?
-
-ResearchFlow is an integrated research environment, not a bundled set of unrelated utilities. It is designed for
-research groups, labs, and small organizations that need more control than a SaaS reference manager provides and
-more research context than a general-purpose project tracker captures.
-
-The core philosophy is simple:
-
-> Research artifacts should not merely be stored. They should be connected, contextualized, traceable, and useful
-> throughout the research lifecycle.
-
-Four ideas shape the architecture:
-
-**The Workspace is the unit of collaboration.** Papers, annotations, topics, projects, tasks, reports, findings,
-and AI configuration belong to a Workspace. Membership and role are checked on the server for every request; a
-Workspace is a security boundary, not a folder label.
-
-**Artifacts are connected, not duplicated.** A paper is one global bibliographic identity. A Workspace's library
-entry, document representation, annotations, and reading state are Workspace-owned. A task deliverable can point at
-the paper or annotation it is about. A finding can point at the paper or report it came from. The same object is
-referenced from multiple contexts instead of being copied into each one.
-
-**Evidence has to survive the workflow.** Highlights are anchored to a pinned PDF. Historical references keep
-their attribution when a member leaves. Reports and findings separate draft from published state. The long-term
-goal is for claims to remain traceable to the evidence that supports them.
-
-**AI belongs inside the permission model.** Model configuration is Workspace-scoped, credentials are encrypted at
-rest, and AI features use the same access checks as the rest of the product. The direction is evidence-grounded
-research assistance — not a chatbot with an unrestricted view of everyone's data.
-
-ResearchFlow is therefore **not** just a PDF reader, a reference manager, a task board, or a RAG chatbot. Those
-capabilities exist because research needs them, but the product's identity comes from connecting them.
+- **The Workspace is the collaboration and security boundary.** Papers, library resources,
+  annotations, topics, projects, tasks, reports, findings, journey paths, time records, agent
+  conversations, and provider configuration belong to a Workspace. Membership and role are resolved on
+  the server for every protected request.
+- **Canonical resources are shared; representations are Workspace-owned.** A paper has one global
+  bibliographic identity. Its Workspace association, private PDF bytes, extracted versions,
+  annotations, reading state, and access decisions are Workspace-owned. Tasks, reports, findings, and
+  journey nodes reference that object rather than copying it.
+- **Research work leaves a trace.** Task history, activity events, time sessions, audit events, agent
+  runs, tool calls, evidence handles, approvals, and artifacts are persisted. Reports and findings
+  have draft and published states. Agent-created outputs carry validated citation snapshots.
+- **Knowledge organization and personal trajectory are different things.** Topics describe how a
+  Workspace classifies research subjects. The **Research Journey** records the path an individual
+  researcher took through canonical resources. A cross-paper **Knowledge Graph** is a separate,
+  planned capability.
+- **AI operates inside the permission model.** A user's personal agent runs in an isolated Hermes
+  sandbox. It reaches models only through the ResearchFlow LLM Proxy and research data only through
+  the ResearchFlow Tool Gateway. The model never supplies its own identity, Workspace, role,
+  permissions, provider credentials, or approval.
 
 ---
 
-## Core Capabilities
+## Core capabilities
 
-**Status legend**
-
-| Label | Meaning |
-|---|---|
-| ✅ **Implemented** | Present in the source tree and covered by the repository's tests or verification reports. |
-| 🚧 **In Progress** | A usable foundation exists, but an important part of the capability is still missing or intentionally bounded. |
-| 🧭 **Planned** | An approved or proposed direction; not available in the current build. |
-
-| Capability | What it does | Status |
+| Capability | What it provides | Status |
 |---|---|---|
-| **Workspace collaboration** | Multiple Workspaces, invitations, owner/admin/member roles, workspace switching, ownership transfer, archive and soft delete, audit history. | ✅ Implemented |
-| **Paper discovery and management** | Daily arXiv digest, top-conference catalog, manual PDF upload, arXiv/PDF URL import, cross-source duplicate detection, labels, reading state, and a shared paper library. | ✅ Implemented |
-| **PDF reading** | In-app PDF rendering, table of contents, pinned PDF snapshots, page navigation, and keyboard shortcuts for moving through the library. | ✅ Implemented |
-| **Annotations and discussion** | Text and area highlights anchored to the PDF, per-annotation threads, paper-level comments, personal/workspace visibility, and role-aware moderation. | ✅ Implemented |
-| **Topics** | Arbitrary-depth Workspace Topic trees, paper-to-topic classification, and typed semantic relations between topics with a graph view. | ✅ Implemented |
-| **Projects** | Flat Workspace projects, paper filing, project filters, and project-scoped retrieval. Access follows Workspace membership; there is no separate project membership model. | ✅ Implemented |
-| **Research tasks** | Human task lifecycle, priority, due dates, single active assignee, dependencies, a task board, progress rollups, and activity history. | ✅ Implemented |
-| **Task deliverables** | Typed deliverables attached to a task: paper, annotation, topic, or free text, with soft withdrawal and attribution. | ✅ Implemented |
-| **Reports and findings** | Markdown reading reports, findings with provenance and visibility, draft/publish/archive flows, discussions, and finding-to-finding relations at the schema level. | ✅ Implemented |
-| **Research Library** | A Workspace catalog built on `LibraryResource`, with search, facets, pagination, and detail navigation into the existing paper workspace. | ✅ Implemented |
-| **Paper AI** | Workspace-configured LLM, structured paper analysis, and streaming chat over a paper's extracted text with personal chat history. | ✅ Implemented |
-| **Retrieval substrate** | Paper, project, and workspace scopes; deterministic chunks; lexical ranking; optional external-embedding reranking; lexical fallback. | 🚧 In Progress |
-| **Evidence-grounded answers and citations** | Verified, clickable citations that land on the exact page or region; citation persistence and publishing AI answers as findings. | 🧭 Planned |
-| **Cross-paper knowledge graph** | A Workspace-level graph over papers, topics, findings, and research relationships. The current Topic graph is not that cross-paper graph. | 🧭 Planned |
-| **Agentic research workflows** | A server-side agent runtime with per-user identity, tools, private skills, and scoped memory. | 🧭 Planned |
-
-### Where the boundaries are
-
-- **The Research Library is deliberately bounded.** The current release exposes Workspace-scoped paper-backed
-  resources only. `PRIVATE` and `TASK_PARTICIPANTS` are present in the schema but fail closed in the shipped
-  resolver.
-- **Paper chat is not citation-grounded RAG.** It sends a bounded slice of the paper's extracted text to the model.
-  The retrieval API and embedding provider exist, but there is no persisted vector index and no citation store yet.
-- **Document intelligence is a foundation, not a finished pipeline.** `Document` and `DocumentVersion` establish
-  Workspace-owned document tenancy. Extraction, hierarchical document structure, page-aware chunks, and persisted
-  embeddings are not wired into upload or reading flows.
-- **The knowledge graph is not implemented end to end.** Topic relationships have a graph view; `FindingRelation`
-  exists as schema groundwork. Cross-paper graph APIs, traversal, and visualization remain planned.
-- **No Agent Runtime is present.** Hermes is an architectural direction, not an integration in this repository.
+| **Workspace collaboration** | Multiple Workspaces, invitations, owner/admin/member roles, switching, ownership transfer, archive/restore, append-only audit. | ✅ Implemented |
+| **Research Library** | A Workspace catalog over paper-backed `LibraryResource` records with search, facets, lifecycle state, and authorized navigation. | ✅ Implemented |
+| **Discovery and import** | Daily arXiv digest, conference catalog, manual PDF upload, arXiv/PDF URL import, cross-source duplicate detection. | ✅ Implemented |
+| **Reading and discussion** | In-app PDF rendering, outline navigation, pinned snapshots, text/area highlights, per-annotation threads, paper comments, visibility, moderation. | ✅ Implemented |
+| **Topics** | Arbitrary-depth topic trees, paper classification, typed semantic relations, and a topic graph view. | ✅ Implemented |
+| **Projects** | Flat Workspace projects, Project Lead metadata, paper filing, project activity, project-scoped retrieval. Access follows Workspace membership. | ✅ Implemented |
+| **Research tasks** | Lifecycle, priority, due dates, one active assignee, dependencies, a board, progress rollups, activity history. | ✅ Implemented |
+| **Task deliverables** | Paper, annotation, topic, or free-text deliverables with soft withdrawal and attribution. | ✅ Implemented |
+| **Reports and findings** | Markdown reports, findings with provenance/visibility, draft/publish/archive, discussions, finding-relation schema. | ✅ Implemented |
+| **Research Journey** | Shared per-researcher paths through papers, tasks, topics, reports, and findings; node status, ordering, team lens, deep links, archive. | ✅ Implemented |
+| **Human time tracking** | Timer, manual entry, context-assisted tracking, observed presence, review/confirmation, project/task reports, CSV export. | ✅ Implemented |
+| **Document Intelligence** | Private PDFs, page-aware extraction, structured blocks, immutable chunk sets/versions, status, reprocessing, optional embeddings. | ✅ Core / 🚧 structured parsing |
+| **Hybrid retrieval** | PostgreSQL full-text plus optional Qdrant dense retrieval, RRF, page/block provenance, lexical fallback. | ✅ Implemented |
+| **Research Copilot** | Personal Hermes agent with 30 gateway-authorized tools, grounded citations, memory, skills, approvals, artifacts, cancellation, event replay. | ✅ Implemented / operator-enabled |
+| **External search and fetch** | Workspace-consented SearXNG search and SSRF-safe page retrieval, with explicit untrusted-content labeling. | ✅ Implemented / opt-in |
+| **Agent time tracking** | The agent can record its real run interval against an assigned task as a pending-review session. | ✅ Implemented |
+| **Cross-paper Knowledge Graph** | Semantic relations across papers, claims, findings, and outputs with provenance and verification state. | 🧭 Planned |
+| **External evidence persistence** | First-class external source, snapshot, evidence, and citation records. | 🧭 Planned |
+| **Workspace AI / multi-agent teams** | Shared Workspace agents, agent-to-agent delegation, scheduled autonomous runs. | 🧭 Planned |
 
 ---
 
-## Research Library
+## Research workflow
 
-The Research Library deserves special attention because it is where ResearchFlow's data philosophy becomes
-visible.
+1. **Discover** papers through the arXiv digest, conference catalog, or a PDF/URL import.
+2. **Read** a pinned PDF and capture highlights, comments, and discussions.
+3. **Organize** material in the Library, topic tree, and projects.
+4. **Plan** work with tasks, assignments, dependencies, and deliverables.
+5. **Investigate** with Workspace search, hybrid retrieval, and the agent; inspect evidence and
+   citations rather than accepting an ungrounded answer.
+6. **Track** human and agent work against projects and tasks.
+7. **Produce** reports and findings, separating draft from published state and preserving attribution.
+8. **Trace** the path through the Research Journey — who worked on what, in which order, and why.
 
-The Library is **not** a second paper database. It is a Workspace-owned catalog, access, and reference layer above
-the existing paper and document infrastructure. A resource can exist independently of any task or project, while
-optionally being referenced by them. References are associations, never ownership and never duplicate documents.
-
-| Layer | Model | Meaning |
-|---|---|---|
-| **Bibliographic identity** | `Paper` | The global identity of a paper: title, authors, DOI, arXiv ID, abstract, source, and publication metadata. It is shared as metadata, not as a Workspace's private content. |
-| **Workspace association** | `WorkspacePaper` | The paper's membership in a specific Workspace library, including project filing, imported-by attribution, reading state, annotations, and comments. |
-| **Workspace resource** | `LibraryResource` | The Workspace's catalog and access record for that paper: category, title, description, owner snapshot, access scope, lifecycle state. One resource per Workspace/Paper. |
-| **Workspace document** | `Document` / `DocumentVersion` | The Workspace-owned representation of the document and its immutable byte revisions. Schema foundation only today; no extraction pipeline populates it yet. |
-| **Optional references** | `LibraryResourceTask` / `LibraryResourceProject` | Append-only reference history linking a resource to a task or project without duplicating the resource. Schema groundwork exists; user-facing reference management is not exposed yet. |
-| **Private bytes** | `PaperFile` | Workspace-owned PDF bytes stored under Workspace-prefixed private object keys, read only through authenticated routes. |
-
-### What is available today
-
-- A Workspace-authenticated `/library` catalog driven by `LibraryResource`, not an unfiltered paper scan.
-- Title and author search, category and lifecycle filters, source, topic, project, label, saver, time, and
-  reading-state facets.
-- Bounded, deterministic pagination and access-filtered facet counts.
-- An authorized `/library/[resourceId]` detail bridge that redirects into the existing `/papers/[paperId]`
-  workspace, so the Library never opens a second reader or a second document pipeline.
-- Workspace-scoped access enforcement composed with the existing paper, annotation, file, topic, project,
-  retrieval, activity, and task surfaces.
-- English and Simplified Chinese catalog strings, loading states, and a Library-scoped error boundary.
-
-### Design rules that shape the Library
-
-1. **Global identity, local representation.** `Paper` is global. Private bytes, document versions, extraction
-   output, annotations, and access decisions are Workspace-owned.
-2. **Access is composed, not cosmetic.** It is not enough to hide a resource in `/library`; every saved-paper
-   surface must apply the same read predicate. Library access is therefore composed with existing domain access
-   rather than added as a page-level filter.
-3. **The Library is independent by default.** Tasks and projects reference resources; they do not own them, wrap
-   them, or delete them by implication.
-4. **Unsupported scopes fail closed.** `PRIVATE` and `TASK_PARTICIPANTS` are reserved and denied in the current
-   resolver. They are not "soft-launched" scopes.
-5. **Archive is not deletion.** The resource lifecycle is `ACTIVE` / `ARCHIVED`; historical records and
-   attribution are preserved.
-
-**Current boundary:** L1 is paper-backed only. Books, technical reports, datasets, documentation, cover
-generation, non-paper document anchors, and the `TASK_PARTICIPANTS` scope are future work. See the
-[Library assessment](docs/architecture/RESEARCH_LIBRARY_ARCHITECTURE_ASSESSMENT.md), the
-[L0 decision gate](docs/architecture/RESEARCH_LIBRARY_L0_DECISION_GATE.md), and the
-[L1a-05 implementation report](docs/architecture/RESEARCH_LIBRARY_L1A_05_IMPLEMENTATION_REPORT.md).
-
----
-
-## AI and Research Intelligence
-
-ResearchFlow's AI direction is **research assistance grounded in the team's own material**, not a general chat
-surface attached to a database. The current build is intentionally narrower than that direction.
-
-### Implemented AI functionality
-
-| Capability | Implementation |
-|---|---|
-| **Workspace model configuration** | Any OpenAI-compatible chat-completions endpoint can be configured per Workspace. Base URL, model, API key, and output language are Workspace settings. Newly saved API keys are encrypted with AES-256-GCM and bound to the destination they were approved for; an explicit migration command encrypts legacy plaintext rows. |
-| **Structured paper analysis** | Generates motivation, problem, method, key findings, and significance fields for a Workspace/paper, with an explicit regeneration path; concurrent generation requests reuse the existing result. |
-| **Streaming paper chat** | Streams answers over SSE using the paper's extracted text and the member's own chat history. Chat history is personal but Workspace-owned. |
-| **Daily overview** | The digest pipeline produces a Workspace-level summary of the day's selected papers. |
-| **Embedding configuration** | A separate, encrypted OpenAI-compatible embedding configuration, with response validation and a background embedding task. Vectors are validated but not persisted today. |
-| **Retrieval API** | `POST /api/w/[workspaceId]/retrieval` supports `paper`, `workspace`, and `project` scopes; uses deterministic chunks over the existing extracted-text cache; ranks lexically and optionally reranks with external embeddings; degrades to lexical retrieval when embeddings are unavailable. |
-
-### What is not claimed
-
-> **Not in the current build:** Qdrant, pgvector, Docling, page-aware `DocumentChunk` records, persisted
-> embeddings, verified citations, a citation/conversation persistence layer, Workspace AI, cross-paper graph
-> traversal, and the Hermes Agent Runtime.
-
-The retrieval implementation is a **recovery substrate**, not the completed Phase 4 architecture. It does not
-persist vectors, does not use an independent dense candidate list, and cannot yet resolve a citation to a page
-and region. The architecture documents describe the target design; they do not describe shipped behavior.
-
-### The longer-term direction
-
-- **Evidence-grounded answers.** Retrieval should return numbered evidence blocks with page, section, and
-  region provenance; model-emitted citations should be validated against the retrieved set before display.
-- **Document intelligence.** Page-aware extraction, a canonical document-element hierarchy, typed intra-document
-  relationships, and structure-aware representations should let the system navigate a paper instead of stuffing
-  it into a prompt.
-- **Hybrid retrieval.** Independent dense and lexical candidate generation, fused with reciprocal rank fusion,
-  plus hierarchy and relationship candidates, with lexical fallback when embeddings are unavailable.
-- **Structured research knowledge.** Findings, reports, discussions, tasks, and papers should form a typed,
-  provenance-bearing graph rather than a flat search index.
-- **Workspace-aware AI.** Answers should respect Workspace membership, resource access scope, and personal
-  visibility before any content reaches a model.
-- **Agentic workflows.** A server-side agent runtime is intended to adapt Hermes Agent Core behind a
-  ResearchFlow-owned boundary, with server-authorized tools, per-user identity, private skills, and scoped
-  personal and Workspace memory.
-
-**On Hermes:** the repository contains an architecture document for a future Agent Runtime that adapts Hermes
-Agent Core. There is no Hermes dependency, runtime, tool registry, memory store, or agent UI in the current
-codebase. Treat it as a planned architectural direction, not a completed feature.
-
-Further reading: [AI and RAG architecture](docs/architecture/AI_RAG_ARCHITECTURE.md),
-[Document Intelligence](docs/architecture/DOCUMENT_INTELLIGENCE.md),
-[Embedding architecture](docs/EMBEDDING_ARCHITECTURE.md), and
-[Agent Runtime architecture](docs/architecture/AGENT_RUNTIME_ARCHITECTURE.md).
+The main authenticated surfaces are Today, Library, Search, Topics, Projects, Tasks, Journey, Reports,
+Activity, Agent, and Settings. Workspace API routes live under `/api/w/[workspaceId]/…`; agent-internal
+routes live under `/api/internal/agent/…`.
 
 ---
 
 ## Architecture
 
-ResearchFlow is a modular monolith with a separate worker process that shares the same codebase and schema. The
-application is optimized for self-hosting, with a supported Vercel deployment path for the reader, collaboration,
-and scheduled-digest features.
-
-### Current runtime architecture
+ResearchFlow is a modular monolith plus a separate background worker. The worker shares the same
+codebase and PostgreSQL schema, and supervises per-user Hermes sandboxes in a production Agent
+deployment.
 
 ```mermaid
-flowchart TB
-  subgraph client["Client"]
-    B["Browser"]
+flowchart TD
+  Browser["Browser"]
+
+  subgraph AppPlane["Application plane"]
+    App["Next.js 15 application<br/>pages and route handlers"]
+    Auth["Workspace resolver<br/>session, membership, roles"]
+    Domain["Domain services<br/>library, topics, projects, tasks,<br/>outputs, journey, activity"]
+    Worker["Background worker<br/>document, embedding, agent.run"]
+    Gateway["Tool Gateway<br/>authorization, budgets,<br/>approvals, audit"]
+    Proxy["LLM Proxy"]
   end
 
-  subgraph web["apps/web — Next.js 15 App Router"]
-    P["Server Components<br/>pages and layouts"]
-    API["Route Handlers<br/>/api/*"]
-    CTX["Workspace context<br/>membership and RBAC"]
-    SVC["Domain services<br/>library · projects · tasks<br/>outputs · discussions · retrieval"]
+  subgraph DataPlane["Canonical and derived data"]
+    PG[("PostgreSQL 16<br/>canonical state")]
+    Storage[("MinIO / S3<br/>private PDF bytes")]
+    Qdrant[("Qdrant<br/>derived vector index")]
+    Embedding["BGE-M3 embedding service<br/>optional"]
   end
 
-  subgraph worker["Worker process"]
-    WK["Background task consumer<br/>same codebase and schema"]
+  subgraph AgentPlane["Agent runtime"]
+    Hermes["Hermes Agent sandbox<br/>one isolated sandbox per user"]
   end
 
-  PG[("PostgreSQL 16<br/>canonical source of truth")]
-  OBJ[("Private object storage<br/>S3 / MinIO or Vercel Blob")]
-  LLM["OpenAI-compatible<br/>LLM and embedding providers"]
-  CRON["Cron triggers<br/>Vercel Cron · GitHub Actions · host cron"]
-  EXT["External feeds<br/>arXiv · conference catalog · Feishu · Resend"]
+  subgraph ExternalPlane["External research (opt-in)"]
+    ExtService["External search service<br/>stateless and authenticated"]
+    Searxng["SearXNG<br/>pinned, internal only"]
+    PublicWeb["Public web"]
+  end
 
-  B --> P
-  B --> API
-  P --> CTX
-  API --> CTX
-  CTX --> SVC
-  SVC --> PG
-  SVC --> OBJ
-  SVC --> LLM
-  SVC --> EXT
-  API -.-> PG
-  PG -.-> WK
-  WK --> PG
-  WK --> OBJ
-  WK --> LLM
-  CRON --> API
+  Docling["Docling-compatible parser<br/>optional"]
+  Provider["OpenAI-compatible<br/>model provider"]
+
+  Browser --> App
+  App --> Auth
+  Auth --> Domain
+  Domain --> PG
+  Domain --> Storage
+  Domain -.-> Qdrant
+  Domain -.-> Embedding
+  App -->|"enqueue BackgroundTask"| Worker
+  Worker --> PG
+  Worker --> Storage
+  Worker -.-> Qdrant
+  Worker -.-> Docling
+  Worker -->|"agent.run"| Hermes
+  Hermes -->|"tool calls"| Gateway
+  Hermes -->|"model calls"| Proxy
+  Gateway --> Domain
+  Gateway --> PG
+  Gateway --> ExtService
+  ExtService --> Searxng
+  ExtService --> PublicWeb
+  Proxy --> PG
+  Proxy --> Provider
 ```
 
-The diagram shows the **current** runtime. The dotted PostgreSQL paths represent `BackgroundTask` enqueue and
-claim. The diagram deliberately omits Qdrant, Docling, a document-extraction worker, and the Agent Runtime
-because none of them is present.
+### Trust boundaries
 
-### Layers and responsibilities
+- The browser is untrusted. The route Workspace ID is authoritative, membership is re-read on every
+  protected request, and a non-member receives `404`, not an existence oracle.
+- Hermes is an execution engine, not an authority. It cannot read PostgreSQL, object storage, Qdrant,
+  or provider keys directly. Every research operation goes through the Tool Gateway.
+- External search content is untrusted data. It is not verified, not canonical evidence, and not
+  persisted as a source or citation in the current release.
+- Qdrant is derived and rebuildable. Every dense candidate is revalidated against PostgreSQL.
+- The LLM provider is an external processor. The proxy selects the Workspace model and injects the
+  server-side key; the key never enters the sandbox.
+- The external search service has no database, storage, Qdrant, embedding, Hermes, or LLM credential.
+  SearXNG is reachable only from that service.
 
-| Layer | What exists today |
+| Shared resource | Model | Meaning |
+|---|---|---|
+| Bibliographic identity | `Paper` | Title, authors, DOI, arXiv ID, abstract, source, publication metadata. |
+| Workspace association | `WorkspacePaper` | Library membership, reading state, annotations, comments, project filing. |
+| Workspace catalog | `LibraryResource` | Access and catalog record. The active release is paper-backed and `WORKSPACE`-scoped; `PRIVATE` and `TASK_PARTICIPANTS` remain gated/unavailable. |
+| Private bytes | `PaperFile` | Workspace-owned PDF bytes under private, Workspace-prefixed object keys. |
+| Document representation | `Document` / `DocumentVersion` / `ExtractionRun` / `ChunkSet` / `DocumentChunk` | Immutable extraction and chunk generations with a monotonic current-version pointer. |
+
+Long-running work is a persisted `BackgroundTask` claimed by the worker with heartbeat, stale-task
+recovery, retries, and execution-time Workspace checks. Document extraction, chunking,
+embedding/indexing, reindexing, and `agent.run` use this queue; there is no second job queue.
+
+---
+
+## Technology stack
+
+| Layer | Technology | Role |
+|---|---|---|
+| Runtime | Node.js 22+ | Application and worker runtime. CI and the container image use Node 22. |
+| Package manager | pnpm 10.30.3 | Workspace install and scripts. |
+| Framework | Next.js 15.5 (App Router) | Server-rendered pages, route handlers, streaming. |
+| UI | React 19.2, Tailwind CSS 3 | Research workspace and responsive layout. |
+| Language | TypeScript 5.9, strict | End-to-end type safety. |
+| Database | PostgreSQL 16 | Canonical domain data, audit, queue, agent state, activity. |
+| ORM | Prisma 6.19 | Schema, client, additive migrations. |
+| PDF | `pdfjs-dist`, `react-pdf-highlighter` | Rendering, text/area highlights, navigation. |
+| Markdown | `react-markdown`, `remark-gfm` | Reports, findings, comments, agent answers. |
+| Localization | `next-intl` | Six UI locales with English fallback; RTL for Persian/Arabic. |
+| Auth | HMAC-signed cookie, `bcryptjs` | Local accounts and server-side Workspace authorization. |
+| Storage | S3-compatible (`@aws-sdk/client-s3`), MinIO | Private PDF storage. Vercel Blob is optional. |
+| Dense retrieval | Qdrant 1.20.x (tested 1.20.3) | Derived vector index; PostgreSQL remains canonical. |
+| Embeddings | BGE-M3 (`m5-v1`, 1024 dimensions, L2, cosine) | Optional dense retrieval. |
+| Lexical retrieval | PostgreSQL full-text search | Independent candidates and lexical fallback. |
+| Agent runtime | Hermes Agent 1.0.0, pinned commit | Agent loop, per-user sandbox, native memory/skills. |
+| External search | SearXNG, pinned image | Metasearch behind the authenticated internal service. |
+| Structured extraction | Docling-compatible parser (optional) | Reading order, headings, tables, figures, section paths, geometry. |
+| Testing | Vitest 2.1, Playwright 1.61 | Unit, component, database, browser tests. |
+| Deployment | Docker Compose, systemd, Vercel | Data-plane Compose, host-native Agent, web-only Vercel. |
+
+**Required vs optional:** PostgreSQL and an S3-compatible bucket are required for the base
+application. The worker plus S3 are required for Document Intelligence; Vercel Blob-only sources are
+not processed. Qdrant and an embedding service are optional (lexical retrieval remains). Docling is
+optional. The Agent requires a host-native Hermes runtime. External research requires the
+external-search service, SearXNG, and Workspace consent. The local `docker-compose.yml` also starts
+Redis, but the application does not use it.
+
+---
+
+## External research and search
+
+ResearchFlow distinguishes **internal retrieval** from **external research**. Internal retrieval
+searches only papers the user may read, using canonical chunks in PostgreSQL and optional Qdrant
+vectors. External research queries the public web through SearXNG and returns untrusted candidates; it
+is not a search over the Workspace.
+
+### Implemented workflow
+
+1. Hermes requests `research.external_search` or `research.external_fetch`.
+2. The Tool Gateway authenticates the sandbox token and resolves the active run, conversation,
+   Workspace, and active membership.
+3. The gateway checks Workspace consent. Consent is **disabled by default** and is managed by a
+   Workspace OWNER/ADMIN at **Settings → Agent**.
+4. A race-safe PostgreSQL reservation enforces per-run search/fetch/result/byte/concurrency/timeout
+   budgets.
+5. The external-search service queries the pinned SearXNG instance and normalizes results.
+6. Results return as **untrusted, unverified external candidates**, not scientific evidence.
+7. Hermes may request a page fetch. The service validates the URL through the existing SSRF-safe
+   transport, fetches bounded HTML/text without executing JavaScript, and returns a content hash and
+   truncation metadata.
+8. External content is labeled as data, never instructions. It cannot create evidence or citations in
+   the current release.
+
+```mermaid
+flowchart LR
+  H["Hermes sandbox"] -->|tool call| G["Tool Gateway"]
+  G -->|consent + budgets| C["External research client"]
+  C -->|authenticated internal HTTP| S["External search service"]
+  S -->|JSON search| X["SearXNG"]
+  S -->|SSRF-safe fetch| W["Public page"]
+  S -->|bounded JSON| C
+  C -->|untrusted result| H
+```
+
+| Default budget | Value |
 |---|---|
-| **Presentation** | Next.js 15 App Router, React 19 Server and Client Components, Tailwind CSS, `next-intl` for English/Simplified Chinese, `react-pdf-highlighter` and `pdfjs-dist` for PDF reading and anchored annotations. |
-| **Application / API** | Next.js Route Handlers under `apps/web/app/api`, Server Components for authenticated pages, Zod validation, and SSE for streamed chat responses. |
-| **Domain and services** | `packages/core` contains Prisma-free domain rules for permissions, visibility, tasks, research outputs, discussions, topics, and upload validation. `apps/web/lib` contains database-backed services for Workspace context, the Library, projects, retrieval, reports, findings, and background work. |
-| **Persistence** | PostgreSQL 16 through Prisma 6. PostgreSQL is the canonical source of truth for domain data, activity, audit, and the background-task queue. |
-| **Document and file infrastructure** | Private PDF bytes in S3-compatible object storage (MinIO self-hosted) or Vercel Blob, with Workspace-prefixed keys, integrity checks, and authenticated read routes. `Document` and `DocumentVersion` provide Workspace-owned document tenancy. |
-| **AI and retrieval** | An OpenAI-compatible transport with retry, timeout, JSON mode, encrypted per-Workspace credentials, and a bounded retrieval service. No vector database and no persisted vector index. |
-| **Background work** | A worker process (`apps/web/scripts/task-worker.ts`) claims durable `BackgroundTask` rows from PostgreSQL, with heartbeat, stale-task recovery, retries, and execution-time Workspace checks. |
-| **Authorization** | A server-side Workspace resolver plus role predicates in `packages/core`. Tenant isolation is reinforced by composite foreign keys in PostgreSQL; the application does not rely on client-supplied Workspace IDs. |
+| Searches per run | 6 |
+| Fetches per run | 4 |
+| Results per search | 6 |
+| Total external content | 256 KiB |
+| Per-page response cap | 256 KiB |
+| Model-visible fetch text | 12,000 characters |
+| Search / fetch / total timeout | 15 s / 20 s / 60 s |
+| Concurrent external calls | 2 |
 
-### Current versus planned architecture
+### Current limitations
 
-| Area | Current state | Planned extension |
-|---|---|---|
-| **Workspace isolation** | Implemented through server-side context resolution and composite tenant FKs. | Continue extending the same model to every new resource. |
-| **Document intelligence** | `Document` / `DocumentVersion` tenancy schema. | Page-aware extraction, element hierarchy, typed element relations, structure-aware representations. |
-| **Retrieval** | In-process chunks over cached extracted text, lexical + optional embedding rerank, lexical fallback. | Persisted chunks and embedding metadata, independent dense + lexical retrieval, Qdrant as a derived index, hierarchy/relationship candidates. |
-| **Citations** | Not implemented. | Citation validation, persistence, SSE citation events, PDF jump-to-region. |
-| **Knowledge graph** | Topic tree and typed Topic relations with a graph view; `FindingRelation` schema. | Cross-paper typed graph projection, bounded traversal, provenance-aware visualization. |
-| **Agent runtime** | Not implemented. | Server-side ResearchFlow Agent Runtime adapting Hermes Agent Core behind a ResearchFlow-owned boundary. |
+- Search results are candidates, not verified scientific evidence, sources, or citations.
+- External sources, snapshots, evidence items, and citations are **not persisted** in this release.
+- A bounded external result may be retained in `AgentToolCall.outputPreview` as execution provenance;
+  it is not a canonical source, evidence item, or citation.
+- There is no run-scoped external candidate handle store; fetch accepts a validated public URL.
+- JavaScript-dependent extraction is unsupported. HTML/text/PDF are fetched without a browser.
+- PDF fetch is metadata-only; full PDF text extraction is not implemented on this path.
+- Search quality depends on configured SearXNG engines; degraded engines are reported.
+- External research requires both operator enablement and Workspace consent.
+- The Gateway/plugin path was validated with a real service and SearXNG, but no live Hermes model run
+  was performed. Model behavior under prompt injection is not claimed as measured.
 
-### Deployment shapes
-
-- **Self-hosted (primary target):** `docker-compose.prod.yml` runs the app, an independent worker, PostgreSQL 16,
-  and MinIO. The app is published on loopback by default; TLS is expected to be terminated by a reverse proxy.
-- **Vercel path:** Next.js on Vercel, PostgreSQL on a managed provider such as Neon, private PDFs in Vercel Blob,
-  and Vercel Cron for scheduled work. The worker-dependent capabilities degrade to cron-triggered or unavailable.
-- **Health:** `/api/health` provides a minimal unauthenticated liveness/readiness probe that reports only
-  environment and database status flags.
-
-The Mermaid diagram is intentionally a current-state diagram. The target topology, including Docling, Qdrant, and
-the Agent Runtime, is documented in
-[System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) and
-[Document Intelligence](docs/architecture/DOCUMENT_INTELLIGENCE.md).
+**Perplexica is not integrated.** It was evaluated as a candidate. The implemented direction is
+ResearchFlow-owned orchestration over SearXNG. No Perplexica source, image, dependency, agent,
+classifier, writer, chat store, or scraper is part of ResearchFlow. See the
+[Perplexica assessment](docs/architecture/M10-PERPLEXICA-TECHNICAL-ASSESSMENT.md) and the
+[external search service](docs/architecture/M10-EXTERNAL-SEARCH-SERVICE.md).
 
 ---
 
-## Data Model and Design Principles
+## AI agents and Hermes
 
-ResearchFlow's schema is the main reason its features can share context without sharing private data.
+ResearchFlow adopts **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** — an open-source
+project by Nous Research — as its external agent runtime. ResearchFlow does not own, reimplement, or
+vendor the Hermes execution framework. It pins Hermes v1.0.0 at commit
+`2e0157dd930767521e3f9ed1a7f61a7b59a0576d`, uses Hermes' published plugin API, and keeps
+ResearchFlow-specific integration code in `services/hermes-plugin`.
 
-### 1. Workspace isolation is structural
+### Ownership split
 
-Every tenant-scoped record carries a `workspaceId`. Relationships that could cross a tenant boundary use
-composite foreign keys, so a paper, annotation, task, report, or discussion cannot point at a row from another
-Workspace even if application code regresses.
+| ResearchFlow owns | Hermes owns |
+|---|---|
+| User identity and session | Agent execution loop |
+| Workspace authorization and membership | Conversation execution |
+| Canonical conversation, run, message, evidence, approval, and artifact state | Multi-step reasoning and tool selection |
+| Tool catalog, schemas, policy, and budgets | Tool dispatch inside its isolated runtime |
+| LLM provider configuration and credential injection | Model-facing message loop |
+| External-research consent and approvals | Native memory and skills subsystems |
+| Audit, activity, persistence, and UI | Runtime-local session state |
 
-Examples in the current schema:
+### Execution path
 
-- `WorkspacePaper(workspaceId, paperId)` is the library anchor.
-- `Annotation`, `Comment`, and `ReadingStateRecord` reference the Workspace/paper pair.
-- `Project` uses a composite Workspace key for paper filing; `Topic` uses one for parent/child relationships.
-- `ResearchTask`, `TaskDependency`, `TaskDeliverable`, `ReadingReport`, `ResearchFinding`, and `Discussion` all
-  carry Workspace-scoped composite references.
-- `LibraryResource` references `WorkspacePaper(workspaceId, paperId)`, preventing a global paper from being
-  wrapped by the wrong Workspace.
+```text
+Browser
+  -> ResearchFlow Agent API (authenticated user + route Workspace)
+  -> AgentConversation, AgentRun, BackgroundTask(agent.run)
+  -> worker
+  -> per-user Hermes sandbox
+       -> ResearchFlow LLM Proxy (Workspace model + server-side key)
+       -> researchflow toolset
+            -> ResearchFlow Tool Gateway
+                 -> identity, run, Workspace, membership, policy
+                 -> read / low-risk action / approval staging
+                 -> canonical ResearchFlow services
+       -> run events -> AgentRunEvent / AgentStep / AgentToolCall
+  -> grounded answer + validated citations -> AgentMessage
+  -> SSE to browser; approvals and artifacts in the UI
+```
 
-This is application-enforced authorization plus database-enforced referential integrity. It is **not** PostgreSQL
-Row-Level Security; every protected request still resolves membership on the server.
+The gateway catalog currently registers **30 tools**:
 
-### 2. Global identity is separate from Workspace ownership
+| Category | Count | Examples |
+|---|---:|---|
+| Internal reads | 13 | Paper search/metadata, hybrid evidence search/read, topics, projects, tasks, Library, run context. |
+| External reads | 2 | Consent-gated external search and SSRF-safe page fetch. |
+| Low-risk automatic writes | 11 | Draft notes/findings/reports, task progress notes, supported task metadata/status, task creation, agent work recording. |
+| Sensitive approval-gated actions | 4 | Report publication, finding publication, task assignment, task completion. |
 
-`Paper` is the global bibliographic identity. The Workspace owns its association (`WorkspacePaper`), its catalog
-entry (`LibraryResource`), its private bytes (`PaperFile`), its document representations (`Document`,
-`DocumentVersion`), its annotations, and its research outputs.
+Every tool has a strict schema. Identity, Workspace, role, membership, run ID, sandbox token, service
+URL, and provider options are not model inputs and are rejected independently.
 
-That separation lets two Workspaces save the same DOI while keeping separate PDFs, highlights, reading state,
-access decisions, and AI context.
+**Conversations, runs, and events.** One personal Agent exists per user in the current release; shared
+Workspace agents are deferred. A conversation is bound to one Workspace, and switching Workspace
+creates a new conversation/Hermes session. Run states include `QUEUED`, `RUNNING`, `CANCELLING`,
+`CANCELLED`, `SUCCEEDED`, `FAILED`, `PAUSED`, and `WAITING_APPROVAL`. At most one live run is allowed
+per conversation and agent; a stale run is paused for explicit recovery rather than replayed.
+`AgentRunEvent` is append-only and replayed over SSE; `AgentStep` and `AgentToolCall` form the visible
+activity timeline. Cancellation sets `CANCELLING`, denies new tool calls, cancels pending approvals,
+and asks Hermes to stop.
 
-### 3. Attribution survives departure
+**Memory and skills.** Hermes' native subsystems are used rather than reimplemented. `MEMORY.md` and
+`USER.md` live in a persistent per-user Hermes home. Every memory or skill write is staged for owner
+approval by default; the model cannot approve its own write. Credential-shaped staged content is
+refused and redacted (pattern-based defense in depth). Personal memory is user-scoped and follows the
+user across Workspaces; shared Workspace memory is not implemented. Seven curated ResearchFlow skills
+ship read-only under `deploy/hermes-skills/researchflow/`: literature review, evidence synthesis,
+research gap analysis, citation verification, paper analysis, paper comparison, and task execution.
+Skills are instructions, not authorization.
 
-Historical records use nullable user references plus immutable name snapshots. Deleting a user or removing a
-membership does not erase the annotation, comment, task, report, finding, or discussion they authored. The display
-becomes "former member" or "unassigned" while the historical record remains intact.
+**Approvals and artifacts.** Sensitive actions use exact-payload approval. The gateway stages
+`AgentApproval` with the tool, arguments, target, consequences, expiry, and a SHA-256 payload hash. On
+approval, the server reloads the run, conversation, Workspace, membership, policy, and schema;
+recomputes the hash; and executes the same canonical operation. `AgentArtifact` records
+proposed/executed/rejected state and canonical result, with idempotency keys against duplicate writes.
 
-The same principle applies to audit and reference history: `AuditEvent` deliberately has no foreign keys, and
-task/project reference rows preserve creator and remover snapshots.
+**Isolation and deployment.** Production Agent execution uses the host-native OCI driver:
+`systemd-run --user`, `unshare`, and `crun`, with a seccomp profile and Landlock enforcement. The driver
+fails closed when the runtime cannot be established. The process driver is a development harness, is
+not an isolation boundary, and is refused in production. The Compose `app`/`worker` services support
+`AGENT_ENABLED=false`; the Agent requires the host-native systemd deployment in `deploy/systemd/`. Each
+sandbox has a dedicated home, token, loopback port, namespaces, resource limits, and egress limited to
+the LLM Proxy and Tool Gateway. It receives no database, object-store, Qdrant, or provider credential.
 
-### 4. Archive is the default retirement mechanism
+**Validation boundary.** Hermes provisioning, tool dispatch, event replay, cancellation, recovery,
+approvals, memory, skills, and M9-D workflows have recorded runtime validation. The M10-C external path
+was validated with the real Gateway, external service, and SearXNG, but **without a live Hermes model
+run**. No claim is made that a model cannot be persuaded to request an unauthorized action; the Gateway
+denies unauthorized calls regardless.
 
-Workspaces, papers, topics, projects, tasks, reports, and findings use soft archive or soft deletion where the
-research record must remain recoverable. Archive is not a synonym for delete. Historical versions, references, and
-attribution are preserved, and destructive hard-delete paths are deliberately narrow.
-
-### 5. Idempotency is a database property
-
-Jobs and workflows that can race use unique constraints and conditional updates rather than best-effort
-application checks. Examples include the daily digest lock, first-writer-wins paper analysis, one LibraryResource
-per Workspace/Paper, unique task dependencies, and idempotent background-task claims.
-
-### 6. Constraints encode exactly-one semantics
-
-Where a row must choose one anchor or one shape, the schema and migrations use `CHECK` constraints and composite
-foreign keys rather than free-form JSON. A `Discussion` has exactly one anchor; a `TaskDeliverable` has exactly one
-typed anchor shape; Task and Topic relationships reject self-loops.
-
-### 7. Three structures stay distinct
-
-ResearchFlow deliberately separates three concepts that are easy to conflate:
-
-| Structure | Question it answers | Current state |
-|---|---|---|
-| **Topic tree** | How does this Workspace organize its research subjects? | Implemented: hierarchical `Topic` rows and `WorkspacePaperTopic` links. |
-| **Document hierarchy** | How is one paper structured, and what evidence relates to what inside it? | Planned: `Document` / `DocumentVersion` foundation only. |
-| **Cross-paper knowledge graph** | How do papers, topics, claims, findings, and research outputs relate across the Workspace? | Planned: `FindingRelation` schema groundwork; no graph API or visualization. |
-
-The intra-document hierarchy is not the Topic tree, and neither is the cross-paper knowledge graph. Keeping these
-independent prevents a single over-generalized node/edge model from becoming the product's data model.
-
----
-
-## Technology Stack
-
-| Layer | Technology | Purpose |
-|---|---|---|
-| **Runtime** | Node.js 22 | Application and worker runtime. |
-| **Framework** | Next.js 15 (App Router) | Server-rendered pages, route handlers, streaming responses, deployment. |
-| **UI** | React 19, Tailwind CSS 3 | Interactive research workspace and responsive layout. |
-| **Language** | TypeScript 5, strict mode | End-to-end type safety across the monorepo. |
-| **Database** | PostgreSQL 16 | Canonical relational store for domain data, activity, audit, and the task queue. |
-| **ORM** | Prisma 6 | Schema, generated client, and additive migrations. |
-| **PDF** | `pdfjs-dist`, `react-pdf-highlighter` | PDF rendering, text and area highlights, page navigation. |
-| **Markdown** | `react-markdown`, `remark-gfm` | Safe rendering of reports, findings, comments, and AI responses. |
-| **Localization** | `next-intl` | English and Simplified Chinese UI; AI output language is a separate Workspace setting. |
-| **Authentication** | HMAC-signed session cookie, `bcryptjs` | Local account authentication, password hashing, and server-side Workspace authorization. |
-| **Object storage** | S3-compatible storage via `@aws-sdk/client-s3`, optional Vercel Blob | Private PDF storage and workspace-scoped object access. |
-| **AI transport** | OpenAI-compatible HTTP APIs via `fetch` and a centralized safe-fetch layer | Chat, structured analysis, embeddings, and retrieval reranking. |
-| **Background work** | Node worker (`tsx`) and a PostgreSQL-backed task queue | Durable embedding and infrastructure jobs; execution-time Workspace checks. |
-| **Testing** | Vitest 2, Playwright 1.49 | Unit, integration, component, and end-to-end tests. |
-| **Monorepo** | pnpm 10 workspaces | `apps/web` plus `packages/core`, `packages/db`, and `packages/storage`. |
-| **Deployment** | Docker, Docker Compose, Vercel | Self-hosted primary target and managed deployment path. |
-| **External data** | arXiv, `csconf-papers`, Feishu (Lark), Resend | Paper discovery, conference catalog, digest notifications, and email. |
-
----
-
-## Roadmap
-
-The roadmap below is a status view, not a dated delivery plan. It is derived from the repository's architecture
-and implementation documents; no completion percentages or release dates are implied.
-
-| Area | Current state | Next meaningful step |
-|---|---|---|
-| **Workspace foundation** | ✅ Implemented — central Workspace context, membership, invitations, private storage, audit, worker authorization. | Continue hardening operational boundaries and deployment guidance. |
-| **Multi-workspace, topics, projects** | ✅ Implemented — workspace switching, Topic hierarchy, semantic Topic relations, flat projects, paper filing, project-scoped retrieval. | Extend project and topic workflows only where the product model is approved. |
-| **Reading and collaboration** | ✅ Implemented — shared library, PDF reading, annotations, comments, visibility, contribution activity. | Collaboration polish and operational scale improvements. |
-| **Research tasks** | ✅ Implemented — lifecycle, single assignee, dependencies, deliverables, board, progress, activity. | Reviewer workflow and multi-assignee remain decision-gated; they are not implemented. |
-| **Reports, findings, discussions** | ✅ Implemented core — Markdown outputs, draft/publish/archive, discussions, visibility, audit. | Citation attachment and explicit publishing of AI answers remain blocked on the citation substrate. |
-| **Research Library L1a** | ✅ Implemented — Workspace catalog, facets, detail bridge, access composition. | L1b `TASK_PARTICIPANTS`, `PRIVATE` release criteria, lifecycle controls, and reference management. |
-| **Document intelligence (Phase 3 / 3H)** | 🚧 In Progress — Workspace-owned `Document` / `DocumentVersion` schema exists. | Extraction persistence, page-aware chunks, document hierarchy, representations, and indexing. |
-| **Retrieval and evidence (Phase 4)** | 🚧 In Progress — scoped retrieval, lexical ranking, optional embedding rerank, lexical fallback. | Persisted retrieval units, independent dense + lexical fusion, citation validation, and PDF-region navigation. |
-| **Knowledge graph** | 🚧 In Progress — Topic tree and Topic semantic graph are usable; `FindingRelation` is schema-only. | Typed cross-paper graph projection, bounded traversal, provenance-aware visualization. |
-| **Agentic research intelligence (Phase 10)** | 🧭 Planned — architecture direction only. | Hermes feasibility and boundary assessment, runtime, authorized tools, per-user identity, private skills, and scoped memory. |
+Further reading: [M9-A](docs/architecture/M9-A-IMPLEMENTATION.md),
+[M9-B](docs/architecture/M9-B-RESEARCH-COPILOT.md),
+[M9-C](docs/architecture/M9-C-MEMORY-SKILLS.md),
+[M9-D](docs/architecture/M9-D-AGENTIC-WORKFLOWS.md), and
+[M10-C](docs/architecture/M10-HERMES-EXTERNAL-SEARCH-TOOLS.md).
 
 ---
 
-## Getting Started
+## Document intelligence
+
+```text
+Private PaperFile (immutable bytes)
+  -> Document + DocumentVersion
+  -> ExtractionRun (FAST_TEXT or STRUCTURED)
+       -> ExtractedPage + ExtractionBlock
+       -> ChunkSet + DocumentChunk
+       -> activateGeneration (atomic READY/current-version cutover)
+       -> optional EmbeddingGeneration -> Qdrant
+```
+
+| Strategy | Parser | Infrastructure | Status |
+|---|---|---|---|
+| `FAST_TEXT` | Local `unpdf` page-aware extraction | None | ✅ Default and implemented |
+| `STRUCTURED` | Docling-compatible sidecar | Operator-supplied endpoint | 🚧 Adapter implemented; sidecar not bundled here |
+| OCR / VLM | Not part of the current supported strategy | — | ❌ Not supported in the V1 path |
+
+`FAST_TEXT` preserves page text, dimensions, exact character offsets where an exact slice exists, and
+validated-or-null bounding boxes. `STRUCTURED` adds reading order, headings, paragraphs, lists, tables,
+figures, section breadcrumbs, and validated geometry from a Docling-compatible response.
+
+The environment schema accepts only `FAST_TEXT` and `STRUCTURED`. Scanned or image-only PDFs without a
+usable text layer terminate as `NO_EXTRACTABLE_TEXT`; there is no OCR retry loop or fabricated text.
+Older design documents and commented `.env.example` entries mention `STRUCTURED_WITH_OCR` and vLLM, but
+that is **not** the current V1 execution path. The Docling sidecar referenced by older reports is also
+not present in this repository revision, so `STRUCTURED` requires an operator-supplied compatible
+service.
+
+**Implemented:** private PDF upload/import; immutable `DocumentVersion` and content-addressed
+`PaperFile`; idempotent `document.extract`/`document.chunk`; page-aware blocks with section paths,
+offsets, table metadata, and validated geometry; immutable chunk generations with a monotonic current
+pointer; explicit reprocessing; processing status and permission-aware reprocess UI; optional embedding
+generations and Qdrant indexing; hybrid retrieval with lexical/dense fusion, per-paper caps, page/block
+filters, bounded deadlines, and lexical fallback; retrieval results with page provenance; and the
+agent's run-scoped `AgentEvidence` ledger (`E1`, `E2`, …), which revalidates each cited chunk and stores
+citation snapshots on agent-created reports/findings.
+
+**Boundaries:** dense retrieval needs Qdrant and an embedding service; without them retrieval is
+lexical and reports the degradation. Qdrant never authorizes a candidate or proves currentness. Live
+Qdrant and production embedding behavior are not verified in this audit. The full hierarchical
+`DocumentElement` model and semantic enrichment remain future work. External web content is not part
+of the document pipeline.
+
+See [Document Intelligence](docs/architecture/DOCUMENT_INTELLIGENCE.md),
+[T3-6 acceptance](docs/architecture/T3-6-FINAL-ACCEPTANCE-REPORT.md), and
+[canonical hybrid retrieval](docs/architecture/T3-7-CANONICAL-HYBRID-RETRIEVAL-IMPLEMENTATION.md).
+
+---
+
+## Knowledge graph and Research Journey
+
+These are deliberately separate systems. “Alice moved from Paper A to Question Q” is not the same
+claim as “Paper A supports Question Q.”
+
+| System | Question it answers | Current state |
+|---|---|---|
+| **Topic graph** | How does this Workspace organize and relate research subjects? | ✅ Implemented: topic tree, `RELATED_TO` and `PREREQUISITE_OF` relations, graph view. |
+| **Research Journey** | What path did this researcher take through canonical resources, and in what order? | ✅ Implemented: shared paths, owner-only mutation, statuses, ordering, team lens, deep links, bounded pages, archive. |
+| **Cross-paper Knowledge Graph** | What is related and why, with semantic edge type, provenance, and verification state? | 🧭 Planned. `FindingRelation` is schema groundwork; no graph API, traversal, or visualization. |
+
+A Journey path is owned by one member and visible to all active members. A node references a canonical
+`Paper`, `ResearchTask`, `Topic`, `ReadingReport`, or `ResearchFinding`; it does not copy the resource.
+Multiple researchers can place the same resource on different paths, which is how a shared node is
+derived. Node statuses are `PLANNED`, `ACTIVE`, `COMPLETED`, `BLOCKED`, and `ABANDONED`. Only the path
+owner mutates it; Workspace OWNER/ADMIN does not inherit authority over another researcher's
+trajectory. Archived Workspaces are read-only, and Journey reads are paginated and re-authorized per
+path. The documented large-workspace limitation is query amplification as the number of visible paths
+grows; bounded per-path pages mitigate it, but large shared Workspaces still need profiling.
+
+---
+
+## Time tracking
+
+| | Human tracking | Agent execution tracking |
+|---|---|---|
+| Record | `ActivitySession` with `actorType=HUMAN` | `ActivitySession` with `actorType=AGENT` |
+| Start | Timer, manual entry, or context-assisted start | `research.record_task_work` tool call |
+| Duration | Server-banked active time; the client never persists elapsed time | Actual canonical run interval |
+| Association | Optional project/task; explicit or inferred Paper/Topic/Library context | Assigned research task only |
+| Review | Timer/context sessions start `PENDING_REVIEW`; manual entries start `CONFIRMED` | `PENDING_REVIEW` |
+| UI | Activity journal, header timer, reports, CSV export | Same journal, attributed to the Agent actor |
+
+Human tracking enforces one open session per actor (partial unique index) and no overlapping completed
+sessions (PostgreSQL exclusion constraint). It supports pause/resume, stop, manual duration or
+start/end, split, merge, edit, soft delete, confirm, reopen, flag, and append-only event history.
+Observed presence is stored separately and never converted into tracked time. Idle detection uses only
+in-application signals; there is no OS-level monitoring. Project/task summaries are month-bounded;
+reports use the requested IANA timezone.
+
+The agent can record its real execution interval against a task it is assigned to. The record is
+attributed to the Agent actor, linked to the run and task, and remains `PENDING_REVIEW`. It is not human
+time and is not created automatically for every run. Known limits include UTC day boundaries on journal
+filters, month-only summaries, and no browser E2E coverage of split/merge dialogs. See
+[M8 time tracking](docs/architecture/M8-CONTEXT-AWARE-TIME-TRACKING.md).
+
+---
+
+## Installation and setup
 
 ### Prerequisites
 
 | Requirement | Why |
 |---|---|
 | Node.js 22+ | Application and worker runtime. |
-| pnpm 10 (through Corepack) | Monorepo install and scripts. |
-| Docker with Compose | Local PostgreSQL 16 and MinIO. You can substitute your own PostgreSQL 16 and S3-compatible storage. |
-| An OpenAI-compatible LLM endpoint | Optional for local development; required for AI features. |
-| A private object-storage backend | MinIO locally, S3-compatible storage self-hosted, or Vercel Blob on Vercel. |
+| pnpm 10.30.3 through Corepack | The repository pins this package manager. |
+| Docker with Compose | Local PostgreSQL 16 and MinIO. You may substitute your own PostgreSQL and S3-compatible storage. |
+| An OpenAI-compatible chat endpoint | Optional for setup; required for AI features. Configure per Workspace or as an environment fallback. |
+| An S3-compatible bucket | Required for private PDFs and Document Intelligence. |
+
+Docker and a browser are not required for type checks or the production build.
 
 ### Local development
 
 ```bash
-# 1. Clone the repository
+# 1. Clone
 git clone https://github.com/mehdiFeghhi/ResearchFlow.git
 cd ResearchFlow
 
@@ -483,280 +533,443 @@ cd ResearchFlow
 corepack enable
 
 # 3. Install dependencies
-pnpm install
+pnpm install --frozen-lockfile
 
-# 4. Start PostgreSQL and MinIO
-docker compose up -d
+# 4. Start PostgreSQL and MinIO, then create the bucket
+docker compose up -d postgres minio
 docker compose run --rm minio-client
 
 # 5. Configure the environment
 cp .env.example .env
-# Set AUTH_SECRET, INGEST_API_KEY, and LLM_KEY_ENCRYPTION_SECRET before using stored credentials.
-# Local database and MinIO defaults in .env.example match docker-compose.yml.
+# Set AUTH_SECRET, INGEST_API_KEY, APP_URL, and the S3_* values.
+# Set LLM_KEY_ENCRYPTION_SECRET before saving provider keys in the UI.
 
-# 6. Generate the Prisma client and apply migrations
+# 6. Generate the Prisma client and apply committed migrations
 pnpm db:generate
-pnpm db:migrate
+pnpm --filter @paper-viewer/db exec prisma migrate deploy --schema prisma/schema.prisma
 
-# 7. Start the app
+# 7. Start the application
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000), then visit `/bootstrap` to create the first owner account.
-The bootstrap route disables itself once an owner exists.
+Open [http://localhost:3000](http://localhost:3000) and visit `/bootstrap` to create the first owner
+account. Passwords must be at least 8 characters. The route disables itself once an owner exists.
 
-### Environment configuration
-
-The full list lives in [`.env.example`](.env.example). The variables that matter first are:
-
-| Variable | Required | Purpose |
-|---|---|---|
-| `DATABASE_URL` | Yes | Application PostgreSQL connection string. |
-| `DIRECT_URL` | Yes | Direct PostgreSQL connection used by Prisma migrations. It may equal `DATABASE_URL` when no pooler is used. |
-| `AUTH_SECRET` | Yes | Session-cookie signing key. Generate a long random value; do not reuse the example. |
-| `INGEST_API_KEY` | Yes | Authenticates the external ingest endpoint. |
-| `APP_URL` | Yes | Absolute public base URL used in invitation, password-reset, and notification links. |
-| `CRON_SECRET` | Yes for scheduled work | Bearer secret for `/api/cron/*`; cron routes are unavailable without it. |
-| `LLM_KEY_ENCRYPTION_SECRET` | Required for stored LLM/embedding keys | Key-encryption key for AES-256-GCM credential envelopes. Back it up. |
-| `S3_*` | Required for local/S3 storage | S3-compatible endpoint, credentials, bucket, and path-style setting. |
-| `POSTGRES_*` / `MINIO_*` | Required for the production Compose stack | Database and object-store container credentials; also used to construct the internal connection strings. |
-| `BLOB_READ_WRITE_TOKEN` | Optional | Vercel Blob storage; leave empty for a fully self-hosted S3/MinIO deployment. |
-| `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` | Optional | Deployment-level fallback model configuration. Prefer configuring the model per Workspace in Settings. |
-| `RESEND_API_KEY` | Optional | Sends invitation and password-reset email. Without it, invitation links can be copied manually. |
-
-Never commit `.env` or paste real credentials into issues, pull requests, or documentation.
-
-If you are upgrading a database that predates encrypted credential envelopes, run the explicit, idempotent
-migration once after configuration:
-
-```bash
-pnpm llm:keys:migrate
-```
-
-See [Deployment](docs/DEPLOYMENT.md) for KEK rotation and recovery procedures.
-
-### Self-hosted production
-
-```bash
-cp .env.example .env
-# Fill in every required production value, including PostgreSQL and MinIO credentials.
-
-docker compose -f docker-compose.prod.yml up -d --build
-```
-
-The production stack runs the app, an independent worker, PostgreSQL 16, and MinIO. The one-shot `migrate`
-service applies Prisma migrations on startup. The app is bound to loopback by default; terminate TLS with a
-reverse proxy and forward traffic to it.
-
-See [Deployment](docs/DEPLOYMENT.md) for the full guide, including Vercel + Neon + Blob setup, the bootstrap flow,
-cron scheduling, LLM-key encryption and rotation, self-hosting without Vercel, migrations, backups, and
-troubleshooting.
-
-### Tests
-
-```bash
-pnpm lint       # TypeScript checks across the monorepo
-pnpm test       # Vitest unit, component, and integration suites
-pnpm test:e2e   # Playwright; requires the development stack and a browser
-```
-
-The default CI workflow runs typecheck and unit tests. Playwright suites require a running application stack and
-are not part of the default workflow. Some database-backed suites are opt-in and read their disposable database
-URLs from test-specific environment variables; without those variables they are skipped rather than treated as
-passing.
-
-### Background worker
-
-Embedding and infrastructure tasks are executed by the worker, not inside the request that creates them:
+Run the background worker in a second terminal when you need extraction, indexing, or agent runs:
 
 ```bash
 pnpm tasks:worker
 ```
 
-In production, the Compose `worker` service runs the same process. See
-[Background tasks and activity](docs/BACKGROUND_TASKS.md).
+### Optional services
 
-### Naming note
+- **Dense retrieval:** start Qdrant and the optional BGE-M3 service from the production Compose file,
+  then configure `QDRANT_*` and `EMBEDDING_SERVICE_*`. The model must be present in the
+  `embedding_model` volume or a bind mount; the service validates identity and dimensions at startup.
+  Without these, retrieval remains lexical.
+- **Structured extraction:** set `DOCUMENT_EXTRACTION_STRATEGY=STRUCTURED` and configure
+  `DOCLING_SERVICE_URL` plus the trusted-host policy. A Docling-compatible sidecar must be supplied by
+  the operator.
+- **External search:** deploy `external-search` and `searxng`, set `EXTERNAL_SEARCH_ENABLED=true`, a
+  strong `EXTERNAL_SEARCH_INTERNAL_TOKEN`, and the SearXNG secret, then enable external research per
+  Workspace at **Settings → Agent**. Without both deployment and consent, the tools fail closed.
+- **Hermes Agent:** do not enable the Agent in the Compose app plane. Follow
+  [Production Deployment](docs/architecture/PRODUCTION-DEPLOYMENT.md) for the host-native OCI runtime,
+  systemd units, seccomp profile, Landlock requirements, and Hermes image root filesystem.
 
-The internal package namespace still uses the historical `@paper-viewer/*` names, and some UI copy retains the
-predecessor product name. ResearchFlow is the product and architecture direction; the package names are an
-implementation detail that has not yet been migrated.
+### Self-hosted production
+
+```bash
+cp deploy/env/production.env.example .env
+# Fill in every required value. Never commit the filled file.
+
+docker compose -f docker-compose.prod.yml up -d postgres minio create-bucket qdrant
+# Optional, when using the bundled embedding service:
+docker compose -f docker-compose.prod.yml --profile embedding up -d embedding
+```
+
+The Compose data plane runs PostgreSQL, MinIO, Qdrant, and the optional embedding service. The
+application and worker are supported in Compose only with `AGENT_ENABLED=false`. A production Agent
+uses the host-native unit templates in `deploy/systemd/` and `deploy/scripts/install-systemd.sh`.
+
+The app binds to loopback by default; terminate TLS with a reverse proxy. The one-shot `migrate`
+service applies committed migrations at startup. For host prerequisites, backup/restore, health checks,
+upgrades, and Agent setup, read
+[Production Deployment](docs/architecture/PRODUCTION-DEPLOYMENT.md) and
+[Deployment](docs/DEPLOYMENT.md).
+
+### Vercel path
+
+`vercel.json` supports a web-only deployment: Next.js on Vercel, PostgreSQL on a managed provider, and
+optionally Vercel Blob for PDF bytes. This path does **not** provide the worker, S3-based Document
+Intelligence processing, Qdrant indexing, or the Hermes Agent. Those require self-hosting.
+
+### Bootstrap and health
+
+- `/bootstrap` creates the first account and Workspace; it disables itself after an owner exists.
+- `/api/health` is an unauthenticated liveness/readiness probe. It reports environment, database,
+  log-sink, and audit-spool status flags; it does not expose configuration values.
 
 ---
 
-## Project Structure
+## Environment configuration
+
+Templates:
+
+- [`.env.example`](.env.example) — local development.
+- [`deploy/env/production.env.example`](deploy/env/production.env.example) — host-native production
+  and Agent runtime.
+- [`deploy/env/external-search.env.example`](deploy/env/external-search.env.example) — external-search
+  service.
+
+| Group | Representative variables | Notes |
+|---|---|---|
+| Core | `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `INGEST_API_KEY`, `APP_URL`, `CRON_SECRET` | `DIRECT_URL` is used for migrations; `CRON_SECRET` enables cron routes. |
+| Storage | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE` | Required for private PDFs and document processing. `BLOB_READ_WRITE_TOKEN` is optional. |
+| Credential encryption | `LLM_KEY_ENCRYPTION_SECRET`, `LLM_KEY_ENCRYPTION_VERSION`, `LLM_KEY_ENCRYPTION_SECRET_<N>` | Required before storing LLM/embedding keys. Back up every version. |
+| LLM fallback | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Optional; the Workspace setting takes precedence. |
+| Embeddings / Qdrant | `EMBEDDING_SERVICE_*`, `QDRANT_*` | Optional; Qdrant is derived and rebuildable. |
+| Extraction | `DOCUMENT_EXTRACTION_STRATEGY`, `DOCLING_*` | `FAST_TEXT` is self-contained; `STRUCTURED` needs a Docling-compatible sidecar. |
+| Agent | `AGENT_*` | Documented in the production template and deployment guide. |
+| External research | `EXTERNAL_SEARCH_*`, `SEARXNG_*`, `AGENT_EXTERNAL_*` | Opt-in; needs the service, SearXNG, and Workspace consent. |
+| Logging | `LOG_*`, `AUDIT_SPOOL_DIR`, `DB_SLOW_QUERY_MS`, `SLOW_REQUEST_MS` | JSON logs; canonical audit in PostgreSQL with a durable spool fallback. |
+
+Never commit `.env`, real API keys, session secrets, KEKs, search-service tokens, or provider
+credentials. `.env.example` still contains commented OCR/VLM variables from an earlier design; the
+current schema accepts only `FAST_TEXT` and `STRUCTURED`, and OCR is not a supported V1 strategy.
+
+---
+
+## Development commands
+
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Start Next.js (loads `.env`). |
+| `pnpm build` | Build all workspace packages. |
+| `pnpm lint` | TypeScript checks across the monorepo. |
+| `pnpm test` | Vitest unit, component, and non-DB integration suites. |
+| `pnpm test:e2e` | Playwright tests; requires a running stack and browser. |
+| `pnpm db:generate` | Generate the Prisma client. |
+| `pnpm db:migrate` | Prisma development migration workflow. |
+| `pnpm db:seed` | Seed the database. |
+| `pnpm tasks:worker` | Run the background task worker. |
+| `pnpm external-search:serve` | Run the internal external-search service. |
+| `pnpm llm:keys:migrate` | Encrypt legacy plaintext LLM keys (idempotent). |
+| `pnpm llm:keys:rotate` | Re-encrypt stored LLM/embedding keys after KEK rotation. |
+| `pnpm audit:spool:drain` | Replay audit events from the durable spool. |
+| `pnpm deploy` | Deploy to Vercel (web-only). |
+
+Use `pnpm --filter @paper-viewer/web …` or `pnpm --filter @paper-viewer/db …` for package-specific
+commands. [`.github/workflows/ci.yml`](.github/workflows/ci.yml) is the reference for database-gated
+test setup.
+
+---
+
+## Testing
+
+```bash
+pnpm lint
+pnpm test
+pnpm test:e2e
+```
+
+Vitest covers domain rules, route handlers, components, security helpers, and service contracts.
+Database-gated suites are opt-in and require disposable PostgreSQL databases plus suite-specific
+`*_TEST_DATABASE_URL` variables; without them they are skipped rather than reported as passing.
+Playwright requires the development stack, seeded data, PostgreSQL, MinIO, and a browser; install it
+once with `pnpm exec playwright install chromium`. The production build is checked with
+`pnpm --filter @paper-viewer/web build`.
+
+**Current verification status (2026-12-13):**
+
+| Check | Result |
+|---|---|
+| Frozen-lockfile install | Passed |
+| `pnpm lint` | Passed |
+| Prisma schema validation | Passed |
+| Fresh PostgreSQL migration chain | Passed (72 migrations) |
+| Production Next.js build | Passed |
+| `pnpm test` | **One failure**: the localization catalog test expects Arabic/French/German catalogs to expose only `agent`, while they also contain `settingsAgent` and `settingsNav`. |
+| Playwright E2E | Not run (requires a seeded stack and browser). |
+| Docker Compose | Not run (Docker unavailable in the audit environment). |
+
+A green build is not a green test suite.
+
+---
+
+## Deployment status
+
+ResearchFlow is **not production-ready** and has **no tagged release**. The GitHub repository has no
+tags or releases. It is an active development preview.
+
+Recently verified: clean install from the lockfile; TypeScript checks; Prisma validation; the full
+committed migration chain on a fresh PostgreSQL 16 database; a production Next.js build; recorded
+Hermes runtime validation through M9-D; and a live external-service path for M10-C without a live
+model.
+
+Still open: the standard test suite is not green because of the localization catalog failure, and the
+GitHub Actions CI workflow is currently failing on `main`. Database-gated and browser suites are not in
+a green local record here; dependency/CI hardening, release tagging, and release gates are incomplete.
+The Agent requires host-native runtime and is not validated by the Compose application plane; live
+Qdrant, production embedding behavior, and model-level prompt-injection behavior are not established by
+this audit. No security certification or third-party audit is claimed.
+
+Treat the current build as a development preview. Do not expose it to untrusted users or rely on it for
+production research records until the release gates are closed.
+
+---
+
+## Known limitations
+
+### Agent and external research
+
+- The Agent is unavailable through the Compose app plane and the Vercel path. Production Agent
+  execution requires the host-native OCI/systemd stack.
+- External results are untrusted candidates, not verified evidence. External sources, snapshots,
+  evidence handles, and citations are not persisted in this release.
+- External fetch does not execute JavaScript and returns PDF metadata only. There is no run-scoped
+  external candidate handle store.
+- Live model-level prompt-injection behavior and multi-step external research with a live Hermes model
+  were not measured.
+- Personal memory is per-user file storage, not PostgreSQL Workspace memory. Shared Workspace memory
+  and automatic promotion are not implemented.
+
+### Document intelligence and retrieval
+
+- OCR/VLM is not in the supported V1 path; scanned PDFs without a usable text layer become
+  `NO_EXTRACTABLE_TEXT`.
+- `STRUCTURED` depends on an operator-supplied Docling-compatible sidecar not included in this
+  repository revision.
+- Full S3/MinIO storage is required for document processing; Vercel Blob-only sources are rejected.
+- Dense retrieval is optional and degrades to lexical. Live Qdrant and production embedding behavior
+  are not verified here.
+- The hierarchical document-element model and semantic enrichment remain future work.
+
+### Knowledge organization
+
+- The cross-paper Knowledge Graph is not implemented. The current Topic graph is a topic hierarchy and
+  typed relation view; `FindingRelation` is schema groundwork only.
+- Journey query amplification is a documented performance limit for large Workspaces.
+- The active Library release is paper-backed and `WORKSPACE`-scoped; `PRIVATE` and
+  `TASK_PARTICIPANTS` remain gated/unavailable.
+
+### Platform and operations
+
+- Authentication is local-account based; there is no SSO, MFA, or external identity provider.
+- Sessions are HMAC-signed cookies without an explicit expiry or server-side revocation.
+- There is no general application request rate limiter. External-search and LLM-proxy limits are not
+  whole-app admission control.
+- Tenant isolation is application-enforced plus composite database foreign keys; it is not PostgreSQL
+  row-level security. New routes must use the central Workspace resolver.
+- The local Compose file includes an unused Redis service.
+- `.env.example` retains stale commented OCR variables that the current schema ignores.
+- UI localization is complete for English and Simplified Chinese, partial for Persian, Arabic, French,
+  and German.
+- The UI still uses the historical “Paper Viewer” name in a few strings and the `@paper-viewer/*`
+  package namespace.
+- There is no formal `CONTRIBUTING.md`, CLA, or DCO.
+
+---
+
+## Roadmap and future directions
+
+These are directions, not commitments or completed features.
+
+| Area | Next step |
+|---|---|
+| External research | Implement the external source/evidence lifecycle: candidate handles, immutable snapshots, verified sources, external evidence, citations. M10-D has not started. |
+| Knowledge graph | Define and implement typed cross-paper relations with provenance and verification state; keep Journey and Knowledge Graph separate. |
+| Document intelligence | Package and validate the Docling sidecar; evaluate OCR/VLM on scanned fixtures; add hierarchical elements and semantic enrichment. |
+| Retrieval | Validate live Qdrant and production embeddings; add tuning and rebuild drills. |
+| Agent | Live model-level evaluation, candidate handles for external research, stronger workflow recovery. |
+| Collaboration | Extend project/task workflows only where the product model is approved; do not infer multi-assignee or separate project membership. |
+| Release engineering | Fix the localization test contract, review dependency advisories, establish branch protection and release gates, tag the first version. |
+| Localization | Complete Persian, Arabic, French, and German catalogs and keep RTL behavior covered. |
+
+---
+
+## Project structure
 
 ```text
 ResearchFlow/
-├── apps/
-│   └── web/                       Next.js 15 App Router application
-│       ├── app/
-│       │   ├── (auth)/            Login, bootstrap, password reset
-│       │   ├── (dashboard)/       Today, conferences, researchers, library, projects,
-│       │   │                      topics, contributions, reports, tasks, settings
-│       │   ├── api/               Route handlers for auth, papers, workspaces, library,
-│       │   │                      projects, tasks, outputs, retrieval, cron, health
-│       │   └── invite/            Invitation acceptance
-│       ├── components/            Reader, annotations, tasks, projects, reports,
-│       │                          discussions, settings, navigation
-│       ├── lib/                   Domain services, retrieval, storage, auth, workspace
-│       │                          context, background tasks, AI transport
-│       ├── messages/              English and Simplified Chinese UI catalogs
-│       ├── tests/                 Playwright end-to-end specs and fixtures
-│       └── scripts/               Task worker and migration scripts
-│
+├── apps/web/
+│   ├── app/                         Next.js routes, API handlers, pages
+│   ├── components/                  Reader, annotations, tasks, projects,
+│   │                                reports, journey, activity, agent, settings
+│   ├── lib/
+│   │   ├── agent/                   Hermes client, gateway, proxy, sandbox,
+│   │   │                            memory, approvals, artifacts, tools
+│   │   ├── documents/               Extraction, chunking, Docling, lifecycle
+│   │   ├── retrieval-v2/            Canonical hybrid retrieval
+│   │   ├── external-research/       Search/fetch service, client, SSRF-safe fetch
+│   │   ├── activity/                Human and agent time tracking
+│   │   └── qdrant/, embedding/      Derived index and embedding delivery
+│   ├── messages/                    en, zh, fa, ar, fr, de catalogs
+│   ├── tests/                       Playwright specs and fixtures
+│   └── scripts/                     Worker, external search, migrations, seed
 ├── packages/
-│   ├── core/                      Prisma-free domain rules and validation
-│   ├── db/                        Prisma schema, client, migrations, backfills
-│   └── storage/                   S3/MinIO object-storage helpers
-│
-├── docs/
-│   ├── architecture/              System design, data model, security, roadmap,
-│   │                              implementation reports, research-library decisions
-│   ├── DEPLOYMENT.md              Deployment and operations guide
-│   ├── BACKGROUND_TASKS.md        Worker lifecycle, APIs, monitoring, recovery
-│   └── EMBEDDING_ARCHITECTURE.md  External embedding integration
-│
-├── assets/screenshots/            Historical UI screenshots from the predecessor UI
-├── Dockerfile
-├── docker-compose.yml             Local PostgreSQL, MinIO, and bucket setup
-├── docker-compose.prod.yml        Self-hosted production stack
-├── vercel.json                    Vercel build, cron, and region configuration
-└── pnpm-workspace.yaml
+│   ├── core/                        Prisma-free domain rules
+│   ├── db/                          Prisma schema, client, migrations
+│   └── storage/                     S3/MinIO and PDF helpers
+├── services/
+│   ├── embedding-service/           Optional BGE-M3 HTTP service
+│   ├── hermes/                      Pinned Hermes runtime and OCI assets
+│   └── hermes-plugin/               ResearchFlow tool/memory/skill integration
+├── deploy/
+│   ├── env/                         Production and external-search templates
+│   ├── hermes-admin/                One-shot memory/skill admin helper
+│   ├── hermes-skills/               Curated read-only skills
+│   ├── scripts/                     Backup, restore, healthcheck, systemd installer
+│   ├── searxng/                     Pinned SearXNG configuration
+│   └── systemd/                     Host-native units
+├── docs/                            Architecture, reports, deployment, operations
+├── docker-compose.yml               Local PostgreSQL, MinIO, Redis (unused)
+├── docker-compose.prod.yml          Data plane + optional external search/embedding
+├── Dockerfile                       Production application image
+└── vercel.json                      Vercel build, cron, region configuration
 ```
 
----
+### Supported UI languages
 
-## Security and Data Isolation
-
-ResearchFlow treats the Workspace as a security boundary. The implementation is deliberately server-first: the
-client can request a Workspace, but it cannot authorize one.
-
-### Implemented controls
-
-| Area | Control |
+| Locale | Coverage |
 |---|---|
-| **Workspace authorization** | The route Workspace ID is authoritative; membership and Workspace state are re-read on every protected request. Non-members receive `404`, not an existence oracle. Archived Workspaces are read-only. |
-| **Tenant-aware relationships** | Workspace-scoped rows use `workspaceId` plus composite foreign keys for paper, topic, task, project, output, discussion, and file relationships. |
-| **Private file access** | Workspace-owned PDFs are stored under Workspace-prefixed private keys. Reads go through authenticated routes; public URLs are rejected as storage references. |
-| **Credential protection** | Stored LLM and embedding API keys use AES-256-GCM envelopes and a deployment KEK. Stored keys are bound to the destination approved when they were saved. A legacy plaintext migration command is provided for rows created before envelope encryption. |
-| **Outbound HTTP** | Centralized safe-fetch handling resolves and validates destinations, rejects blocked address ranges, pins the connection, requires HTTPS by default, and re-validates redirects for SSRF protection. |
-| **Invitations and resets** | Invitation and password-reset tokens are stored as hashes, are single-use, and expire. |
-| **Audit history** | `AuditEvent` is append-only, with database triggers blocking update, delete, and truncate. Actor and Workspace values are immutable snapshots. |
-| **Attribution** | Authored research records retain name snapshots when a member leaves; historical attribution is not authorization. |
-| **Library access composition** | A central resolver composes LibraryResource access with existing paper, annotation, file, topic, project, retrieval, activity, and task access. |
+| English (`en`) | Complete application catalog; default fallback. |
+| Simplified Chinese (`zh`) | Complete application catalog. |
+| Persian (`fa`) | Agent surface, shell, common strings, and settings; RTL. |
+| Arabic (`ar`) | Agent surface and Agent settings; RTL. |
+| French (`fr`) | Agent surface and Agent settings. |
+| German (`de`) | Agent surface and Agent settings. |
 
-### Current boundaries
-
-These are deliberate limits, not hidden behavior:
-
-- **The Library release is Workspace-scoped.** `PRIVATE` and `TASK_PARTICIPANTS` are reserved in the schema but
-  denied by the current resolver. They are not production-supported scopes.
-- **Authentication is local-account based.** There is no SSO, MFA, or external identity provider.
-- **Sessions are signed cookies.** The current implementation does not provide server-side session revocation or
-  an explicit expiry policy.
-- **There is no general request rate limiter.** LLM retry and backoff are not admission control.
-- **Tenant isolation is not PostgreSQL RLS.** It is enforced by server-side authorization and composite foreign
-  keys. New routes must use the central Workspace resolver; a direct database query that omits the tenant filter
-  is a bug, not a supported pattern.
-- **No third-party security audit is claimed.** The repository documents and tests its security design, but that
-  is not the same as an external audit or a production certification.
-
-See [Security and Reliability Design](docs/architecture/SECURITY_DESIGN.md) for the design rationale and
-implementation amendments.
+Untranslated namespaces fall back to English. Locale comes from the `NEXT_LOCALE` cookie or the
+browser's `Accept-Language` header. AI output language is a separate Workspace setting.
 
 ---
 
-## Documentation Map
+## Contributors
 
-| If you want to understand… | Read |
+ResearchFlow is maintained by **[Mehdi Feghhi (@mehdiFeghhi)](https://github.com/mehdiFeghhi)**, the
+repository owner.
+
+| Contributor | Verifiable contribution |
 |---|---|
-| The full system design and target topology | [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md) |
-| The relational model and proposed extensions | [Data Model](docs/architecture/DATA_MODEL.md) |
-| Why the architecture looks this way | [Architectural Decisions](docs/architecture/ARCHITECTURAL_DECISIONS.md) |
-| Security, tenancy, credentials, and audit | [Security and Reliability Design](docs/architecture/SECURITY_DESIGN.md) |
-| Structured logging, observability, and audit delivery | [Centralized Logging and Observability](docs/architecture/CENTRALIZED-LOGGING-AND-OBSERVABILITY.md) |
-| The phased delivery plan and current status | [Development Roadmap](docs/architecture/DEVELOPMENT_ROADMAP.md) |
-| Research Library product and architecture | [Library assessment](docs/architecture/RESEARCH_LIBRARY_ARCHITECTURE_ASSESSMENT.md) · [L0 decision gate](docs/architecture/RESEARCH_LIBRARY_L0_DECISION_GATE.md) · [L1a-05 report](docs/architecture/RESEARCH_LIBRARY_L1A_05_IMPLEMENTATION_REPORT.md) |
-| Retrieval, citations, and the RAG direction | [AI and RAG Architecture](docs/architecture/AI_RAG_ARCHITECTURE.md) |
-| Document hierarchy and structure-aware retrieval | [Document Intelligence](docs/architecture/DOCUMENT_INTELLIGENCE.md) |
-| The planned Agent Runtime and Hermes boundary | [Agent Runtime Architecture](docs/architecture/AGENT_RUNTIME_ARCHITECTURE.md) |
-| Deployment, migrations, backups, and self-hosting | [Deployment](docs/DEPLOYMENT.md) |
-| Background jobs, worker lifecycle, and recovery | [Background Tasks](docs/BACKGROUND_TASKS.md) |
-| External embedding configuration | [Embedding Architecture](docs/EMBEDDING_ARCHITECTURE.md) |
+| [Mehdi Feghhi (@mehdiFeghhi)](https://github.com/mehdiFeghhi) | Repository owner and maintainer. |
+| [tshi92 (@tshi92)](https://github.com/tshi92) | Author of the upstream `paper-viewer` codebase from which ResearchFlow evolved; the upstream history and AGPL-3.0 license are preserved. |
+| [RealZST (@RealZST)](https://github.com/RealZST) | Upstream `paper-viewer` contributor whose commits appear in this repository's history; maintainer of the `csconf-papers` conference catalog used as the default discovery source. |
+
+Git history also contains automation identities (`openhands`, `ResearchFlow`, `ResearchFlow Governance`)
+and AI-assisted co-author trailers. These are development-tooling identities, not additional
+maintainers, and their presence does not imply endorsement by any upstream project.
+
+---
+
+## Built with and open-source acknowledgments
+
+ResearchFlow builds on significant open-source work. The categories below identify each project's role;
+they are not claims of endorsement.
+
+### Core technology
+
+| Project | Role | License |
+|---|---|---|
+| [Next.js](https://nextjs.org/) | Application framework | MIT |
+| [React](https://react.dev/) | UI runtime | MIT |
+| [TypeScript](https://www.typescriptlang.org/) | Language and type checking | Apache-2.0 |
+| [PostgreSQL](https://www.postgresql.org/) | Canonical database | PostgreSQL License |
+| [Prisma](https://www.prisma.io/) | ORM and migrations | Apache-2.0 |
+| [MinIO](https://min.io/) | S3-compatible private object storage | AGPL-3.0 |
+| [pnpm](https://pnpm.io/) | Workspace package manager | MIT |
+| [Tailwind CSS](https://tailwindcss.com/) | Styling | MIT |
+| [pdf.js](https://mozilla.github.io/pdf.js/) | PDF rendering | Apache-2.0 |
+| [react-pdf-highlighter](https://github.com/agentcooper/react-pdf-highlighter) | PDF highlighting | MIT |
+
+### AI, agent, and search infrastructure
+
+| Project | Role | License |
+|---|---|---|
+| [Hermes Agent — NousResearch](https://github.com/NousResearch/hermes-agent) | External agent execution runtime | MIT (upstream `LICENSE`) |
+| [OpenCode](https://github.com/anomalyco/opencode) | Development/coding assistant; **not** a runtime dependency | MIT |
+| [BGE-M3](https://huggingface.co/BAAI/bge-m3) | Embedding model for the optional service | MIT |
+| [Docling](https://github.com/docling-project/docling) | Optional structured PDF parser | MIT |
+| [vLLM](https://github.com/vllm-project/vllm) | Optional inference server evaluated for OCR/VLM; not in the supported V1 path | Apache-2.0 |
+| [Qdrant](https://qdrant.tech/) | Derived dense vector index | Apache-2.0 |
+| [SearXNG](https://github.com/searxng/searxng) | Pinned metasearch backend | AGPL-3.0 |
+
+### Development tools
+
+[OpenCode](https://github.com/anomalyco/opencode) was used during development as a coding and
+repository-analysis assistant. It is not integrated into the product, is not called by the application
+at runtime, and is not a ResearchFlow dependency. [Vitest](https://vitest.dev/) and
+[Playwright](https://playwright.dev/) provide tests; Docker Compose and GitHub Actions provide
+deployment and CI tooling.
+
+### Hermes attribution
+
+Hermes Agent is an upstream open-source project by Nous Research. ResearchFlow integrates it as an
+external runtime rather than reimplementing its execution framework. ResearchFlow-specific integration
+code is maintained in `services/hermes-plugin`; upstream Hermes source is pinned and not modified. The
+upstream MIT license and copyright notice are preserved in the runtime image. See
+[Hermes customization](docs/architecture/HERMES-CUSTOMIZATION-STRATEGY.md) and
+[Hermes integration](docs/architecture/HERMES-INTEGRATION-ARCHITECTURE.md).
+
+### Third-party licenses
+
+ResearchFlow is licensed under **AGPL-3.0**. Third-party software remains under its own license. The
+tables above are a summary, not legal advice; review the lockfile and each upstream license before
+redistributing a combined appliance.
+
+Two points deserve explicit review:
+
+- **SearXNG** and **MinIO** are AGPL-3.0. The intended deployment runs them as separate services, but
+  distributing a combined appliance may create additional source-offer obligations.
+- Hermes' upstream `LICENSE` file is MIT, while GitHub's metadata reports `NOASSERTION` for the
+  repository. The upstream license file is the reference.
+
+No legal conclusion is made about AGPL compliance for any specific deployment or distribution.
 
 ---
 
 ## Contributing
 
-ResearchFlow is an ambitious system with a deliberately explicit design record. Contributions are most useful
-when they respect that record.
-
-### Where to start
-
 1. **Read the architecture before changing it.** Start with
    [System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md),
-   [Data Model](docs/architecture/DATA_MODEL.md), and the relevant implementation report under
-   `docs/architecture/`.
-2. **Choose a bounded problem.** Good first contributions include test coverage, documentation corrections,
-   accessibility and localization fixes, retrieval-quality fixtures, and small operational improvements.
-3. **Open an issue before a schema or authorization change.** Tenant isolation, access scopes, audit behavior, and
-   attribution rules are product-level decisions, not incidental refactors.
-4. **Do not present planned behavior as shipped.** If a feature is schema-only or decision-gated, label it as such
-   in code comments, tests, and documentation.
+   [Data Model](docs/architecture/DATA_MODEL.md), and the relevant implementation report.
+2. **Choose a bounded problem.** Good contributions include tests, documentation corrections,
+   accessibility/localization fixes, retrieval-quality fixtures, and operational improvements.
+3. **Open an issue before changing the schema, authorization model, audit behavior, or agent policy.**
+4. **Keep migrations additive.** Never edit an applied migration.
+5. **Use the central Workspace resolver.** Every tenant-scoped query must include the authoritative
+   Workspace filter; client-supplied Workspace IDs are never authorization.
+6. **Never include real credentials, private deployment URLs, or research data** in issues, tests, or
+   fixtures.
+7. **Run the relevant checks.** At minimum `pnpm lint` and the tests affected by your change. Add or
+   update tests for changed behavior.
 
-### Quality expectations
-
-- `pnpm lint` must pass.
-- `pnpm test` must pass; add or update tests for changed behavior.
-- Database changes must be additive migrations. Never edit an applied migration.
-- New routes must resolve the Workspace on the server and validate input with Zod `safeParse`.
-- Tenant-scoped queries must include the authoritative Workspace filter.
-- UI changes should preserve English and Simplified Chinese strings where the surface is localized.
-- Documentation should distinguish **Implemented**, **In Progress**, and **Planned** behavior.
-- Do not include real credentials, private deployment URLs, or research data in issues, tests, or fixtures.
-
-### Pull request workflow
-
-There is no formal `CONTRIBUTING.md`, CLA, or DCO in the repository yet. The practical workflow is the standard
-open-source one: fork the repository, create a focused branch, make the smallest coherent change, run the relevant
-checks, and open a pull request that explains the behavior change, the tests added, and any architecture or
-migration impact.
-
-For changes that touch the data model, authorization, audit, or AI boundaries, include a short design note in the
-pull request and link the relevant decision or implementation document.
+There is no formal `CONTRIBUTING.md`, CLA, or DCO. The practical workflow is the standard open-source
+one: fork, create a focused branch, make the smallest coherent change, and open a pull request that
+explains the behavior change, tests, and any migration or architecture impact. For schema,
+authorization, audit, or agent-boundary changes, include a short design note and link the relevant
+decision document.
 
 ---
 
-## License and Attribution
+## License
 
 ResearchFlow is licensed under the **GNU Affero General Public License v3.0**. See [LICENSE](LICENSE).
 
-The AGPL is a strong copyleft license. If you run a modified version of ResearchFlow as a network service, the
-license requires that users of that service be offered the corresponding source code.
+The AGPL is a strong copyleft license. If you run a modified version of ResearchFlow as a network
+service, the license requires that users of that service be offered the corresponding source code.
 
 ResearchFlow is developed from the open-source `paper-viewer` codebase. The upstream project is
-[tshi92/paper-viewer](https://github.com/tshi92/paper-viewer). Upstream license and attribution requirements
-continue to apply.
-
----
-
-## The Long View
-
-Research should not end in a folder of PDFs and a chat thread that scrolled away.
-
-The long-term goal of ResearchFlow is a research environment where a question can travel from a paper to the
-passage that answers it, from that passage to the annotation and discussion around it, from the discussion to the
-task it created, and from the task to the finding that cites it — with the same permissions, provenance, and
-historical context at every step.
-
-That is a larger problem than a paper reader. It is also a more useful one.
+[tshi92/paper-viewer](https://github.com/tshi92/paper-viewer), also AGPL-3.0. Upstream license and
+attribution requirements continue to apply. Third-party components, models, and services remain under
+their own licenses, including the Hermes MIT license, the SearXNG and MinIO AGPL-3.0 licenses, and the
+Qdrant, vLLM, BGE-M3, Docling, and OpenCode licenses listed above.
 
 <p align="center">
   <sub>
     Start with the <a href="docs/architecture/SYSTEM_ARCHITECTURE.md">architecture</a>,
-    run the <a href="#getting-started">local stack</a>,
-    or read the <a href="docs/architecture/DEVELOPMENT_ROADMAP.md">roadmap</a>.
-    The repository is the source of truth; the documents explain the decisions behind it.
+    run the <a href="#installation-and-setup">local stack</a>,
+    or review the <a href="#deployment-status">current status</a>.
+    The repository is the source of truth; this README records what is actually implemented today.
   </sub>
 </p>
