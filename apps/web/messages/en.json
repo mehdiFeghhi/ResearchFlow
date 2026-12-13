@@ -24,7 +24,8 @@
     "llm": "LLM",
     "labels": "Labels",
     "notifications": "Notifications",
-    "members": "Members"
+    "members": "Members",
+    "agent": "Agent"
   },
   "settingsGeneral": {
     "title": "General",
@@ -1652,6 +1653,21 @@
     "memorySkillsEmpty": "No skills discovered.",
     "memoryBundledSkills": "ResearchFlow bundled",
     "memoryUserSkills": "User-created & built-in",
-    "memoryNoUserSkills": "No user-created skills."
+    "memoryNoUserSkills": "No user-created skills.",
+    "toolExternalSearch": "Searching external sources",
+    "toolExternalFetch": "Fetching an external page"
+  },
+  "settingsAgent": {
+    "title": "Agent & External Research",
+    "description": "Control whether the ResearchFlow Agent may search the public web and retrieve external pages for this Workspace.",
+    "adminOnly": "Only Workspace owners and admins can change this setting.",
+    "toggleLabel": "Enable external research",
+    "toggleHint": "When enabled, the Agent may send focused search queries to third-party search engines and retrieve public pages through ResearchFlow's secure fetch path.",
+    "privacyNotice": "Queries are sent to external search providers. Do not ask the Agent to include private documents, notes, secrets or personal data in a query. External results are unverified and are never treated as ResearchFlow evidence.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load the setting.",
+    "saveFailed": "Could not save the setting.",
+    "enabledToast": "External research enabled.",
+    "disabledToast": "External research disabled."
   }
 }

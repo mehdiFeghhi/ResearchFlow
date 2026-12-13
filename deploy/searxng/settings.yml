@@ -19,6 +19,7 @@ use_default_settings:
       # General web discovery (English and Persian language parameters are
       # passed through by the ResearchFlow adapter).
       - duckduckgo
+      - duckduckgo news
       - mojeek
       - wikipedia
       # Scientific discovery. Availability is provider-dependent and surfaced
@@ -79,6 +80,8 @@ engines:
   # Explicit engine timeouts keep a single slow provider from consuming the
   # whole adapter request budget.
   - name: duckduckgo
+    timeout: 8.0
+  - name: duckduckgo news
     timeout: 8.0
   - name: mojeek
     timeout: 8.0

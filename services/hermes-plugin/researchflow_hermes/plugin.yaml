@@ -1,13 +1,15 @@
 name: researchflow_hermes
-version: 1.2.0
+version: 1.3.0
 kind: standalone
 description: >-
-  ResearchFlow research-copilot plugin. Registers the read-only `researchflow`
-  toolset, whose handlers call the ResearchFlow Tool Gateway with the
-  server-injected Hermes session id and tool-call id. Paper discovery, document
-  evidence retrieval, citations, Topics, Projects, ResearchTasks and Library
-  inspection are all read-only. No terminal, file, browser, code, delegation,
-  cron, memory-write or MCP tool is provided by this plugin.
+  ResearchFlow research-copilot plugin. Registers the `researchflow` toolset,
+  whose handlers call the ResearchFlow Tool Gateway with the server-injected
+  Hermes session id and tool-call id. Paper discovery, document evidence
+  retrieval, citations, Topics, Projects, ResearchTasks and Library inspection
+  are read-only. M10-C adds consent-gated, budgeted external web search and
+  SSRF-safe page retrieval; their output is untrusted and never evidence. No
+  terminal, file, browser, code, delegation, cron, memory-write or MCP tool is
+  provided by this plugin.
 author: ResearchFlow
 provides_tools:
   - research_get_run_context
@@ -23,3 +25,5 @@ provides_tools:
   - research_list_research_tasks
   - research_get_task_context
   - research_list_library
+  - research_external_search
+  - research_external_fetch

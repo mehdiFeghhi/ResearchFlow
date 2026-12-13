@@ -23,6 +23,19 @@ export type ResearchToolLimits = {
   maxRetrievalOps: number;
 };
 
+export type ExternalResearchLimits = {
+  maxSearchCalls: number;
+  maxFetchCalls: number;
+  maxResultsPerSearch: number;
+  maxTotalBytes: number;
+  pageMaxBytes: number;
+  maxFetchTextChars: number;
+  searchTimeoutMs: number;
+  fetchTimeoutMs: number;
+  totalTimeoutMs: number;
+  maxConcurrency: number;
+};
+
 export type ToolExecutionContext = {
   run: AgentRun;
   conversation: AgentConversation;
@@ -35,6 +48,13 @@ export type ToolExecutionContext = {
   membershipId: string;
   remainingToolCalls: number;
   research: ResearchToolLimits;
+  /** M10-C — server-enforced external research ceilings for this run. */
+  externalResearch: ExternalResearchLimits;
+  /**
+   * Aborted when the caller disconnects, the run starts cancelling, consent is
+   * revoked, or the gateway timeout fires. External tools must pass it through.
+   */
+  signal: AbortSignal;
 };
 
 export type AgentToolSideEffect = "READ" | "WRITE" | "SENSITIVE";

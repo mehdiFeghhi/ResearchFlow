@@ -13,6 +13,7 @@ import { paperTools } from "./paper-tools";
 import { evidenceTools } from "./evidence-tools";
 import { contextTools } from "./context-tools";
 import { actionTools } from "./action-tools";
+import { externalTools } from "./external-tools";
 import { listAgentActionPolicies } from "../actions/policy";
 
 export type { AgentToolManifest, ToolExecutionContext, ResearchToolLimits } from "./types";
@@ -29,6 +30,10 @@ const CORE_TOOLS: Record<string, AgentToolManifest> = {
     maxResultBytes: 16_384,
     activityLabel: "Checking research context",
     async execute(context: ToolExecutionContext) {
+      const settings = await context.db.workspaceAgentSettings.findUnique({
+        where: { workspaceId: context.workspaceId },
+        select: { externalResearchEnabled: true }
+      });
       return {
         runId: context.run.id,
         conversationId: context.conversation.id,
@@ -42,6 +47,12 @@ const CORE_TOOLS: Record<string, AgentToolManifest> = {
           taskId: context.conversation.taskId,
           paperId: context.conversation.paperId,
           topicId: context.conversation.topicId
+        },
+        externalResearch: {
+          enabled: settings?.externalResearchEnabled === true,
+          maxSearchesPerRun: context.externalResearch.maxSearchCalls,
+          maxFetchesPerRun: context.externalResearch.maxFetchCalls,
+          maxResultsPerSearch: context.externalResearch.maxResultsPerSearch
         },
         toolPolicy: {
           remainingToolCalls: context.remainingToolCalls,
@@ -87,7 +98,8 @@ export const AGENT_TOOLS: Readonly<Record<string, AgentToolManifest>> = Object.f
   ...paperTools,
   ...evidenceTools,
   ...contextTools,
-  ...actionTools
+  ...actionTools,
+  ...externalTools
 });
 
 export const AGENT_TOOL_NAMES = Object.freeze(Object.keys(AGENT_TOOLS));

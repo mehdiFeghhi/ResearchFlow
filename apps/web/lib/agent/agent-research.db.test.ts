@@ -256,7 +256,20 @@ function context(input: {
       maxContextChunks: 2,
       excerptChars: 1200,
       maxRetrievalOps: input.maxRetrievalOps ?? 8
-    }
+    },
+    externalResearch: {
+      maxSearchCalls: 6,
+      maxFetchCalls: 4,
+      maxResultsPerSearch: 6,
+      maxTotalBytes: 262_144,
+      pageMaxBytes: 262_144,
+      maxFetchTextChars: 12_000,
+      searchTimeoutMs: 15_000,
+      fetchTimeoutMs: 20_000,
+      totalTimeoutMs: 60_000,
+      maxConcurrency: 2
+    },
+    signal: new AbortController().signal
   };
 }
 

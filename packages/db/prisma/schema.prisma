@@ -90,6 +90,8 @@ enum AuditAction {
   /// M9-D — an authorized Agent action produced a canonical domain artifact.
   AGENT_ARTIFACT_CREATED
   AGENT_SANDBOX_PROVISIONED
+  /// M10-C — an OWNER/ADMIN enabled or revoked Workspace external research.
+  AGENT_EXTERNAL_RESEARCH_CONSENT_UPDATED
 }
 
 /// Observability v1 — outcome of an audited action. Audit rows remain
@@ -531,6 +533,7 @@ model User {
   agentSandbox              AgentSandbox?          @relation("AgentSandboxUser")
   agentApprovalsRequested   AgentApproval[]        @relation("AgentApprovalRequestedBy")
   agentApprovalsDecided     AgentApproval[]        @relation("AgentApprovalDecidedBy")
+  externalResearchConsents  WorkspaceAgentSettings[] @relation("WorkspaceExternalResearchConsentBy")
 }
 
 /**
@@ -606,6 +609,8 @@ model Workspace {
   /// M9-A — Agent conversations/runs are Workspace-scoped for authorization.
   agentConversations AgentConversation[]
   agentRuns          AgentRun[]
+  /// M10-C — Workspace-level consent for Agent external research.
+  agentSettings      WorkspaceAgentSettings?
 
   @@index([status, deletedAt])
 }
@@ -3105,4 +3110,25 @@ model AgentSandbox {
   user  User  @relation("AgentSandboxUser", fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([status])
+}
+
+/// M10-C — explicit Workspace consent for Agent external research.
+///
+/// The absence of a row means "not enabled". A row with
+/// `externalResearchEnabled = false` is an explicit revocation and is kept for
+/// audit context. Enabling requires an OWNER/ADMIN actor; the actor id is a
+/// nullable FK so deleting the user does not erase the consent state.
+model WorkspaceAgentSettings {
+  id                          String    @id @default(cuid())
+  workspaceId                 String    @unique
+  externalResearchEnabled     Boolean   @default(false)
+  externalResearchEnabledAt   DateTime?
+  externalResearchEnabledById String?
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  workspace                 Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  externalResearchEnabledBy User?     @relation("WorkspaceExternalResearchConsentBy", fields: [externalResearchEnabledById], references: [id], onDelete: SetNull)
+
+  @@index([externalResearchEnabledById])
 }

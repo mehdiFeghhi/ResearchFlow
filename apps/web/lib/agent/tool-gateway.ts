@@ -22,6 +22,10 @@ import {
 } from "./security";
 import { getAgentTool } from "./tools/registry";
 import {
+  isExternalResearchTool,
+  reserveExternalResearchCall
+} from "./tools/external-budget";
+import {
   actionPermissionAllows,
   getAgentActionPolicy,
   mayExecuteAutomatically,
@@ -155,10 +159,20 @@ function errorCodeOf(error: unknown, fallback: string): string {
   return error instanceof AgentError ? error.code : fallback;
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+  controller: AbortController
+): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<T>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new AgentError("UNAVAILABLE", message)), ms);
+    timer = setTimeout(() => {
+      // Abort the actual operation, not only the wrapper promise. External
+      // clients forward this signal to the service and then to SearXNG/fetch.
+      controller.abort();
+      reject(new AgentError("UNAVAILABLE", message));
+    }, ms);
   });
   return Promise.race([promise, timeout]).finally(() => {
     if (timer) clearTimeout(timer);
@@ -183,6 +197,8 @@ export async function executeToolCall(input: {
   args: Record<string, unknown>;
   requestId?: string | undefined;
   hermesToolCallId?: string | undefined;
+  /** Aborted when the sandbox HTTP client disconnects. */
+  signal?: AbortSignal | undefined;
 }): Promise<ToolGatewayResult> {
   const manifest = getAgentTool(input.toolName);
   if (!manifest) {
@@ -378,8 +394,50 @@ export async function executeToolCall(input: {
     };
   }
 
+  const external = isExternalResearchTool(manifest.name);
   let toolCall = existing;
-  if (toolCall) {
+  if (external) {
+    const preview = boundedPreview(parsed.data);
+    const maxResultBytes = Math.min(manifest.maxResultBytes, input.config.toolMaxResultBytes);
+    try {
+      toolCall = await reserveExternalResearchCall({
+        db: input.db,
+        runId: context.run.id,
+        workspaceId: context.workspace.id,
+        toolName: manifest.name as "research.external_search" | "research.external_fetch",
+        toolVersion: manifest.version,
+        idempotencyKey,
+        inputHash,
+        hermesToolCallId,
+        gatewayRequestId: input.requestId ? input.requestId.slice(0, 200) : null,
+        inputPreview: preview,
+        maxResultBytes,
+        limits: {
+          maxSearchCalls: input.config.externalSearchMaxPerRun,
+          maxFetchCalls: input.config.externalFetchMaxPerRun,
+          maxTotalBytes: input.config.externalMaxTotalBytes,
+          maxConcurrency: input.config.externalMaxConcurrency,
+          maxToolCalls: input.config.maxToolCalls
+        }
+      });
+    } catch (error) {
+      await deny({
+        db: input.db,
+        identity: input.identity,
+        toolName: input.toolName,
+        reason:
+          error instanceof AgentError && error.code === "FORBIDDEN"
+            ? "consent_required"
+            : errorCodeOf(error, "external_budget"),
+        run: context.run,
+        workspaceId: context.workspace.id,
+        workspaceName: context.workspace.name
+      });
+      throw error instanceof AgentError
+        ? error
+        : new AgentError("UNAVAILABLE", "External research budget could not be reserved");
+    }
+  } else if (toolCall) {
     const preview = boundedPreview(parsed.data);
     toolCall = await input.db.agentToolCall.update({
       where: { id: toolCall.id },
@@ -497,8 +555,55 @@ export async function executeToolCall(input: {
     }
   }
 
+  const executionController = new AbortController();
+  const forwardAbort = (): void => executionController.abort();
+  if (input.signal) {
+    if (input.signal.aborted) executionController.abort();
+    else input.signal.addEventListener("abort", forwardAbort, { once: true });
+  }
+
+  // External operations can outlive a Hermes step if the runtime is cancelled
+  // or a Workspace admin revokes consent. Poll the canonical run/consent state
+  // and abort the actual client call. Other tools keep their existing timeout
+  // behaviour and do not pay this query cost.
+  let externalWatcher: NodeJS.Timeout | undefined;
+  if (external) {
+    let checking = false;
+    externalWatcher = setInterval(() => {
+      if (checking) return;
+      checking = true;
+      void (async () => {
+        const [current, settings] = await Promise.all([
+          input.db.agentRun.findUnique({
+            where: { id: context.run.id },
+            select: { status: true }
+          }),
+          input.db.workspaceAgentSettings.findUnique({
+            where: { workspaceId: context.workspace.id },
+            select: { externalResearchEnabled: true }
+          })
+        ]);
+        if (
+          current?.status === "CANCELLING" ||
+          current?.status === "CANCELLED" ||
+          settings?.externalResearchEnabled !== true
+        ) {
+          executionController.abort();
+        }
+      })()
+        .catch(() => undefined)
+        .finally(() => {
+          checking = false;
+        });
+    }, 500);
+    externalWatcher.unref?.();
+  }
+
   const startedAt = Date.now();
   try {
+    if (executionController.signal.aborted) {
+      throw new AgentError("CONFLICT", "The external research operation was cancelled");
+    }
     const result = await withTimeout(
       manifest.execute(
         {
@@ -517,12 +622,26 @@ export async function executeToolCall(input: {
             maxContextChunks: input.config.maxContextChunks,
             excerptChars: input.config.evidenceExcerptChars,
             maxRetrievalOps: input.config.maxRetrievalOps
-          }
+          },
+          externalResearch: {
+            maxSearchCalls: input.config.externalSearchMaxPerRun,
+            maxFetchCalls: input.config.externalFetchMaxPerRun,
+            maxResultsPerSearch: input.config.externalMaxResultsPerSearch,
+            maxTotalBytes: input.config.externalMaxTotalBytes,
+            pageMaxBytes: input.config.externalPageMaxBytes,
+            maxFetchTextChars: input.config.externalMaxFetchTextChars,
+            searchTimeoutMs: input.config.externalSearchTimeoutMs,
+            fetchTimeoutMs: input.config.externalFetchTimeoutMs,
+            totalTimeoutMs: input.config.externalTotalTimeoutMs,
+            maxConcurrency: input.config.externalMaxConcurrency
+          },
+          signal: executionController.signal
         },
         parsed.data
       ),
       Math.min(manifest.timeoutMs, input.config.toolTimeoutMs),
-      "Tool execution timed out"
+      "Tool execution timed out",
+      executionController
     );
     const maxBytes = Math.min(manifest.maxResultBytes, input.config.toolMaxResultBytes);
     const originalBytes = Buffer.byteLength(JSON.stringify(result ?? null), "utf8");
@@ -566,7 +685,9 @@ export async function executeToolCall(input: {
         data: {
           status: "FAILED",
           errorCode: errorCodeOf(error, "TOOL_FAILED"),
-          latencyMs: Date.now() - startedAt
+          latencyMs: Date.now() - startedAt,
+          // Release the conservative external byte reservation on failure.
+          ...(external ? { resultBytes: 0 } : {})
         }
       })
       .catch(() => undefined);
@@ -584,5 +705,8 @@ export async function executeToolCall(input: {
     throw error instanceof AgentError
       ? error
       : new AgentError("UNAVAILABLE", "Tool execution failed");
+  } finally {
+    if (externalWatcher) clearInterval(externalWatcher);
+    input.signal?.removeEventListener("abort", forwardAbort);
   }
 }

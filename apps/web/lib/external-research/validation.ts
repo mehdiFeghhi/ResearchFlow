@@ -131,8 +131,13 @@ export function parseSearchRequest(raw: unknown, limits: ExternalSearchLimits): 
   }
 
   const timeoutCap = Math.max(1_000, limits.searchTimeoutMs);
-  const timeoutMs =
-    optionalInteger(body.timeoutMs, "timeoutMs", 1_000, timeoutCap) ?? timeoutCap;
+  // The service is authoritative for its own cap. A caller's larger budget is
+  // clamped rather than rejected: the caller cannot extend the service beyond
+  // its configured deadline, and a valid Agent budget must not become a 400.
+  const timeoutMs = Math.min(
+    optionalInteger(body.timeoutMs, "timeoutMs", 1_000, 60_000) ?? timeoutCap,
+    timeoutCap
+  );
 
   return {
     requestId: optionalRequestId(body.requestId),
@@ -159,7 +164,10 @@ export function parseFetchRequest(raw: unknown, limits: ExternalSearchLimits): N
   const maxBytes = optionalInteger(body.maxBytes, "maxBytes", 1_024, byteCap) ?? byteCap;
 
   const timeoutCap = Math.max(1_000, limits.fetchTimeoutMs);
-  const timeoutMs = optionalInteger(body.timeoutMs, "timeoutMs", 1_000, timeoutCap) ?? timeoutCap;
+  const timeoutMs = Math.min(
+    optionalInteger(body.timeoutMs, "timeoutMs", 1_000, 60_000) ?? timeoutCap,
+    timeoutCap
+  );
 
   return {
     requestId: optionalRequestId(body.requestId),

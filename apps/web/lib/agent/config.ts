@@ -45,6 +45,17 @@ export type AgentConfig = {
   readonly llmRequestsPerMinute: number;
   /** M9-D — lifetime of a pending exact-payload domain approval. */
   readonly approvalTtlMs: number;
+  /** M10-C — explicit external-research budgets. All are server-enforced. */
+  readonly externalSearchMaxPerRun: number;
+  readonly externalFetchMaxPerRun: number;
+  readonly externalMaxResultsPerSearch: number;
+  readonly externalMaxTotalBytes: number;
+  readonly externalPageMaxBytes: number;
+  readonly externalMaxFetchTextChars: number;
+  readonly externalSearchTimeoutMs: number;
+  readonly externalFetchTimeoutMs: number;
+  readonly externalTotalTimeoutMs: number;
+  readonly externalMaxConcurrency: number;
   /** M9-B.4 — OCI runtime (crun) integration. Empty values fail closed. */
   readonly ociRuntimePath: string;
   readonly ociUnsharePath: string;
@@ -179,6 +190,18 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
     sandboxStopGraceMs: intFromEnv(env, "AGENT_SANDBOX_STOP_GRACE_MS", 10_000, 1_000, 120_000),
     llmRequestsPerMinute: intFromEnv(env, "AGENT_LLM_REQUESTS_PER_MINUTE", 120, 1, 10_000),
     approvalTtlMs: intFromEnv(env, "AGENT_APPROVAL_TTL_MS", 1_800_000, 60_000, 86_400_000),
+    // M10-C — external research is opt-in per Workspace; these ceilings bound
+    // what an enabled Workspace can ask the Agent to do in one run.
+    externalSearchMaxPerRun: intFromEnv(env, "AGENT_EXTERNAL_SEARCH_MAX_PER_RUN", 6, 1, 30),
+    externalFetchMaxPerRun: intFromEnv(env, "AGENT_EXTERNAL_FETCH_MAX_PER_RUN", 4, 1, 20),
+    externalMaxResultsPerSearch: intFromEnv(env, "AGENT_EXTERNAL_MAX_RESULTS_PER_SEARCH", 6, 1, 10),
+    externalMaxTotalBytes: intFromEnv(env, "AGENT_EXTERNAL_MAX_TOTAL_BYTES", 262_144, 16_384, 4_194_304),
+    externalPageMaxBytes: intFromEnv(env, "AGENT_EXTERNAL_PAGE_MAX_BYTES", 262_144, 16_384, 2_097_152),
+    externalMaxFetchTextChars: intFromEnv(env, "AGENT_EXTERNAL_MAX_FETCH_TEXT_CHARS", 12_000, 1_000, 100_000),
+    externalSearchTimeoutMs: intFromEnv(env, "AGENT_EXTERNAL_SEARCH_TIMEOUT_MS", 15_000, 1_000, 60_000),
+    externalFetchTimeoutMs: intFromEnv(env, "AGENT_EXTERNAL_FETCH_TIMEOUT_MS", 20_000, 1_000, 60_000),
+    externalTotalTimeoutMs: intFromEnv(env, "AGENT_EXTERNAL_TOTAL_TIMEOUT_MS", 60_000, 5_000, 300_000),
+    externalMaxConcurrency: intFromEnv(env, "AGENT_EXTERNAL_MAX_CONCURRENCY", 2, 1, 8),
     ociRuntimePath: (env.AGENT_OCI_RUNTIME ?? "").trim(),
     ociUnsharePath: (env.AGENT_OCI_UNSHARE ?? "unshare").trim(),
     ociSystemdRunPath: (env.AGENT_OCI_SYSTEMD_RUN ?? "systemd-run").trim(),

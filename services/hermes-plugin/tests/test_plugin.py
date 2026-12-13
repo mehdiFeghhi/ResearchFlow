@@ -90,8 +90,10 @@ class PluginContractTests(unittest.TestCase):
             "research_update_report_draft",
             "research_update_task",
             "research_update_task_status",
+            "research_external_fetch",
+            "research_external_search",
         ]
-        self.assertEqual(sorted(self.ctx.tools), expected)
+        self.assertEqual(sorted(self.ctx.tools), sorted(expected))
         for name, entry in self.ctx.tools.items():
             self.assertEqual(entry["toolset"], "researchflow", name)
             self.assertEqual(entry["schema"]["parameters"]["additionalProperties"], False, name)
@@ -120,6 +122,21 @@ class PluginContractTests(unittest.TestCase):
         schema = self.ctx.tools["research_search_evidence"]["schema"]["parameters"]
         self.assertEqual(schema.get("required"), ["query"])
         self.assertFalse(schema["additionalProperties"])
+
+    def test_external_tool_schemas_are_bounded_and_explicit(self) -> None:
+        search = self.ctx.tools["research_external_search"]["schema"]["parameters"]
+        self.assertEqual(search["required"], ["query"])
+        self.assertEqual(search["properties"]["category"]["enum"], ["general", "science", "news"])
+        self.assertEqual(search["properties"]["maxResults"]["maximum"], 10)
+        self.assertFalse(search["additionalProperties"])
+        self.assertNotIn("url", search["properties"])
+
+        fetch = self.ctx.tools["research_external_fetch"]["schema"]["parameters"]
+        self.assertEqual(fetch["required"], ["url"])
+        self.assertFalse(fetch["additionalProperties"])
+        # Arbitrary upstream/provider options are never model inputs.
+        for forbidden in ("maxBytes", "timeoutMs", "category", "language", "candidateId"):
+            self.assertNotIn(forbidden, fetch["properties"])
 
     def test_registers_no_external_memory_provider(self) -> None:
         # M9-C enables Hermes' native memory; an external provider stub would

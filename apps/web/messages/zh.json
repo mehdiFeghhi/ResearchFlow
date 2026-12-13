@@ -24,7 +24,8 @@
     "llm": "LLM",
     "labels": "标签",
     "notifications": "通知",
-    "members": "成员"
+    "members": "成员",
+    "agent": "智能体"
   },
   "settingsGeneral": {
     "title": "通用",
@@ -1652,6 +1653,21 @@
     "memorySkillsEmpty": "未发现技能。",
     "memoryBundledSkills": "ResearchFlow 内置",
     "memoryUserSkills": "用户创建与原生内置",
-    "memoryNoUserSkills": "没有用户创建的技能。"
+    "memoryNoUserSkills": "没有用户创建的技能。",
+    "toolExternalSearch": "搜索外部来源",
+    "toolExternalFetch": "获取外部页面"
+  },
+  "settingsAgent": {
+    "title": "智能体与外部研究",
+    "description": "控制 ResearchFlow 智能体是否可以为该工作区搜索公共网络并获取外部页面。",
+    "adminOnly": "只有工作区所有者和管理员可以更改此设置。",
+    "toggleLabel": "启用外部研究",
+    "toggleHint": "启用后，智能体可以向第三方搜索引擎发送有针对性的搜索查询，并通过 ResearchFlow 的安全获取路径获取公共页面。",
+    "privacyNotice": "查询会发送到外部搜索提供商。请勿要求智能体在查询中包含私人文档、笔记、机密或个人数据。外部结果未经核实，绝不会被视为 ResearchFlow 证据。",
+    "loading": "加载中…",
+    "loadFailed": "无法加载设置。",
+    "saveFailed": "无法保存设置。",
+    "enabledToast": "外部研究已启用。",
+    "disabledToast": "外部研究已禁用。"
   }
 }

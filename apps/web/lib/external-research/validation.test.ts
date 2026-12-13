@@ -73,6 +73,11 @@ describe("search request validation", () => {
     expectInvalid(() => parseSearchRequest({ query: "x", maxResults: 4 }, { ...limits, maxResults: 3 }));
   });
 
+  it("clamps a caller timeout to the service cap instead of rejecting it", () => {
+    expect(parseSearchRequest({ query: "x", timeoutMs: 20_000 }, limits).timeoutMs).toBe(12_000);
+    expect(parseSearchRequest({ query: "x", timeoutMs: 2_000 }, limits).timeoutMs).toBe(2_000);
+  });
+
   it("uses a valid request id but ignores an invalid header id", () => {
     expect(parseSearchRequest({ query: "x", requestId: "run-1" }, limits).requestId).toBe("run-1");
     expect(parseRequestIdHeader("abc-123")).toBe("abc-123");
@@ -109,5 +114,9 @@ describe("fetch request validation", () => {
       () => parseFetchRequest({ url: "https://example.org/", engine: "google" }, limits),
       "unsupported field"
     );
+  });
+
+  it("clamps a caller timeout to the service cap", () => {
+    expect(parseFetchRequest({ url: "https://example.org/", timeoutMs: 30_000 }, limits).timeoutMs).toBe(15_000);
   });
 });

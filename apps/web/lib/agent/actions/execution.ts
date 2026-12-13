@@ -64,6 +64,22 @@ export async function buildTrustedToolContext(input: {
       maxContextChunks: input.config.maxContextChunks,
       excerptChars: input.config.evidenceExcerptChars,
       maxRetrievalOps: input.config.maxRetrievalOps
-    }
+    },
+    externalResearch: {
+      maxSearchCalls: input.config.externalSearchMaxPerRun,
+      maxFetchCalls: input.config.externalFetchMaxPerRun,
+      maxResultsPerSearch: input.config.externalMaxResultsPerSearch,
+      maxTotalBytes: input.config.externalMaxTotalBytes,
+      pageMaxBytes: input.config.externalPageMaxBytes,
+      maxFetchTextChars: input.config.externalMaxFetchTextChars,
+      searchTimeoutMs: input.config.externalSearchTimeoutMs,
+      fetchTimeoutMs: input.config.externalFetchTimeoutMs,
+      totalTimeoutMs: input.config.externalTotalTimeoutMs,
+      maxConcurrency: input.config.externalMaxConcurrency
+    },
+    // Approval replay never invokes external READ tools, but the context type
+    // is shared. A fresh non-aborted signal is sufficient and prevents an
+    // undefined value from reaching a future caller.
+    signal: new AbortController().signal
   };
 }

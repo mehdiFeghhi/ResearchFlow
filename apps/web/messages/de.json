@@ -123,6 +123,24 @@
     "memorySkillsEmpty": "Keine Fähigkeiten gefunden.",
     "memoryBundledSkills": "Mit ResearchFlow gebündelt",
     "memoryUserSkills": "Benutzererstellt und integriert",
-    "memoryNoUserSkills": "Keine benutzererstellten Fähigkeiten."
+    "memoryNoUserSkills": "Keine benutzererstellten Fähigkeiten.",
+    "toolExternalSearch": "Externe Quellen durchsuchen",
+    "toolExternalFetch": "Externe Seite abrufen"
+  },
+  "settingsNav": {
+    "agent": "Agent"
+  },
+  "settingsAgent": {
+    "title": "Agent und externe Recherche",
+    "description": "Steuern Sie, ob der ResearchFlow-Agent für diesen Arbeitsbereich im öffentlichen Web suchen und externe Seiten abrufen darf.",
+    "adminOnly": "Nur Eigentümer und Administratoren des Arbeitsbereichs können diese Einstellung ändern.",
+    "toggleLabel": "Externe Recherche aktivieren",
+    "toggleHint": "Wenn aktiviert, darf der Agent gezielte Suchanfragen an Drittanbieter-Suchmaschinen senden und öffentliche Seiten über den sicheren Abrufpfad von ResearchFlow abrufen.",
+    "privacyNotice": "Anfragen werden an externe Suchanbieter gesendet. Bitten Sie den Agenten nicht, private Dokumente, Notizen, Geheimnisse oder personenbezogene Daten in eine Anfrage aufzunehmen. Externe Ergebnisse sind ungeprüft und gelten niemals als ResearchFlow-Belege.",
+    "loading": "Wird geladen…",
+    "loadFailed": "Die Einstellung konnte nicht geladen werden.",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden.",
+    "enabledToast": "Externe Recherche aktiviert.",
+    "disabledToast": "Externe Recherche deaktiviert."
   }
 }

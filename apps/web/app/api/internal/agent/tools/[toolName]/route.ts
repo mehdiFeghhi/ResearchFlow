@@ -62,7 +62,8 @@ export async function POST(request: Request, { params }: Params) {
       toolName,
       args,
       requestId,
-      hermesToolCallId
+      hermesToolCallId,
+      signal: request.signal
     });
     return Response.json({
       ok: true,

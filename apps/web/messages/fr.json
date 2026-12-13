@@ -123,6 +123,24 @@
     "memorySkillsEmpty": "Aucune compétence découverte.",
     "memoryBundledSkills": "Fournies avec ResearchFlow",
     "memoryUserSkills": "Créées par l’utilisateur et intégrées",
-    "memoryNoUserSkills": "Aucune compétence créée par l’utilisateur."
+    "memoryNoUserSkills": "Aucune compétence créée par l’utilisateur.",
+    "toolExternalSearch": "Recherche de sources externes",
+    "toolExternalFetch": "Récupération d’une page externe"
+  },
+  "settingsNav": {
+    "agent": "Agent"
+  },
+  "settingsAgent": {
+    "title": "Agent et recherche externe",
+    "description": "Contrôlez si l’agent ResearchFlow peut rechercher sur le Web public et récupérer des pages externes pour cet espace de travail.",
+    "adminOnly": "Seuls les propriétaires et administrateurs de l’espace de travail peuvent modifier ce paramètre.",
+    "toggleLabel": "Activer la recherche externe",
+    "toggleHint": "Lorsque cette option est activée, l’agent peut envoyer des requêtes ciblées à des moteurs de recherche tiers et récupérer des pages publiques via le chemin de récupération sécurisé de ResearchFlow.",
+    "privacyNotice": "Les requêtes sont envoyées à des fournisseurs de recherche externes. Ne demandez pas à l’agent d’inclure des documents privés, des notes, des secrets ou des données personnelles dans une requête. Les résultats externes ne sont pas vérifiés et ne sont jamais considérés comme des preuves ResearchFlow.",
+    "loading": "Chargement…",
+    "loadFailed": "Impossible de charger le paramètre.",
+    "saveFailed": "Impossible d’enregistrer le paramètre.",
+    "enabledToast": "Recherche externe activée.",
+    "disabledToast": "Recherche externe désactivée."
   }
 }

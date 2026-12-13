@@ -75,6 +75,11 @@ const ACTION_POLICIES: readonly AgentActionPolicy[] = Object.freeze([
   READ_POLICY("research.list_research_tasks", "ResearchTask read service", "task"),
   READ_POLICY("research.get_task_context", "ResearchTask read service", "task"),
   READ_POLICY("research.list_library", "Library read service", "workspace"),
+  // M10-C — external egress is still a READ: no canonical mutation. Consent,
+  // budgets and the internal service are enforced by the Tool Gateway before
+  // the handler runs. Results never become evidence in this milestone.
+  READ_POLICY("research.external_search", "External search service (SearXNG)", "workspace"),
+  READ_POLICY("research.external_fetch", "External page retrieval (safeFetchUrl)", "workspace"),
 
   {
     tool: "research.create_note",
