@@ -54,8 +54,8 @@ Paper Viewer 就是照着免费额度设计的：**Vercel Hobby** 跑应用和�
 ## 3. 在 Vercel 导入项目
 
 1. **Add New → Project**，导入你 fork 的仓库。
-2. 构建设置不用改——仓库根目录的 `vercel.json` 已经写好了安装命令、构建命令、产物目录、区域和定时任务。
-3. 配好下面的环境变量，然后部署。
+2. 构建设置不用改——仓库根目录的 `vercel.json` 已经写好了安装命令、构建命令、产物目录、区域和定时任务。构建只生成 Prisma Client 并构建 Next.js，不会执行数据库迁移。
+3. 配好下面的环境变量。首次部署或版本包含迁移时，先按第 6 步显式执行迁移，然后再部署。
 
 ## 4. 环境变量
 
@@ -82,11 +82,18 @@ Paper Viewer 就是照着免费额度设计的：**Vercel Hobby** 跑应用和�
 
 实际上这一步不能省：Serverless 函数没有持久磁盘，而 PDF 快照固化正是预印本更新后标注锚点不漂移的前提。
 
-## 6. 部署，然后创建 owner 账号
+## 6. 执行迁移，然后部署
 
-数据库迁移会在每次**生产**构建时自动执行（构建命令里就有 `prisma migrate deploy`），部署完成时表结构已经就绪；Preview 构建则有意跳过迁移。
+生产构建**不会**执行数据库迁移。普通构建、Preview 部署或一次 Git push 都不应该改动生产数据库。请在可信机器或受控部署任务中显式执行迁移，并让 `DIRECT_URL` 指向直连（非连接池）地址：
 
-然后打开 `https://your-app.vercel.app/bootstrap` 创建第一个账号（密码 ≥12 位），它就是工作区的 **owner**。一旦存在 owner，这个入口自动失效，不可能被用第二次。
+```bash
+pnpm install --frozen-lockfile
+pnpm db:migrate:deploy
+```
+
+`prisma migrate deploy` 只向前执行且幂等，已应用的迁移记录在 `_prisma_migrations` 中。执行前确认目标数据库；如果版本会改动数据，先做备份；保留命令输出。不要在 Vercel 构建、Preview 部署或本地开发命令中执行迁移。
+
+然后部署应用（推送到已连接分支，或运行 `vercel deploy --prod`），再打开 `https://your-app.vercel.app/bootstrap` 创建第一个账号（密码 ≥12 位）。它就是工作区的 **owner**。一旦存在 owner，这个入口自动失效，不可能被用第二次。
 
 ## 7. 在站内完成工作区配置
 
@@ -127,7 +134,7 @@ Paper Viewer 就是照着免费额度设计的：**Vercel Hobby** 跑应用和�
 ## 9. 自定义域名与后续更新
 
 - 绑了自定义域名之后记得改 `APP_URL`（以及 Actions 里的 `APP_URL` variable），否则飞书卡片里的链接还指向旧域名。
-- 更新方式：把上游合进你的 fork，让 Vercel 重新部署即可，迁移会在生产构建时自动执行。
+- 更新方式：把上游合进你的 fork；如果版本包含迁移，先用生产 `DIRECT_URL` 运行 `pnpm db:migrate:deploy`，再让 Vercel 重新部署。
 
 ---
 
@@ -161,4 +168,5 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://your-host/api/cron/daily-di
 | 对话提示 "Failed to get a reply" | 模型侧拒绝了请求——最常见的是推送运行期间撞上并发限制，或者设置页里的 key 无效 |
 | 目录里的论文能看 PDF，自己上传的不行 | 没有关联 Blob store，字节没有地方持久化 |
 | 导入 `dl.acm.org` / `ieeexplore.ieee.org` 链接被拒绝 | 这些站点屏蔽自动抓取 PDF，请先下载 PDF 再上传文件 |
-| 构建卡在 `prisma migrate deploy` | `DIRECT_URL` 缺失，或者填成了连接池地址 |
+| 部署后提示表或字段不存在 | 部署前没有执行迁移。用生产 `DIRECT_URL` 运行 `pnpm db:migrate:deploy`，然后重新部署 |
+| `pnpm db:migrate:deploy` 失败 | `DIRECT_URL` 没配，或者填成了连接池地址 |
