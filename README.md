@@ -81,7 +81,7 @@ hosted reference manager and more research context than a general project tracke
 | Capability | What it provides | Status |
 |---|---|---|
 | **Workspace collaboration** | Multiple Workspaces, invitations, owner/admin/member roles, switching, ownership transfer, archive/restore, append-only audit. | ✅ Implemented |
-| **Research Library** | A Workspace catalog over paper-backed `LibraryResource` records with search, facets, lifecycle state, and authorized navigation. | ✅ Implemented |
+| **Research Library** | A Workspace catalog over paper-backed `LibraryResource` records with search, facets, lifecycle state, task/project reference history, and authorized navigation. | ✅ Implemented |
 | **Discovery and import** | Daily arXiv digest, conference catalog, manual PDF upload, arXiv/PDF URL import, cross-source duplicate detection. | ✅ Implemented |
 | **Reading and discussion** | In-app PDF rendering, outline navigation, pinned snapshots, text/area highlights, per-annotation threads, paper comments, visibility, moderation. | ✅ Implemented |
 | **Topics** | Arbitrary-depth topic trees, paper classification, typed semantic relations, and a topic graph view. | ✅ Implemented |
