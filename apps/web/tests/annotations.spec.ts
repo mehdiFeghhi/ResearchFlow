@@ -84,6 +84,20 @@ test.beforeAll(async () => {
   });
 
   paperId = paper.id;
+  // The reader resolves access through the Library spine; a bare Paper row is
+  // not enough in the current product model.
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId: paper.id,
+      category: "PAPER",
+      title: paper.title,
+      ownerId: userId,
+      ownerNameSnapshot: "E2E Author",
+      accessScope: "WORKSPACE",
+      state: "ACTIVE"
+    }
+  });
 
   const hoverPaper = await prisma.paper.create({
     data: {
@@ -96,6 +110,18 @@ test.beforeAll(async () => {
   });
 
   hoverPaperId = hoverPaper.id;
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId: hoverPaper.id,
+      category: "PAPER",
+      title: hoverPaper.title,
+      ownerId: userId,
+      ownerNameSnapshot: "E2E Author",
+      accessScope: "WORKSPACE",
+      state: "ACTIVE"
+    }
+  });
 });
 
 test.afterAll(async () => {

@@ -43,7 +43,11 @@ x-app-environment: &app-environment
   DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
   S3_ENDPOINT: http://minio:9000
   QDRANT_URL: http://qdrant:6333
-  EMBEDDING_SERVICE_URL: http://embedding:8001/v1
+  # Empty unless the `embedding` profile is enabled and its URL is set in
+  # .env. Pointing at an absent optional service made every upload enqueue a
+  # doomed embedding task in the default stack.
+  EMBEDDING_SERVICE_URL: ${EMBEDDING_SERVICE_URL:-}
+  EMBEDDING_SERVICE_API_KEY: ${EMBEDDING_SERVICE_API_KEY:-}
   EMBEDDING_SERVICE_ALLOW_PRIVATE_NETWORK: "true"
   EMBEDDING_SERVICE_TRUSTED_HOSTS: embedding
   QDRANT_ALLOW_PRIVATE_NETWORK: "true"
@@ -58,7 +62,7 @@ x-app-environment: &app-environment
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -73,6 +77,8 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 30s
+    mem_limit: 1g
+    pids_limit: 512
     logging: *default-logging
 
   minio:
@@ -91,6 +97,8 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 30s
+    mem_limit: 512m
+    pids_limit: 256
     logging: *default-logging
 
   # One-shot bucket creation; no console/API port is published.
@@ -126,6 +134,8 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 30s
+    mem_limit: 2g
+    pids_limit: 512
     logging: *default-logging
 
   # BGE-M3 embedding service. Enable with `--profile embedding` after placing
@@ -149,6 +159,10 @@ services:
       EMBEDDING_SERVICE_NORMALIZATION: l2
       EMBEDDING_SERVICE_API_VERSION: m5-v1
       EMBEDDING_SERVICE_DEVICE: ${EMBEDDING_SERVICE_DEVICE:-cpu}
+      # Fail closed: the service refuses to start when this is true (default)
+      # and no API key is configured.
+      EMBEDDING_SERVICE_REQUIRE_AUTH: "true"
+      EMBEDDING_SERVICE_API_KEY: ${EMBEDDING_SERVICE_API_KEY:-}
     volumes:
       - embedding_model:/models/bge-m3:ro
     healthcheck:
@@ -192,6 +206,7 @@ services:
 
   app:
     image: *app-image
+    init: true
     build:
       context: .
       dockerfile: Dockerfile
@@ -231,6 +246,8 @@ services:
       start_period: 60s
     restart: unless-stopped
     stop_grace_period: 40s
+    mem_limit: 2g
+    pids_limit: 512
     cap_drop:
       - ALL
     security_opt:
@@ -241,6 +258,7 @@ services:
   # prevent duplicate execution when scaled to several replicas.
   worker:
     image: *app-image
+    init: true
     build:
       context: .
       dockerfile: Dockerfile
@@ -275,6 +293,8 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 60s
+    mem_limit: 2g
+    pids_limit: 512
     cap_drop:
       - ALL
     security_opt:

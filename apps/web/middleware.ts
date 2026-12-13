@@ -9,12 +9,44 @@ import {
   parseTraceParent
 } from "@/lib/logging/ids";
 
+const DEFAULT_API_BODY_LIMIT = 2 * 1024 * 1024;
+const UPLOAD_BODY_LIMIT = 64 * 1024 * 1024;
+
+function bodyLimitFor(pathname: string, method: string): number | null {
+  if (!pathname.startsWith("/api/")) return null;
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) return null;
+  // Multipart PDF upload routes enforce MAX_PDF_UPLOAD_MB themselves; allow the
+  // documented maximum plus multipart overhead before rejecting at the edge.
+  if (pathname === "/api/papers" || pathname.endsWith("/files")) {
+    return UPLOAD_BODY_LIMIT;
+  }
+  return DEFAULT_API_BODY_LIMIT;
+}
+
 /**
  * Correlation at the edge. Route handlers wrapped with withRequestLogging read
  * these headers; unwrapped handlers still receive correlation ids, and callers
  * receive them back even when a handler does not log.
+ *
+ * Declared oversized API bodies are rejected here before a route parser sees
+ * them; route-level bounded readers cover chunked bodies.
  */
 export function middleware(request: NextRequest): NextResponse {
+  const limit = bodyLimitFor(request.nextUrl.pathname, request.method);
+  if (limit !== null) {
+    const declared = request.headers.get("content-length");
+    const length = declared ? Number(declared) : Number.NaN;
+    if (Number.isFinite(length) && length > limit) {
+      // Reject before the route (and any parser) runs. Chunked bodies without a
+      // Content-Length are still bounded by the route-level readers used on
+      // credential, annotation, ingest, and agent endpoints.
+      return NextResponse.json(
+        { error: "Request body too large" },
+        { status: 413, headers: { "cache-control": "no-store" } }
+      );
+    }
+  }
+
   const traceParent = parseTraceParent(request.headers.get("traceparent"));
   const requestId = normalizeRequestId(request.headers.get("x-request-id")) ?? newRequestId();
   const traceId = traceParent?.traceId ?? normalizeTraceId(request.headers.get("x-trace-id")) ?? newTraceId();

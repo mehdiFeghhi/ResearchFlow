@@ -69,6 +69,7 @@ def config(**overrides) -> ServiceConfig:
         distance_metric="Cosine",
         api_version="m5-v1",
         api_key=None,
+        require_auth=False,
         max_batch=3,
         max_input_chars=100,
         max_request_bytes=1024 * 1024,
@@ -197,6 +198,15 @@ class EmbeddingTests(unittest.TestCase):
         status, payload = service(max_input_chars=5).embeddings({"input": "123456"}, {})
         self.assertEqual(status, 400)
         self.assertEqual(payload["error"]["code"], "input_too_large")
+
+    def test_auth_required_when_enabled_without_key(self):
+        svc = service(require_auth=True)
+        status, payload = svc.embeddings({"input": "x"}, {})
+        self.assertEqual(status, 401)
+        self.assertEqual(payload["error"]["code"], "unauthorized")
+        status, health = svc.health()
+        self.assertEqual(status, 200)
+        self.assertTrue(health["auth_required"])
 
     def test_auth_required_when_configured(self):
         svc = service(api_key="secret-key")

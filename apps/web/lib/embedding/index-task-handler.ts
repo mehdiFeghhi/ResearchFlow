@@ -146,7 +146,7 @@ export function createEmbeddingIndexTaskHandler(
       };
     }
 
-    const claimed = await deps.beginDelivery(deps.db, {
+    let claimed = await deps.beginDelivery(deps.db, {
       workspaceId,
       generationId,
       staleBefore: new Date(deps.now().getTime() - 10 * 60 * 1000)
@@ -156,10 +156,40 @@ export function createEmbeddingIndexTaskHandler(
       if (current?.status === "READY" || current?.status === "SUPERSEDED") {
         return { outcome: "SKIPPED", reason: current.status, embeddingGenerationId: generationId };
       }
-      throw new EmbeddingIndexError(
-        "EMBEDDING_GENERATION_BUSY",
-        "Embedding generation is already being processed by another worker."
-      );
+
+      // Crash recovery: a worker that dies mid-index leaves the generation in
+      // EMBEDDING/SYNCING until the 10-minute stale window. The background task
+      // is requeued much sooner (seconds), so without this check every retry
+      // sees a "busy" row, exhausts its attempt budget, and leaves the document
+      // permanently unindexed after a container restart. If no RUNNING task owns
+      // this generation, the claim is orphaned and may be taken immediately.
+      const activeOwner = await deps.db.backgroundTask.findFirst({
+        where: {
+          workspaceId,
+          status: "RUNNING",
+          // The current attempt is RUNNING while this handler executes; only a
+          // *different* live task is a real owner.
+          id: { not: context.taskId },
+          payload: { path: ["embeddingGenerationId"], equals: generationId }
+        },
+        select: { id: true }
+      });
+      if (!activeOwner) {
+        claimed = await deps.beginDelivery(deps.db, {
+          workspaceId,
+          generationId,
+          // A far-future cutoff makes every EMBEDDING/SYNCING row claimable;
+          // the RUNNING-task check above is what makes that safe.
+          staleBefore: new Date(deps.now().getTime() + 60_000)
+        });
+      }
+
+      if (!claimed) {
+        throw new EmbeddingIndexError(
+          "EMBEDDING_GENERATION_BUSY",
+          "Embedding generation is already being processed by another worker."
+        );
+      }
     }
 
     try {

@@ -1,6 +1,4 @@
 import { prisma } from "@paper-viewer/db";
-import { z } from "zod";
-import { annotationTypes } from "@paper-viewer/core/labels";
 import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { cookies } from "next/headers";
@@ -9,53 +7,8 @@ import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { annotationInvolvesUser, readViewMode, VIEW_MODE_COOKIE } from "@/lib/view-mode";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 import { recordContributionActivity } from "@/lib/background/activities";
-
-const scaledRect = z.object({
-  x1: z.number(),
-  y1: z.number(),
-  x2: z.number(),
-  y2: z.number(),
-  width: z.number(),
-  height: z.number(),
-  pageNumber: z.number().int().positive().optional()
-});
-
-const createAnnotationSchema = z
-  .object({
-    type: z.enum(annotationTypes),
-    pageNumber: z.number().int().positive(),
-    position: z.object({
-      boundingRect: scaledRect,
-      // Area selections legitimately carry no rects — react-pdf-highlighter
-      // builds them from `boundingRect` alone and emits `rects: []`. Text
-      // highlights must still ship at least one rect (checked below).
-      rects: z.array(scaledRect),
-      pageNumber: z.number().int().positive(),
-      usePdfCoordinates: z.boolean().optional()
-    }),
-    quotedText: z.string().max(4000).optional(),
-    // Screenshot of the selected region, produced client-side by
-    // react-pdf-highlighter. Only area selections have one.
-    areaImage: z
-      .string()
-      .regex(/^data:image\/(png|jpeg);base64,/)
-      .max(500_000)
-      .optional(),
-    labelIds: z.array(z.string()).max(10).default([]),
-    firstComment: z.string().min(1).max(5000).optional()
-  })
-  .refine((input) => input.position.pageNumber === input.pageNumber, {
-    message: "pageNumber mismatch",
-    path: ["position", "pageNumber"]
-  })
-  .refine((input) => input.type !== "highlight" || input.position.rects.length > 0, {
-    message: "highlight requires at least one rect",
-    path: ["position", "rects"]
-  })
-  .refine((input) => input.type === "area" || input.areaImage === undefined, {
-    message: "areaImage is only allowed on area annotations",
-    path: ["areaImage"]
-  });
+import { createAnnotationSchema } from "@/lib/annotation-schema";
+import { readJsonBody } from "@/lib/http/request-body";
 
 async function resolveCurrentUser(): Promise<CurrentUser | null> {
   try {
@@ -130,7 +83,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
-  const input = createAnnotationSchema.parse(await request.json());
+  const body = await readJsonBody(request, { maxBytes: 1024 * 1024 });
+  if (!body.ok) {
+    return Response.json({ error: body.error }, { status: body.status });
+  }
+  const parsedInput = createAnnotationSchema.safeParse(body.value);
+  if (!parsedInput.success) {
+    return Response.json(
+      { error: "Validation failed", details: parsedInput.error.issues.slice(0, 20) },
+      { status: 400 }
+    );
+  }
+  const input = parsedInput.data;
   const labelIds = [...new Set(input.labelIds)];
 
   if (labelIds.length > 0) {

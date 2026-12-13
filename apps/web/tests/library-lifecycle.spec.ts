@@ -210,10 +210,12 @@ test.describe("L1a-07 archive and restore", () => {
   }) => {
     await signIn(page, emailMemberOwner);
     await page.goto("/library");
-    await expect(page.locator("div.divide-y > div", { hasText: cycle.title })).toBeVisible();
+    await expect(page.locator("div.divide-y > div", { hasText: cycle.title }).filter({ visible: true }).first()).toBeVisible();
 
     await page
       .locator("div.divide-y > div", { hasText: cycle.title })
+      .filter({ visible: true })
+      .first()
       .getByRole("link", { name: `管理 ${cycle.title}` })
       .click();
     await expect(page.getByRole("button", { name: "归档资源" })).toBeVisible();
@@ -247,9 +249,9 @@ test.describe("L1a-07 archive and restore", () => {
 
     // Hidden from the default shelf, visible on the archived shelf.
     await page.goto("/library");
-    await expect(page.locator("div.divide-y > div", { hasText: cycle.title })).toHaveCount(0);
+    await expect(page.locator("div.divide-y > div", { hasText: cycle.title }).filter({ visible: true })).toHaveCount(0);
     await page.goto("/library?resourceState=ARCHIVED");
-    const archivedRow = page.locator("div.divide-y > div", { hasText: cycle.title });
+    const archivedRow = page.locator("div.divide-y > div", { hasText: cycle.title }).filter({ visible: true }).first();
     await expect(archivedRow).toBeVisible();
     await expect(archivedRow).toContainText("已归档");
 
@@ -280,13 +282,13 @@ test.describe("L1a-07 archive and restore", () => {
     ).toBe(1);
 
     await page.goto("/library");
-    await expect(page.locator("div.divide-y > div", { hasText: cycle.title })).toBeVisible();
+    await expect(page.locator("div.divide-y > div", { hasText: cycle.title }).filter({ visible: true }).first()).toBeVisible();
   });
 
   test("a non-owner sees no archive control and the direct API denies it", async ({ page }) => {
     await signIn(page, emailMember);
     await page.goto(managePath(unauthorizedTarget));
-    await expect(page.getByText("你可以查看该资源，但无法管理它。")).toBeVisible();
+    await expect(page.getByText("你可以查看该资源，但无法管理它。").filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "归档资源" })).toHaveCount(0);
 
     const response = await archiveViaApi(page, unauthorizedTarget);

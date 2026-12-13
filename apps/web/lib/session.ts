@@ -130,7 +130,13 @@ export async function setSession(
     {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      // Secure by default in production. A direct-HTTP local preview can opt
+      // out explicitly; a deployment behind a TLS-terminating proxy must keep
+      // the default so the browser never sends the session over cleartext.
+      secure:
+        process.env.SESSION_COOKIE_SECURE !== undefined
+          ? process.env.SESSION_COOKIE_SECURE === "true"
+          : process.env.NODE_ENV === "production",
       path: "/",
       maxAge: Math.max(0, exp - nowSeconds)
     }

@@ -13,6 +13,7 @@ import { prisma } from "@paper-viewer/db";
 import { readWorkerConfig } from "../lib/background/config";
 import { createWorker, jsonLogger } from "../lib/background/worker";
 import { verifyTaskWorkspace } from "../lib/background/workspace-guard";
+import { assertDeploymentSecrets, getEnv } from "../lib/env";
 import { EMBEDDING_HANDLERS } from "../lib/embedding/task-handler";
 import { EMBEDDING_INDEX_HANDLERS } from "../lib/embedding/index-task-handler";
 import { EMBEDDING_RECONCILE_HANDLERS } from "../lib/embedding/reconcile";
@@ -21,6 +22,9 @@ import { DOCUMENT_BACKFILL_HANDLERS } from "../lib/documents/document-backfill-h
 import { AGENT_HANDLERS } from "../lib/agent/worker";
 
 async function main(): Promise<void> {
+  // Fail fast on the same insecure deployment configuration the app rejects.
+  assertDeploymentSecrets(getEnv());
+
   // Feature handlers are registered explicitly here (P1-T05 convention). The
   // built-in `infrastructure.noop` handler remains available for smoke tests.
   const worker = createWorker({

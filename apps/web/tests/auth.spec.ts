@@ -16,5 +16,5 @@ test("a failed login lands back on the form with a visible error", async ({ page
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/\/login\?error=/);
-  await expect(page.getByRole("alert")).toContainText("Incorrect email or password");
+  await expect(page.locator('p[role="alert"]')).toContainText("Incorrect email or password");
 });

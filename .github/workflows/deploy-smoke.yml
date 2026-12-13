@@ -1,0 +1,175 @@
+name: Deployment smoke
+
+on:
+  push:
+    branches: [main, "feat/m11-docker-deployment"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Build, SBOM and scan the application image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build production image
+        run: docker build --pull -t researchflow-app:1.0.0 .
+
+      - name: Generate SBOM (SPDX)
+        uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
+        with:
+          image: researchflow-app:1.0.0
+          format: spdx-json
+          output-file: researchflow-app.spdx.json
+          artifact-name: researchflow-app-sbom
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: researchflow-app:1.0.0
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+          ignore-unfixed: true
+          output: trivy-image.txt
+
+      - name: Publish scan summary
+        if: always()
+        run: |
+          echo '## Container vulnerability scan' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          head -100 trivy-image.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: image-scan
+          path: |
+            researchflow-app.spdx.json
+            trivy-image.txt
+          if-no-files-found: warn
+
+  compose:
+    name: Start the Compose stack and exercise first use
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Write a deployment .env with generated secrets
+        run: |
+          umask 077
+          AUTH_SECRET=$(openssl rand -hex 48)
+          INGEST_API_KEY=$(openssl rand -hex 32)
+          PG_PASSWORD=$(openssl rand -hex 24)
+          MINIO_USER="rf$(openssl rand -hex 6)"
+          MINIO_PASSWORD=$(openssl rand -hex 24)
+          QDRANT_KEY=$(openssl rand -hex 32)
+          EMBEDDING_KEY=$(openssl rand -hex 32)
+          SEARCH_TOKEN=$(openssl rand -hex 32)
+          SEARXNG_SECRET=$(openssl rand -hex 32)
+          KEK=$(openssl rand -hex 48)
+          cat > .env <<EOF
+          RESEARCHFLOW_DEPLOYMENT_MODE=production
+          APP_URL=http://127.0.0.1:3000
+          POSTGRES_USER=paper
+          POSTGRES_PASSWORD=${PG_PASSWORD}
+          POSTGRES_DB=paper_viewer
+          MINIO_ROOT_USER=${MINIO_USER}
+          MINIO_ROOT_PASSWORD=${MINIO_PASSWORD}
+          S3_ACCESS_KEY_ID=${MINIO_USER}
+          S3_SECRET_ACCESS_KEY=${MINIO_PASSWORD}
+          S3_BUCKET=paper-pdfs
+          AUTH_SECRET=${AUTH_SECRET}
+          INGEST_API_KEY=${INGEST_API_KEY}
+          QDRANT_API_KEY=${QDRANT_KEY}
+          EMBEDDING_SERVICE_API_KEY=${EMBEDDING_KEY}
+          EXTERNAL_SEARCH_INTERNAL_TOKEN=${SEARCH_TOKEN}
+          SEARXNG_SECRET=${SEARXNG_SECRET}
+          LLM_KEY_ENCRYPTION_SECRET=${KEK}
+          AGENT_ENABLED=false
+          EOF
+
+      - name: Validate Compose configuration
+        run: docker compose -f docker-compose.prod.yml config --quiet
+
+      - name: Build the application image
+        run: docker build -t researchflow-app:1.0.0 .
+
+      - name: Start the data plane
+        run: docker compose -f docker-compose.prod.yml up -d postgres minio create-bucket qdrant
+
+      - name: Apply migrations
+        run: docker compose -f docker-compose.prod.yml run --rm migrate
+
+      - name: Start application and worker
+        run: docker compose -f docker-compose.prod.yml up -d app worker
+
+      - name: Wait for application health
+        run: |
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' researchflow-app-1 2>/dev/null || true)
+            echo "attempt ${attempt}: ${status}"
+            if [ "$status" = "healthy" ]; then break; fi
+            sleep 3
+          done
+          curl -fsS http://127.0.0.1:3000/api/health | tee /tmp/health.json
+          grep -q '"status":"ok"' /tmp/health.json
+
+      - name: First-user API smoke (bootstrap, upload, extraction, private PDF)
+        run: |
+          set -euo pipefail
+          BASE=http://127.0.0.1:3000
+          COOKIE=$(mktemp)
+          curl -fsS -c "$COOKIE" -b "$COOKIE" -o /dev/null -X POST "$BASE/api/bootstrap" \
+            -d 'name=CI Owner&email=ci-owner@example.org&password=CI-owner-password-42'
+          WORKSPACE=$(curl -fsS -b "$COOKIE" "$BASE/api/workspaces" | python3 -c 'import json,sys;print(json.load(sys.stdin)["defaultWorkspaceId"])')
+          curl -fsS -b "$COOKIE" -o /tmp/upload.json -X POST "$BASE/api/papers" \
+            -F 'pdf=@apps/web/tests/fixtures/sample-paper.pdf;type=application/pdf'
+          PAPER=$(python3 -c 'import json;print(json.load(open("/tmp/upload.json"))["paperId"])')
+          for attempt in $(seq 1 60); do
+            STATE=$(curl -fsS -b "$COOKIE" "$BASE/api/w/$WORKSPACE/papers/$PAPER/processing" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("state",""))')
+            echo "processing: $STATE"
+            [ "$STATE" = "READY" ] && break
+            sleep 2
+          done
+          [ "$STATE" = "READY" ]
+          curl -fsS -b "$COOKIE" "$BASE/api/papers/$PAPER/file" -o /tmp/paper.pdf
+          test "$(sha256sum /tmp/paper.pdf | cut -d' ' -f1)" = "a0bf083757c3802677b00ac5c641a9afc8269bfa3d12cb3ed19d96f6b56b8894"
+
+      - name: Restart and verify persistence
+        run: |
+          set -a
+          . ./.env
+          set +a
+          docker compose -f docker-compose.prod.yml restart app worker
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' researchflow-app-1 2>/dev/null || true)
+            [ "$status" = "healthy" ] && break
+            sleep 3
+          done
+          curl -fsS http://127.0.0.1:3000/api/health
+          docker compose -f docker-compose.prod.yml exec -T postgres \
+            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc 'select count(*) from "Paper"' | grep -q '^1$'
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs --no-color --tail=300
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down -v --remove-orphans
