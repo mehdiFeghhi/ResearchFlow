@@ -8,7 +8,7 @@
 # valid DATABASE_URL/DIRECT_URL placeholders because Prisma validates the
 # datasource env() at `prisma generate` time. Real values arrive at runtime.
 
-FROM node:22-bookworm-slim
+FROM node:26-bookworm-slim
 
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
