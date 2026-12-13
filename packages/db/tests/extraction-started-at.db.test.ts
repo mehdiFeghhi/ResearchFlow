@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
 import {
   createExtractedPage,
   createExtractionRun,
@@ -149,7 +150,8 @@ describeDb("T3-2 startedAt write-once integrity", () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "ExtractionBlock", "ExtractedPage", "ExtractionRun", "DocumentVersion", "Document", "PaperFile", "WorkspacePaper", "Paper", "BackgroundTask", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });

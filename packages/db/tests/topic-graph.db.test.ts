@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
 import {
   TopicGraphError,
   associatePaperTopic,
@@ -108,7 +109,8 @@ describeDb("P2-T03 Topic graph database semantics", () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "TopicRelation", "WorkspacePaperTopic", "Topic", "WorkspacePaper", "ResearchPreferences", "Paper", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });

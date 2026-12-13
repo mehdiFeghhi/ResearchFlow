@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
 import {
   ensureLibraryResourceForWorkspacePaper,
   runLibraryResourceBackfill,
@@ -145,7 +146,8 @@ describeDb("L1a-02 LibraryResource backfill and synchronization", () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRawUnsafe(
+    await truncateDisposableFixture(
+      prisma,
       'TRUNCATE TABLE "LibraryResourceTask", "LibraryResourceProject", "LibraryResource", "TaskAssignment", "TaskDependency", "TaskDeliverable", "ResearchTask", "Project", "DocumentVersion", "Document", "PaperFile", "WorkspacePaper", "Paper", "WorkspaceMembership", "Workspace", "User" RESTART IDENTITY CASCADE'
     );
   });
