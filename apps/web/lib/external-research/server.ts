@@ -159,6 +159,9 @@ export function createExternalSearchServer(
     const controller = new AbortController();
     const abort = (): void => controller.abort();
     req.once("aborted", abort);
+    // A client can disconnect between the operation finishing and the response
+    // being written. Never let a closed response surface as an unhandled error.
+    res.on("error", () => undefined);
     res.once("close", () => {
       if (!res.writableEnded) controller.abort();
     });
