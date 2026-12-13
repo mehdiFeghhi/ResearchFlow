@@ -12,6 +12,7 @@ concurrency:
 
 permissions:
   contents: read
+  checks: write
 
 jobs:
   image:
@@ -135,7 +136,9 @@ jobs:
         run: docker compose -f docker-compose.prod.yml run --rm migrate
 
       - name: Start application and worker
-        run: docker compose -f docker-compose.prod.yml up -d app worker
+        run: |
+          docker compose -f docker-compose.prod.yml up -d --no-build app worker
+          docker compose -f docker-compose.prod.yml ps -a
 
       - name: Wait for application health
         run: |
@@ -184,9 +187,20 @@ jobs:
           docker compose -f docker-compose.prod.yml exec -T postgres \
             psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc 'select count(*) from "Paper"' | grep -q '^1$'
 
-      - name: Dump logs on failure
+      - name: Publish failure diagnostics
         if: failure()
-        run: docker compose -f docker-compose.prod.yml logs --no-color --tail=300
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### docker compose ps -a"
+            docker compose -f docker-compose.prod.yml ps -a || true
+            echo
+            echo "### docker compose logs (tail 400)"
+            docker compose -f docker-compose.prod.yml logs --no-color --tail=400 || true
+          } > /tmp/diagnostics.txt
+          jq -Rs --arg sha "$GITHUB_SHA"             '{name:"deploy-diagnostics",head_sha:$sha,status:"completed",conclusion:"failure",output:{title:"Compose deployment failure",summary:"Container state and logs",text:.}}'             /tmp/diagnostics.txt > /tmp/check.json
+          curl -sS -X POST             -H "Authorization: Bearer $GH_TOKEN"             -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/${{ github.repository }}/check-runs"             -d @/tmp/check.json
 
       - name: Tear down
         if: always()
