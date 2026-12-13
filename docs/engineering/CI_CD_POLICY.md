@@ -87,7 +87,7 @@ Verification on fresh disposable PostgreSQL 16 databases:
 | `PostgreSQL migrations and DB-gated tests` | success |
 | `Production build` | success |
 | Full DB suite (`32 passed | 1 skipped` files) | `306 passed | 9 skipped` |
-| Full unit suite | `1,991 passed | 727 skipped` |
+| Full unit suite | `1,993 passed | 727 skipped` |
 
 ### 2.3 Current state
 
