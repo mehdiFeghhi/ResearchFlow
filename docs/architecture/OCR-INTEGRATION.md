@@ -1,5 +1,11 @@
 # Docling and Self-Hosted OCR Integration
 
+> **Historical design note (M11, 2026-12-13).** The current runtime schema accepts only
+> `DOCUMENT_EXTRACTION_STRATEGY=FAST_TEXT` or `STRUCTURED`. `STRUCTURED_WITH_OCR` and the OCR/VLM
+> environment variables described below are **not** part of the supported V1 path; they remain here
+> as the T3-4a design record and future-work proposal. Scanned PDFs without a text layer become
+> `NO_EXTRACTABLE_TEXT` in the current release.
+
 **Status:** Implemented in T3-4a (2026-12-08). Docling standard-pipeline execution and mocked provider tests are verified; live vLLM inference is verified only where `T3-4A-OCR-DOCLING-INTEGRATION-IMPLEMENTATION-REPORT.md` records live evidence.
 **Decisions:** ADR-042 (initial OCR adapter, superseded in part) and ADR-043 (Docling + self-hosted OCR).
 **Implementation report:** `T3-4A-OCR-DOCLING-INTEGRATION-IMPLEMENTATION-REPORT.md`.

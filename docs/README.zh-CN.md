@@ -1,5 +1,10 @@
 <h1 align="center">Paper Viewer</h1>
 
+> **Historical upstream documentation.** This Chinese README describes the earlier Paper Viewer
+> product and is retained for reference. The current product identity, capabilities, setup, and
+> limitations are documented in the English [`README.md`](../README.md). Links and screenshots were
+> repaired in M11, but the content has not been fully re-translated.
+
 <p align="center">
   <a href="../README.md">English</a> · <strong>简体中文</strong>
 </p>
@@ -10,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square" alt="License" /></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square" alt="License" /></a>
   <img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/PostgreSQL-Prisma%206-336791?style=flat-square" alt="PostgreSQL + Prisma" />
   <img src="https://img.shields.io/badge/deploy-Vercel%20%2B%20Neon-000?style=flat-square" alt="Vercel + Neon" />
@@ -23,7 +28,7 @@
 ---
 
 <p align="center">
-  <img src="assets/screenshots/library2.png" alt="在阅读页打开一篇论文：左侧 PDF，右侧结构化导读和目录" width="900" />
+  <img src="../assets/screenshots/library2.png" alt="在阅读页打开一篇论文：左侧 PDF，右侧结构化导读和目录" width="900" />
 </p>
 
 ---
@@ -78,13 +83,13 @@ Paper Viewer 是反过来做的：按计划挑选论文，为每篇生成结构�
 - **推送到飞书群** —— 配好 webhook 和推送时间后，推送卡片会在该时间点发进群里，每天最多一次。
 - **没有东西会自己进文库** —— 推送里的论文以只读预览打开：PDF 和导读都能读，但标注、评论、阅读状态要等有人点「存入文库」之后才开始。否则每天十篇新论文会把小组真正挑出来的那些淹掉。
 
-<img src="assets/screenshots/today.png" alt="每日页面：左侧是当天综述，右侧是选出的论文清单" width="900" />
+<img src="../assets/screenshots/today.png" alt="每日页面：左侧是当天综述，右侧是选出的论文清单" width="900" />
 
 <table>
   <tr>
-    <td width="33%"><img src="assets/screenshots/settings1.png" alt="设置 → 研究偏好：研究方向、关键词、arXiv 分类、每天几篇" /></td>
-    <td width="33%"><img src="assets/screenshots/settings2.png" alt="设置 → LLM：工作区使用的接口地址、模型、API key，以及 AI 生成语言" /></td>
-    <td width="33%"><img src="assets/screenshots/settings3.png" alt="设置 → 通知：飞书 webhook 和推送时间" /></td>
+    <td width="33%"><img src="../assets/screenshots/settings1.png" alt="设置 → 研究偏好：研究方向、关键词、arXiv 分类、每天几篇" /></td>
+    <td width="33%"><img src="../assets/screenshots/settings2.png" alt="设置 → LLM：工作区使用的接口地址、模型、API key，以及 AI 生成语言" /></td>
+    <td width="33%"><img src="../assets/screenshots/settings3.png" alt="设置 → 通知：飞书 webhook 和推送时间" /></td>
   </tr>
 </table>
 
@@ -98,7 +103,7 @@ Paper Viewer 是反过来做的：按计划挑选论文，为每篇生成结构�
 - **尽可能站内直接读全文** —— 约三分之二的论文可以在站内打开，其余给出出版方链接。用 arXiv 预印本渲染的论文会标注出来，读的是不是正式版一目了然。
 - **存入文库** —— 目录论文入库时，走的是与其他来源完全相同的查重逻辑。
 
-<img src="assets/screenshots/conferences.png" alt="顶会目录筛选到 OSDI 2026，每行提供 PDF、出版方页面和 Scholar 查找" width="900" />
+<img src="../assets/screenshots/conferences.png" alt="顶会目录筛选到 OSDI 2026，每行提供 PDF、出版方页面和 Scholar 查找" width="900" />
 
 ### 📚 共享文库
 
@@ -107,7 +112,7 @@ Paper Viewer 是反过来做的：按计划挑选论文，为每篇生成结构�
 - **筛选与搜索** —— 按时间窗口、标签、阅读状态筛选，按标题和作者搜索，常用主题以标签形式直接列出。
 - **共享标签** —— 在设置中定义一次的彩色标签，论文和高亮共用同一套。
 
-<img src="assets/screenshots/library1.png" alt="文库列表，每行显示论文来源、存入者、主题和标签" width="900" />
+<img src="../assets/screenshots/library1.png" alt="文库列表，每行显示论文来源、存入者、主题和标签" width="900" />
 
 ### 📖 阅读
 
@@ -122,7 +127,7 @@ Paper Viewer 是反过来做的：按计划挑选论文，为每篇生成结构�
 - **PDF 快照固化** —— 首次打开时把文件存下来，arXiv 发布新版本时已有高亮的锚点仍然有效。
 - **文本高亮与区域框选** —— 选中一段文字，或在图表上拖出一个框，两者都作为带锚点的标注保存。
 
-<img src="assets/screenshots/library4.png" alt="PDF 旁边的标注面板，文字高亮和划区标注按页分组" width="900" />
+<img src="../assets/screenshots/library4.png" alt="PDF 旁边的标注面板，文字高亮和划区标注按页分组" width="900" />
 
 ### 💬 讨论
 
@@ -132,7 +137,7 @@ Paper Viewer 是反过来做的：按计划挑选论文，为每篇生成结构�
 - **回复带着它在回应谁** —— 缩进一层挂在被回应的评论下，并带 `@名字` 标记。
 - **按角色管理** —— 作者管自己的评论，owner 和 admin 可以编辑或删除任何人的。
 
-<img src="assets/screenshots/library5.png" alt="论文下的评论串，回复缩进在它所回应的评论下方" width="900" />
+<img src="../assets/screenshots/library5.png" alt="论文下的评论串，回复缩进在它所回应的评论下方" width="900" />
 
 ### 🤖 与论文对话
 
@@ -140,7 +145,7 @@ Paper Viewer 是反过来做的：按计划挑选论文，为每篇生成结构�
 - **对话记录是你自己的** —— 按成员分开保存，所以问一个「很基础」的问题不需要有心理负担。
 - **可以把答案存成评论** —— 一次点击，把一条值得留下的回答变成整个工作区都看得见的论文评论；私有的东西是被主动放到台面上的，而不是默认就在台面上。
 
-<img src="assets/screenshots/library3.png" alt="向论文提问，答案来自全文而不是摘要" width="900" />
+<img src="../assets/screenshots/library3.png" alt="向论文提问，答案来自全文而不是摘要" width="900" />
 
 ### 👥 团队与角色
 
@@ -211,4 +216,4 @@ packages/storage    S3 / 对象存储封装
 
 ## 许可证
 
-[AGPL-3.0](LICENSE)。如果你把修改后的版本作为网络服务运行，需要向其用户提供修改后的源码。
+[AGPL-3.0](../LICENSE)。如果你把修改后的版本作为网络服务运行，需要向其用户提供修改后的源码。

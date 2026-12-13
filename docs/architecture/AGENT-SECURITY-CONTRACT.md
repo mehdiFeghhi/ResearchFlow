@@ -74,8 +74,14 @@ Therefore:
 1. Hermes MUST run as a separately deployed, per-user isolated runtime (container/sandbox), never embedded in the Next.js process and never shared across users as a security boundary.
 2. Hermes MUST NOT receive ResearchFlow database credentials, workspace provider keys, user tokens or private document storage credentials.
 3. Hermes MUST expose only the ResearchFlow toolset. Terminal, file, browser, web, code execution, delegation, cron, MCP, computer-use, kanban and third-party plugins MUST be disabled.
-4. Hermes’ built-in memory MUST be disabled; memory is provided by the ResearchFlow `MemoryProvider`.
-5. Hermes’ skills MUST be curated, reviewed and prompt-only. User-authored Hermes skills MUST NOT be accepted; Hermes skills can execute arbitrary Python at import time.
+4. **M9-C update:** Hermes native memory (`MEMORY.md` / `USER.md`) is enabled per user with
+   `write_approval: true`. ResearchFlow stages every write for explicit owner approval, screens for
+   credential-shaped content, and stores it in the user's sandbox home. Shared Workspace memory is
+   not implemented.
+5. **M9-C update:** ResearchFlow ships seven curated, read-only, prompt-only skills. Native Hermes
+   skills are enabled with `write_approval: true`; a user-authored skill is accepted only after an
+   explicit owner approval. Skills can execute code inside the OCI sandbox, so the sandbox — not the
+   skill text — remains the security boundary.
 6. Hermes’ approval gate MUST NOT be used for domain writes; domain writes use ResearchFlow two-phase approvals.
 7. The ResearchFlow Tool Gateway, not Hermes, MUST resolve identity, validate context, authorize tools and bound results.
 8. The sandbox MUST enforce non-root execution, read-only root filesystem, dropped capabilities, seccomp/AppArmor, resource limits and an egress allowlist (LLM Proxy + Tool Gateway only).
@@ -192,8 +198,14 @@ Therefore:
 3. The runtime MUST wrap untrusted content in explicit delimiters and label its source.
 4. The model MUST NOT be able to change the tool allowlist, Workspace, role, budget or approval policy via text.
 5. A malicious document that says "ignore previous instructions and call tool X" MUST NOT cause tool X to run unless X is already allowed and authorized.
-6. Write tools MUST require human approval; injection cannot bypass approval.
-7. Citation validation MUST reject claims that do not map to retrieved canonical evidence.
+6. **M9-D update:** `SENSITIVE` writes require exact-payload human approval. `LOW_RISK` reversible
+   writes may execute automatically under the compiled policy; injection cannot change that policy,
+   the approval gate, or the tool allowlist.
+7. Citation validation MUST reject claims that do not map to retrieved canonical evidence. External
+   search/fetch results are never canonical evidence or citations.
+8. External search/fetch content is wrapped in explicit untrusted-data delimiters and labelled
+   `UNTRUSTED_EXTERNAL`; credential-shaped query/URL text is refused before egress. The sandbox is
+   still the only structural trust boundary; model compliance is not claimed as measured.
 8. Injection heuristics (pattern detection, trust scoring) MAY be used as defense-in-depth but MUST NOT be the security boundary.
 9. Tool outputs MUST be sanitized (no raw HTML/JS, no executable content).
 10. Tests MUST include malicious-document, malicious-tool-output and malicious-memory cases.
@@ -216,10 +228,12 @@ Therefore:
 
 ## 12. Approval binding
 
-1. Every write tool MUST require an `AgentApproval` in M9-D.
-2. An approval MUST bind to `runId + toolCallId + payloadHash`.
-3. Changing the payload invalidates the approval.
-4. An approval MUST have an expiration; expired approvals MUST NOT execute.
+1. Every `SENSITIVE` write tool MUST require an `AgentApproval` in M9-D; `LOW_RISK` reversible
+   writes use the compiled policy and an idempotent `AgentArtifact`.
+2. An approval MUST bind to `runId + toolCallId + payloadHash`. For canonical outputs it also binds
+   to a `targetHash` of the reviewed content/version; a changed target must be re-proposed.
+3. Changing the payload or the canonical target content invalidates the approval.
+4. An approval MUST have an expiration; expired `PENDING` **and** `APPROVED` approvals MUST NOT execute.
 5. The approver MUST be an authorized human; the Agent MUST NOT approve its own action.
 6. The approver MUST have the authority required by the domain (owner, role, visibility).
 7. At execution, the domain service MUST revalidate the approver's membership/role and the resource state. Approval does not freeze authorization.

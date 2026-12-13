@@ -1,5 +1,11 @@
 <h1 align="center">部署指南</h1>
 
+> **Historical upstream documentation.** This Chinese guide describes the earlier Vercel/Neon/Blob
+> Paper Viewer path. It does not cover the current worker, Document Intelligence, Qdrant, Agent, or
+> external-search services. Use the English [`DEPLOYMENT.md`](DEPLOYMENT.md) and
+> [`architecture/PRODUCTION-DEPLOYMENT.md`](architecture/PRODUCTION-DEPLOYMENT.md) for current
+> deployment instructions. Links were repaired in M11; the content is not fully re-translated.
+
 <p align="center">
   <a href="DEPLOYMENT.md">English</a> · <strong>简体中文</strong> &nbsp;&nbsp;|&nbsp;&nbsp; <a href="README.zh-CN.md">← 返回 README</a>
 </p>
@@ -16,7 +22,7 @@ Paper Viewer 就是照着免费额度设计的：**Vercel Hobby** 跑应用和�
 4. [在 Vercel 导入项目](#3-在-vercel-导入项目)
 5. [环境变量](#4-环境变量)
 6. [创建 Blob store 存 PDF](#5-创建-blob-store-存-pdf)
-7. [部署并创建 owner 账号](#6-部署然后创建-owner-账号)
+7. [执行迁移并部署，然后创建 owner 账号](#6-执行迁移然后部署)
 8. [在站内完成工作区配置](#7-在站内完成工作区配置)
 9. [让每日推送准点](#8-让每日推送准点可选)
 10. [自定义域名与后续更新](#9-自定义域名与后续更新)
@@ -93,7 +99,7 @@ pnpm db:migrate:deploy
 
 `prisma migrate deploy` 只向前执行且幂等，已应用的迁移记录在 `_prisma_migrations` 中。执行前确认目标数据库；如果版本会改动数据，先做备份；保留命令输出。不要在 Vercel 构建、Preview 部署或本地开发命令中执行迁移。
 
-然后部署应用（推送到已连接分支，或运行 `vercel deploy --prod`），再打开 `https://your-app.vercel.app/bootstrap` 创建第一个账号（密码 ≥12 位）。它就是工作区的 **owner**。一旦存在 owner，这个入口自动失效，不可能被用第二次。
+然后部署应用（推送到已连接分支，或运行 `vercel deploy --prod`），再打开 `https://your-app.vercel.app/bootstrap` 创建第一个账号（密码 ≥8 位）。它就是工作区的 **owner**。一旦存在 owner，bootstrap POST 会被拒绝，不可能被用第二次。
 
 ## 7. 在站内完成工作区配置
 
@@ -110,9 +116,9 @@ pnpm db:migrate:deploy
 
 <table>
   <tr>
-    <td width="33%"><img src="assets/screenshots/settings2.png" alt="设置 → LLM：base URL、模型、API key 和 AI 生成语言" /></td>
-    <td width="33%"><img src="assets/screenshots/settings1.png" alt="设置 → 研究偏好：研究方向、关键词、arXiv 分类和每日篇数" /></td>
-    <td width="33%"><img src="assets/screenshots/settings3.png" alt="设置 → 通知：飞书 webhook 和每日推送时间" /></td>
+    <td width="33%"><img src="../assets/screenshots/settings2.png" alt="设置 → LLM：base URL、模型、API key 和 AI 生成语言" /></td>
+    <td width="33%"><img src="../assets/screenshots/settings1.png" alt="设置 → 研究偏好：研究方向、关键词、arXiv 分类和每日篇数" /></td>
+    <td width="33%"><img src="../assets/screenshots/settings3.png" alt="设置 → 通知：飞书 webhook 和每日推送时间" /></td>
   </tr>
 </table>
 

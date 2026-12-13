@@ -201,7 +201,7 @@ flowchart TD
 |---|---|---|
 | Bibliographic identity | `Paper` | Title, authors, DOI, arXiv ID, abstract, source, publication metadata. |
 | Workspace association | `WorkspacePaper` | Library membership, reading state, annotations, comments, project filing. |
-| Workspace catalog | `LibraryResource` | Access and catalog record. The active release is paper-backed and `WORKSPACE`-scoped; `PRIVATE` and `TASK_PARTICIPANTS` remain gated/unavailable. |
+| Workspace catalog | `LibraryResource` | Access and catalog record. The active release is paper-backed and `WORKSPACE`-scoped; `PRIVATE` read policy exists but cannot be selected, and `TASK_PARTICIPANTS` remains closed. |
 | Private bytes | `PaperFile` | Workspace-owned PDF bytes under private, Workspace-prefixed object keys. |
 | Document representation | `Document` / `DocumentVersion` / `ExtractionRun` / `ChunkSet` / `DocumentChunk` | Immutable extraction and chunk generations with a monotonic current-version pointer. |
 
@@ -233,12 +233,12 @@ embedding/indexing, reindexing, and `agent.run` use this queue; there is no seco
 | Agent runtime | Hermes Agent 1.0.0, pinned commit | Agent loop, per-user sandbox, native memory/skills. |
 | External search | SearXNG, pinned image | Metasearch behind the authenticated internal service. |
 | Structured extraction | Docling-compatible parser (optional) | Reading order, headings, tables, figures, section paths, geometry. |
-| Testing | Vitest 2.1, Playwright 1.61 | Unit, component, database, browser tests. |
+| Testing | Vitest 4.1, Playwright 1.61 | Unit, component, database, browser tests. |
 | Deployment | Docker Compose, systemd, Vercel | Data-plane Compose, host-native Agent, web-only Vercel. |
 
-**Required vs optional:** PostgreSQL and an S3-compatible bucket are required for the base
-application. The worker plus S3 are required for Document Intelligence; Vercel Blob-only sources are
-not processed. Qdrant and an embedding service are optional (lexical retrieval remains). Docling is
+**Required vs optional:** PostgreSQL is required. PDF bytes need either an S3-compatible bucket or
+Vercel Blob; the base application can start without PDF storage but cannot persist uploads. The
+worker plus S3 are required for Document Intelligence; Vercel Blob-only sources are not processed. Qdrant and an embedding service are optional (lexical retrieval remains). Docling is
 optional. The Agent requires a host-native Hermes runtime. External research requires the
 external-search service, SearXNG, and Workspace consent. The local `docker-compose.yml` also starts
 Redis, but the application does not use it.
@@ -518,7 +518,7 @@ filters, month-only summaries, and no browser E2E coverage of split/merge dialog
 | pnpm 10.30.3 through Corepack | The repository pins this package manager. |
 | Docker with Compose | Local PostgreSQL 16 and MinIO. You may substitute your own PostgreSQL and S3-compatible storage. |
 | An OpenAI-compatible chat endpoint | Optional for setup; required for AI features. Configure per Workspace or as an environment fallback. |
-| An S3-compatible bucket | Required for private PDFs and Document Intelligence. |
+| An S3-compatible bucket (or Vercel Blob) | Private PDF bytes; Document Intelligence requires S3. |
 
 Docker and a browser are not required for type checks or the production build.
 
@@ -553,7 +553,8 @@ pnpm dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) and visit `/bootstrap` to create the first owner
-account. Passwords must be at least 8 characters. The route disables itself once an owner exists.
+account. Passwords must be at least 8 characters. The bootstrap POST is refused once an owner
+exists; the page remains reachable but cannot create another owner.
 
 Run the background worker in a second terminal when you need extraction, indexing, or agent runs:
 
@@ -580,8 +581,9 @@ pnpm tasks:worker
 ### Self-hosted production
 
 ```bash
-cp deploy/env/production.env.example .env
-# Fill in every required value. Never commit the filled file.
+# Docker Compose reads `.env`; the development template contains every variable
+# the Compose stack requires. Replace every development default.
+cp .env.example .env
 
 docker compose -f docker-compose.prod.yml up -d postgres minio create-bucket qdrant
 # Optional, when using the bundled embedding service:
@@ -590,7 +592,9 @@ docker compose -f docker-compose.prod.yml --profile embedding up -d embedding
 
 The Compose data plane runs PostgreSQL, MinIO, Qdrant, and the optional embedding service. The
 application and worker are supported in Compose only with `AGENT_ENABLED=false`. A production Agent
-uses the host-native unit templates in `deploy/systemd/` and `deploy/scripts/install-systemd.sh`.
+uses the host-native unit templates in `deploy/systemd/` and `deploy/scripts/install-systemd.sh`;
+that path uses [`deploy/env/production.env.example`](deploy/env/production.env.example), which is
+not a drop-in `.env` for the Compose stack.
 
 The app binds to loopback by default; terminate TLS with a reverse proxy. The one-shot `migrate`
 service applies committed migrations at startup. For host prerequisites, backup/restore, health checks,
@@ -635,8 +639,8 @@ Templates:
 | Logging | `LOG_*`, `AUDIT_SPOOL_DIR`, `DB_SLOW_QUERY_MS`, `SLOW_REQUEST_MS` | JSON logs; canonical audit in PostgreSQL with a durable spool fallback. |
 
 Never commit `.env`, real API keys, session secrets, KEKs, search-service tokens, or provider
-credentials. `.env.example` still contains commented OCR/VLM variables from an earlier design; the
-current schema accepts only `FAST_TEXT` and `STRUCTURED`, and OCR is not a supported V1 strategy.
+credentials. `DOCUMENT_EXTRACTION_STRATEGY` accepts only `FAST_TEXT` and `STRUCTURED`; OCR/VLM is not
+a supported V1 strategy.
 
 ---
 
@@ -677,23 +681,28 @@ Vitest covers domain rules, route handlers, components, security helpers, and se
 Database-gated suites are opt-in and require disposable PostgreSQL databases plus suite-specific
 `*_TEST_DATABASE_URL` variables; without them they are skipped rather than reported as passing.
 Playwright requires the development stack, seeded data, PostgreSQL, MinIO, and a browser; install it
-once with `pnpm exec playwright install chromium`. The production build is checked with
+once with `pnpm --filter @paper-viewer/web exec playwright install chromium`. The production build is checked with
 `pnpm --filter @paper-viewer/web build`.
 
-**Current verification status (2026-12-13):**
+**Current verification status (2026-12-13, M11):**
 
 | Check | Result |
 |---|---|
 | Frozen-lockfile install | Passed |
 | `pnpm lint` | Passed |
 | Prisma schema validation | Passed |
-| Fresh PostgreSQL migration chain | Passed (72 migrations) |
+| Fresh PostgreSQL migration chain | Passed (72 migrations, zero drift) |
 | Production Next.js build | Passed |
-| `pnpm test` | **One failure**: the localization catalog test expects Arabic/French/German catalogs to expose only `agent`, while they also contain `settingsAgent` and `settingsNav`. |
-| Playwright E2E | Not run (requires a seeded stack and browser). |
-| Docker Compose | Not run (Docker unavailable in the audit environment). |
+| `pnpm test` | Passed: 1,997 passed / 731 skipped (301 files) in the default run |
+| DB-gated Vitest suites | Passed with all DB gate variables: 2,708 passed / 20 skipped overall |
+| Python contract tests | Passed (Hermes plugin, embedding fake embedder) |
+| `pnpm audit` | 0 critical; 3 high + 1 dev-only moderate advisory records remain (Zod 3 runtime, two Prisma CLI-only, PostCSS selector) |
+| Playwright E2E | Not run (requires a seeded stack, Chromium, and a disposable server) |
+| Docker Compose | Not run (Docker/Podman unavailable in the audit environment) |
 
-A green build is not a green test suite.
+A green build is not a green test suite. The exact commands, exit codes, counts, and
+skips are recorded in [`docs/engineering/CI_CD_POLICY.md`](docs/engineering/CI_CD_POLICY.md)
+and the M11 final report.
 
 ---
 
@@ -702,20 +711,23 @@ A green build is not a green test suite.
 ResearchFlow is **not production-ready** and has **no tagged release**. The GitHub repository has no
 tags or releases. It is an active development preview.
 
-Recently verified: clean install from the lockfile; TypeScript checks; Prisma validation; the full
-committed migration chain on a fresh PostgreSQL 16 database; a production Next.js build; recorded
-Hermes runtime validation through M9-D; and a live external-service path for M10-C without a live
-model.
+Verified at `main` `00d39c7` and re-verified on the M11 branch: clean frozen-lockfile install;
+TypeScript checks; Prisma validation; the full committed migration chain on a fresh PostgreSQL 16
+database with zero schema drift; a production Next.js build; the default and DB-gated Vitest suites;
+and the Python service contract tests. GitHub Actions was green on `00d39c7` for all three existing
+jobs.
 
-Still open: the standard test suite is not green because of the localization catalog failure, and the
-GitHub Actions CI workflow is currently failing on `main`. Database-gated and browser suites are not in
-a green local record here; dependency/CI hardening, release tagging, and release gates are incomplete.
-The Agent requires host-native runtime and is not validated by the Compose application plane; live
-Qdrant, production embedding behavior, and model-level prompt-injection behavior are not established by
-this audit. No security certification or third-party audit is claimed.
+Still open: `main` has no branch protection or required-check ruleset, so CI is not merge-enforced;
+Docker/Podman and a container runtime were unavailable, so images were not built or scanned and the
+Compose stack was not run; Playwright E2E was not run against a seeded disposable stack; live
+Hermes model behavior, live Qdrant/embedding behavior, and model-level prompt-injection resilience
+are not established; and the remaining dependency advisory (`zod < 4.6.6`) is accepted pending a
+dedicated Zod 4 migration. The Agent requires the host-native OCI/systemd runtime and is not
+validated by the Compose application plane. No security certification or third-party audit is
+claimed.
 
 Treat the current build as a development preview. Do not expose it to untrusted users or rely on it for
-production research records until the release gates are closed.
+production research records until the release gates and deployment checklist are closed.
 
 ---
 
@@ -750,8 +762,8 @@ production research records until the release gates are closed.
 - The cross-paper Knowledge Graph is not implemented. The current Topic graph is a topic hierarchy and
   typed relation view; `FindingRelation` is schema groundwork only.
 - Journey query amplification is a documented performance limit for large Workspaces.
-- The active Library release is paper-backed and `WORKSPACE`-scoped; `PRIVATE` and
-  `TASK_PARTICIPANTS` remain gated/unavailable.
+- The active Library release is paper-backed and `WORKSPACE`-scoped. A `PRIVATE` read policy exists
+  but cannot be selected or created in this release; `TASK_PARTICIPANTS` remains closed.
 
 ### Platform and operations
 
@@ -762,12 +774,14 @@ production research records until the release gates are closed.
 - Tenant isolation is application-enforced plus composite database foreign keys; it is not PostgreSQL
   row-level security. New routes must use the central Workspace resolver.
 - The local Compose file includes an unused Redis service.
-- `.env.example` retains stale commented OCR variables that the current schema ignores.
+- OCR/VLM is not a supported Document Intelligence strategy; `DOCUMENT_EXTRACTION_STRATEGY`
+  accepts only `FAST_TEXT` and `STRUCTURED`.
 - UI localization is complete for English and Simplified Chinese, partial for Persian, Arabic, French,
   and German.
 - The UI still uses the historical “Paper Viewer” name in a few strings and the `@paper-viewer/*`
   package namespace.
-- There is no formal `CONTRIBUTING.md`, CLA, or DCO.
+- There is no formal `CONTRIBUTING.md`, CLA, or DCO; [`SECURITY.md`](SECURITY.md) documents the
+  vulnerability-reporting route.
 
 ---
 
@@ -783,7 +797,7 @@ These are directions, not commitments or completed features.
 | Retrieval | Validate live Qdrant and production embeddings; add tuning and rebuild drills. |
 | Agent | Live model-level evaluation, candidate handles for external research, stronger workflow recovery. |
 | Collaboration | Extend project/task workflows only where the product model is approved; do not infer multi-assignee or separate project membership. |
-| Release engineering | Fix the localization test contract, review dependency advisories, establish branch protection and release gates, tag the first version. |
+| Release engineering | Establish branch protection and required checks, run a container build/scan and restore drill, tag the first version. |
 | Localization | Complete Persian, Arabic, French, and German catalogs and keep RTL behavior covered. |
 
 ---
@@ -824,7 +838,7 @@ ResearchFlow/
 │   └── systemd/                     Host-native units
 ├── docs/                            Architecture, reports, deployment, operations
 ├── docker-compose.yml               Local PostgreSQL, MinIO, Redis (unused)
-├── docker-compose.prod.yml          Data plane + optional external search/embedding
+├── docker-compose.prod.yml          Data plane, migrate/app/worker, optional search/embedding
 ├── Dockerfile                       Production application image
 └── vercel.json                      Vercel build, cron, region configuration
 ```
@@ -921,8 +935,8 @@ Two points deserve explicit review:
 
 - **SearXNG** and **MinIO** are AGPL-3.0. The intended deployment runs them as separate services, but
   distributing a combined appliance may create additional source-offer obligations.
-- Hermes' upstream `LICENSE` file is MIT, while GitHub's metadata reports `NOASSERTION` for the
-  repository. The upstream license file is the reference.
+- The pinned upstream Hermes `LICENSE` file is MIT. ResearchFlow preserves that notice in the
+  runtime image; the pinned license file is the reference.
 
 No legal conclusion is made about AGPL compliance for any specific deployment or distribution.
 
@@ -944,7 +958,8 @@ No legal conclusion is made about AGPL compliance for any specific deployment or
 7. **Run the relevant checks.** At minimum `pnpm lint` and the tests affected by your change. Add or
    update tests for changed behavior.
 
-There is no formal `CONTRIBUTING.md`, CLA, or DCO. The practical workflow is the standard open-source
+There is no formal `CONTRIBUTING.md`, CLA, or DCO (see [`SECURITY.md`](SECURITY.md) for vulnerability
+reporting). The practical workflow is the standard open-source
 one: fork, create a focused branch, make the smallest coherent change, and open a pull request that
 explains the behavior change, tests, and any migration or architecture impact. For schema,
 authorization, audit, or agent-boundary changes, include a short design note and link the relevant

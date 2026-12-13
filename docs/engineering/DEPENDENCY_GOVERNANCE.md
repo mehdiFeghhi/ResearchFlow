@@ -213,9 +213,11 @@ without a lockfile change is a broken build. Both must be explained.
 
 ## 7. Dependabot and automation
 
-No `.github/dependabot.yml` exists. Enabling Dependabot alerts and security
-updates is recommended in [`SECURITY_POSTURE.md`](./SECURITY_POSTURE.md). When
-enabled, configure it conservatively:
+M11 adds `.github/dependabot.yml` (weekly npm/Actions/Docker/pip updates, grouped
+patch/minor npm updates, no auto-merge). The repository owner must still enable
+Dependabot alerts and security updates in GitHub; the config alone does not
+enable them. Follow [`SECURITY_POSTURE.md`](./SECURITY_POSTURE.md). Configure it
+conservatively:
 
 - weekly schedule, not daily;
 - grouped patch/minor updates per ecosystem;
@@ -225,3 +227,36 @@ enabled, configure it conservatively:
 - never auto-merge.
 
 Dependabot opening a PR is not an upgrade. The same review and test rules apply.
+
+## 8. M11 remediation record (2026-12-13)
+
+The M11 audit re-ran `pnpm audit` on `main` at `00d39c7`:
+
+| Scope | Before | After M11 |
+|---|---|---|
+| Advisory records | 91 (8 critical, 49 high, 34 moderate, 3 low) | 4 (0 critical, 3 high, 1 moderate, 0 low) |
+| Production critical/high | Present via `next`, `sharp`, `undici`, `tar`, `zod` paths | No critical; `zod` high remains |
+
+Changes were selective and regression-tested (`pnpm lint`, unit, DB-gated, and
+`next build`):
+
+- `next` 15.5.19 → 15.5.29 (within the existing major);
+- `vitest` 2.1.9 → 4.1.12 and `vite` 7.3.8 (test-only; Vitest 4 mock types
+  required two test typings to be made explicit);
+- `@vercel/blob` 2.9.0 and `@aws-sdk/client-s3` 3.1189.0;
+- exact overrides for `postcss` 8.5.35, `sharp` 0.35.6, `cross-spawn` 7.1.2,
+  `browserslist` 4.29.6, `nanoid@3` 3.3.20, `source-map-js` 1.3.0, and
+  `undici@6` 6.29.2;
+- `canvas` is now an ignored optional dependency. The server path uses
+  browser/`unpdf` rendering and never imports `canvas`; this removes the
+  install-time `tar`/`node-pre-gyp` chain without changing runtime behaviour.
+
+Remaining accepted findings:
+
+| Finding | Scope | Reason / follow-up |
+|---|---|---|
+| `zod < 4.6.6` | Runtime (direct `zod@3.25.76`; transitive `4.1.11` via `@vercel/blob`) | Memory-exhaustion advisory on oversized constrained collections. All request bodies are size-bounded and schemas are strict. A Zod 4 migration is a separate, reviewed change; do not mix it with M11. |
+| `deepmerge-ts` / `effect` | `prisma` CLI → `@prisma/config` (development tooling) | Not shipped in the application runtime. Track with the next Prisma minor/major upgrade. |
+
+This was not a blanket `pnpm update --latest`; every change is explained above
+and constrained by the lockfile.

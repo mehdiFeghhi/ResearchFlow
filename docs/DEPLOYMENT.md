@@ -6,7 +6,15 @@
 
 ---
 
-Paper Viewer is designed to run on free tiers: **Vercel Hobby** for the app and cron, **Neon** for Postgres, **Vercel Blob** for stored PDFs. Budget about 15 minutes end to end.
+> **Scope:** this guide covers both the legacy web-only Vercel path and the current self-hosted
+> stack. The Vercel path runs only the Next.js app (no worker, Document Intelligence, Qdrant, or
+> Agent). For the complete production architecture, use
+> [`architecture/PRODUCTION-DEPLOYMENT.md`](architecture/PRODUCTION-DEPLOYMENT.md) and
+> [`architecture/PRODUCTION-READINESS-CHECKLIST.md`](architecture/PRODUCTION-READINESS-CHECKLIST.md).
+
+The web-only path is designed to run on free tiers: **Vercel Hobby** for the app and cron, **Neon**
+for Postgres, and **Vercel Blob** for stored PDFs. The self-hosted path below uses PostgreSQL,
+MinIO/S3, a background worker, and optional Qdrant/embedding and Agent services.
 
 **Contents**
 
@@ -16,7 +24,7 @@ Paper Viewer is designed to run on free tiers: **Vercel Hobby** for the app and 
 4. [Import the project into Vercel](#3-import-the-project-into-vercel)
 5. [Environment variables](#4-environment-variables)
 6. [Create a Blob store for PDFs](#5-create-a-blob-store-for-pdfs)
-7. [Deploy and create the owner account](#6-deploy-then-create-the-owner-account)
+7. [Apply migrations, then deploy](#6-apply-migrations-then-deploy)
 8. [Configure the workspace in-app](#7-configure-the-workspace-in-app)
 9. [Make the daily push punctual](#8-make-the-daily-push-punctual-optional)
 10. [Custom domain and updates](#9-custom-domain-and-updates)
@@ -77,7 +85,7 @@ Set these in **Vercel → Settings → Environment Variables** (Production, and 
 | `RESEND_API_KEY` | optional | Sends invitation e-mails. Without it, invite links are copied manually |
 | `CONFERENCE_SOURCE_URL` | optional | Point the conference catalog at a different GitHub repo |
 | `MAX_PDF_UPLOAD_MB` | optional | Upload size cap (default 50) |
-| `S3_*` | — | Local development only; production uses Vercel Blob |
+| `S3_*` | optional | S3/MinIO private storage. The web-only Vercel path may use `BLOB_READ_WRITE_TOKEN` instead; Document Intelligence requires S3 |
 
 ## 5. Create a Blob store for PDFs
 
@@ -96,7 +104,7 @@ pnpm db:migrate:deploy
 
 `prisma migrate deploy` is forward-only and idempotent; it records applied migrations in `_prisma_migrations`. Verify the target database, take a backup when the release changes data, and retain the command output. Do not run migrations from a Vercel build, a preview deployment, or a local development command.
 
-Then deploy the application (push to the connected branch or run `vercel deploy --prod`) and open `https://your-app.vercel.app/bootstrap` to create the first account (password ≥12 characters). It becomes the workspace **owner**. The route disables itself the moment an owner exists, so it cannot be used twice.
+Then deploy the application (push to the connected branch or run `vercel deploy --prod`) and open `https://your-app.vercel.app/bootstrap` to create the first account (password ≥8 characters). It becomes the workspace **owner**. The bootstrap POST is refused the moment an owner exists, so it cannot be used twice.
 
 ## 7. Configure the workspace in-app
 
@@ -184,7 +192,12 @@ When the old KEK is genuinely unavailable, recover each affected workspace as fo
 
 ### Embedding provider (optional, API-only)
 
-P1-T06 can send paper text to an external OpenAI-compatible `/embeddings` endpoint. ResearchFlow does not run an embedding model, and vectors are validated then discarded (vector persistence is deferred; see `EMBEDDING_ARCHITECTURE.md`). There is no settings screen yet — configure it with the authenticated API as an owner/admin:
+P1-T06 can send paper text to an external OpenAI-compatible `/embeddings` endpoint. ResearchFlow can
+also run the optional BGE-M3 embedding service. Embeddings are persisted as `EmbeddingGeneration`
+rows and indexed in optional Qdrant; PostgreSQL remains canonical. See
+[`EMBEDDING_ARCHITECTURE.md`](EMBEDDING_ARCHITECTURE.md) and
+[`architecture/EMBEDDING-QDRANT-OPERATIONS-RUNBOOK.md`](architecture/EMBEDDING-QDRANT-OPERATIONS-RUNBOOK.md).
+Configure the provider with the authenticated API as an owner/admin:
 
 ```bash
 # Save (the key is encrypted before it reaches Postgres)
@@ -249,7 +262,7 @@ Because loopback/private destinations are blocked by design, an LLM provider run
 
 ## 8. Make the daily push punctual (optional)
 
-`vercel.json` ships two weekday cron entries (05:00 and 05:30 UTC = 13:00 and 13:30 Beijing). **On Vercel Hobby, cron precision is per-hour — a job scheduled for 13:00 may fire any time before 14:00.** If your group expects the card at a fixed time, add the included GitHub Actions trigger:
+`vercel.json` ships two weekday digest entries (05:00 and 05:30 UTC = 13:00 and 13:30 Beijing) plus four daily maintenance entries (researcher sync, PDF snapshots, embedding reconciliation, and document backfill). **On Vercel Hobby, cron precision is per-hour — a job scheduled for 13:00 may fire any time before 14:00.** If your group expects the card at a fixed time, add the included GitHub Actions trigger:
 
 1. In your fork: **Settings → Secrets and variables → Actions**
    - New **secret** `CRON_SECRET` — the same value as the Vercel variable
@@ -269,7 +282,11 @@ Running it alongside the Vercel crons is safe. The endpoint gates on each worksp
 
 ## Self-hosting without Vercel
 
-ResearchFlow has **no mandatory managed-service dependency**. Authentication is a signed cookie (bcrypt + HMAC, no external identity provider), background work is exposed as authenticated HTTP cron routes (no queue), and PDF storage works with any S3-compatible object store such as MinIO. Redis appears in the development compose file only because it was historically planned; **no application code uses it**, so the production stack omits it.
+ResearchFlow has **no mandatory managed-service dependency**. Authentication is a signed cookie
+(bcrypt + HMAC, no external identity provider), background work uses the PostgreSQL-backed
+`BackgroundTask` worker plus authenticated cron routes, and PDF storage works with any S3-compatible
+object store such as MinIO. Redis appears in the development compose file only because it was
+historically planned; **no application code uses it**, so the production stack omits it.
 
 | Component | Self-hosted choice | Notes |
 |---|---|---|
@@ -295,7 +312,7 @@ ResearchFlow has **no mandatory managed-service dependency**. Authentication is 
 > `AGENT_MEMORY_*`/`AGENT_SKILLS_*` and a persistent `AGENT_SANDBOX_ROOT`;
 > writes are approval-gated. See `docs/architecture/M9-C-MEMORY-SKILLS.md`.
 
-`Dockerfile` and `docker-compose.prod.yml` are included at the repository root. The image contains **no secrets** — the build uses placeholder database URLs only to satisfy Prisma's schema validation; real values are injected at runtime from `.env`. The production stack also defines pinned Qdrant storage and an optional BGE-M3 embedding service (`--profile embedding`).
+`Dockerfile` and `docker-compose.prod.yml` are included at the repository root. The image contains **no secrets** — the build uses placeholder database URLs only to satisfy Prisma's schema validation; real values are injected at runtime from `.env`. The production stack also defines version-pinned Qdrant storage (`v1.20.3`; pin the reviewed digest for a reproducible release) and an optional BGE-M3 embedding service (`--profile embedding`).
 
 1. **Prerequisites:** Linux host with Docker Engine + Compose plugin, ~2 GB free RAM, DNS pointing at the host, and a reverse proxy with TLS (ports 80/443). No Docker-in-Docker or buildx plugin is required.
 2. **Configure:**
@@ -363,7 +380,7 @@ pnpm --filter @paper-viewer/web build
 NODE_ENV=production pnpm --filter @paper-viewer/web start     # http://0.0.0.0:3000
 ```
 
-Put the last command under systemd (or equivalent) with `Restart=always`, and terminate TLS at a reverse proxy. `S3_ENDPOINT` + `S3_ACCESS_KEY_ID` + `S3_SECRET_ACCESS_KEY` enable the MinIO/S3 backend; leaving them unset disables PDF persistence.
+Put the last command under systemd (or equivalent) with `Restart=on-failure` (the shipped units use `on-failure`), and terminate TLS at a reverse proxy. `S3_ENDPOINT` + `S3_ACCESS_KEY_ID` + `S3_SECRET_ACCESS_KEY` enable the MinIO/S3 backend; leaving them unset disables PDF persistence.
 
 ### C. Updates
 

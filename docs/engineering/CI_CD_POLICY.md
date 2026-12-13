@@ -16,7 +16,7 @@ mistaken for authorisation to deploy it.
 
 | Workflow | File | Class | Triggers | Permissions | Status at audit |
 |---|---|---|---|---|---|
-| CI | `.github/workflows/ci.yml` | Required CI / test / build | `push` to `main`, every `pull_request` | `contents: read` | **Failing on `main`** |
+| CI | `.github/workflows/ci.yml` | Required CI / test / build / Python contracts | `push` to `main`, every `pull_request` | `contents: read` | **Green at `00d39c7`** |
 | digest-trigger | `.github/workflows/digest-trigger.yml` | Operational schedule (touches production) | `schedule` (weekdays), `workflow_dispatch` | `{}` (none) | Active; not a release workflow |
 
 There are no deployment, release, security, or obsolete/duplicate workflows.
@@ -91,9 +91,29 @@ Verification on fresh disposable PostgreSQL 16 databases:
 
 ### 2.3 Current state
 
-`main` at `af19d5b` is green: all three CI jobs pass on the same commit. A green
-`Production build` alone is still not a release authorisation; see
-[`RELEASE_PROCESS.md`](./RELEASE_PROCESS.md).
+`main` at `af19d5b` is green: all three CI jobs pass on the same commit. The
+same is true at `00d39c7`. A green `Production build` alone is still not a
+release authorisation; see [`RELEASE_PROCESS.md`](./RELEASE_PROCESS.md).
+
+### 2.4 M11 hardening update
+
+M11 (branch `feat/m11-production-readiness`, based on `00d39c7`) changes the
+pipeline without weakening any assertion:
+
+- adds the previously omitted DB gate variables (`T3_5`, `T3_6`, `T3_7`,
+  `M9A`, `M9B`, `M9D`, `M10C`, `JOURNEY`) so those DB-gated suites execute in
+  CI instead of self-skipping;
+- maps `M8_TEST_DATABASE_URL` to the app disposable database because the M8
+  append-only fixture guard requires `DATABASE_URL === M8_TEST_DATABASE_URL`;
+  the job still runs files sequentially;
+- adds a stdlib Python job for the Hermes plugin contract tests and the
+  embedding-service fake-embedder contract tests;
+- keeps `--frozen-lockfile`, pinned Actions, read-only token permissions, and
+  the explicit disposable-database guard.
+
+The M11 Verification section of `M11-FINAL-REPORT.md` records the local run at
+the branch commit. Branch protection and required-check enforcement remain an
+owner/admin action because the anonymous REST API cannot read or write them.
 
 ## 3. Required checks for `main`
 

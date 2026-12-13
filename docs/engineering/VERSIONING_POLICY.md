@@ -25,7 +25,8 @@ Evidence for a `0.x` line:
 - `README.md` labels the project **"active development"** and marks several
   roadmap areas **"In Progress"** or **"Planned"** (document intelligence,
   retrieval/evidence, knowledge graph, agentic research).
-- `main` CI is **failing** (GitHub Actions run `49047367553`).
+- `main` CI is green at `00d39c7`, but branch protection and required checks are
+  not enabled, so the green state is not merge-enforced.
 - There is no prior tag, GitHub Release, or changelog history.
 - Production deployment documentation and the dependency audit contain
   unresolved security and operational findings (`SECURITY_POSTURE.md`,

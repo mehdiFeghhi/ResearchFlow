@@ -102,7 +102,7 @@ Observed on 2026-12-13:
 | Actions permissions | Unverifiable | `401` | Read-only default token |
 | Environments | 0 | `GET /environments` → `total_count: 0` | Create protected `release` |
 | CODEOWNERS | Absent | `GET /contents/.github/CODEOWNERS` → `404` | Add when >1 maintainer |
-| SECURITY.md | Absent | Not found in `main` | Add with a reporting route |
+| SECURITY.md | Present | Added in M11 with a private-reporting route | Keep it aligned with the enabled GitHub setting |
 
 ### Plan availability
 
@@ -118,7 +118,7 @@ the result.
 | ID | Severity | Finding | Impact | Recommendation |
 |---|---|---|---|---|
 | SEC-01 | High | No branch protection or ruleset on `main` | Any collaborator or compromised token can push directly, force-push, or delete the default branch | Enable the ruleset in §5 with required checks and no force-push |
-| SEC-02 | High | Production dependency vulnerabilities unresolved (`next`, `sharp`, `zod`, `undici`, `tar`) | Potential RCE/SSRF/DoS exposure in a deployed app | Triage and upgrade per [`DEPENDENCY_GOVERNANCE.md`](./DEPENDENCY_GOVERNANCE.md) before a stable release |
+| SEC-02 | ~~High~~ **Mostly resolved in M11** | Production dependency findings: M11 upgraded `next`, `sharp`, `undici`-via-`@vercel/blob`, and the `tar`/`canvas` install chain. `zod < 4.6.6` remains high, plus two `prisma` CLI-only findings. | Remaining `zod` advisory is a bounded-input memory-exhaustion class; no critical advisory remains. | Migrate to Zod 4 in a dedicated change; upgrade Prisma when its config dependencies are patched. See [`DEPENDENCY_GOVERNANCE.md`](./DEPENDENCY_GOVERNANCE.md) §8 |
 | SEC-03 | ~~High~~ **Resolved in PR #6** | Vercel production build ran `prisma migrate deploy` | A merge could have mutated the production database without a release gate | Migration removed from the build; use `pnpm db:migrate:deploy` explicitly |
 | SEC-04 | Medium | Secret scanning / push protection unverified | A future credential could be pushed without blocking | Enable and verify push protection |
 | SEC-05 | Medium | Private vulnerability reporting disabled | No private channel for reporters | Enable it and document it in `SECURITY.md` |

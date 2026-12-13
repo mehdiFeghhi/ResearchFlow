@@ -282,8 +282,9 @@ A future `.github/workflows/release.yml` should:
 
 It is **not added in this milestone** because:
 
-1. `main` CI is red, so the workflow would publish a failing commit or fail
-   immediately.
+1. `main` CI is green at `00d39c7`, but `main` has no branch protection or
+   required-check ruleset, so a release workflow could still publish a commit
+   that was never gated by CI.
 2. Docker is unavailable in the audit environment, so the build cannot be
    validated.
 3. Registry credentials and a protected `release` environment are not

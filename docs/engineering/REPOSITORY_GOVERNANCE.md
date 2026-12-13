@@ -4,7 +4,7 @@
 **Owner:** Repository maintainers
 **Applies to:** `mehdiFeghhi/ResearchFlow`
 **Last audited:** 2026-12-13
-**Audit baseline:** `main` @ `b085c72df9a044977643726d9e5e498432d80ade`
+**Audit baseline:** `main` @ `00d39c73e59bbc5f93a179da8a04477cc28aa358` (M11)
 
 This document defines how the ResearchFlow repository is owned, changed, and
 protected. It is the entry point for the other engineering policies:
@@ -34,11 +34,11 @@ product, a deployment, or unrelated local work.
 | Visibility | Public |
 | License | AGPL-3.0 |
 | Created | 2026-11-21 |
-| Default-branch HEAD at audit | `b085c72` (2026-12-13); M10-C.3 integration `af19d5b` |
+| Default-branch HEAD at audit | `00d39c7` (2026-12-13); M10-C.3 integration `af19d5b` |
 | Remote HEAD | `refs/heads/main` |
 | Tags | None |
 | GitHub Releases | None |
-| Open pull requests | 2 at audit (#5, #6); both resolved by M10-C.3 |
+| Open pull requests | 0 at M11 audit; PRs #1–#9 merged |
 | Closed pull requests | 4 merged before M10-C.3 |
 
 `upstream` is a read-only reference to the project this repository was derived
@@ -56,13 +56,13 @@ changes are adopted only through an explicit, reviewed decision.
 | Object pack size | 3.66 MiB at baseline |
 | Remote branches | 28 at audit; consolidated to `main` by M10-C.3 cleanup |
 | Local branches | Reduced to `main` plus branches held by preserved worktrees |
-| Open PRs | #5 and #6 at audit; both integrated |
+| Open PRs | 0 at M11 audit; PRs #1–#9 integrated |
 | Merged PRs | 4 before M10-C.3; +2 during M10-C.3 |
 | Stashes | 0 |
 | Tags / releases | 0 / 0 |
 | GitHub rulesets | 0 |
 | `main` protected | `false` (`GET /repos/.../branches` at audit) |
-| CI status | **Green at `af19d5b`** after PR #6 (see §10) |
+| CI status | **Green at `00d39c7`**; the three required jobs pass (see §10) |
 
 No history was rewritten, no tag was created, and no branch was deleted before
 its commits were verified as ancestors of `main`.

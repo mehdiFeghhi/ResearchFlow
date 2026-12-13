@@ -41,8 +41,28 @@ are closed.
 
 - Recorded the repository security baseline, including the absence of branch
   protection and the disabled private-vulnerability-reporting setting.
-- Documented dependency advisories that must be remediated before a stable
-  release. No dependency upgrade was performed in this change.
+- M11 reduced `pnpm audit` from 8 critical / 49 high advisory records to
+  0 critical / 3 high; the remaining Zod 3 runtime advisory and two Prisma-CLI
+  findings are documented as accepted follow-ups.
+- M11 closed a cross-member activity-report filter bypass, enforced archived
+  workspace read-only on agent mutations, re-checked Workspace/membership in
+  the LLM proxy, serialized first-run bootstrap, and added a 30-day session
+  expiry.
+- Approvals now bind to a `targetHash` of the reviewed canonical content, and
+  expired `APPROVED` rows cannot execute.
+- External search/fetch text is wrapped in explicit untrusted-data delimiters,
+  and credential-shaped query/URL text is refused before egress.
+
+### Changed (M11)
+
+- Added the missing DB gate variables to CI and a Python contract-test job.
+- Hardened the app container roles with `cap_drop: [ALL]` and
+  `no-new-privileges`; installed `procps`; created the non-root log directory
+  before the volume mount; added stateful stop grace periods.
+- Frozen-lockfile install for Vercel; corrected the Compose environment
+  template instruction and the localized documentation links.
+- README verification/status claims, S3/Blob requirements, Playwright command,
+  OCR wording, plugin manifest (30 tools), and attribution details corrected.
 
 ### Known issues
 
