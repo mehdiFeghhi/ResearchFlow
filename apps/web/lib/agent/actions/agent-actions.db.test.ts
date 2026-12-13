@@ -903,6 +903,78 @@ describeDb("M9-D authorized actions and approvals", () => {
     // assignee's approval (covered by the publication cross-user test).
   });
 
+  it("executes a pre-approved artifact exactly once under concurrent approvals", async () => {
+    const seeded = await seedWorkspace();
+    const ctx = context(seeded);
+    const created = await callTool(ctx, "research.create_report_draft", {
+      title: `${run} concurrent publication`,
+      body: "Concurrent approval synthesis"
+    });
+    const reportId = created.reportId as string;
+    const staged = await gateway(seeded, "research.propose_report_publication", { reportId });
+    const approvalId = (staged.data as { approvalId: string }).approvalId;
+
+    // Simulate a retry/queue that already marked the decision approved (the
+    // exact state the old code executed twice). Both workers must now race for
+    // the EXECUTING claim.
+    await prisma.agentApproval.update({
+      where: { id: approvalId },
+      data: { status: "APPROVED", decidedByUserId: seeded.userId, decidedAt: new Date() }
+    });
+
+    const results = await Promise.allSettled([
+      decideApproval({
+        db: prisma,
+        config,
+        approvalId,
+        workspaceId: seeded.workspaceId,
+        userId: seeded.userId,
+        decision: "APPROVE"
+      }),
+      decideApproval({
+        db: prisma,
+        config,
+        approvalId,
+        workspaceId: seeded.workspaceId,
+        userId: seeded.userId,
+        decision: "APPROVE"
+      })
+    ]);
+
+    const fulfilled = results.filter((item) => item.status === "fulfilled");
+    const rejected = results.filter((item) => item.status === "rejected");
+    // Exactly one request performs the canonical mutation. The other either
+    // loses the claim while execution is in flight (CONFLICT) or observes the
+    // completed artifact and returns the idempotent replay.
+    expect(fulfilled.length).toBeGreaterThanOrEqual(1);
+    const executions = fulfilled.filter(
+      (item) => !(item as PromiseFulfilledResult<{ replayed: boolean }>).value.replayed
+    );
+    expect(executions).toHaveLength(1);
+    for (const item of rejected) {
+      expect((item as PromiseRejectedResult).reason).toMatchObject({ code: "CONFLICT" });
+    }
+
+    const report = await prisma.readingReport.findUniqueOrThrow({ where: { id: reportId } });
+    expect(report.status).toBe("PUBLISHED");
+    const artifacts = await prisma.agentArtifact.findMany({
+      where: {
+        runId: seeded.runId,
+        canonicalType: "reading_report",
+        canonicalId: reportId,
+        idempotencyKey: { startsWith: "agent-approval-artifact:" }
+      }
+    });
+    expect(artifacts).toHaveLength(1);
+    expect(artifacts[0]!.status).toBe("EXECUTED");
+    const executedEvents = await prisma.agentRunEvent.count({
+      where: { runId: seeded.runId, eventType: "approval.executed" }
+    });
+    expect(executedEvents).toBe(1);
+    const approval = await prisma.agentApproval.findUniqueOrThrow({ where: { id: approvalId } });
+    expect(approval.status).toBe("APPROVED");
+  });
+
   it("denies a non-admin member from staging a task assignment", async () => {
     const seeded = await seedWorkspace("member");
     const task = await prisma.researchTask.create({

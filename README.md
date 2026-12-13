@@ -78,7 +78,7 @@ range endpoints.
 | Web application | Yes | `app` service, bound to `127.0.0.1:3000` |
 | Background worker | Yes | `worker` service, same image |
 | PostgreSQL | Yes | persistent volume, health check |
-| MinIO | Yes | built from the pinned upstream source tag; persistent volume; bucket bootstrap through the app S3 client |
+| MinIO | Yes | built from the pinned upstream source tag; persistent volume; `minio-provision` creates the bucket and a bucket-scoped app identity |
 | Qdrant | Yes | API key required, persistent volume |
 | Embedding service | Optional profile `embedding` | requires the BGE-M3 model directory |
 | SearXNG + external search | Optional profile `external-search` | no public port |
@@ -145,15 +145,20 @@ APP_URL="https://research.example.org"   # or http://127.0.0.1:3000 for a local 
 POSTGRES_USER="paper"
 POSTGRES_PASSWORD="<generated>"
 POSTGRES_DB="paper_viewer"
-MINIO_ROOT_USER="<generated>"
-MINIO_ROOT_PASSWORD="<generated>"
-S3_ACCESS_KEY_ID="<same as MINIO_ROOT_USER>"
-S3_SECRET_ACCESS_KEY="<same as MINIO_ROOT_PASSWORD>"
+MINIO_ROOT_USER="<generated admin>"
+MINIO_ROOT_PASSWORD="<generated admin secret>"
+# The application identity, created by minio-provision. Must differ from root.
+S3_ACCESS_KEY_ID="<generated app key>"
+S3_SECRET_ACCESS_KEY="<generated app secret>"
+# Optional read-only backup identity.
+# BACKUP_ACCESS_KEY_ID="<generated backup key>"
+# BACKUP_SECRET_ACCESS_KEY="<generated backup secret>"
 S3_BUCKET="paper-pdfs"
 AUTH_SECRET="<generated>"
 INGEST_API_KEY="<generated>"
 QDRANT_API_KEY="<generated>"
 LLM_KEY_ENCRYPTION_SECRET="<generated>"
+METRICS_TOKEN="<generated>"
 AGENT_ENABLED="false"
 ```
 
@@ -172,8 +177,10 @@ docker compose -f docker-compose.prod.yml config --quiet
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-This builds the application image, starts PostgreSQL, MinIO and Qdrant, creates the bucket,
-and runs the one-shot `migrate` service before the app and worker start.
+This builds the application image, starts PostgreSQL, MinIO and Qdrant, runs the one-shot
+`minio-provision` service (bucket plus scoped identities), and runs `migrate` before the app
+and worker start. Root MinIO credentials exist only in the MinIO server and that one-shot
+provisioner; the app receives `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` only.
 
 ### 4. Verify health and migrations
 
@@ -219,12 +226,25 @@ All configuration is environment-driven. The canonical list with comments is
 ### Storage
 
 MinIO is the default S3-compatible store. Set `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`,
-`S3_SECRET_ACCESS_KEY`, `S3_BUCKET` and `S3_FORCE_PATH_STYLE=true`. The Compose bootstrap
-container creates the bucket. PDFs are private; the app serves them through authenticated
-range requests. A managed S3 bucket works with the same variables.
+`S3_SECRET_ACCESS_KEY`, `S3_BUCKET` and `S3_FORCE_PATH_STYLE=true`. The `minio-provision`
+service creates the bucket and a dedicated application identity whose policy is limited to
+that bucket; the app cannot administer MinIO, create buckets, or read another bucket. PDFs
+are private and served through authenticated range requests. A managed S3 bucket works with
+the same variables.
 
-The current Compose stack uses the MinIO root account for the application. A scoped MinIO
-service account is a documented follow-up; do not expose the MinIO console or API publicly.
+If `BACKUP_ACCESS_KEY_ID`/`BACKUP_SECRET_ACCESS_KEY` are set, the same service creates a
+read-only backup identity that cannot write or delete. `backup.sh` uses it automatically.
+To rotate the application secret, remove the identity in MinIO, update `.env`, and re-run
+`docker compose -f docker-compose.prod.yml run --rm minio-provision`.
+
+### Operations and observability
+
+`METRICS_TOKEN` enables `GET /api/metrics` (Prometheus text). Without it the route returns
+404. The endpoint reports configuration/database health, audit-spool backlog, background
+task and Agent run counts, authentication failures, and backup age; it never includes
+credentials or user identifiers. Set `RESEARCHFLOW_ALERT_WEBHOOK_URL` to a tested webhook
+and install the host-native timers for scheduled backups and freshness alerts (see
+[Operations](#operations)).
 
 ### Qdrant and embeddings
 
@@ -405,19 +425,36 @@ cp .env "backups/$STAMP/env.backup"    # contains secrets; protect it
 Qdrant is derived: a PostgreSQL restore plus a reindex is sufficient if the Qdrant backup is
 unavailable.
 
-### Restore
-
-Restore into a **separate** database and object store first, verify, then switch.
+On the host-native path, `deploy/scripts/install-systemd.sh` installs
+`researchflow-backup.timer` (daily 02:30 UTC, 20-minute jitter, 14-day retention) and
+`researchflow-healthcheck.timer` (every 5 minutes). The health timer checks dependencies,
+backup freshness (36 h) and sandbox posture, and sends a webhook alert on failure. A missing
+webhook is reported as non-delivery, never success.
 
 ```bash
-createdb researchflow_restore
-pg_restore -d researchflow_restore backups/$STAMP/postgres.dump
-# restore MinIO into a new volume, start a second MinIO/Compose project on spare ports,
-# point a test app at it, and verify:
-#   - the owner can log in
-#   - a known paper downloads with the expected SHA-256
-#   - the task list and Agent run history are present
-#   - a retrieval query returns the expected chunks
+RESEARCHFLOW_BACKUP_PASSPHRASE_FILE=/etc/researchflow/backup.pass \
+  deploy/scripts/backup.sh --env-file /var/lib/researchflow/config/production.env \
+  --out /var/backups/researchflow --retain-days 14
+systemctl --user list-timers 'researchflow-*'
+```
+
+### Restore
+
+Restore into a **separate** database and object store first, verify, then switch. The
+executable drill verifies every artifact hash, restores PostgreSQL into a new database,
+restores every object into a new bucket, restores Qdrant snapshots and Hermes homes, and
+writes `restore-report.json` under the backup directory.
+
+```bash
+deploy/scripts/restore-verify.sh \
+  --env-file /var/lib/researchflow/config/production.env \
+  --backup /var/backups/researchflow/<timestamp> \
+  --target-db researchflow_restore_verify \
+  --target-bucket paper-pdfs-restore \
+  --target-qdrant-url http://127.0.0.1:6334 \
+  --target-qdrant-api-key "$QDRANT_RESTORE_KEY" \
+  --target-s3-access-key "$RESTORE_S3_KEY" \
+  --target-s3-secret-key "$RESTORE_S3_SECRET" --recreate
 ```
 
 Only after that verification should the production volumes be replaced. A backup command
@@ -431,8 +468,9 @@ without a successful restore drill is not a backup.
 - Enable GitHub branch protection, secret scanning, Dependabot alerts, CodeQL and private
   vulnerability reporting for the repository (see the audit report).
 - Schedule `backup.sh`, audit-spool draining, and a periodic restore drill.
-- Monitor `/api/health`, container health, disk space, backup freshness and worker queue age.
-  The repository does not ship an alerting backend; use the host's monitoring.
+- Monitor `/api/health`, `/api/metrics` (bearer token), container health, disk space, backup
+  freshness and worker queue age. Configure `RESEARCHFLOW_ALERT_WEBHOOK_URL` and verify a
+  test notification before relying on alerts.
 
 ## Development
 
@@ -482,63 +520,74 @@ pnpm --filter @paper-viewer/web exec playwright test tests/deployment-first-user
 - **Tenancy** — `getWorkspaceContext()` is the only resolver. The URL Workspace is
   authoritative; a non-member gets 404. Memberships and Workspace status are re-read on every
   request. Archived Workspaces reject mutations.
-- **Sessions** — HMAC-SHA256 signed, `httpOnly`, `SameSite=Lax`, `Secure` in production, with
-  a 30-day expiry. There is no server-side session revocation yet; a password change does not
-  invalidate other sessions. This is a documented P1 limitation.
+- **Sessions** — M12 uses a canonical server-side `Session` row. The signed cookie carries
+  only a session id; every request verifies the row, expiry, revocation and `disabledAt`.
+  Logout revokes that session, a password change revokes every other session, a reset revokes
+  all sessions, and an operator can disable an account or revoke sessions with
+  `apps/web/scripts/admin-account.ts`. Revocation survives restarts.
 - **Authentication abuse** — login, forgot-password, reset-password and bootstrap have
   per-IP and per-account fixed-window limits. Unknown accounts still perform a dummy bcrypt
   comparison, so the response does not reveal whether an account exists.
 - **Request bounds** — JSON bodies are capped (2 MiB by default, 1 MiB for annotations,
   4 MiB for ingest) and every request-reachable array has an explicit maximum. Oversized
-  bodies are rejected with 413 before parsing. This mitigates the reachable effect of the
-  `zod < 4.6.6` memory-exhaustion advisory; the Zod 4 migration is still pending.
+  bodies are rejected with 413 before parsing. Zod is upgraded to `4.6.7`, which contains the
+  fix for the memory-exhaustion advisory.
 - **SSRF** — outbound fetches use a single transport that rejects credentials-in-URL,
   non-HTTP(S) schemes, private/loopback/metadata addresses (except explicitly trusted
   loopback services), mixed DNS answers and cross-origin redirect credential leaks.
 - **Agent isolation** — sandbox tokens are scoped HMACs; the Tool Gateway revalidates the
   user, Workspace and active run; the LLM proxy never exposes provider keys. Production uses
-  the OCI driver with a read-only rootfs, no capabilities, seccomp and rlimits.
+  the OCI driver with a read-only rootfs, no capabilities, seccomp, Landlock, separate
+  namespaces and systemd resource scopes.
 - **Secrets** — provider keys are AES-256-GCM envelopes bound to the saved destination.
   Startup validation rejects placeholders and short secrets. Secrets are never logged.
-- **Browser hardening** — CSP, HSTS (production), `X-Content-Type-Options`, frame denial,
-  Referrer-Policy and Permissions-Policy are sent by the application. The CSP currently
-  allows inline scripts/styles because the app has no nonce pipeline; this is a documented
-  follow-up.
+- **Browser hardening** — M12 sets a per-request nonce-based `script-src` with
+  `strict-dynamic`; every Next.js script tag carries the nonce. Inline styles remain allowed
+  for React style attributes. HSTS (production), `X-Content-Type-Options`, frame denial,
+  Referrer-Policy and Permissions-Policy are also sent.
+- **Approvals** — an exact-payload approval is claimed atomically (`EXECUTING`) before the
+  canonical action runs. A concurrent request either loses the claim or receives the
+  idempotent replay; exactly one canonical mutation and one `approval.executed` event occur.
 
 ## Verification status and limitations
 
-This release was validated on a Linux host with a production Next.js build, a fresh
-PostgreSQL database, isolated MinIO and Qdrant instances, the real BGE-M3 model, the real
-SearXNG service, and a real local vLLM provider.
+This release was validated on a Linux host with a production Next.js build, fresh disposable
+PostgreSQL databases, isolated MinIO and Qdrant instances, the real Hermes runtime, and two
+real `crun` sandboxes.
 
 | Capability | Status | Evidence |
 |---|---|---|
-| Typecheck, unit/component tests | **Verified** | All packages pass |
-| Fresh database migrations | **Verified** | 72 migrations on disposable databases |
+| Typecheck, unit/component tests | **Verified** | All packages pass; default suite 1,683 web tests passed / 527 skipped |
+| Fresh database migrations | **Verified** | 74 migrations on disposable databases |
 | Production build | **Verified** | `next build` succeeds |
-| Browser first-user flow | **Verified** | Playwright: login, workspace, PDF upload, extraction, reader, task creation, Agent page; repeated in the CI Compose stack at the API level |
+| Browser first-user flow | **Verified** | 3/3 Playwright deployment checks: login, upload, extraction, reader, task creation, Agent page |
 | Workspace isolation and private PDFs | **Verified** | 12/12 Playwright isolation checks |
-| Live dense retrieval | **Verified** | Qdrant + BGE-M3, `mode: hybrid`, full dense coverage |
-| Live external search and fetch | **Verified** | SearXNG search and HTTPS page fetch with untrusted labelling |
-| Live Agent model run | **Verified (process driver)** | Hermes run `SUCCEEDED`, one `research.search_evidence` tool call, 78 persisted events |
-| Cancellation and runtime restart | **Verified (process driver)** | `CANCELLED`; killed gateway re-provisioned and a new run succeeded |
-| Persistence across restarts | **Verified** | Same PDF SHA-256, tasks, runs and events after app/worker/service restarts |
-| Backup and restore | **Verified** | PostgreSQL dump + MinIO/Qdrant copy restored into a separate environment |
-| Embedding auth | **Verified** | Unauthenticated `/v1/embeddings` returns 401 |
-| Docker image build and Compose stack | **Verified** | `deployment smoke` CI run `49159721139`: image build, full Compose stack, migrations, first-user upload, restart persistence |
-| OCI sandbox isolation | **Not verified in this environment** | Requires a host with a working OCI runtime; process driver used for the live Agent run |
-| Playwright annotation fixtures | **Partly verified** | Reader text layer verified; the legacy annotation specs use an HTTP PDF fixture that production correctly blocks |
-| GitHub branch protection / scanning | **Not verified** | Requires repository administrator authentication |
-| Alerting/metrics backend | **Not implemented** | Health, logs and audit exist; no metrics/tracing/alerting integration |
+| Annotation E2E | **Verified** | 3 annotations + 7 area-select/jump tests pass against real MinIO objects |
+| Live dense retrieval | **Verified (M11)** | Qdrant + BGE-M3, `mode: hybrid`, full dense coverage |
+| Live external search and fetch | **Verified (M11)** | SearXNG search and HTTPS page fetch with untrusted labelling |
+| Live Agent model run | **Verified (process driver, M11)** | Hermes run `SUCCEEDED`, real model call and tool call |
+| OCI sandbox isolation | **Verified** | 51/51 checks on two real `crun` sandboxes: namespaces, Landlock, seccomp, caps, filesystem, network, tool auth, kill/re-provision, fail-closed |
+| OCI resource limits | **Verified** | 512 MiB `memory.max`, 256 `pids.max`, 1-CPU affinity (benchmark 1.0 vs 7.99 cores) |
+| Session revocation | **Verified** | Live HTTP: password change revokes other sessions, logout revokes the row, disabled account returns 401 |
+| MinIO least privilege | **Verified** | App put/get/delete on its bucket; admin, bucket creation and another bucket denied; backup identity read-only |
+| CSP nonce | **Verified** | 17/17 script tags carry a fresh per-request nonce; no inline script without nonce |
+| Approval concurrency | **Verified** | Real PostgreSQL concurrent test: one execution, one replay/conflict, one canonical mutation |
+| Backup and restore | **Verified** | Encrypted backup (5 artifacts); restore into separate DB/bucket; app login and PDF SHA-256 match |
+| Monitoring and alerting | **Verified** | Bearer-protected metrics; test alert and forced health/stale-backup alerts delivered to a local webhook |
+| Docker image build and Compose stack | **Verified (M11 CI)** | Run `49159721139`; M12 modifies the stack and requires a new CI run |
+| GitHub branch protection / scanning | **Not verified** | Requires repository administrator authentication; network was unavailable |
+| Full Playwright suite | **Partial** | Release-critical suites pass; the remaining broad suite still has pre-existing strict-locator and HTTP-PDF fixture defects |
 
 Additional known limitations:
 
 - The Agent is not part of the default Compose stack (by design). See the host-native guide.
-- MinIO uses root credentials in Compose; a scoped service account is a follow-up.
-- Sessions cannot be revoked server-side; changing a password does not sign out other devices.
-- The CSP allows inline scripts/styles; a nonce pipeline is a follow-up.
-- `zod` 3.25.76 remains in the dependency tree. Request bounds and body caps mitigate the
-  reachable advisory; a Zod 4 migration is planned and must not be rushed.
+- The CPU cgroup quota is inert when the `cpu` controller is not delegated; the 1-core
+  affinity ceiling is still enforced and benchmarked. `memory.max` and `pids.max` are active.
+- The full Playwright suite (not just the release-critical suites) contains unrelated
+  responsive-locator strict-mode failures and three HTTP-PDF preview fixtures. These are test
+  harness defects, not authorization regressions; they are listed in the M12 report.
+- GitHub `main` protection, secret scanning, push protection, Dependabot alerts, CodeQL and
+  private vulnerability reporting remain a manual administrator step.
 - Localization is complete for English and Chinese; other advertised locales fall back to
   English for most namespaces.
 - No metrics, tracing, error-reporting or alerting integration ships in the repository.

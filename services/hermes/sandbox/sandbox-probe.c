@@ -100,7 +100,9 @@ static void http_status(const char *method, const char *address, int port, const
     return;
   }
   buffer[received] = '\0';
-  char *newline = strchr(buffer, '\n');
+  // Keep the status line JSON-safe: the wire ends the line with CRLF, and a raw
+  // CR is an invalid JSON control character inside the report string.
+  char *newline = strpbrk(buffer, "\r\n");
   if (newline) *newline = '\0';
   snprintf(out, size, "%s", buffer);
 }

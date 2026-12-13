@@ -20,7 +20,7 @@ import { EMBEDDING_HANDLERS, EMBEDDING_TASK_TYPE } from "@/lib/embedding/task-ha
 
 const createSchema = z.object({
   type: z.string().min(1).max(100),
-  payload: z.record(z.unknown()).optional(),
+  payload: z.record(z.string(), z.unknown()).optional(),
   idempotencyKey: z.string().min(1).max(200).optional(),
   runAfter: z.string().datetime().optional(),
   paperId: z.string().min(1).max(200).optional(),

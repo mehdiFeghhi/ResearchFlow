@@ -1,48 +1,33 @@
-import { createServer, type Server } from "node:http";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { DEFAULT_ANNOTATION_LABELS } from "@paper-viewer/core/labels";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
+import {
+  attachPrivatePdfFixture,
+  removePrivatePdfFixture,
+  type PrivatePdfFixture
+} from "./helpers/private-pdf-fixture";
 
 /**
- * The paper is anchored to a `pdfUrl`, and how the bytes reach the browser
- * depends on the environment: with object storage configured (MinIO/Blob) the
- * paper page snapshots the PDF on first open and serves it from
- * `/api/papers/:id/file`; without it — or when the snapshot upload fails — the
- * page falls back to streaming the origin through `/api/papers/:id/proxy-pdf`.
- * Either way the bytes are the fixture below, served from a throwaway local
- * server so the run stays offline and deterministic.
+ * The paper receives the fixture through the private object store and the
+ * canonical PaperFile row, not an HTTP origin. This is the same path a real
+ * upload produces: the reader's `/api/papers/:id/file` route authorizes the
+ * session, resolves the workspace-owned object and serves it with Range
+ * support. No SSRF exception or public URL is involved.
  */
-const fixture = readFileSync(join(__dirname, "fixtures", "sample-paper.pdf"));
 const password = "annotation-e2e-password";
 
-let pdfServer: Server;
 let workspaceId: string;
 let userId: string;
 let paperId: string;
+let paperFixture: PrivatePdfFixture | null = null;
 /** The hover suite draws its own highlights, so it needs a page nobody else marked up. */
 let hoverPaperId: string;
+let hoverFixture: PrivatePdfFixture | null = null;
 let email: string;
 
-function startPdfServer(): Promise<string> {
-  return new Promise((resolve) => {
-    pdfServer = createServer((_request, response) => {
-      response.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": fixture.length });
-      response.end(fixture);
-    });
-    pdfServer.listen(0, "127.0.0.1", () => {
-      const address = pdfServer.address();
-      const port = typeof address === "object" && address ? address.port : 0;
-      resolve(`http://127.0.0.1:${port}/sample-paper.pdf`);
-    });
-  });
-}
-
 test.beforeAll(async () => {
-  const pdfUrl = await startPdfServer();
   const run = randomUUID().slice(0, 8);
   email = `annotations-e2e-${run}@example.com`;
 
@@ -78,12 +63,12 @@ test.beforeAll(async () => {
       title: `Annotation Fixture Paper ${run}`,
       authors: ["E2E Author"],
       source: "manual",
-      pdfUrl,
       workspacePapers: { create: { workspaceId, importedById: userId } }
     }
   });
 
   paperId = paper.id;
+  paperFixture = await attachPrivatePdfFixture({ workspaceId, paperId: paper.id });
   // The reader resolves access through the Library spine; a bare Paper row is
   // not enough in the current product model.
   await prisma.libraryResource.create({
@@ -104,12 +89,12 @@ test.beforeAll(async () => {
       title: `Annotation Hover Paper ${run}`,
       authors: ["E2E Author"],
       source: "manual",
-      pdfUrl,
       workspacePapers: { create: { workspaceId, importedById: userId } }
     }
   });
 
   hoverPaperId = hoverPaper.id;
+  hoverFixture = await attachPrivatePdfFixture({ workspaceId, paperId: hoverPaper.id });
   await prisma.libraryResource.create({
     data: {
       workspaceId,
@@ -125,12 +110,13 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  await removePrivatePdfFixture(hoverFixture);
+  await removePrivatePdfFixture(paperFixture);
   if (hoverPaperId) await prisma.paper.delete({ where: { id: hoverPaperId } }).catch(() => undefined);
   if (paperId) await prisma.paper.delete({ where: { id: paperId } }).catch(() => undefined);
   if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } }).catch(() => undefined);
   if (userId) await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
   await prisma.$disconnect();
-  await new Promise<void>((resolve) => pdfServer.close(() => resolve()));
 });
 
 // The suite runs with a `zh-CN` browser locale (see playwright.config.ts), so the

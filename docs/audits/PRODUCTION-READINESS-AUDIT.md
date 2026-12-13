@@ -10,6 +10,30 @@
 
 ---
 
+## M12 update (2026-12-14)
+
+This document remains the factual audit of `0c620a2`. M12 re-verified and remediated the
+release blockers on top of the M11 branch. The current status is tracked in
+[`M12-PRIVATE-BETA-READINESS-REPORT.md`](./M12-PRIVATE-BETA-READINESS-REPORT.md).
+
+| Finding area | Audit value | M12 status |
+|---|---|---|
+| Deployment artifact | NOT VERIFIED | Docker image/Compose verified in M11 CI; M12 changed the stack and requires a new CI run |
+| Browser evidence | NOT VERIFIED | Release-critical Playwright suites pass; broad suite has pre-existing harness defects |
+| OCI sandbox | NOT VERIFIED | **Verified** on two real `crun` sandboxes (51/51 checks) |
+| GitHub controls | FAIL | Still **NOT VERIFIED** (no authenticated administrator; no rulesets, PVR disabled); CODEOWNERS and a CodeQL workflow were added |
+| Session revocation | FAIL | **Implemented and verified** with a canonical `Session` model |
+| CSP | FAIL | **Implemented** as a per-request script nonce; inline styles remain justified |
+| MinIO least privilege | FAIL | **Implemented and verified**; app identity is bucket-scoped |
+| Approval concurrency | FAIL | **Implemented and verified** with an atomic `EXECUTING` claim |
+| Zod advisory | FAIL | Runtime `zod` upgraded to **4.6.7**; remaining advisories are tooling-only |
+| Backups/monitoring/alerting | FAIL | Scheduled timers, executable restore drill, metrics endpoint and tested webhook alerts added |
+
+The production-release verdict for the audited commit is unchanged. The Private Beta verdict
+is in the M12 report.
+
+---
+
 ## 1. Executive summary
 
 ResearchFlow is a substantial, well-engineered collaborative research workstation. The

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { requireCurrentUser } from "@/lib/auth";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
+import { getSessionPayload, revokeOtherSessions } from "@/lib/session";
 
 const changeSchema = z.object({
   currentPassword: z.string().min(1),
@@ -60,6 +61,12 @@ export async function POST(request: Request) {
     where: { id: user.id },
     data: { passwordHash: await bcrypt.hash(newPassword, BCRYPT_COST) }
   });
+
+  // A password change is a security boundary: every other device must prove the
+  // new credential. The current session stays valid so the user is not logged
+  // out of the tab they just used.
+  const session = await getSessionPayload();
+  await revokeOtherSessions(user.id, session?.sessionId ?? null, "password-change");
 
   return Response.json({ ok: true });
 }

@@ -230,6 +230,24 @@ export function validateDeploymentSecrets(env: Env): DeploymentSecretProblem[] {
     }
   }
 
+  // M12 — the app identity must never be the MinIO root identity.
+  if (env.S3_ACCESS_KEY_ID && looksLikePlaceholder(env.S3_ACCESS_KEY_ID)) {
+    problems.push({
+      variable: "S3_ACCESS_KEY_ID",
+      reason: "is a known placeholder; generate the bucket-scoped application identity"
+    });
+  }
+  if (
+    env.S3_ACCESS_KEY_ID &&
+    process.env.MINIO_ROOT_USER &&
+    env.S3_ACCESS_KEY_ID === process.env.MINIO_ROOT_USER
+  ) {
+    problems.push({
+      variable: "S3_ACCESS_KEY_ID",
+      reason: "must not be the MinIO root identity"
+    });
+  }
+
   return problems;
 }
 

@@ -17,6 +17,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { incrementCounter } from "@/lib/observability/counters";
 
 export type RateLimitDecision = {
   allowed: boolean;
@@ -173,6 +174,7 @@ export function checkAuthAttempt(attempt: AuthAttempt): RateLimitDecision {
 }
 
 export function recordAuthFailure(attempt: AuthAttempt): void {
+  incrementCounter("auth_failures_total");
   authRateLimiter.recordFailure("ip", attempt.ip);
   authRateLimiter.recordFailure("account", attempt.account);
 }
@@ -185,6 +187,7 @@ export function clearAuthFailures(attempt: AuthAttempt): void {
 
 /** Constant-ish JSON response for a rate-limited credential attempt. */
 export function rateLimitedResponse(retryAfterSeconds: number): Response {
+  incrementCounter("auth_rate_limited_total");
   return Response.json(
     { error: "Too many authentication attempts. Try again later." },
     {

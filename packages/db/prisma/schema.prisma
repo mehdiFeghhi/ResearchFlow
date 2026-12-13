@@ -476,13 +476,43 @@ enum ActivityType {
   ACTIVITY_TIMER_STOPPED
 }
 
+/// M12 — canonical server-side session record.
+///
+/// The cookie carries only a random session id inside the signed envelope. The
+/// row is the authority: a revoked row, an expired row, or a disabled user
+/// invalidates the cookie on the next request even if the signature is valid.
+/// `defaultWorkspaceId` is a navigation hint and is re-verified against live
+/// membership on every request.
+model Session {
+  id                 String    @id @default(cuid())
+  userId             String
+  defaultWorkspaceId String?
+  /// SHA-256 of the signed cookie value. A database leak cannot mint cookies.
+  tokenHash          String    @unique
+  createdAt          DateTime  @default(now())
+  lastSeenAt         DateTime  @default(now())
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  revokedReason      String?
+  ipAddress          String?
+  userAgent          String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
 model User {
   id            String                @id @default(cuid())
   email         String                @unique
   name          String?
   passwordHash  String
+  /// M12 — set by an operator to disable sign-in and invalidate every session.
+  disabledAt    DateTime?
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
+  sessions      Session[]
   memberships   WorkspaceMembership[]
   taskAssignments       TaskAssignment[] @relation("TaskAssignmentAssignee")
   assignedTaskAssignments TaskAssignment[] @relation("TaskAssignmentAssignedBy")
@@ -2766,9 +2796,11 @@ enum AgentRunEventSource {
 enum AgentApprovalStatus {
   PENDING
   APPROVED
+  EXECUTING
   REJECTED
   EXPIRED
   CANCELLED
+  FAILED
 }
 
 enum AgentArtifactStatus {

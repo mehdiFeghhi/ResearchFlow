@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily ResearchFlow backup timer
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+RandomizedDelaySec=20m
+Persistent=true
+Unit=researchflow-backup.service
+
+[Install]
+WantedBy=timers.target

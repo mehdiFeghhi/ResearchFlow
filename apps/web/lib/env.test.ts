@@ -57,6 +57,24 @@ describe("validateDeploymentSecrets", () => {
     expect(problems.map((p) => p.variable)).toContain("S3_SECRET_ACCESS_KEY");
   });
 
+  it("rejects an application identity equal to the MinIO root identity", () => {
+    process.env.MINIO_ROOT_USER = "root-account";
+    const problems = validateDeploymentSecrets({
+      ...base,
+      S3_ENDPOINT: "http://minio:9000",
+      S3_ACCESS_KEY_ID: "root-account",
+      S3_SECRET_ACCESS_KEY: "nL4q9v2sR8xT1yB6mC3kD7pF5hJ0wZ8aQeUiOgSdKcVb"
+    });
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          variable: "S3_ACCESS_KEY_ID",
+          reason: expect.stringContaining("root identity")
+        })
+      ])
+    );
+  });
+
   it("requires S3 credentials when an endpoint is configured", () => {
     const problems = validateDeploymentSecrets({ ...base, S3_ENDPOINT: "http://minio:9000" });
     expect(problems.map((p) => p.variable)).toContain("S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY");

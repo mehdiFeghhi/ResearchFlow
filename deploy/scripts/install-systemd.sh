@@ -25,6 +25,8 @@ PYTHON="python3"
 MINIO="/usr/local/bin/minio"
 QDRANT="/usr/local/bin/qdrant"
 UNITS="researchflow-app researchflow-worker researchflow-qdrant researchflow-minio researchflow-embedding"
+TIMERS="researchflow-backup.timer researchflow-healthcheck.timer"
+ALERT_TEMPLATE="researchflow-alert@.service"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -48,7 +50,7 @@ done
 }
 
 install -d -m 0700 "$HOME/.config/systemd/user"
-mkdir -p "$DATA_ROOT/logs" "$DATA_ROOT/run"
+mkdir -p "$DATA_ROOT/logs" "$DATA_ROOT/run" "$DATA_ROOT/backups"
 
 for unit in $UNITS; do
   template="$REPO/deploy/systemd/$unit.service"
@@ -65,9 +67,27 @@ for unit in $UNITS; do
   chmod 0644 "$HOME/.config/systemd/user/$unit.service"
 done
 
+# M12 operational units. The alert template is installed once; timers are
+# enabled and started so a backup cannot silently never run.
+for unit in $ALERT_TEMPLATE $TIMERS; do
+  template="$REPO/deploy/systemd/$unit"
+  [ -f "$template" ] || { echo "missing template $template" >&2; exit 2; }
+  sed \
+    -e "s|@REPO@|$REPO|g" \
+    -e "s|@DATA_ROOT@|$DATA_ROOT|g" \
+    "$template" > "$HOME/.config/systemd/user/$unit"
+  chmod 0644 "$HOME/.config/systemd/user/$unit"
+done
+
 systemctl --user daemon-reload
 for unit in $UNITS; do
   systemctl --user enable "$unit.service" >/dev/null 2>&1 || true
 done
+for timer in $TIMERS; do
+  systemctl --user enable --now "$timer" >/dev/null 2>&1 || {
+    echo "warning: could not start $timer; enable it manually after reviewing production.env" >&2
+  }
+done
 
 echo "installed units: $UNITS"
+echo "installed timers: $TIMERS"

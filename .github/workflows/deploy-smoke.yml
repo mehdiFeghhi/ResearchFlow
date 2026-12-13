@@ -79,11 +79,16 @@ jobs:
           PG_PASSWORD=$(openssl rand -hex 24)
           MINIO_USER="rf$(openssl rand -hex 6)"
           MINIO_PASSWORD=$(openssl rand -hex 24)
+          APP_KEY="app$(openssl rand -hex 6)"
+          APP_SECRET=$(openssl rand -hex 24)
+          BACKUP_KEY="bak$(openssl rand -hex 6)"
+          BACKUP_SECRET=$(openssl rand -hex 24)
           QDRANT_KEY=$(openssl rand -hex 32)
           EMBEDDING_KEY=$(openssl rand -hex 32)
           SEARCH_TOKEN=$(openssl rand -hex 32)
           SEARXNG_SECRET=$(openssl rand -hex 32)
           KEK=$(openssl rand -hex 48)
+          METRICS_TOKEN=$(openssl rand -hex 24)
           cat > .env <<EOF
           RESEARCHFLOW_DEPLOYMENT_MODE=production
           APP_URL=http://127.0.0.1:3000
@@ -92,8 +97,10 @@ jobs:
           POSTGRES_DB=paper_viewer
           MINIO_ROOT_USER=${MINIO_USER}
           MINIO_ROOT_PASSWORD=${MINIO_PASSWORD}
-          S3_ACCESS_KEY_ID=${MINIO_USER}
-          S3_SECRET_ACCESS_KEY=${MINIO_PASSWORD}
+          S3_ACCESS_KEY_ID=${APP_KEY}
+          S3_SECRET_ACCESS_KEY=${APP_SECRET}
+          BACKUP_ACCESS_KEY_ID=${BACKUP_KEY}
+          BACKUP_SECRET_ACCESS_KEY=${BACKUP_SECRET}
           S3_BUCKET=paper-pdfs
           AUTH_SECRET=${AUTH_SECRET}
           INGEST_API_KEY=${INGEST_API_KEY}
@@ -102,6 +109,7 @@ jobs:
           EXTERNAL_SEARCH_INTERNAL_TOKEN=${SEARCH_TOKEN}
           SEARXNG_SECRET=${SEARXNG_SECRET}
           LLM_KEY_ENCRYPTION_SECRET=${KEK}
+          METRICS_TOKEN=${METRICS_TOKEN}
           AGENT_ENABLED=false
           EOF
 
@@ -126,8 +134,21 @@ jobs:
       - name: Start MinIO
         run: docker compose -f docker-compose.prod.yml up -d minio
 
-      - name: Create the bucket
-        run: docker compose -f docker-compose.prod.yml up -d create-bucket
+      - name: Create the bucket and scoped identities
+        run: docker compose -f docker-compose.prod.yml up -d minio-provision
+
+      - name: Verify the application identity is bucket-scoped
+        run: |
+          set -euo pipefail
+          set -a; . ./.env; set +a
+          docker compose -f docker-compose.prod.yml exec -T minio sh -c "
+            export MC_CONFIG_DIR=/tmp/.mc-app
+            mc alias set app http://127.0.0.1:9000 '$S3_ACCESS_KEY_ID' '$S3_SECRET_ACCESS_KEY' >/dev/null
+            mc ls app/$S3_BUCKET >/dev/null
+            if mc admin info app >/dev/null 2>&1; then echo 'app identity has admin rights' >&2; exit 1; fi
+            if mc mb app/forbidden-bucket >/dev/null 2>&1; then echo 'app identity can create buckets' >&2; exit 1; fi
+            echo 'application identity is bucket-scoped'
+          "
 
       - name: Start Qdrant
         run: docker compose -f docker-compose.prod.yml up -d qdrant
@@ -171,6 +192,39 @@ jobs:
           [ "$STATE" = "READY" ]
           curl -fsS -b "$COOKIE" "$BASE/api/papers/$PAPER/file" -o /tmp/paper.pdf
           test "$(sha256sum /tmp/paper.pdf | cut -d' ' -f1)" = "a0bf083757c3802677b00ac5c641a9afc8269bfa3d12cb3ed19d96f6b56b8894"
+
+      - name: Session revocation smoke (password change and logout)
+        run: |
+          set -euo pipefail
+          set -a; . ./.env; set +a
+          BASE=http://127.0.0.1:3000
+          A=$(mktemp); B=$(mktemp); C=$(mktemp)
+          # A = current tab, B = another device, C = explicit logout test.
+          for jar in "$A" "$B" "$C"; do
+            curl -fsS -c "$jar" -b "$jar" -o /dev/null -X POST "$BASE/api/auth/login" \
+              -d 'email=ci-owner@example.org&password=CI-owner-password-42'
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$B" "$BASE/api/workspaces")" = "200"
+          curl -fsS -b "$A" -H 'content-type: application/json' -X POST "$BASE/api/settings/password" \
+            -d '{"currentPassword":"CI-owner-password-42","newPassword":"CI-owner-password-43"}' >/dev/null
+          # The other device is revoked immediately; the tab that changed the
+          # password remains valid.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$B" "$BASE/api/workspaces")" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$A" "$BASE/api/workspaces")" = "200"
+          # Explicit logout revokes the server-side row, not only the cookie.
+          curl -fsS -b "$C" -o /dev/null -X POST "$BASE/api/auth/logout" || true
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$C" "$BASE/api/workspaces")" = "401"
+          echo 'session revocation verified'
+
+      - name: Metrics endpoint auth and backup metric
+        run: |
+          set -euo pipefail
+          set -a; . ./.env; set +a
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/metrics)" = "404"
+          curl -fsS -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:3000/api/metrics | tee /tmp/metrics.txt
+          grep -q 'researchflow_database_up 1' /tmp/metrics.txt
+          grep -q 'researchflow_background_tasks' /tmp/metrics.txt
+          if grep -qiE 'password|secret|token=' /tmp/metrics.txt; then echo 'secret-shaped metrics output' >&2; exit 1; fi
 
       - name: Restart and verify persistence
         run: |

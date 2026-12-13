@@ -1,0 +1,21 @@
+# M12 — review ownership for security-sensitive paths.
+#
+# This file only has an effect once `main` has a ruleset that requires code
+# owner review. The M12 report records that the ruleset could not be configured
+# without an authenticated repository administrator.
+
+* @mehdiFeghhi
+
+/apps/web/lib/auth/ @mehdiFeghhi
+/apps/web/lib/session.ts @mehdiFeghhi
+/apps/web/lib/agent/ @mehdiFeghhi
+/apps/web/lib/private-storage.ts @mehdiFeghhi
+/apps/web/app/api/auth/ @mehdiFeghhi
+/apps/web/app/api/internal/agent/ @mehdiFeghhi
+/apps/web/app/api/metrics/ @mehdiFeghhi
+/packages/db/prisma/migrations/ @mehdiFeghhi
+/.github/workflows/ @mehdiFeghhi
+/Dockerfile @mehdiFeghhi
+/docker-compose.prod.yml @mehdiFeghhi
+/deploy/ @mehdiFeghhi
+/SECURITY.md @mehdiFeghhi

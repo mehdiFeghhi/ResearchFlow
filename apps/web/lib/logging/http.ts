@@ -9,6 +9,7 @@ import { requestContextFromHeaders, runWithLogContext } from "./context";
 import { formatTraceParent } from "./ids";
 import { createLogger } from "./logger";
 import { LOG_EVENTS } from "./types";
+import { incrementCounter } from "@/lib/observability/counters";
 
 const log = createLogger({ category: "HTTP_API", subsystem: "API" });
 
@@ -89,6 +90,9 @@ export function withRequestLogging<Context = unknown>(
       try {
         const response = await handler(request, context as Context);
         const durationMs = Date.now() - startedAt;
+        incrementCounter("http_requests_total");
+        if (response.status >= 500) incrementCounter("http_5xx_total");
+        else if (response.status >= 400) incrementCounter("http_4xx_total");
         const level = response.status >= 500 ? "ERROR" : response.status >= 400 ? "WARN" : "INFO";
         log.log({
           event: LOG_EVENTS.HTTP_REQUEST_COMPLETED,
@@ -114,9 +118,13 @@ export function withRequestLogging<Context = unknown>(
         );
       } catch (error) {
         if (isNextInternalControlFlow(error)) {
-          // redirect()/notFound() are control flow, not failures.
+          // redirect()/notFound() are control flow, not failures, but they are
+          // still requests an operator needs to see in the total.
+          incrementCounter("http_requests_total");
           throw error;
         }
+        incrementCounter("http_requests_total");
+        incrementCounter("http_5xx_total");
         log.error(LOG_EVENTS.HTTP_REQUEST_FAILED, {
           message: "HTTP request failed with an unexpected exception",
           durationMs: Date.now() - startedAt,

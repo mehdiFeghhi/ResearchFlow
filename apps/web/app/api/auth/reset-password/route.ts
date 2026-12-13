@@ -12,6 +12,7 @@ import {
 import { formBodyTooLarge } from "@/lib/http/request-body";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { consumePasswordReset, resolvePasswordReset } from "@/lib/password-reset";
+import { revokeAllSessions } from "@/lib/session";
 
 const resetSchema = z.object({
   token: z.string().min(1),
@@ -54,6 +55,9 @@ export async function POST(request: Request) {
     where: { id: reset.userId },
     data: { passwordHash: await bcrypt.hash(parsed.data.password, BCRYPT_COST) }
   });
+  // A reset is the recovery path for a suspected compromise. Every session
+  // issued with the old password must die, not just the browser that reset it.
+  await revokeAllSessions(reset.userId, "password-reset");
   clearAuthFailures(attempt);
 
   redirect("/login?reset=done");

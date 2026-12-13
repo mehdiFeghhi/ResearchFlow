@@ -108,7 +108,10 @@ test("first user: login, workspace, upload, process, read, tasks, agent", async 
   await expect(page.locator(".textLayer span").first()).toBeVisible({ timeout: 60_000 });
 
   await page.goto(`/w/${workspaceId}/work/tasks`);
-  await expect(page.getByTestId("research-task-create")).toBeVisible();
+  // The responsive layout renders a desktop and a mobile create form; only one
+  // is visible at a time. Strict-mode `getByTestId` matches both.
+  const createForm = page.getByTestId("research-task-create").filter({ visible: true }).first();
+  await expect(createForm).toBeVisible();
   const taskTitle = `Deployment smoke ${Date.now()}`;
   await page.getByLabel(/任务标题|Task title/).fill(taskTitle);
   await page.getByRole("button", { name: /创建任务|Create task/ }).click();

@@ -76,7 +76,7 @@ async function loginHandler(request: Request) {
       )
     : false;
 
-  if (!parsed.success || !user || !passwordMatches) {
+  if (!parsed.success || !user || user.disabledAt || !passwordMatches) {
     recordAuthFailure(attempt);
     log.warn(LOG_EVENTS.AUTH_LOGIN_FAILED, {
       message: "Login rejected: invalid credentials",

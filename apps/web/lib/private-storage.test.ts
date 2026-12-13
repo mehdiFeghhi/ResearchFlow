@@ -130,10 +130,22 @@ describe("private destination verification (P1-T10-C)", () => {
     ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("public ACL") });
   });
 
-  it("treats an unverifiable ACL as indeterminate, never as private", async () => {
+  it("falls back to an anonymous GET when the store denies ACL reads", async () => {
     getS3Config.mockReturnValue(s3Config);
     vi.mocked(headPdfObject).mockResolvedValue({} as never);
     vi.mocked(getPdfObjectAcl).mockRejectedValue(new Error("ACLs not supported"));
+    await expect(
+      verifyStoredPdfPrivacy({ backend: "s3", objectKey: "workspaces/w1/papers/p1/files/abc.pdf" }, "abc")
+    ).resolves.toEqual({ ok: true });
+  });
+
+  it("never treats an unverifiable anonymous read as private", async () => {
+    getS3Config.mockReturnValue(s3Config);
+    vi.mocked(headPdfObject).mockResolvedValue({} as never);
+    vi.mocked(getPdfObjectAcl).mockRejectedValue(new Error("ACLs not supported"));
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new Error("network down");
+    }));
     await expect(
       verifyStoredPdfPrivacy({ backend: "s3", objectKey: "workspaces/w1/papers/p1/files/abc.pdf" }, "abc")
     ).resolves.toMatchObject({ ok: false, indeterminate: true });
@@ -288,6 +300,7 @@ describe("storePrivatePdf fail-closed guarantee (P1-T13)", () => {
 
   beforeEach(() => {
     getS3Config.mockReturnValue(s3Config);
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403 })));
     vi.mocked(putPdfObject).mockResolvedValue({ key: objectKey, contentType: "application/pdf", byteLength: 4 });
     vi.mocked(getPdfObject).mockResolvedValue(s3Body(bytes) as never);
     vi.mocked(headPdfObject).mockResolvedValue({} as never);
@@ -304,10 +317,23 @@ describe("storePrivatePdf fail-closed guarantee (P1-T13)", () => {
 
   it("throws but retains the object when privacy is indeterminate", async () => {
     vi.mocked(getPdfObjectAcl).mockRejectedValue(new Error("ACLs unsupported"));
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new Error("network down");
+    }));
 
     await expect(
       storePrivatePdf({ workspaceId: "w1", paperId: "p1", sha256, bytes })
     ).rejects.toThrow(/indeterminate/);
+    expect(deletePdfObject).not.toHaveBeenCalled();
+  });
+
+  it("rejects and retains the object when the fallback anonymous GET is readable", async () => {
+    vi.mocked(getPdfObjectAcl).mockRejectedValue(new Error("ACLs unsupported"));
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200 })));
+
+    await expect(
+      storePrivatePdf({ workspaceId: "w1", paperId: "p1", sha256, bytes })
+    ).rejects.toThrow(/anonymously readable/);
     expect(deletePdfObject).not.toHaveBeenCalled();
   });
 

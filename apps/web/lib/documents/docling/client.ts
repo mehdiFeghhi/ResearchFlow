@@ -47,7 +47,7 @@ const blockSchema = z.object({
   bbox: bboxSchema.nullable(),
   headingLevel: z.number().int().min(1).max(6).nullable(),
   sectionPath: z.string().max(MAX_LABEL).nullable(),
-  tableMeta: z.record(z.unknown()).nullable()
+  tableMeta: z.record(z.string(), z.unknown()).nullable()
 });
 
 const pageSchema = z.object({

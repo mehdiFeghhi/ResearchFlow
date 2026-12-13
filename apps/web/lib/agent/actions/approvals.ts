@@ -662,14 +662,42 @@ export async function decideApproval(input: {
     }
     throw new AgentError("CONFLICT", "Approval has expired");
   }
-  if (approval.status === "PENDING") {
-    const changed = await input.db.agentApproval.updateMany({
-      where: { id: approval.id, status: "PENDING" },
-      data: { status: "APPROVED", decidedByUserId: input.userId, decidedAt: new Date() }
-    });
-    if (changed.count !== 1) throw new AgentError("CONFLICT", "Approval changed concurrently");
-  } else if (approval.status !== "APPROVED") {
-    throw new AgentError("CONFLICT", `Approval cannot be executed from ${approval.status.toLowerCase()}`);
+  // M12 — atomic execution claim. Two requests may both observe PENDING or
+  // APPROVED; only one conditional update to EXECUTING can win. The artifact is
+  // checked again after a lost claim so a completed execution is still a safe
+  // idempotent replay rather than a duplicate canonical mutation.
+  const claim = await input.db.agentApproval.updateMany({
+    where: {
+      id: approval.id,
+      status: { in: ["PENDING", "APPROVED"] },
+      expiresAt: { gt: new Date() }
+    },
+    data: {
+      status: "EXECUTING",
+      decidedByUserId: input.userId,
+      decidedAt: new Date()
+    }
+  });
+  if (claim.count !== 1) {
+    const concurrent = await input.db.agentApproval.findUnique({ where: { id: approval.id } });
+    const concurrentArtifact = artifact
+      ? await input.db.agentArtifact.findUnique({ where: { id: artifact.id } })
+      : null;
+    if (concurrentArtifact?.status === "EXECUTED") {
+      return {
+        approval: concurrent ?? approval,
+        artifact: concurrentArtifact,
+        replayed: true,
+        canonical: {
+          type: concurrentArtifact.canonicalType,
+          id: concurrentArtifact.canonicalId
+        }
+      };
+    }
+    if (concurrent?.status === "EXECUTING") {
+      throw new AgentError("CONFLICT", "Approval is already executing");
+    }
+    throw new AgentError("CONFLICT", "Approval changed concurrently");
   }
 
   const approved = await input.db.agentApproval.findUniqueOrThrow({ where: { id: approval.id } });
@@ -722,6 +750,12 @@ export async function decideApproval(input: {
         errorMessage: null
       }
     });
+    // The claim is released to its canonical post-execution state. A later
+    // replay is recognized by artifact.status = EXECUTED before any claim.
+    await input.db.agentApproval.updateMany({
+      where: { id: approval.id, status: "EXECUTING" },
+      data: { status: "APPROVED" }
+    });
     await appendRunEvent({
       db: input.db,
       runId: approval.runId,
@@ -762,8 +796,11 @@ export async function decideApproval(input: {
         tool: payload.tool
       }
     });
+    const finalApproval = await input.db.agentApproval.findUniqueOrThrow({
+      where: { id: approval.id }
+    });
     return {
-      approval: approved,
+      approval: finalApproval,
       artifact: updatedArtifact,
       replayed: false,
       canonical: {
@@ -778,6 +815,15 @@ export async function decideApproval(input: {
       .update({
         where: { id: artifact.id },
         data: { status: "FAILED", errorCode: code.slice(0, 80), errorMessage: message.slice(0, 500) }
+      })
+      .catch(() => undefined);
+    // The execution claim is consumed even on failure: canonical mutation may
+    // have partially happened, so an automatic retry is unsafe. An operator
+    // must repropose the action after inspecting the failure.
+    await input.db.agentApproval
+      .updateMany({
+        where: { id: approval.id, status: "EXECUTING" },
+        data: { status: "FAILED" }
       })
       .catch(() => undefined);
     await appendRunEvent({

@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodic ResearchFlow health and backup freshness check
+
+[Timer]
+OnBootSec=5m
+OnUnitActiveSec=5m
+AccuracySec=30s
+Unit=researchflow-healthcheck.service
+
+[Install]
+WantedBy=timers.target
