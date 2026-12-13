@@ -110,8 +110,29 @@ jobs:
       - name: Build the application image
         run: docker build -t researchflow-app:1.0.0 .
 
-      - name: Start the data plane
-        run: docker compose -f docker-compose.prod.yml up -d postgres minio create-bucket qdrant
+      - name: Pull PostgreSQL
+        run: docker pull postgres:16-alpine
+
+      - name: Pull MinIO
+        run: docker pull minio/minio:RELEASE.2025-04-22T22-12-26Z
+
+      - name: Pull MinIO client
+        run: docker pull minio/mc:RELEASE.2025-04-22T22-12-26Z
+
+      - name: Pull Qdrant
+        run: docker pull qdrant/qdrant:v1.20.3
+
+      - name: Start PostgreSQL
+        run: docker compose -f docker-compose.prod.yml up -d postgres
+
+      - name: Start MinIO
+        run: docker compose -f docker-compose.prod.yml up -d minio
+
+      - name: Create the bucket
+        run: docker compose -f docker-compose.prod.yml up -d create-bucket
+
+      - name: Start Qdrant
+        run: docker compose -f docker-compose.prod.yml up -d qdrant
 
       - name: Apply migrations
         run: docker compose -f docker-compose.prod.yml run --rm migrate
