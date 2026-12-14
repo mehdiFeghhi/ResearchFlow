@@ -638,3 +638,40 @@ Install `deploy/systemd` units and verify a test sandbox before enabling users.
 This branch is safe to review and run in an isolated environment. CI and deployment smoke
 are green on `b89befa`. It is **not** authorized for merge until the GitHub governance gate is
 enabled.
+
+---
+
+## 15. M12.1 governance and consolidation (2026-12-14)
+
+M12.1 re-checked the baseline and the four reported CI runs, reviewed the full 79-file diff
+against `origin/main`, rehearsed the merge (automatic, zero conflicts), and independently
+re-ran lint, the default suite (**2,029 passed / 732 skipped**) and the production build
+(pass) on `c493fcd`.
+
+The repository governance gate is still **not satisfied**, and this was verified rather than
+assumed:
+
+- `origin/main` remains `0c620a2` and reports `"protected": false`.
+- `GET /repos/mehdiFeghhi/ResearchFlow/rulesets` returns `[]`.
+- Private vulnerability reporting returns `{"enabled": false}`.
+- Secret scanning, Dependabot, code-scanning and branch-protection endpoints return `HTTP 401`
+  without an authenticated administrator.
+- No GitHub API credential or `gh` session exists in the environment. The owner SSH key can
+  push git objects, but cannot create a PR or change repository settings.
+
+Consequently **no PR was created and no merge was performed**. The M12 report's High finding
+stands; the implementation verdict for the build is unchanged, but repository integration is
+**BLOCKED — ADMINISTRATOR ACTION REQUIRED**.
+
+Two review corrections are recorded in the M12.1 report:
+
+1. The remaining `zod@4.1.11` advisory is shipped through the production dependency graph
+   (`@vercel/blob → @vercel/oidc → @vercel/cli-config`). It is not the request-validation path
+   (the app/core use `zod@4.6.7`), but "all tooling-only" is imprecise; track it as a residual
+   Medium dependency finding.
+2. Compose no longer auto-wires `EMBEDDING_SERVICE_URL`; enabling the embedding profile now
+   requires setting it explicitly, otherwise retrieval silently stays lexical-only.
+
+Full evidence, the exact administrator checklist, the ruleset payload, the required check
+names, and the branch-cleanup analysis are in
+[`M12.1-REPOSITORY-GOVERNANCE-REPORT.md`](./M12.1-REPOSITORY-GOVERNANCE-REPORT.md).
