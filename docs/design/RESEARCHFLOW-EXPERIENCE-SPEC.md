@@ -451,3 +451,90 @@ researcher ownership; status has a dedicated ring/material/flow treatment.
   0.82 pixel ratio and skips MSAA. Measured software numbers and limitations
   are in `docs/audits/RESEARCHFLOW-LIVING-CARPET-REPORT.md`; hardware FPS is not
   verified in this environment.
+
+## 17. Spatial Evolution & Node Art Direction (current refinement)
+
+This section refines §16. Where they differ, §17 is current. Canonical data,
+authorization, Inspector, 2D views, and Workstation shell remain unchanged.
+
+### 17.1 Spatial weaving layers
+
+- **Weave shader** (§16.2 Layer B) now computes plain-weave ridges and crossing
+  grooves in world space with warm-warp/cool-weft sheen and derivative fade;
+  omitted in low quality.
+- **Real woven relief**: 48 radial warp cylinders (radius 41–145), nine
+  concentric weft rings, and ~558 instanced band knots along canonical and outer
+  rings. These sit above the painted field as low-profile geometry.
+- **Relief additions**: four thin extruded interlocking star bands (12/8/16/8
+  fold) around the medallion rings; four raised Lachak palmette anchors at the
+  medallion diagonals; twelve two-tone raised Boteh motifs with enamel inlay and
+  gold jewel in the outer field; pointed crown-petal medallion rings; smaller,
+  more restrained glass crown and crystal finials.
+- **Infinite border grammar**: the finite rectangular frame stays removed per
+  §16.1. The multi-band Tabriz border language is expressed as concentric woven
+  bands, belts, region rings, and diagonal Lachak anchors integrated into the
+  field rather than a frame placed on top.
+- **Outer field**: broad tonal garden plots, calmer motif/band contrast, cypress
+  pairs in outer plots, and sparse horizon veil; no repeated tiles.
+
+### 17.2 Node craft, states, and micro detail
+
+- Existing five canonical families keep their forms (§16.4), with family-specific
+  close-range detail in the node micro LOD: 12 star beads per TOPIC, 8 crown
+  finials per REPORT/milestone, and a gold pistil ring per FINDING.
+- Shared ports now include a coloured bead, coloured ring, and ivory socket;
+  threads still terminate at each path's fixed port.
+- **Connected** state: canonical neighbours of the selected node receive a
+  restrained ivory overlay ring.
+- **Archived target** (`targetArchived`) is exposed by the Journey model and
+  rendered subdued/desaturated with an Archived badge in the details panel; the
+  node remains inspectable. No separate disabled state exists because every
+  canonical resource stays readable.
+- Path focus dims nodes not belonging to the focused path and preserves nodes on
+  that path; node hover/selected/shared/completed/inactive treatments remain.
+
+### 17.3 Threads and path interaction
+
+- Canonical edges remain three braided strands, now with a three-vertex raised
+  cross-section (left edge, crest, right edge), tapered ends that tie into
+  ports, a dark underlay, stitch patterns, active-only flow, and reduced base
+  brightness/opacity so they read as silk threads rather than neon tubes.
+- Paths support **hover** and **click in the 3D scene**: the underlay geometry is
+  the raycast target; face indices map to canonical path IDs. Hover emphasizes
+  that path in the shader and shows an owner/Active preview pill; clicking
+  focuses it through the same selector state (click again to clear).
+- Path rail rows expose an explicit focus button, hover preview, owner/resource
+  meta, and Active/Inactive indicator derived from canonical path node statuses.
+  Checkbox still controls visibility. A bottom-end scope pill shows hover/focus
+  context and a focus clear control.
+
+### 17.4 Journey selector updates
+
+- Selector lists all canonical paths (including archived with badge), supports
+  search across path name, owner/You, and node titles, shows collaborator count
+  and names, path Active/Inactive state, and a permission-gated “Create or manage
+  research paths” action that opens the existing Manage paths workstation.
+- Canonical schema remains one workspace-scoped Journey with `JourneyPath` rows.
+  Selecting among independent Journey containers requires a new canonical model
+  and is not implemented or simulated.
+
+### 17.5 Smooth adaptive LOD
+
+- Replaced binary visibility toggles with smooth opacity fades using dedicated
+  group materials: environment micro fades over camera-target distance 84–122,
+  node micro over 90–130, and glass over 150–198 on low quality (always visible
+  on higher quality).
+- Macro: full composition and silhouettes. Meso: family bodies, raised relief,
+  braided threads, ports, connected rings. Micro: field/medallion stitches,
+  knots, node engraving rings/beads, family-specific finials/pistils, paper
+  linework, weave shader detail.
+- Selection focus offset, deep-link landing, and narrow-screen home framing
+  remain; narrow viewports (<640 px) use a steeper home camera so the carpet
+  fills the short canvas instead of a large empty horizon band.
+
+### 17.6 Performance notes
+
+Software SwiftShader numbers for this refinement are recorded in
+`docs/audits/RESEARCHFLOW-CARPET-SPATIAL-EVOLUTION-REPORT.md`. Low/auto still
+skip the weave shader, use 0.82 software pixel ratio and no MSAA on software
+WebGL; hardware GPU performance remains unverified.
