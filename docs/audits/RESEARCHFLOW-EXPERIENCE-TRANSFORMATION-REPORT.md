@@ -4,7 +4,8 @@ Date: 2026-12-14
 Branch: `feat/researchflow-experience-transformation`
 Base: `main` at `d4f2578beaf88da2fcb9de9c9b729131abda5b71`
 Implementation commit: `f7e85918fbba494e663039a2ace0613d0bcdb420`
-Report/evidence commit: `pending`
+Report/evidence commit: `994772ef3b92cf41148a9608170ee98160fc309b`
+Final delivery tag: `experience-transformation-v1`
 
 Overall status: **PASS WITH DOCUMENTED LIMITATIONS**
 
@@ -362,7 +363,8 @@ Raw logs: `docs/audits/validation/journey-e2e.log`,
 - Branch: `feat/researchflow-experience-transformation`
 - Base `main`: `d4f2578beaf88da2fcb9de9c9b729131abda5b71`
 - Implementation commit: `f7e85918fbba494e663039a2ace0613d0bcdb420`
-- Report/evidence commit: `pending`
+- Report/evidence commit: `994772ef3b92cf41148a9608170ee98160fc309b`
+Final delivery tag: `experience-transformation-v1`
 - No merge to `main`; no force-push; no destructive reset/clean; no user
   worktree or preserved branch was deleted.
 - Validation database: `researchflow_experience_demo` (disposable, seeded).
