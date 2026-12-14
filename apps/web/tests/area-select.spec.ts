@@ -1,11 +1,14 @@
-import { createServer, type Server } from "node:http";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { DEFAULT_ANNOTATION_LABELS } from "@paper-viewer/core/labels";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
+import {
+  attachPrivatePdfFixture,
+  readPdfFixture,
+  removePrivatePdfFixture,
+  type PrivatePdfFixture
+} from "./helpers/private-pdf-fixture";
 
 /**
  * Marking a region without a mouse.
@@ -22,33 +25,19 @@ import bcrypt from "bcryptjs";
  * and never asks what kind of pointer it has.
  */
 // Six pages, so there is somewhere to scroll to and back from.
-const fixture = readFileSync(join(__dirname, "fixtures", "multipage-paper.pdf"));
+const multipage = readPdfFixture("multipage-paper.pdf");
 const password = "area-select-e2e-password";
 
-let pdfServer: Server;
 let workspaceId: string;
 let userId: string;
 let paperId: string;
+let paperFixture: PrivatePdfFixture | null = null;
 /** The no-jump test measures scroll position, so it needs a page nobody else marked up. */
 let quietPaperId: string;
+let quietFixture: PrivatePdfFixture | null = null;
 let email: string;
 
-function startPdfServer(): Promise<string> {
-  return new Promise((resolve) => {
-    pdfServer = createServer((_request, response) => {
-      response.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": fixture.length });
-      response.end(fixture);
-    });
-    pdfServer.listen(0, "127.0.0.1", () => {
-      const address = pdfServer.address();
-      const port = typeof address === "object" && address ? address.port : 0;
-      resolve(`http://127.0.0.1:${port}/multipage-paper.pdf`);
-    });
-  });
-}
-
 test.beforeAll(async () => {
-  const pdfUrl = await startPdfServer();
   const run = randomUUID().slice(0, 8);
   email = `area-select-e2e-${run}@example.com`;
 
@@ -80,32 +69,71 @@ test.beforeAll(async () => {
       title: `Area Select Fixture ${run}`,
       authors: ["E2E Author"],
       source: "manual",
-      pdfUrl,
       workspacePapers: { create: { workspaceId, importedById: userId } }
     }
   });
   paperId = paper.id;
+  paperFixture = await attachPrivatePdfFixture({
+    workspaceId,
+    paperId,
+    bytes: multipage.bytes,
+    sha256: multipage.sha256,
+    fileName: "multipage-paper.pdf",
+    pageCount: 6
+  });
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId,
+      category: "PAPER",
+      title: paper.title,
+      ownerId: userId,
+      ownerNameSnapshot: "E2E Author",
+      accessScope: "WORKSPACE",
+      state: "ACTIVE"
+    }
+  });
 
   const quietPaper = await prisma.paper.create({
     data: {
       title: `Area Select Quiet ${run}`,
       authors: ["E2E Author"],
       source: "manual",
-      pdfUrl,
       workspacePapers: { create: { workspaceId, importedById: userId } }
     }
   });
   quietPaperId = quietPaper.id;
+  quietFixture = await attachPrivatePdfFixture({
+    workspaceId,
+    paperId: quietPaper.id,
+    bytes: multipage.bytes,
+    sha256: multipage.sha256,
+    fileName: "multipage-paper.pdf",
+    pageCount: 6
+  });
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId: quietPaper.id,
+      category: "PAPER",
+      title: quietPaper.title,
+      ownerId: userId,
+      ownerNameSnapshot: "E2E Author",
+      accessScope: "WORKSPACE",
+      state: "ACTIVE"
+    }
+  });
 });
 
 test.afterAll(async () => {
+  await removePrivatePdfFixture(quietFixture);
+  await removePrivatePdfFixture(paperFixture);
   for (const id of [paperId, quietPaperId]) {
     if (id) await prisma.paper.delete({ where: { id } }).catch(() => undefined);
   }
   if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } }).catch(() => undefined);
   if (userId) await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
   await prisma.$disconnect();
-  await new Promise<void>((resolve) => pdfServer.close(() => resolve()));
 });
 
 async function signIn(page: Page): Promise<void> {

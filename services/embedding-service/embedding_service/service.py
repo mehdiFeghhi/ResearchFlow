@@ -64,6 +64,8 @@ class EmbeddingService:
         self._ready = embedder is not None
         self._error: str | None = None
         self._started_at = time.time()
+        if config.require_auth and not config.api_key:
+            self._error = "Embedding service authentication is required but no API key is configured."
 
     def mark_ready(self, embedder: Embedder) -> None:
         self._embedder = embedder
@@ -88,6 +90,7 @@ class EmbeddingService:
             "revision": self.config.model_revision,
             "dimensions": self.config.dimensions,
             "api_version": self.config.api_version,
+            "auth_required": self.config.require_auth,
             "uptime_seconds": round(max(0.0, time.time() - self._started_at), 3),
         }
         if self._error:
@@ -112,7 +115,9 @@ class EmbeddingService:
     def _authorized(self, headers: Mapping[str, str]) -> bool:
         expected = self.config.api_key
         if not expected:
-            return True
+            # Secure default: with no configured key, require_auth (on unless
+            # explicitly disabled for local development) denies every request.
+            return not self.config.require_auth
         authorization = headers.get("authorization", "")
         api_key = headers.get("api-key", "")
         supplied = ""

@@ -23,6 +23,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_FILE="/var/lib/researchflow/config/production.env"
 OUT=""
 ALLOW_UNENCRYPTED=0
+RETAIN_DAYS=0
 TSX="$REPO/node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs"
 
 while [ $# -gt 0 ]; do
@@ -30,6 +31,7 @@ while [ $# -gt 0 ]; do
     --env-file) ENV_FILE="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
     --allow-unencrypted) ALLOW_UNENCRYPTED=1; shift ;;
+    --retain-days) RETAIN_DAYS="$2"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -38,6 +40,13 @@ done
 [ -f "$ENV_FILE" ] || { echo "missing env file: $ENV_FILE" >&2; exit 2; }
 # shellcheck disable=SC1090
 set -a; . "$ENV_FILE"; set +a
+
+# M12 — prefer the read-only backup identity when provisioning created one.
+# The application identity has delete/write permissions a backup does not need.
+if [ -n "${BACKUP_ACCESS_KEY_ID:-}" ] && [ -n "${BACKUP_SECRET_ACCESS_KEY:-}" ]; then
+  export S3_ACCESS_KEY_ID="$BACKUP_ACCESS_KEY_ID"
+  export S3_SECRET_ACCESS_KEY="$BACKUP_SECRET_ACCESS_KEY"
+fi
 
 PG_URL="${DATABASE_URL%%\?*}"
 PASS_FILE="${RESEARCHFLOW_BACKUP_PASSPHRASE_FILE:-}"
@@ -116,10 +125,11 @@ fi
 
 echo "4/6 configuration" >&2
 CONFIG_ROOT="$(dirname "$ENV_FILE")"
-tar -C "$CONFIG_ROOT" -cf "$WORK/config.tar" \
-  production.env minio.env embedding.env seccomp.json 2>/dev/null || \
-  tar -C "$CONFIG_ROOT" -cf "$WORK/config.tar" production.env
-[ -f "$CONFIG_ROOT/qdrant/config.yaml" ] && tar -C "$CONFIG_ROOT" -rf "$WORK/config.tar" qdrant/config.yaml
+CONFIG_FILES=("$(basename "$ENV_FILE")")
+for optional in minio.env embedding.env seccomp.json qdrant/config.yaml; do
+  [ -f "$CONFIG_ROOT/$optional" ] && CONFIG_FILES+=("$optional")
+done
+tar -C "$CONFIG_ROOT" -cf "$WORK/config.tar" "${CONFIG_FILES[@]}"
 encrypt "$WORK/config.tar" "$DEST/config.tar.gpg"
 rm -f "$WORK/config.tar"
 
@@ -209,4 +219,23 @@ manifest = {
 (dest / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 print(json.dumps({"ok": True, "destination": str(dest), "artifacts": len(artifacts),
                   "s3Objects": manifest["s3"]["objectCount"], "encryption": manifest["encryption"]}))
+PY
+
+# M12 — retention is explicit and only deletes timestamp-named backup
+# directories under the configured output root. It never touches the current
+# backup or a directory that does not match the timestamp convention.
+if [ "$RETAIN_DAYS" -gt 0 ]; then
+  find "$OUT" -mindepth 1 -maxdepth 1 -type d -name '20*T*Z' -mtime "+$RETAIN_DAYS" \
+    -exec rm -rf -- {} + 2>/dev/null || true
+fi
+
+python3 - "$OUT" "$DEST" "$RETAIN_DAYS" <<'PY'
+import datetime, json, pathlib, sys
+out = pathlib.Path(sys.argv[1]); dest = pathlib.Path(sys.argv[2]); retain = int(sys.argv[3])
+(out / "last-success.json").write_text(json.dumps({
+    "ok": True,
+    "backup": dest.name,
+    "completedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    "retentionDays": retain,
+}, indent=2) + "\n")
 PY

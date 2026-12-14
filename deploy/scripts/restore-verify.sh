@@ -28,6 +28,8 @@ TARGET_QDRANT_URL=""
 TARGET_QDRANT_KEY="${QDRANT_RESTORE_API_KEY:-}"
 TARGET_HERMES_ROOT=""
 RECREATE=0
+TARGET_S3_ACCESS_KEY=""
+TARGET_S3_SECRET_KEY=""
 TSX="$REPO/node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs"
 
 while [ $# -gt 0 ]; do
@@ -39,6 +41,8 @@ while [ $# -gt 0 ]; do
     --target-qdrant-url) TARGET_QDRANT_URL="$2"; shift 2 ;;
     --target-qdrant-api-key) TARGET_QDRANT_KEY="$2"; shift 2 ;;
     --target-hermes-root) TARGET_HERMES_ROOT="$2"; shift 2 ;;
+    --target-s3-access-key) TARGET_S3_ACCESS_KEY="$2"; shift 2 ;;
+    --target-s3-secret-key) TARGET_S3_SECRET_KEY="$2"; shift 2 ;;
     --recreate) RECREATE=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -50,6 +54,15 @@ done
 [ -f "$BACKUP/manifest.json" ] || { echo "missing $BACKUP/manifest.json" >&2; exit 2; }
 # shellcheck disable=SC1090
 set -a; . "$ENV_FILE"; set +a
+
+# M12 — an isolated restore may use a dedicated restore/admin identity. It is
+# never the application's runtime identity, which is scoped to the live bucket.
+if [ -n "$TARGET_S3_ACCESS_KEY" ]; then
+  export S3_ACCESS_KEY_ID="$TARGET_S3_ACCESS_KEY"
+fi
+if [ -n "$TARGET_S3_SECRET_KEY" ]; then
+  export S3_SECRET_ACCESS_KEY="$TARGET_S3_SECRET_KEY"
+fi
 
 PASS_FILE="${RESEARCHFLOW_BACKUP_PASSPHRASE_FILE:-}"
 if [ -n "$PASS_FILE" ] && [ ! -r "$PASS_FILE" ]; then
@@ -99,6 +112,9 @@ pg_restore --no-owner --no-acl --exit-on-error -d "$TARGET_DB" "$WORK/postgres.d
 echo "3/6 S3 object restore into $TARGET_BUCKET" >&2
 mkdir -p "$WORK/s3"
 tar -C "$WORK/s3" -xf "$WORK/s3.tar"
+# The restore target may not exist; create it with the explicit restore
+# identity before writing objects. The application identity cannot do this.
+S3_BUCKET="$TARGET_BUCKET" node "$REPO/packages/storage/scripts/create-bucket.mjs" >/dev/null
 S3_BUCKET="$TARGET_BUCKET" node "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" restore --dir "$WORK/s3" --bucket "$TARGET_BUCKET" > "$WORK/s3-restore.json"
 S3_BUCKET="$TARGET_BUCKET" node "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" verify --dir "$WORK/s3" --bucket "$TARGET_BUCKET" > "$WORK/s3-verify.json"
 cat "$WORK/s3-verify.json"

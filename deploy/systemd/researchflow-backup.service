@@ -1,0 +1,17 @@
+[Unit]
+Description=ResearchFlow scheduled encrypted backup
+Documentation=file://@REPO@/docs/architecture/PRODUCTION-DEPLOYMENT.md
+After=network-online.target
+OnFailure=researchflow-alert@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+EnvironmentFile=@DATA_ROOT@/config/production.env
+# The passphrase file is referenced by RESEARCHFLOW_BACKUP_PASSPHRASE_FILE in
+# production.env and must live outside the backup destination.
+ExecStart=@REPO@/deploy/scripts/backup-run.sh --env-file @DATA_ROOT@/config/production.env --out @DATA_ROOT@/backups --retain-days 14
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=6h

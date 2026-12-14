@@ -1,0 +1,12 @@
+[Unit]
+Description=ResearchFlow dependency health and backup freshness check
+Documentation=file://@REPO@/docs/architecture/PRODUCTION-DEPLOYMENT.md
+After=network-online.target
+OnFailure=researchflow-alert@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+EnvironmentFile=@DATA_ROOT@/config/production.env
+ExecStart=@REPO@/deploy/scripts/healthcheck-alert.sh --env-file @DATA_ROOT@/config/production.env --backup-dir @DATA_ROOT@/backups --max-backup-age-hours 36 --state-dir @DATA_ROOT@/run
+TimeoutStartSec=10m

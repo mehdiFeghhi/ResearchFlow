@@ -118,6 +118,21 @@ export async function anonymousReadSucceeds(url: string): Promise<boolean> {
   }
 }
 
+/** HTTP status of a credential-free GET, or null when the check itself failed. */
+async function anonymousReadStatus(url: string): Promise<number | null> {
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      redirect: "manual",
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000)
+    });
+    return response.status;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * P1-T10-C: verify the NEW private object after a write, before any legacy
  * original may be revoked. A definitive privacy failure is fatal; a provider
@@ -144,7 +159,26 @@ export async function verifyStoredPdfPrivacy(stored: StoredPdf, sha256: string):
       });
       if (publicGrant) return { ok: false, reason: "private object has a public ACL grant" };
     } catch {
-      return { ok: false, reason: "S3 ACL could not be verified", indeterminate: true };
+      // MinIO and several S3-compatible stores do not implement object ACLs and
+      // deny `GetObjectAcl` to a least-privilege identity. Falling back to a
+      // credential-free GET is a stronger practical check: a private bucket
+      // must answer 401/403, while a public object is 2xx/3xx.
+      const root = s3.endpoint.replace(/\/$/, "");
+      const encodedKey = stored.objectKey.split("/").map(encodeURIComponent).join("/");
+      const status = await anonymousReadStatus(`${root}/${encodeURIComponent(s3.bucket)}/${encodedKey}`);
+      if (status === null) {
+        return { ok: false, reason: "S3 ACL and anonymous read could not be verified", indeterminate: true };
+      }
+      if (status >= 200 && status < 400) {
+        return { ok: false, reason: "private object is anonymously readable" };
+      }
+      if (status !== 401 && status !== 403) {
+        return {
+          ok: false,
+          reason: `anonymous read returned unexpected HTTP ${status}`,
+          indeterminate: true
+        };
+      }
     }
     return { ok: true };
   }

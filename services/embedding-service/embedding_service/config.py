@@ -23,6 +23,13 @@ MIN_TIMEOUT_S = 1
 MAX_TIMEOUT_S = 600
 
 
+def _bool_env(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
 def _int_env(name: str, default: int, minimum: int, maximum: int) -> int:
     raw = os.environ.get(name)
     if raw is None or raw.strip() == "":
@@ -47,6 +54,10 @@ class ServiceConfig:
     distance_metric: str
     api_version: str
     api_key: str | None
+    # When true (the deployment default), an absent key is a configuration
+    # error and every embedding request is rejected. Only an explicit local
+    # development flag may disable it.
+    require_auth: bool
     max_batch: int
     max_input_chars: int
     max_request_bytes: int
@@ -54,7 +65,7 @@ class ServiceConfig:
 
 
 def load_config() -> ServiceConfig:
-    return ServiceConfig(
+    config = ServiceConfig(
         host=os.environ.get("EMBEDDING_SERVICE_HOST", "127.0.0.1"),
         port=_int_env("EMBEDDING_SERVICE_PORT", 8001, 1, 65_535),
         model_path=os.environ.get("EMBEDDING_MODEL_PATH", DEFAULT_MODEL_PATH),
@@ -75,6 +86,7 @@ def load_config() -> ServiceConfig:
         distance_metric=os.environ.get("EMBEDDING_SERVICE_DISTANCE_METRIC", "Cosine"),
         api_version=os.environ.get("EMBEDDING_SERVICE_API_VERSION", DEFAULT_API_VERSION),
         api_key=(os.environ.get("EMBEDDING_SERVICE_API_KEY") or "").strip() or None,
+        require_auth=_bool_env("EMBEDDING_SERVICE_REQUIRE_AUTH", True),
         max_batch=_int_env("EMBEDDING_SERVICE_MAX_BATCH", DEFAULT_MAX_BATCH, 1, 256),
         max_input_chars=_int_env(
             "EMBEDDING_SERVICE_MAX_INPUT_CHARS", DEFAULT_MAX_INPUT_CHARS, 1, 1_000_000
@@ -87,3 +99,11 @@ def load_config() -> ServiceConfig:
         ),
         device=os.environ.get("EMBEDDING_SERVICE_DEVICE", "cpu"),
     )
+    if config.require_auth and not config.api_key:
+        raise ValueError(
+            "EMBEDDING_SERVICE_API_KEY is required when "
+            "EMBEDDING_SERVICE_REQUIRE_AUTH is enabled (the default). "
+            "Set a strong key, or set EMBEDDING_SERVICE_REQUIRE_AUTH=false only "
+            "for an isolated local development run."
+        )
+    return config

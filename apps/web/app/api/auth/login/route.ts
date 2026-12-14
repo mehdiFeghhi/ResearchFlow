@@ -2,6 +2,14 @@ import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import {
+  checkAuthAttempt,
+  clearAuthFailures,
+  clientIp,
+  rateLimitedResponse,
+  recordAuthFailure
+} from "@/lib/auth/rate-limit";
+import { formBodyTooLarge } from "@/lib/http/request-body";
 import { bindLogContext } from "@/lib/logging/context";
 import { withRequestLogging } from "@/lib/logging/http";
 import { createLogger } from "@/lib/logging/logger";
@@ -15,38 +23,70 @@ const loginSchema = z.object({
   password: z.string().min(1)
 });
 
+/**
+ * A valid cost-12 bcrypt hash of a value nobody knows. Comparing against it
+ * for an unknown address keeps the response time of "no such user" close to
+ * "wrong password"; without it the missing-user path returns almost
+ * immediately and becomes a timing oracle for account existence. The hash is
+ * not a credential and is safe to commit.
+ */
+const UNKNOWN_USER_PASSWORD_HASH =
+  "$2a$12$R2AUkfOx7V44njgGVzNCVeNgU/7eGYm/kqtIOrDTNDblsn199IQ7S";
+
 async function loginHandler(request: Request) {
+  if (formBodyTooLarge(request, 16 * 1024)) {
+    return Response.json({ error: "Request body too large" }, { status: 413 });
+  }
+
   const formData = await request.formData();
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password")
   });
 
-  // One shared error path for malformed input and wrong credentials: the login
-  // page must never distinguish "no such user" from "wrong password" (account
-  // enumeration), so a bad email shape gets the same message too.
-  if (!parsed.success) {
+  // A malformed payload gets its own shared bucket so it cannot be used to
+  // spray arbitrary account keys. The response is still the generic login
+  // failure, never a validation detail.
+  const attempt = {
+    ip: clientIp(request),
+    account: parsed.success ? parsed.data.email.toLowerCase() : "invalid-payload"
+  };
+
+  const limit = checkAuthAttempt(attempt);
+  if (!limit.allowed) {
     log.warn(LOG_EVENTS.AUTH_LOGIN_FAILED, {
-      message: "Login rejected: malformed credentials payload",
+      message: "Login rejected: authentication rate limit exceeded",
       outcome: "DENIED",
-      metadata: { reason: "validation" }
+      metadata: { reason: "rate-limited", retryAfterSeconds: limit.retryAfterSeconds }
     });
-    return redirect("/login?error=invalid");
+    return rateLimitedResponse(limit.retryAfterSeconds);
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email: parsed.data.email.toLowerCase() }
-  });
+  const user = parsed.success
+    ? await prisma.user.findUnique({
+        where: { email: parsed.data.email.toLowerCase() }
+      })
+    : null;
 
-  if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
+  // Always perform one bcrypt comparison, whether or not the account exists.
+  const passwordMatches = parsed.success
+    ? await bcrypt.compare(
+        parsed.data.password,
+        user?.passwordHash ?? UNKNOWN_USER_PASSWORD_HASH
+      )
+    : false;
+
+  if (!parsed.success || !user || user.disabledAt || !passwordMatches) {
+    recordAuthFailure(attempt);
     log.warn(LOG_EVENTS.AUTH_LOGIN_FAILED, {
       message: "Login rejected: invalid credentials",
       outcome: "DENIED",
-      metadata: { reason: "invalid-credentials" }
+      metadata: { reason: parsed.success ? "invalid-credentials" : "validation" }
     });
     return redirect("/login?error=invalid");
   }
 
+  clearAuthFailures(attempt);
   bindLogContext({ userId: user.id, operation: "login" });
   log.info(LOG_EVENTS.AUTH_LOGIN_SUCCEEDED, {
     message: "Login succeeded",

@@ -1,6 +1,12 @@
 import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import {
+  checkAuthAttempt,
+  clientIp,
+  recordAuthFailure
+} from "@/lib/auth/rate-limit";
+import { formBodyTooLarge } from "@/lib/http/request-body";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { getEnv } from "@/lib/env";
 import { createPasswordReset } from "@/lib/password-reset";
@@ -17,8 +23,25 @@ const requestSchema = z.object({ email: z.string().email() });
  */
 export async function POST(request: Request) {
   const env = getEnv();
+  if (formBodyTooLarge(request, 16 * 1024)) {
+    return Response.json({ error: "Request body too large" }, { status: 413 });
+  }
   const formData = await request.formData();
   const parsed = requestSchema.safeParse({ email: formData.get("email") });
+
+  // Count every reset request, not only failures: this endpoint sends mail and
+  // can be abused to flood a victim's inbox or burn the provider quota. The
+  // response never reveals whether the limit was hit, because that would make
+  // the account-enumeration protection pointless.
+  const attempt = {
+    ip: clientIp(request),
+    account: parsed.success ? parsed.data.email.toLowerCase() : "invalid-payload"
+  };
+  const limit = checkAuthAttempt(attempt);
+  if (!limit.allowed) {
+    redirect("/forgot-password?state=sent");
+  }
+  recordAuthFailure(attempt);
 
   // A self-hosted deployment with no mail provider cannot deliver the link, and
   // showing it on screen instead would let anyone reset anyone's password. Say

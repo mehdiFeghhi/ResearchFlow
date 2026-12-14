@@ -1,10 +1,13 @@
-import { createServer, type Server } from "node:http";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
+import {
+  attachPrivatePdfFixture,
+  readPdfFixture,
+  removePrivatePdfFixture,
+  type PrivatePdfFixture
+} from "./helpers/private-pdf-fixture";
 
 /**
  * Jumping from the sidebar to a mark on a page the reader has never scrolled to
@@ -14,17 +17,17 @@ import bcrypt from "bcryptjs";
  * viewport, and both marks are seeded straight into the database so the loop
  * below measures only the jump.
  */
-const fixture = readFileSync(join(__dirname, "fixtures", "multipage-paper.pdf"));
+const multipage = readPdfFixture("multipage-paper.pdf");
 const password = "annotation-jump-e2e-password";
 
 /** Distance the mark may sit outside the viewport and still count as landed. */
 const VIEWPORT_SLACK_PX = 4;
 const JUMP_TIMEOUT_MS = 5_000;
 
-let pdfServer: Server;
 let workspaceId: string;
 let userId: string;
 let paperId: string;
+let paperFixture: PrivatePdfFixture | null = null;
 let email: string;
 
 const NEAR_MARK = "JUMPTARGETPAGEONE";
@@ -48,25 +51,7 @@ function scaledPosition(pageNumber: number) {
   return { boundingRect: rect, rects: [rect], pageNumber, usePdfCoordinates: false };
 }
 
-function startPdfServer(): Promise<string> {
-  return new Promise((resolve) => {
-    pdfServer = createServer((_request, response) => {
-      response.writeHead(200, {
-        "Content-Type": "application/pdf",
-        "Content-Length": fixture.length
-      });
-      response.end(fixture);
-    });
-    pdfServer.listen(0, "127.0.0.1", () => {
-      const address = pdfServer.address();
-      const port = typeof address === "object" && address ? address.port : 0;
-      resolve(`http://127.0.0.1:${port}/multipage-paper.pdf`);
-    });
-  });
-}
-
 test.beforeAll(async () => {
-  const pdfUrl = await startPdfServer();
   const run = randomUUID().slice(0, 8);
   email = `annotation-jump-e2e-${run}@example.com`;
 
@@ -90,12 +75,31 @@ test.beforeAll(async () => {
       title: `Annotation Jump Fixture Paper ${run}`,
       authors: ["E2E Author"],
       source: "manual",
-      pdfUrl,
       workspacePapers: { create: { workspaceId, importedById: userId } }
     }
   });
 
   paperId = paper.id;
+  paperFixture = await attachPrivatePdfFixture({
+    workspaceId,
+    paperId,
+    bytes: multipage.bytes,
+    sha256: multipage.sha256,
+    fileName: "multipage-paper.pdf",
+    pageCount: 6
+  });
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId,
+      category: "PAPER",
+      title: paper.title,
+      ownerId: userId,
+      ownerNameSnapshot: "E2E Author",
+      accessScope: "WORKSPACE",
+      state: "ACTIVE"
+    }
+  });
 
   for (const [pageNumber, quotedText] of [
     [1, NEAR_MARK],
@@ -116,11 +120,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  await removePrivatePdfFixture(paperFixture);
   if (paperId) await prisma.paper.delete({ where: { id: paperId } }).catch(() => undefined);
   if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } }).catch(() => undefined);
   if (userId) await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
   await prisma.$disconnect();
-  await new Promise<void>((resolve) => pdfServer.close(() => resolve()));
 });
 
 // The suite runs with a `zh-CN` browser locale; see playwright.config.ts.

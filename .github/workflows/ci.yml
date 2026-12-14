@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/m12-private-beta"]
   pull_request:
 
 concurrency:

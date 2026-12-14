@@ -13,20 +13,23 @@ import { getExistingTopics, assignTopics } from "@/lib/topics";
 import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
 import { canonicalizeArxivId } from "@/lib/paper-identity";
 import { PaperIdentityConflictError, withPaperForWorkspace } from "@/lib/paper-publication";
+import { readJsonBody } from "@/lib/http/request-body";
 
+const shortText = z.string().max(1_000);
+const longText = z.string().max(20_000);
 const paperEntrySchema = z.object({
-  title: z.string().min(1),
-  authors: z.array(z.string()).default([]),
-  abstract: z.string().optional(),
-  arxivId: z.string().optional(),
-  doi: z.string().optional(),
-  url: z.string().url().optional(),
-  summary: z.string().min(1),
-  problem: z.string().optional(),
-  method: z.string().optional(),
-  keyFindings: z.string().optional(),
-  whyItMatters: z.string().optional(),
-  keywords: z.array(z.string()).default([])
+  title: z.string().min(1).max(1_000),
+  authors: z.array(z.string().max(300)).max(100).default([]),
+  abstract: longText.optional(),
+  arxivId: z.string().max(100).optional(),
+  doi: z.string().max(300).optional(),
+  url: z.string().url().max(2_000).optional(),
+  summary: z.string().min(1).max(20_000),
+  problem: longText.optional(),
+  method: longText.optional(),
+  keyFindings: longText.optional(),
+  whyItMatters: longText.optional(),
+  keywords: z.array(z.string().max(100)).max(100).default([])
 });
 
 /**
@@ -37,7 +40,7 @@ const paperEntrySchema = z.object({
  */
 const ingestSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  overviewSummary: z.string().optional(),
+  overviewSummary: shortText.optional(),
   papers: z.array(paperEntrySchema).min(1).max(50)
 });
 
@@ -72,16 +75,17 @@ async function ingestApiHandler(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+  const body = await readJsonBody(request, { maxBytes: 4 * 1024 * 1024 });
+  if (!body.ok) {
+    return Response.json({ error: body.error }, { status: body.status });
   }
 
-  const parsed = ingestSchema.safeParse(body);
+  const parsed = ingestSchema.safeParse(body.value);
   if (!parsed.success) {
-    return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
+    return Response.json(
+      { error: "Validation failed", details: parsed.error.issues.slice(0, 20) },
+      { status: 400 }
+    );
   }
 
   const { date, papers } = parsed.data;

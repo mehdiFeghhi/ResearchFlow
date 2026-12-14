@@ -8,9 +8,12 @@
 # valid DATABASE_URL/DIRECT_URL placeholders because Prisma validates the
 # datasource env() at `prisma generate` time. Real values arrive at runtime.
 
-FROM node:22-bookworm-slim
+# Pinned by digest (resolved from the official library manifest; the digest is
+# identical on the Docker Hub and public ECR mirrors). Update deliberately.
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 ENV PNPM_HOME=/pnpm \
+    COREPACK_HOME=/opt/corepack \
     PATH=/pnpm:$PATH \
     NEXT_TELEMETRY_DISABLED=1
 
@@ -19,10 +22,17 @@ ENV PNPM_HOME=/pnpm \
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates openssl procps \
  && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /opt/corepack \
  && corepack enable \
  && corepack prepare pnpm@10.30.3 --activate \
+ && chmod -R a+rX /opt/corepack \
  && groupadd --gid 1001 nodejs \
  && useradd --uid 1001 --gid nodejs --create-home nextjs
+
+LABEL org.opencontainers.image.title="ResearchFlow" \
+      org.opencontainers.image.description="Collaborative research workstation" \
+      org.opencontainers.image.source="https://github.com/mehdiFeghhi/ResearchFlow" \
+      org.opencontainers.image.licenses="AGPL-3.0"
 
 WORKDIR /app
 
@@ -59,9 +69,12 @@ RUN mkdir -p /app/logs/audit-spool \
  && chown -R nextjs:nodejs /app
 USER nextjs
 
+ENV PORT=3000 HOSTNAME=0.0.0.0
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-CMD ["pnpm", "--filter", "@paper-viewer/web", "start"]
+# Exec Next directly rather than through pnpm: PID 1 must receive SIGTERM so
+# the server can drain in-flight requests within the Compose grace period.
+CMD ["node", "apps/web/node_modules/next/dist/bin/next", "start", "apps/web", "-p", "3000", "-H", "0.0.0.0"]

@@ -3,6 +3,13 @@ import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import {
+  checkAuthAttempt,
+  clientIp,
+  rateLimitedResponse,
+  recordAuthFailure
+} from "@/lib/auth/rate-limit";
+import { formBodyTooLarge } from "@/lib/http/request-body";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { setSession } from "@/lib/session";
 
@@ -13,6 +20,10 @@ const bootstrapSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (formBodyTooLarge(request, 16 * 1024)) {
+    return Response.json({ error: "Request body too large" }, { status: 413 });
+  }
+
   const existingOwner = await prisma.workspaceMembership.findFirst({
     where: { role: "owner", status: "ACTIVE", workspace: { deletedAt: null } }
   });
@@ -28,7 +39,17 @@ export async function POST(request: Request) {
     password: formData.get("password")
   });
 
+  const attempt = {
+    ip: clientIp(request),
+    account: parsed.success ? parsed.data.email.toLowerCase() : "invalid-payload"
+  };
+  const limit = checkAuthAttempt(attempt);
+  if (!limit.allowed) {
+    return rateLimitedResponse(limit.retryAfterSeconds);
+  }
+
   if (!parsed.success) {
+    recordAuthFailure(attempt);
     redirect("/bootstrap?error=1");
   }
   const input = parsed.data;
@@ -80,6 +101,7 @@ export async function POST(request: Request) {
     .catch(() => null);
 
   if (!created) {
+    recordAuthFailure(attempt);
     redirect("/bootstrap?error=1");
   }
 

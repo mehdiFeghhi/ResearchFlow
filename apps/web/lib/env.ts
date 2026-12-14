@@ -74,17 +74,197 @@ const envSchema = z.object({
   DOCLING_TRUSTED_HOSTS: blankAsUndefined(z.string().optional()),
   // Document Intelligence V1 is direct-text only. OCR/VLM endpoint settings are
   // deliberately absent; a scanned/image-only document is unsupported.
+
+  // --- Deployment-time service credentials -------------------------------
+  // These are optional for a bare local run, but when the corresponding
+  // service is enabled they must be present and strong. `validateDeployment
+  // Secrets` (below) enforces that at startup in a production deployment.
+  EMBEDDING_SERVICE_API_KEY: blankAsUndefined(z.string().min(16).optional()),
+  EXTERNAL_SEARCH_INTERNAL_TOKEN: blankAsUndefined(z.string().min(32).optional()),
+  QDRANT_API_KEY: blankAsUndefined(z.string().min(8).optional()),
+  AGENT_INTERNAL_SECRET: blankAsUndefined(z.string().min(16).optional()),
+  // Trust `X-Forwarded-For` only when a reverse proxy really sets it.
+  TRUST_PROXY: blankAsUndefined(z.enum(["true", "false"]).default("false")),
+  MAX_JSON_BODY_BYTES: blankAsUndefined(
+    z.coerce.number().int().min(1024).max(64 * 1024 * 1024).optional()
+  )
 });
 
 type Env = z.infer<typeof envSchema>;
 
 let cached: Env | undefined;
 
+export function isProductionDeployment(): boolean {
+  return (
+    process.env.NODE_ENV === "production" ||
+    process.env.RESEARCHFLOW_DEPLOYMENT_MODE === "production"
+  );
+}
+
 export function getEnv(): Env {
   if (!cached) {
     cached = envSchema.parse(process.env);
   }
   return cached;
+}
+
+/**
+ * Values that appear in `.env.example` and documentation. A deployment that
+ * starts with one of these is using a publicly known credential.
+ */
+const PLACEHOLDER_PATTERN =
+  /^(change|replace|your)[-_ ]?|^(secret$|password$|minioadmin$|admin$|test[-_ ]|dev(elopment)?[-_ ]|example$|placeholder|dummy|todo)|^<.*>$|^\$\{.*\}/i;
+
+function looksLikePlaceholder(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return true;
+  if (PLACEHOLDER_PATTERN.test(trimmed)) return true;
+  // `aaaaaaaa...`, `000000...`, and `xxxx...` are common copy-paste values.
+  if (new Set(trimmed).size < 8) return true;
+  if (/x{8,}/i.test(trimmed)) return true;
+  return false;
+}
+
+function hasEnoughEntropy(value: string, minLength: number): boolean {
+  return value.length >= minLength && new Set(value).size >= 10;
+}
+
+export type DeploymentSecretProblem = { variable: string; reason: string };
+
+/**
+ * Validate the configuration that a real deployment must not get wrong.
+ *
+ * Returns problems instead of throwing so tests can assert each rule without
+ * capturing a stack trace, and so the startup caller can format one actionable
+ * message. Values are never included in a problem or a log line.
+ */
+export function validateDeploymentSecrets(env: Env): DeploymentSecretProblem[] {
+  const problems: DeploymentSecretProblem[] = [];
+
+  if (!hasEnoughEntropy(env.AUTH_SECRET, 32)) {
+    problems.push({
+      variable: "AUTH_SECRET",
+      reason: "must be at least 32 characters and contain at least 10 distinct characters"
+    });
+  } else if (looksLikePlaceholder(env.AUTH_SECRET)) {
+    problems.push({ variable: "AUTH_SECRET", reason: "is a known placeholder value" });
+  }
+
+  if (!hasEnoughEntropy(env.INGEST_API_KEY, 32)) {
+    problems.push({
+      variable: "INGEST_API_KEY",
+      reason: "must be at least 32 characters and contain at least 10 distinct characters"
+    });
+  } else if (looksLikePlaceholder(env.INGEST_API_KEY)) {
+    problems.push({ variable: "INGEST_API_KEY", reason: "is a known placeholder value" });
+  }
+
+  const s3Configured = Boolean(env.S3_ENDPOINT);
+  if (s3Configured) {
+    if (!env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
+      problems.push({
+        variable: "S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY",
+        reason: "are required when S3_ENDPOINT is set"
+      });
+    }
+    if (env.S3_ACCESS_KEY_ID && /^minioadmin$/i.test(env.S3_ACCESS_KEY_ID)) {
+      problems.push({
+        variable: "S3_ACCESS_KEY_ID",
+        reason: "uses the well-known MinIO root user; create a scoped service account"
+      });
+    }
+    if (env.S3_SECRET_ACCESS_KEY) {
+      if (!hasEnoughEntropy(env.S3_SECRET_ACCESS_KEY, 16)) {
+        problems.push({
+          variable: "S3_SECRET_ACCESS_KEY",
+          reason: "must be at least 16 characters with at least 10 distinct characters"
+        });
+      } else if (looksLikePlaceholder(env.S3_SECRET_ACCESS_KEY)) {
+        problems.push({
+          variable: "S3_SECRET_ACCESS_KEY",
+          reason: "is a known placeholder value"
+        });
+      }
+    }
+  }
+
+  if (env.EMBEDDING_SERVICE_API_KEY && looksLikePlaceholder(env.EMBEDDING_SERVICE_API_KEY)) {
+    problems.push({
+      variable: "EMBEDDING_SERVICE_API_KEY",
+      reason: "is a known placeholder value"
+    });
+  }
+  if (env.EXTERNAL_SEARCH_INTERNAL_TOKEN && looksLikePlaceholder(env.EXTERNAL_SEARCH_INTERNAL_TOKEN)) {
+    problems.push({
+      variable: "EXTERNAL_SEARCH_INTERNAL_TOKEN",
+      reason: "is a known placeholder value"
+    });
+  }
+  if (env.QDRANT_API_KEY && looksLikePlaceholder(env.QDRANT_API_KEY)) {
+    problems.push({ variable: "QDRANT_API_KEY", reason: "is a known placeholder value" });
+  }
+  if (env.AGENT_INTERNAL_SECRET && looksLikePlaceholder(env.AGENT_INTERNAL_SECRET)) {
+    problems.push({ variable: "AGENT_INTERNAL_SECRET", reason: "is a known placeholder value" });
+  }
+  if (env.LLM_KEY_ENCRYPTION_SECRET) {
+    if (!hasEnoughEntropy(env.LLM_KEY_ENCRYPTION_SECRET, 32)) {
+      problems.push({
+        variable: "LLM_KEY_ENCRYPTION_SECRET",
+        reason: "must be at least 32 characters with at least 10 distinct characters"
+      });
+    } else if (looksLikePlaceholder(env.LLM_KEY_ENCRYPTION_SECRET)) {
+      problems.push({
+        variable: "LLM_KEY_ENCRYPTION_SECRET",
+        reason: "is a known placeholder value"
+      });
+    }
+  }
+
+  // Compose passes object-store credentials through these names rather than
+  // through the app's S3_* fields. Validate them when present so a copied
+  // `.env.example` cannot boot a stack with `minioadmin`.
+  for (const variable of ["MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD"] as const) {
+    const value = process.env[variable];
+    if (value && looksLikePlaceholder(value)) {
+      problems.push({ variable, reason: "is a known placeholder or insecure default" });
+    }
+  }
+
+  // M12 — the app identity must never be the MinIO root identity.
+  if (env.S3_ACCESS_KEY_ID && looksLikePlaceholder(env.S3_ACCESS_KEY_ID)) {
+    problems.push({
+      variable: "S3_ACCESS_KEY_ID",
+      reason: "is a known placeholder; generate the bucket-scoped application identity"
+    });
+  }
+  if (
+    env.S3_ACCESS_KEY_ID &&
+    process.env.MINIO_ROOT_USER &&
+    env.S3_ACCESS_KEY_ID === process.env.MINIO_ROOT_USER
+  ) {
+    problems.push({
+      variable: "S3_ACCESS_KEY_ID",
+      reason: "must not be the MinIO root identity"
+    });
+  }
+
+  return problems;
+}
+
+/**
+ * Fail fast at server start. The message names variables, never values, and
+ * tells the operator exactly how to generate a replacement.
+ */
+export function assertDeploymentSecrets(env: Env): void {
+  if (!isProductionDeployment()) return;
+  const problems = validateDeploymentSecrets(env);
+  if (problems.length === 0) return;
+  const detail = problems.map((problem) => `  - ${problem.variable} ${problem.reason}`).join("\n");
+  throw new Error(
+    `ResearchFlow refuses to start with an insecure deployment configuration:\n${detail}\n` +
+      "Generate secrets with `openssl rand -base64 48` and update .env. " +
+      "Set RESEARCHFLOW_DEPLOYMENT_MODE=development only for a local, non-production run."
+  );
 }
 
 export function getS3Config() {

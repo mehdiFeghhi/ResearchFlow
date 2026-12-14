@@ -42,8 +42,22 @@ x-app-environment: &app-environment
   DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
   DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-paper_viewer}?schema=public
   S3_ENDPOINT: http://minio:9000
+  # M12 — the app never receives the MinIO root identity. These are the
+  # bucket-scoped credentials created by the one-shot minio-provision service.
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
+  S3_BUCKET: ${S3_BUCKET:-paper-pdfs}
+  S3_FORCE_PATH_STYLE: "true"
+  # Explicitly blank any root values inherited from env_file so a misconfigured
+  # .env cannot leak them into the application process.
+  MINIO_ROOT_USER: ""
+  MINIO_ROOT_PASSWORD: ""
   QDRANT_URL: http://qdrant:6333
-  EMBEDDING_SERVICE_URL: http://embedding:8001/v1
+  # Empty unless the `embedding` profile is enabled and its URL is set in
+  # .env. Pointing at an absent optional service made every upload enqueue a
+  # doomed embedding task in the default stack.
+  EMBEDDING_SERVICE_URL: ${EMBEDDING_SERVICE_URL:-}
+  EMBEDDING_SERVICE_API_KEY: ${EMBEDDING_SERVICE_API_KEY:-}
   EMBEDDING_SERVICE_ALLOW_PRIVATE_NETWORK: "true"
   EMBEDDING_SERVICE_TRUSTED_HOSTS: embedding
   QDRANT_ALLOW_PRIVATE_NETWORK: "true"
@@ -73,10 +87,16 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 30s
+    mem_limit: 1g
+    pids_limit: 512
     logging: *default-logging
 
   minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    image: researchflow-minio:RELEASE.2025-10-15T17-29-55Z
+    build:
+      context: ./deploy/minio
+      args:
+        MINIO_VERSION: RELEASE.2025-10-15T17-29-55Z
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
@@ -91,19 +111,41 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 30s
+    mem_limit: 512m
+    pids_limit: 256
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
-  # One-shot bucket creation; no console/API port is published.
-  create-bucket:
-    image: minio/mc:RELEASE.2025-04-22T22-12-26Z
+  # One-shot least-privilege provisioning. Root credentials are scoped to this
+  # container only; the bucket, app identity and optional read-only backup
+  # identity are created here before the app starts.
+  minio-provision:
+    image: researchflow-minio:RELEASE.2025-10-15T17-29-55Z
+    build:
+      context: ./deploy/minio
+      args:
+        MINIO_VERSION: RELEASE.2025-10-15T17-29-55Z
     depends_on:
       minio:
         condition: service_healthy
     environment:
-      MC_HOST_local: http://${MINIO_ROOT_USER}:${MINIO_ROOT_PASSWORD}@minio:9000
-    entrypoint: ["/bin/sh", "-c"]
-    command: "mc mb --ignore-existing local/${S3_BUCKET:-paper-pdfs}"
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET:-paper-pdfs}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID in .env}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY in .env}
+      BACKUP_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY_ID:-}
+      BACKUP_SECRET_ACCESS_KEY: ${BACKUP_SECRET_ACCESS_KEY:-}
+    entrypoint: ["/usr/local/bin/researchflow-minio-provision"]
     restart: "no"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
   qdrant:
@@ -126,6 +168,8 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 30s
+    mem_limit: 2g
+    pids_limit: 512
     logging: *default-logging
 
   # BGE-M3 embedding service. Enable with `--profile embedding` after placing
@@ -149,6 +193,10 @@ services:
       EMBEDDING_SERVICE_NORMALIZATION: l2
       EMBEDDING_SERVICE_API_VERSION: m5-v1
       EMBEDDING_SERVICE_DEVICE: ${EMBEDDING_SERVICE_DEVICE:-cpu}
+      # Fail closed: the service refuses to start when this is true (default)
+      # and no API key is configured.
+      EMBEDDING_SERVICE_REQUIRE_AUTH: "true"
+      EMBEDDING_SERVICE_API_KEY: ${EMBEDDING_SERVICE_API_KEY:-}
     volumes:
       - embedding_model:/models/bge-m3:ro
     healthcheck:
@@ -192,6 +240,7 @@ services:
 
   app:
     image: *app-image
+    init: true
     build:
       context: .
       dockerfile: Dockerfile
@@ -217,7 +266,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      create-bucket:
+      minio-provision:
         condition: service_completed_successfully
       migrate:
         condition: service_completed_successfully
@@ -231,6 +280,8 @@ services:
       start_period: 60s
     restart: unless-stopped
     stop_grace_period: 40s
+    mem_limit: 2g
+    pids_limit: 512
     cap_drop:
       - ALL
     security_opt:
@@ -241,6 +292,7 @@ services:
   # prevent duplicate execution when scaled to several replicas.
   worker:
     image: *app-image
+    init: true
     build:
       context: .
       dockerfile: Dockerfile
@@ -275,6 +327,8 @@ services:
       start_period: 15s
     restart: unless-stopped
     stop_grace_period: 60s
+    mem_limit: 2g
+    pids_limit: 512
     cap_drop:
       - ALL
     security_opt:

@@ -1,0 +1,277 @@
+name: Deployment smoke
+
+on:
+  push:
+    branches: [main, "feat/m11-docker-deployment", "feat/m12-private-beta"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  image:
+    name: Build, SBOM and scan the application image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build production image
+        run: docker build --pull -t researchflow-app:1.0.0 .
+
+      - name: Generate SBOM (SPDX)
+        uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
+        with:
+          image: researchflow-app:1.0.0
+          format: spdx-json
+          output-file: researchflow-app.spdx.json
+          artifact-name: researchflow-app-sbom
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: researchflow-app:1.0.0
+          format: table
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+          ignore-unfixed: true
+          output: trivy-image.txt
+
+      - name: Publish scan summary
+        if: always()
+        run: |
+          echo '## Container vulnerability scan' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          head -100 trivy-image.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: image-scan
+          path: |
+            researchflow-app.spdx.json
+            trivy-image.txt
+          if-no-files-found: warn
+
+  compose:
+    name: Start the Compose stack and exercise first use
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Write a deployment .env with generated secrets
+        run: |
+          umask 077
+          AUTH_SECRET=$(openssl rand -hex 48)
+          INGEST_API_KEY=$(openssl rand -hex 32)
+          PG_PASSWORD=$(openssl rand -hex 24)
+          MINIO_USER="rf$(openssl rand -hex 6)"
+          MINIO_PASSWORD=$(openssl rand -hex 24)
+          APP_KEY="app$(openssl rand -hex 6)"
+          APP_SECRET=$(openssl rand -hex 24)
+          BACKUP_KEY="bak$(openssl rand -hex 6)"
+          BACKUP_SECRET=$(openssl rand -hex 24)
+          QDRANT_KEY=$(openssl rand -hex 32)
+          EMBEDDING_KEY=$(openssl rand -hex 32)
+          SEARCH_TOKEN=$(openssl rand -hex 32)
+          SEARXNG_SECRET=$(openssl rand -hex 32)
+          KEK=$(openssl rand -hex 48)
+          METRICS_TOKEN=$(openssl rand -hex 24)
+          cat > .env <<EOF
+          RESEARCHFLOW_DEPLOYMENT_MODE=production
+          APP_URL=http://127.0.0.1:3000
+          POSTGRES_USER=paper
+          POSTGRES_PASSWORD=${PG_PASSWORD}
+          POSTGRES_DB=paper_viewer
+          MINIO_ROOT_USER=${MINIO_USER}
+          MINIO_ROOT_PASSWORD=${MINIO_PASSWORD}
+          S3_ACCESS_KEY_ID=${APP_KEY}
+          S3_SECRET_ACCESS_KEY=${APP_SECRET}
+          BACKUP_ACCESS_KEY_ID=${BACKUP_KEY}
+          BACKUP_SECRET_ACCESS_KEY=${BACKUP_SECRET}
+          S3_BUCKET=paper-pdfs
+          AUTH_SECRET=${AUTH_SECRET}
+          INGEST_API_KEY=${INGEST_API_KEY}
+          QDRANT_API_KEY=${QDRANT_KEY}
+          EMBEDDING_SERVICE_API_KEY=${EMBEDDING_KEY}
+          EXTERNAL_SEARCH_INTERNAL_TOKEN=${SEARCH_TOKEN}
+          SEARXNG_SECRET=${SEARXNG_SECRET}
+          LLM_KEY_ENCRYPTION_SECRET=${KEK}
+          METRICS_TOKEN=${METRICS_TOKEN}
+          AGENT_ENABLED=false
+          EOF
+
+      - name: Validate Compose configuration
+        run: docker compose -f docker-compose.prod.yml config --quiet
+
+      - name: Build the application image
+        run: docker build -t researchflow-app:1.0.0 .
+
+      - name: Pull PostgreSQL
+        run: docker pull postgres:16-alpine
+
+      - name: Build the pinned MinIO image
+        run: docker compose -f docker-compose.prod.yml build minio
+
+      - name: Pull Qdrant
+        run: docker pull qdrant/qdrant:v1.20.3
+
+      - name: Start PostgreSQL
+        run: docker compose -f docker-compose.prod.yml up -d postgres
+
+      - name: Start MinIO
+        run: docker compose -f docker-compose.prod.yml up -d minio
+
+      - name: Create the bucket and scoped identities
+        run: docker compose -f docker-compose.prod.yml up -d minio-provision
+
+      - name: Wait for MinIO provisioning to finish
+        run: |
+          set -euo pipefail
+          cid=$(docker compose -f docker-compose.prod.yml ps -q minio-provision)
+          [ -n "$cid" ] || { echo 'minio-provision container missing' >&2; exit 1; }
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{.State.Status}}' "$cid")
+            if [ "$status" = "exited" ]; then break; fi
+            sleep 2
+          done
+          status=$(docker inspect --format '{{.State.Status}}' "$cid")
+          code=$(docker inspect --format '{{.State.ExitCode}}' "$cid")
+          echo "minio-provision status=$status exit=$code"
+          test "$status" = "exited"
+          test "$code" = "0"
+
+      - name: Verify the application identity is bucket-scoped
+        run: |
+          set -euo pipefail
+          set -a; . ./.env; set +a
+          docker compose -f docker-compose.prod.yml exec -T minio sh -c "
+            export MC_CONFIG_DIR=/tmp/.mc-app
+            mc alias set app http://127.0.0.1:9000 '$S3_ACCESS_KEY_ID' '$S3_SECRET_ACCESS_KEY' >/dev/null
+            mc ls app/$S3_BUCKET >/dev/null
+            if mc admin info app >/dev/null 2>&1; then echo 'app identity has admin rights' >&2; exit 1; fi
+            if mc mb app/forbidden-bucket >/dev/null 2>&1; then echo 'app identity can create buckets' >&2; exit 1; fi
+            echo 'application identity is bucket-scoped'
+          "
+
+      - name: Start Qdrant
+        run: docker compose -f docker-compose.prod.yml up -d qdrant
+
+      - name: Apply migrations
+        run: docker compose -f docker-compose.prod.yml run --rm migrate
+
+      - name: Start application and worker
+        run: |
+          docker compose -f docker-compose.prod.yml up -d --no-build app worker
+          docker compose -f docker-compose.prod.yml ps -a
+
+      - name: Wait for application health
+        run: |
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' researchflow-app-1 2>/dev/null || true)
+            echo "attempt ${attempt}: ${status}"
+            if [ "$status" = "healthy" ]; then break; fi
+            sleep 3
+          done
+          curl -fsS http://127.0.0.1:3000/api/health | tee /tmp/health.json
+          grep -q '"status":"ok"' /tmp/health.json
+
+      - name: First-user API smoke (bootstrap, upload, extraction, private PDF)
+        run: |
+          set -euo pipefail
+          BASE=http://127.0.0.1:3000
+          COOKIE=$(mktemp)
+          curl -fsS -c "$COOKIE" -b "$COOKIE" -o /dev/null -X POST "$BASE/api/bootstrap" \
+            -d 'name=CI Owner&email=ci-owner@example.org&password=CI-owner-password-42'
+          WORKSPACE=$(curl -fsS -b "$COOKIE" "$BASE/api/workspaces" | python3 -c 'import json,sys;print(json.load(sys.stdin)["defaultWorkspaceId"])')
+          curl -fsS -b "$COOKIE" -o /tmp/upload.json -X POST "$BASE/api/papers" \
+            -F 'pdf=@apps/web/tests/fixtures/sample-paper.pdf;type=application/pdf'
+          PAPER=$(python3 -c 'import json;print(json.load(open("/tmp/upload.json"))["paperId"])')
+          for attempt in $(seq 1 60); do
+            STATE=$(curl -fsS -b "$COOKIE" "$BASE/api/w/$WORKSPACE/papers/$PAPER/processing" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("state",""))')
+            echo "processing: $STATE"
+            [ "$STATE" = "READY" ] && break
+            sleep 2
+          done
+          [ "$STATE" = "READY" ]
+          curl -fsS -b "$COOKIE" "$BASE/api/papers/$PAPER/file" -o /tmp/paper.pdf
+          test "$(sha256sum /tmp/paper.pdf | cut -d' ' -f1)" = "a0bf083757c3802677b00ac5c641a9afc8269bfa3d12cb3ed19d96f6b56b8894"
+
+      - name: Session revocation smoke (password change and logout)
+        run: |
+          set -euo pipefail
+          set -a; . ./.env; set +a
+          BASE=http://127.0.0.1:3000
+          A=$(mktemp); B=$(mktemp); C=$(mktemp)
+          # A = current tab, B = another device, C = explicit logout test.
+          for jar in "$A" "$B" "$C"; do
+            curl -fsS -c "$jar" -b "$jar" -o /dev/null -X POST "$BASE/api/auth/login" \
+              -d 'email=ci-owner@example.org&password=CI-owner-password-42'
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$B" "$BASE/api/workspaces")" = "200"
+          curl -fsS -b "$A" -H 'content-type: application/json' -X POST "$BASE/api/settings/password" \
+            -d '{"currentPassword":"CI-owner-password-42","newPassword":"CI-owner-password-43"}' >/dev/null
+          # The other device is revoked immediately; the tab that changed the
+          # password remains valid.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$B" "$BASE/api/workspaces")" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$A" "$BASE/api/workspaces")" = "200"
+          # Explicit logout revokes the server-side row, not only the cookie.
+          curl -fsS -b "$C" -o /dev/null -X POST "$BASE/api/auth/logout" || true
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b "$C" "$BASE/api/workspaces")" = "401"
+          echo 'session revocation verified'
+
+      - name: Metrics endpoint auth and backup metric
+        run: |
+          set -euo pipefail
+          set -a; . ./.env; set +a
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/api/metrics)" = "404"
+          curl -fsS -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:3000/api/metrics | tee /tmp/metrics.txt
+          grep -q 'researchflow_database_up 1' /tmp/metrics.txt
+          grep -q 'researchflow_background_tasks' /tmp/metrics.txt
+          if grep -qiE 'password|secret|token=' /tmp/metrics.txt; then echo 'secret-shaped metrics output' >&2; exit 1; fi
+
+      - name: Restart and verify persistence
+        run: |
+          set -a
+          . ./.env
+          set +a
+          docker compose -f docker-compose.prod.yml restart app worker
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' researchflow-app-1 2>/dev/null || true)
+            [ "$status" = "healthy" ] && break
+            sleep 3
+          done
+          curl -fsS http://127.0.0.1:3000/api/health
+          docker compose -f docker-compose.prod.yml exec -T postgres \
+            psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc 'select count(*) from "Paper"' | grep -q '^1$'
+
+      - name: Publish failure diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### docker compose ps -a"
+            docker compose -f docker-compose.prod.yml ps -a || true
+            echo
+            echo "### docker compose logs (tail 400)"
+            docker compose -f docker-compose.prod.yml logs --no-color --tail=400 || true
+          } > /tmp/diagnostics.txt
+          jq -Rs --arg sha "$GITHUB_SHA"             '{name:"deploy-diagnostics",head_sha:$sha,status:"completed",conclusion:"failure",output:{title:"Compose deployment failure",summary:"Container state and logs",text:.}}'             /tmp/diagnostics.txt > /tmp/check.json
+          curl -sS -X POST             -H "Authorization: Bearer $GH_TOKEN"             -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/${{ github.repository }}/check-runs"             -d @/tmp/check.json
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down -v --remove-orphans

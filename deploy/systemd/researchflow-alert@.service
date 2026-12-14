@@ -1,0 +1,7 @@
+[Unit]
+Description=ResearchFlow failure alert for %i
+
+[Service]
+Type=oneshot
+EnvironmentFile=@DATA_ROOT@/config/production.env
+ExecStart=/usr/bin/python3 @REPO@/deploy/scripts/notify.py --kind systemd-failure --message "ResearchFlow unit %i failed"

@@ -10,7 +10,7 @@
  * Node process contributes to the same canonical log stream.
  */
 import { setDatabaseObserver } from "@paper-viewer/db/observability";
-import { getEnv } from "./lib/env";
+import { assertDeploymentSecrets, getEnv } from "./lib/env";
 import { createLogger } from "./lib/logging/logger";
 import { flushLogsSync } from "./lib/logging/sink";
 import { LOG_EVENTS } from "./lib/logging/types";
@@ -57,16 +57,19 @@ export async function registerNodeInstrumentation(): Promise<void> {
   });
 
   try {
-    getEnv();
+    assertDeploymentSecrets(getEnv());
   } catch (error) {
     // Configuration errors are actionable, but must not be dumped verbatim:
     // the logger redacts the message and the exception serializer omits stacks
-    // by default in production.
+    // by default in production. Rethrowing aborts startup: serving with a
+    // placeholder session key is worse than refusing to boot.
     log.critical(LOG_EVENTS.APPLICATION_CONFIGURATION_INVALID, {
       ...base,
       message: "Environment configuration failed validation at startup",
       error
     });
+    flushLogsSync();
+    throw error;
   }
 
   process.on("uncaughtExceptionMonitor", (error) => {
