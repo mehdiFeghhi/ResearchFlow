@@ -659,6 +659,10 @@ assumed:
 - No GitHub API credential or `gh` session exists in the environment. The owner SSH key can
   push git objects, but cannot create a PR or change repository settings.
 
+> **Update (M12.2):** the administrator subsequently enabled the controls and M11 + M12 were
+> merged as PR #18 (`2dd0eeb`). See
+> [`M12.2-FINAL-GOVERNANCE-AND-CONSOLIDATION-REPORT.md`](./M12.2-FINAL-GOVERNANCE-AND-CONSOLIDATION-REPORT.md).
+
 Consequently **no PR was created and no merge was performed**. The M12 report's High finding
 stands; the implementation verdict for the build is unchanged, but repository integration is
 **BLOCKED — ADMINISTRATOR ACTION REQUIRED**.
