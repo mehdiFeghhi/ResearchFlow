@@ -13,6 +13,17 @@ current. This document records what is installed, what is exposed, and what may
 change — and it separates remediation from inventory. **No dependency upgrade
 was performed in this milestone.**
 
+> **Currency note (M12.2, 2026-12-14).** The inventory and advisory tables below
+> are the pre-M12 audit snapshot and are retained as historical evidence. On
+> `main` @ `2dd0eeb`, the verified resolved versions are:
+> `next 15.5.29`, `sharp 0.35.6`, `zod 4.6.7` (direct) plus `zod 4.1.11`
+> (transitive via `@vercel/blob → @vercel/oidc → @vercel/cli-config`),
+> `@prisma/client` / `prisma 6.19.3`, and `pnpm 10.30.3`. The override set in the
+> root `package.json` (`undici@6 6.29.2`, `postcss 8.5.35`, `cross-spawn 7.1.2`,
+> `nanoid@3 3.3.20`, etc.) supersedes the older rows. Authoritative current state:
+> `pnpm-lock.yaml` and
+> `docs/audits/M12.2-FINAL-GOVERNANCE-AND-CONSOLIDATION-REPORT.md`.
+
 ---
 
 ## 1. Inventory
