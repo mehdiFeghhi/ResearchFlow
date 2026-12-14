@@ -1,0 +1,816 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import type {
+  JourneyEntityTypeValue,
+  JourneyNodeStatusValue
+} from "@paper-viewer/core/journey";
+import type { JourneySnapshotDto } from "@/lib/journey";
+import { JourneyWorkstation } from "@/components/journey-workstation";
+import { JourneyAtlas } from "@/components/journey/journey-atlas";
+import {
+  ENTITY_ORDER,
+  STATUS_ORDER,
+  buildJourneyModel,
+  filterModel,
+  nodeByKey,
+  type AtlasNode
+} from "@/components/journey/journey-model";
+import {
+  JourneyGraphView,
+  JourneyOutlineView,
+  JourneyTimelineView,
+  JourneyTreeView
+} from "@/components/journey/journey-views";
+import { ShellIcon, type ShellIconName } from "@/components/shell/icons";
+import { useInspector } from "@/components/shell/inspector";
+
+type JourneyView = "spatial" | "graph" | "tree" | "timeline" | "outline" | "manage";
+type Quality = "auto" | "high" | "low";
+
+const VIEWS: Array<{ key: Exclude<JourneyView, "manage">; icon: ShellIconName; label: string; hint: string }> = [
+  { key: "spatial", icon: "cube", label: "viewSpatial", hint: "viewSpatialHint" },
+  { key: "graph", icon: "graph", label: "viewGraph", hint: "viewGraphHint" },
+  { key: "tree", icon: "tree", label: "viewTree", hint: "viewTreeHint" },
+  { key: "timeline", icon: "timeline", label: "viewTimeline", hint: "viewTimelineHint" },
+  { key: "outline", icon: "outline", label: "viewOutline", hint: "viewOutlineHint" }
+];
+
+const STATUS_DOT: Record<JourneyNodeStatusValue, string> = {
+  ACTIVE: "bg-accent",
+  PLANNED: "bg-lapis",
+  BLOCKED: "bg-danger",
+  COMPLETED: "bg-success",
+  ABANDONED: "bg-muted"
+};
+
+/**
+ * Research Journey experience.
+ *
+ * Explore is a set of projections over one canonical snapshot. Manage is the
+ * existing, fully functional path editor, kept intact rather than reimplemented
+ * as a visual-only shell. Switching views never creates domain entities.
+ */
+export function JourneyExperience({ initialSnapshot }: { initialSnapshot: JourneySnapshotDto }) {
+  const t = useTranslations("journeyAtlas");
+  const tType = useTranslations("journeyEntityType");
+  const tStatus = useTranslations("journeyNodeStatus");
+  const locale = useLocale();
+  const { openInspector } = useInspector();
+
+  const [snapshot, setSnapshot] = useState(initialSnapshot);
+  const [view, setView] = useState<JourneyView>("spatial");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<JourneyNodeStatusValue | null>(null);
+  const [typeFilter, setTypeFilter] = useState<JourneyEntityTypeValue | null>(null);
+  const [showArchivedPaths, setShowArchivedPaths] = useState(false);
+  const [visiblePaths, setVisiblePaths] = useState<Set<string>>(
+    () =>
+      new Set(
+        initialSnapshot.paths
+          .filter((path) => path.archivedAt === null)
+          .map((path) => path.id)
+      )
+  );
+  const [resetSignal, setResetSignal] = useState(0);
+  const [quality, setQuality] = useState<Quality>("auto");
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [mobilePathsOpen, setMobilePathsOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const initialDeepLink = useRef(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  const model = useMemo(
+    () => buildJourneyModel(snapshot, { visiblePathIds: visiblePaths }),
+    [snapshot, visiblePaths]
+  );
+
+  const filtered = useMemo(
+    () => filterModel(model, { query, status: statusFilter, type: typeFilter }),
+    [model, query, statusFilter, typeFilter]
+  );
+
+  const selectedNode = useMemo(
+    () => nodeByKey(filtered, selectedKey) ?? nodeByKey(model, selectedKey),
+    [filtered, model, selectedKey]
+  );
+
+  const refresh = useCallback(async () => {
+    try {
+      setLoadError(null);
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey?includeArchived=true`,
+        { headers: { accept: "application/json" } }
+      );
+      if (!response.ok) throw new Error("journey refresh failed");
+      const next = (await response.json()) as JourneySnapshotDto;
+      setSnapshot(next);
+      setVisiblePaths((current) => {
+        const existing = new Set(next.paths.map((path) => path.id));
+        const kept = [...current].filter((id) => existing.has(id));
+        if (kept.length > 0) return new Set(kept);
+        return new Set(
+          next.paths.filter((path) => path.archivedAt === null).map((path) => path.id)
+        );
+      });
+    } catch {
+      setLoadError(t("loadError"));
+    }
+  }, [snapshot.workspaceId, t]);
+
+  // Deep link: ?entityType=…&entityId=… resolves to a canonical resource once.
+  useEffect(() => {
+    if (initialDeepLink.current) return;
+    initialDeepLink.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const type = params.get("entityType");
+    const id = params.get("entityId");
+    if (!type || !id) return;
+    const match = model.nodes.find(
+      (node) => node.entityType === type && node.entityId === id
+    );
+    if (match) setSelectedKey(match.key);
+  }, [model.nodes]);
+
+  // Keep the selection shareable while exploring.
+  useEffect(() => {
+    if (view === "manage") return;
+    const node = model.nodes.find((candidate) => candidate.key === selectedKey);
+    const params = new URLSearchParams(window.location.search);
+    if (!node) return;
+    params.set("entityType", node.entityType);
+    params.set("entityId", node.entityId);
+    const queryString = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${queryString ? `?${queryString}` : ""}`
+    );
+  }, [model.nodes, selectedKey, view]);
+
+  const select = useCallback((key: string | null) => {
+    setSelectedKey(key);
+    setDetailOpen(Boolean(key));
+  }, []);
+
+  const openSelection = useCallback(() => {
+    if (!selectedNode) return;
+    if (selectedNode.entityType === "TOPIC") return;
+    openInspector(selectedNode.entityType, selectedNode.entityId);
+  }, [openInspector, selectedNode]);
+
+  const loadMore = useCallback(async () => {
+    const pending = snapshot.paths.filter(
+      (path) => path.hasMoreNodes && visiblePaths.has(path.id)
+    );
+    if (pending.length === 0) return;
+    setLoadingMore(true);
+    setLoadError(null);
+    try {
+      const pages = await Promise.all(
+        pending.map(async (path) => {
+          const params = new URLSearchParams({
+            limit: "200",
+            ...(path.nextNodeCursor ? { cursor: path.nextNodeCursor } : {})
+          });
+          const response = await fetch(
+            `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey/paths/${encodeURIComponent(path.id)}/nodes?${params.toString()}`,
+            { headers: { accept: "application/json" } }
+          );
+          if (!response.ok) throw new Error("load more failed");
+          return (await response.json()) as { path: JourneySnapshotDto["paths"][number] };
+        })
+      );
+      setSnapshot((current) => ({
+        ...current,
+        paths: current.paths.map((path) => {
+          const page = pages.find((item) => item.path.id === path.id)?.path;
+          if (!page) return path;
+          const seen = new Set(path.nodes.map((node) => node.id));
+          return {
+            ...path,
+            ...page,
+            nodes: [...path.nodes, ...page.nodes.filter((node) => !seen.has(node.id))]
+          };
+        })
+      }));
+    } catch {
+      setLoadError(t("loadError"));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [snapshot.paths, snapshot.workspaceId, t, visiblePaths]);
+
+  const togglePath = useCallback((pathId: string) => {
+    setVisiblePaths((current) => {
+      const next = new Set(current);
+      if (next.has(pathId)) next.delete(pathId);
+      else next.add(pathId);
+      return next;
+    });
+  }, []);
+
+  const switchView = useCallback(
+    (next: JourneyView) => {
+      setView(next);
+      setMobilePathsOpen(false);
+      if (next === "manage") {
+        setDetailOpen(false);
+      } else if (view === "manage") {
+        void refresh();
+      }
+    },
+    [refresh, view]
+  );
+
+  const availablePaths = snapshot.paths.filter(
+    (path) => showArchivedPaths || path.archivedAt === null
+  );
+  const allActiveVisible =
+    snapshot.paths
+      .filter((path) => path.archivedAt === null)
+      .every((path) => visiblePaths.has(path.id)) &&
+    snapshot.paths.filter((path) => path.archivedAt === null).length === visiblePaths.size;
+
+  return (
+    <div className="flex h-[calc(100vh-4rem)] min-h-[620px] flex-col bg-[#060b13]" data-testid="journey-experience">
+      <header className="shrink-0 border-b border-border/60 bg-[#080f1b]/85 backdrop-blur">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 lg:px-5">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
+              {t("title")}
+            </p>
+            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-ink">{t("title")}</h1>
+            <p className="mt-1 hidden max-w-2xl text-xs leading-relaxed text-muted sm:block">
+              {t("subtitle")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Stat label={t("statsResources")} value={filtered.stats.resources} />
+            <Stat label={t("statsPaths")} value={filtered.stats.paths} />
+            <Stat label={t("statsShared")} value={filtered.stats.shared} />
+            <Stat label={t("statsCompleted")} value={filtered.stats.completed} />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2 lg:px-4">
+          <div aria-label={t("title")} className="flex items-center gap-1" role="tablist">
+            {VIEWS.map((item) => (
+              <button
+                aria-selected={view === item.key}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  view === item.key
+                    ? "bg-accent/10 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.25)]"
+                    : "text-muted hover:bg-raised hover:text-ink"
+                }`}
+                key={item.key}
+                onClick={() => switchView(item.key)}
+                role="tab"
+                title={t(item.hint)}
+                type="button"
+              >
+                <ShellIcon name={item.icon} size={15} />
+                {t(item.label)}
+              </button>
+            ))}
+          </div>
+          <span className="mx-1 h-5 w-px shrink-0 bg-border/70" />
+          <button
+            aria-pressed={view === "manage"}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              view === "manage"
+                ? "bg-lapis/15 text-lapis"
+                : "text-muted hover:bg-raised hover:text-ink"
+            }`}
+            onClick={() => switchView("manage")}
+            title={t("manageHint")}
+            type="button"
+          >
+            <ShellIcon name="layers" size={15} />
+            {t("manage")}
+          </button>
+
+          <div className="ms-auto flex shrink-0 items-center gap-1.5">
+            {view !== "manage" ? (
+              <>
+                <div className="relative hidden lg:block">
+                  <ShellIcon
+                    className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-muted"
+                    name="search"
+                    size={14}
+                  />
+                  <input
+                    aria-label={t("searchPlaceholder")}
+                    className="h-8 w-44 rounded-md border border-border/70 bg-surface/70 ps-7 pe-2 text-xs text-ink placeholder:text-muted focus:border-accent/50 lg:w-56"
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t("searchPlaceholder")}
+                    value={query}
+                  />
+                </div>
+                <button
+                  aria-label={t("toggleFilters")}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-border/70 px-2 text-xs text-muted hover:text-ink lg:hidden"
+                  onClick={() => setMobilePathsOpen((value) => !value)}
+                  type="button"
+                >
+                  <ShellIcon name="filter" size={14} />
+                  {t("toggleFilters")}
+                </button>
+                <label className="hidden items-center gap-1 rounded-md border border-border/70 px-2 py-1 text-[11px] text-muted xl:flex">
+                  <span className="sr-only">{t("qualityAuto")}</span>
+                  <select
+                    className="bg-transparent text-[11px] text-muted outline-none"
+                    onChange={(event) => setQuality(event.target.value as Quality)}
+                    value={quality}
+                  >
+                    <option value="auto">{t("qualityAuto")}</option>
+                    <option value="high">{t("qualityHigh")}</option>
+                    <option value="low">{t("qualityLow")}</option>
+                  </select>
+                </label>
+                {view === "spatial" ? (
+                  <button
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-border/70 px-2 text-[11px] text-muted transition-colors hover:text-ink"
+                    onClick={() => setResetSignal((value) => value + 1)}
+                    type="button"
+                  >
+                    <ShellIcon name="cube" size={14} />
+                    {t("resetView")}
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      {loadError ? (
+        <div className="flex items-center justify-between gap-3 border-b border-danger-border bg-danger-surface px-4 py-2 text-xs text-danger">
+          <span>{loadError}</span>
+          <button className="font-medium underline" onClick={() => void refresh()} type="button">
+            {t("retry")}
+          </button>
+        </div>
+      ) : null}
+
+      {view === "manage" ? (
+        <div className="rf-scroll min-h-0 flex-1 overflow-y-auto px-4 py-5 lg:px-6">
+          <div className="mx-auto max-w-[1400px]">
+            <JourneyWorkstation initialSnapshot={snapshot} />
+          </div>
+        </div>
+      ) : (
+        <div className="relative flex min-h-0 flex-1">
+          <aside
+            className={`${
+              mobilePathsOpen
+                ? "absolute inset-y-0 start-0 z-30 flex w-[280px] flex-col border-e border-border/70 bg-[#08111e]/98 shadow-overlay"
+                : "hidden"
+            } lg:relative lg:flex lg:w-[252px] lg:flex-col lg:shrink-0 lg:border-e lg:border-border/60 lg:bg-[#07101c]/70`}
+          >
+            <PathRail
+              allActiveVisible={allActiveVisible}
+              availablePaths={availablePaths}
+              model={model}
+              onCloseMobile={() => setMobilePathsOpen(false)}
+              onSelectAll={() =>
+                setVisiblePaths(
+                  new Set(
+                    snapshot.paths
+                      .filter((path) => path.archivedAt === null)
+                      .map((path) => path.id)
+                  )
+                )
+              }
+              loadingMore={loadingMore}
+              onLoadMore={() => void loadMore()}
+              onToggleArchived={() => setShowArchivedPaths((value) => !value)}
+              onTogglePath={togglePath}
+              showArchived={showArchivedPaths}
+              visiblePaths={visiblePaths}
+            />
+          </aside>
+
+          <section className="relative min-w-0 flex-1">
+            {view === "spatial" ? (
+              <div className="absolute inset-0 rf-grid-floor" data-testid="journey-atlas">
+                <JourneyAtlas
+                  ariaLabel={t("interactAria")}
+                  edges={filtered.edges}
+                  fallback={t("webglUnavailable")}
+                  nodes={filtered.nodes}
+                  onSelect={select}
+                  quality={quality}
+                  reducedMotion={reducedMotion}
+                  regionLabels={{
+                    TOPIC: tType("TOPIC"),
+                    PAPER: tType("PAPER"),
+                    FINDING: tType("FINDING"),
+                    REPORT: tType("REPORT"),
+                    TASK: tType("TASK")
+                  }}
+                  resetSignal={resetSignal}
+                  selectedKey={selectedKey}
+                />
+                <div className="pointer-events-none absolute bottom-3 start-3 z-10 max-w-[280px] rounded-md border border-border/60 bg-[#08111e]/78 px-2.5 py-2 text-[10px] leading-relaxed text-muted backdrop-blur">
+                  <p>{t("atlasNote")}</p>
+                  <p className="mt-1 text-muted/80">{t("interactionHint")}</p>
+                  {reducedMotion ? (
+                    <p className="mt-1 text-accent/85">{t("reducedMotion")}</p>
+                  ) : null}
+                </div>
+                <Legend />
+              </div>
+            ) : null}
+            {view === "graph" ? (
+              <div className="absolute inset-0 p-3">
+                <JourneyGraphView
+                  model={filtered}
+                  onSelect={select}
+                  selectedKey={selectedKey}
+                />
+              </div>
+            ) : null}
+            {view === "tree" ? (
+              <div className="absolute inset-0 p-3">
+                <JourneyTreeView
+                  model={filtered}
+                  onSelect={select}
+                  selectedKey={selectedKey}
+                />
+              </div>
+            ) : null}
+            {view === "timeline" ? (
+              <div className="absolute inset-0 p-3">
+                <JourneyTimelineView
+                  model={filtered}
+                  onSelect={select}
+                  selectedKey={selectedKey}
+                />
+              </div>
+            ) : null}
+            {view === "outline" ? (
+              <div className="absolute inset-0 p-3">
+                <JourneyOutlineView
+                  model={filtered}
+                  onSelect={select}
+                  selectedKey={selectedKey}
+                />
+              </div>
+            ) : null}
+          </section>
+
+          <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-s border-border/60 bg-[#07101c]/70 xl:block">
+            <NodeDetails
+              node={selectedNode}
+              onInspect={openSelection}
+              tType={tType}
+              tStatus={tStatus}
+            />
+          </aside>
+
+          {detailOpen && selectedNode ? (
+            <div className="absolute inset-x-3 bottom-3 z-40 max-h-[52%] overflow-y-auto rounded-lg border border-border/70 bg-[#08111e]/96 shadow-overlay backdrop-blur xl:hidden">
+              <div className="flex justify-end px-2 pt-2">
+                <button
+                  aria-label={t("clearFocus")}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-raised hover:text-ink"
+                  onClick={() => {
+                    setDetailOpen(false);
+                    setSelectedKey(null);
+                  }}
+                  type="button"
+                >
+                  <ShellIcon name="close" size={15} />
+                </button>
+              </div>
+              <NodeDetails
+                compact
+                node={selectedNode}
+                onInspect={openSelection}
+                tType={tType}
+                tStatus={tStatus}
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="min-w-[74px] rounded-md border border-border/60 bg-surface/50 px-2.5 py-1.5">
+      <p className="rf-tabular text-sm font-semibold text-ink">{value}</p>
+      <p className="truncate text-[9px] uppercase tracking-[0.12em] text-muted">{label}</p>
+    </div>
+  );
+}
+
+function PathRail({
+  model,
+  availablePaths,
+  visiblePaths,
+  onTogglePath,
+  onSelectAll,
+  allActiveVisible,
+  showArchived,
+  onToggleArchived,
+  onCloseMobile,
+  loadingMore,
+  onLoadMore
+}: {
+  model: ReturnType<typeof buildJourneyModel>;
+  availablePaths: JourneySnapshotDto["paths"];
+  visiblePaths: Set<string>;
+  onTogglePath: (pathId: string) => void;
+  onSelectAll: () => void;
+  allActiveVisible: boolean;
+  showArchived: boolean;
+  onToggleArchived: () => void;
+  onCloseMobile: () => void;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+}) {
+  const t = useTranslations("journeyAtlas");
+  const locale = useLocale();
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-3">
+        <div className="min-w-0">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">
+            {t("paths")}
+          </h2>
+          <p className="mt-0.5 text-[10px] text-muted/80">
+            {t("resources", { count: model.stats.resources })}
+          </p>
+        </div>
+        <button
+          aria-label={t("manage")}
+          className="inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-raised hover:text-ink lg:hidden"
+          onClick={onCloseMobile}
+          type="button"
+        >
+          <ShellIcon name="close" size={15} />
+        </button>
+      </div>
+
+      <div className="rf-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        <button
+          aria-pressed={allActiveVisible}
+          className={`mb-3 flex w-full items-center justify-between rounded-md border px-2.5 py-2 text-xs transition-colors ${
+            allActiveVisible
+              ? "border-accent/35 bg-accent/[0.06] text-ink"
+              : "border-border/60 text-muted hover:bg-raised"
+          }`}
+          onClick={onSelectAll}
+          type="button"
+        >
+          <span>{t("allPaths")}</span>
+          <span className="rf-tabular text-[10px] text-muted">{model.stats.paths}</span>
+        </button>
+
+        <p className="mb-2 px-1 text-[10px] leading-relaxed text-muted/80">
+          {t("pathsDescription")}
+        </p>
+
+        <ul className="space-y-1">
+          {availablePaths.map((path) => {
+            const checked = visiblePaths.has(path.id);
+            return (
+              <li key={path.id}>
+                <label
+                  className={`flex cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 transition-colors ${
+                    checked
+                      ? "border-border/70 bg-surface/50"
+                      : "border-transparent opacity-60 hover:opacity-90"
+                  }`}
+                >
+                  <input
+                    checked={checked}
+                    className="mt-1 h-3 w-3 shrink-0 accent-[#5eead4]"
+                    onChange={() => onTogglePath(path.id)}
+                    type="checkbox"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: model.paths.find((entry) => entry.id === path.id)?.color }}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
+                        {path.name}
+                      </span>
+                      {path.archivedAt ? (
+                        <span className="shrink-0 rounded bg-surface px-1 text-[9px] text-muted">
+                          {t("archived")}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[10px] text-muted">
+                      {path.isOwner ? t("ownerYou") : path.owner.name} ·{" "}
+                      {t("resources", { count: path.nodeCount })}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+
+        {model.paths.some((path) => path.visible && path.hasMoreNodes) ? (
+          <button
+            className="mt-3 w-full rounded-md border border-border/70 px-2.5 py-2 text-[11px] text-muted transition-colors hover:border-accent/40 hover:text-accent disabled:opacity-60"
+            data-testid="journey-atlas-load-more"
+            disabled={loadingMore}
+            onClick={onLoadMore}
+            type="button"
+          >
+            {loadingMore ? t("loadingMore") : t("loadMoreResources")}
+          </button>
+        ) : null}
+
+        <button
+          className="mt-3 text-[10px] text-muted underline underline-offset-2 hover:text-ink"
+          onClick={onToggleArchived}
+          type="button"
+        >
+          {showArchived ? t("hiddenPath") : t("archived")}
+        </button>
+      </div>
+
+      <div className="shrink-0 border-t border-border/60 px-3 py-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{t("legend")}</p>
+        <ul className="mt-1.5 space-y-1 text-[10px] text-muted">
+          <li className="flex items-center gap-2">
+            <span className="flex -space-x-1">
+              <span className="h-2 w-2 rounded-full bg-[#2dd4bf]" />
+              <span className="h-2 w-2 rounded-full bg-[#fb7185]" />
+              <span className="h-2 w-2 rounded-full bg-[#818cf8]" />
+            </span>
+            {t("legendPathColor")}
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full border border-ivory/70" />
+            {t("legendShared")}
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-sm bg-lapis/60" />
+            {t("legendTypeShape")}
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="text-[9px]">↕</span>
+            {t("legendElevation")}
+          </li>
+        </ul>
+        <p className="mt-2 text-[9px] text-muted/70">
+          {t("generated", {
+            time: new Intl.DateTimeFormat(locale, {
+              dateStyle: "medium",
+              timeStyle: "short"
+            }).format(new Date(model.generatedAt))
+          })}
+        </p>
+      </div>
+    </>
+  );
+}
+
+function Legend() {
+  const t = useTranslations("journeyAtlas");
+  const tStatus = useTranslations("journeyNodeStatus");
+  return (
+    <div className="pointer-events-none absolute end-3 top-3 z-10 hidden w-[180px] rounded-md border border-border/60 bg-[#08111e]/72 px-2.5 py-2 backdrop-blur md:block">
+      <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">{t("legend")}</p>
+      <ul className="mt-1 space-y-0.5 text-[10px] text-muted">
+        {STATUS_ORDER.map((status) => (
+          <li className="flex items-center gap-1.5" key={status}>
+            <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} />
+            {tStatus(status)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function NodeDetails({
+  node,
+  onInspect,
+  tType,
+  tStatus,
+  compact = false
+}: {
+  node: AtlasNode | null;
+  onInspect: () => void;
+  tType: ReturnType<typeof useTranslations>;
+  tStatus: ReturnType<typeof useTranslations>;
+  compact?: boolean;
+}) {
+  const t = useTranslations("journeyAtlas");
+  if (!node) {
+    return (
+      <div className={`${compact ? "" : "p-4"} rounded-lg border border-dashed border-border/70 p-4`}>
+        <ShellIcon className="text-muted" name="inspect" size={20} />
+        <p className="mt-2 text-xs leading-relaxed text-muted">{t("noSelection")}</p>
+      </div>
+    );
+  }
+  return (
+    <div className={`${compact ? "px-4 pb-4" : "p-4"}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
+            {tType(node.entityType)}
+          </p>
+          <h2 className="mt-1 text-base font-semibold leading-snug text-ink">{node.title}</h2>
+          {node.subtitle ? (
+            <p className="mt-1 break-words text-[11px] leading-relaxed text-muted">{node.subtitle}</p>
+          ) : null}
+        </div>
+        <span className={`shrink-0 rounded-md border border-border/70 px-1.5 py-0.5 text-[9px] font-medium ${statusClass(node.status)}`}>
+          {tStatus(node.status)}
+        </span>
+      </div>
+
+      {node.shared ? (
+        <p className="mt-3 rounded-md border border-ivory/20 bg-ivory/[0.04] px-2 py-1.5 text-[10px] text-ivory/85">
+          {t("sharedBy", { count: node.participants.length })}
+        </p>
+      ) : null}
+
+      <section className="mt-4">
+        <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+          {t("pathOwnership")}
+        </h3>
+        <ul className="mt-1.5 space-y-1.5">
+          {node.participants.map((participant) => (
+            <li className="flex items-start gap-2" key={participant.pathId}>
+              <span
+                className="mt-1 h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: participant.color }}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs text-ink">{participant.pathName}</span>
+                <span className="block truncate text-[10px] text-muted">
+                  {participant.ownerName || t("ownerYou")} · {tStatus(participant.nodeStatus)}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-border/60 pt-3">
+        {node.entityType !== "TOPIC" ? (
+          <button
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-[#04121a] hover:opacity-90"
+            onClick={onInspect}
+            type="button"
+          >
+            <ShellIcon name="inspect" size={13} />
+            {t("inspect")}
+          </button>
+        ) : null}
+        <Link
+          className="inline-flex items-center gap-1.5 rounded-md border border-border/70 px-2.5 py-1.5 text-[11px] text-muted hover:border-accent/40 hover:text-accent"
+          href={node.href}
+        >
+          {t("openCanonical")}
+          <ShellIcon name="external" size={12} />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function statusClass(status: JourneyNodeStatusValue): string {
+  switch (status) {
+    case "COMPLETED":
+      return "border-success/30 text-success";
+    case "ACTIVE":
+      return "border-accent/30 text-accent";
+    case "BLOCKED":
+      return "border-danger/30 text-danger";
+    case "ABANDONED":
+      return "border-border text-muted";
+    default:
+      return "border-lapis/30 text-lapis";
+  }
+}
+
+export { ENTITY_ORDER };

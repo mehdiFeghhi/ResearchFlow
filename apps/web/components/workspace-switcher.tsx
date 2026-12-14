@@ -99,13 +99,13 @@ export function WorkspaceSwitcher({ current }: { current: { id: string; name: st
         className="flex max-w-[180px] items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 transition-colors duration-150 hover:bg-surface disabled:opacity-60"
         title={`${t("label")}: ${current.name}`}
       >
-        <span className="truncate font-medium">{busy ? t("switching") : current.name}</span>
+        <span className="truncate font-medium" dir="auto">{busy ? t("switching") : current.name}</span>
         <span aria-hidden="true" className="text-muted">▾</span>
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute left-0 z-40 mt-2 w-64 rounded border border-border bg-white p-1.5 shadow-overlay"
+          className="absolute start-0 z-40 mt-2 w-64 rounded border border-border bg-white p-1.5 shadow-overlay"
         >
           <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("label")}</p>
           {workspaces
@@ -116,12 +116,12 @@ export function WorkspaceSwitcher({ current }: { current: { id: string; name: st
                 type="button"
                 role="menuitem"
                 onClick={() => void switchTo(workspace.id)}
-                className={`flex w-full items-center justify-between rounded px-2 py-2 text-left text-sm transition-colors duration-150 hover:bg-surface ${
+                className={`flex w-full items-center justify-between rounded px-2 py-2 text-start text-sm transition-colors duration-150 hover:bg-surface ${
                   workspace.id === current.id ? "font-semibold text-accent" : ""
                 }`}
               >
-                <span className="truncate">{workspace.name}</span>
-                <span className="ml-2 text-xs text-muted">{workspace.role}</span>
+                <span className="truncate" dir="auto">{workspace.name}</span>
+                <span className="ms-2 text-xs text-muted">{workspace.role}</span>
               </button>
             ))}
           <div className="my-1 border-t border-border" />

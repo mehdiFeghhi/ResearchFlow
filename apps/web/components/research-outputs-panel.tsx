@@ -21,6 +21,7 @@ import {
   type ResearchOutputPage
 } from "@/lib/research-output-ui";
 import { MarkdownBody } from "./markdown-body";
+import { InspectButton } from "@/components/shell/inspector";
 import { MarkdownEditor } from "./markdown-editor";
 import { DiscussionThread } from "./discussion-thread";
 
@@ -671,7 +672,8 @@ export function ResearchOutputsPanel({
                     <>
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="text-sm font-semibold text-ink">{report.title}</h3>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <InspectButton id={report.id} type="REPORT" />
                           <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] text-ink">
                             {tStatus(report.status)}
                           </span>
@@ -923,7 +925,8 @@ export function ResearchOutputsPanel({
                     <>
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="text-sm font-semibold text-ink">{finding.statement}</h3>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <InspectButton id={finding.id} type="FINDING" />
                           <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] text-ink">
                             {tStatus(finding.status)}
                           </span>

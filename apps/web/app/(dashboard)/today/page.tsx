@@ -9,6 +9,7 @@ import { DigestProgressBanner } from "@/components/digest-progress-banner";
 import { InLibraryLink } from "@/components/in-library-link";
 import { MarkdownBody } from "@/components/markdown-body";
 import { SaveToLibraryButton } from "@/components/save-to-library-button";
+import { visibleResearchOutputWhere } from "@paper-viewer/core/visibility";
 
 const HISTORY_DAYS = 7;
 
@@ -94,6 +95,37 @@ export default async function TodayPage() {
     .filter((paper): paper is NonNullable<typeof paper> => Boolean(paper));
   const savedCount = leadDigestPapers.filter((paper) => paper.workspacePapers.length > 0).length;
 
+  const [workspaceName, paperCount, openTaskCount, findingCount, journeyPathCount] =
+    await Promise.all([
+      prisma.workspace
+        .findUnique({ where: { id: user.workspaceId }, select: { name: true } })
+        .then((row) => row?.name ?? null),
+      prisma.workspacePaper.count({
+        where: {
+          workspaceId: user.workspaceId,
+          state: "visible",
+          libraryResource: { is: libraryResourceReadScopeWhere(user.id) }
+        }
+      }),
+      prisma.researchTask.count({
+        where: {
+          workspaceId: user.workspaceId,
+          archivedAt: null,
+          status: { notIn: ["DONE", "CANCELLED"] }
+        }
+      }),
+      prisma.researchFinding.count({
+        where: {
+          workspaceId: user.workspaceId,
+          archivedAt: null,
+          ...visibleResearchOutputWhere(user.id)
+        }
+      }),
+      prisma.journeyPath.count({
+        where: { workspaceId: user.workspaceId, archivedAt: null }
+      })
+    ]);
+
   const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: "long" });
   const dateFormat = new Intl.DateTimeFormat(locale, {
     year: "numeric",
@@ -125,6 +157,50 @@ export default async function TodayPage() {
 
   return (
     <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-lg border border-border/60 bg-gradient-to-br from-[#0b1727]/95 via-[#0a1422]/95 to-[#0b1b2c]/95 p-5 shadow-card sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -end-16 -top-24 h-64 w-64 rounded-full bg-accent/[0.07] blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-atlas-grid bg-grid opacity-[0.35] [mask-image:radial-gradient(ellipse_at_20%_0%,black,transparent_70%)]"
+        />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-accent">
+              {t("workstationEyebrow")}
+            </p>
+            <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink sm:text-[28px]">
+              {t("greeting", { name: user.name ?? user.email })}
+            </h1>
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
+              {t("workstationDescription", { workspace: workspaceName ?? t("workspaceFallback") })}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                className="inline-flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-[#04121a] transition-opacity hover:opacity-90"
+                href={`/w/${user.workspaceId}/journey`}
+              >
+                {t("openJourney")}
+                <span aria-hidden="true">→</span>
+              </Link>
+              <Link
+                className="inline-flex items-center gap-2 rounded-md border border-border/80 px-3 py-2 text-sm font-medium text-muted transition-colors hover:border-accent/40 hover:text-accent"
+                href={`/w/${user.workspaceId}/work/tasks`}
+              >
+                {t("openTasks")}
+              </Link>
+            </div>
+          </div>
+          <dl className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            <Metric label={t("metricPapers")} value={paperCount} />
+            <Metric label={t("metricOpenTasks")} value={openTaskCount} />
+            <Metric label={t("metricFindings")} value={findingCount} />
+            <Metric label={t("metricPaths")} value={journeyPathCount} />
+          </dl>
+        </div>
+      </section>
       {digestInProgress ? (
         <DigestProgressBanner
           done={digestDone}
@@ -325,6 +401,15 @@ export default async function TodayPage() {
           </details>
         );
       })}
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="min-w-[92px] rounded-md border border-border/50 bg-canvas/40 px-3 py-2">
+      <dd className="rf-tabular text-lg font-semibold text-ink">{value}</dd>
+      <dt className="mt-0.5 text-[10px] uppercase tracking-[0.1em] text-muted">{label}</dt>
     </div>
   );
 }

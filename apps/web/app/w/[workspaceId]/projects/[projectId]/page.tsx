@@ -6,6 +6,7 @@ import { canManageProjects } from "@paper-viewer/core/permissions";
 import { ProjectActivity } from "@/components/project-activity";
 import { ProjectActivitySummary } from "@/components/activity/project-activity-summary";
 import { ProjectDetailActions } from "@/components/project-detail-actions";
+import { InspectButton } from "@/components/shell/inspector";
 import {
   getProjectOverview,
   getProjectPaperRefs,
@@ -99,9 +100,12 @@ export default async function WorkspaceProjectDetailPage({
           {project.description ? (
             <p className="mt-1 max-w-3xl text-sm text-muted">{project.description}</p>
           ) : null}
-          <p className="mt-1 text-xs text-muted">
-            {t("updatedAt", { date: project.updatedAt.slice(0, 10) })}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <InspectButton id={project.id} type="PROJECT" />
+            <span className="text-xs text-muted">
+              {t("updatedAt", { date: project.updatedAt.slice(0, 10) })}
+            </span>
+          </div>
         </div>
         <Link
           className="rounded border border-border bg-white px-3 py-1.5 text-sm text-muted hover:text-ink"

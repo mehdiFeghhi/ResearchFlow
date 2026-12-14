@@ -1,0 +1,20 @@
+{
+  "today": {
+    "domContentLoadedMs": 215,
+    "loadMs": 217
+  },
+  "journeyAtlas": {
+    "canvas": {
+      "width": 756,
+      "height": 780
+    },
+    "fps": 33,
+    "domContentLoadedMs": 159,
+    "loadMs": 189
+  },
+  "direction:fa-IR": "rtl",
+  "direction:ar-SA": "rtl",
+  "direction:zh-CN": "ltr",
+  "direction:fr-FR": "ltr",
+  "direction:de-DE": "ltr"
+}

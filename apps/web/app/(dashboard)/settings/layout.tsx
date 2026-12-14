@@ -14,7 +14,8 @@ export default async function SettingsLayout({ children }: { children: ReactNode
     { href: "/settings/general", label: t("general") },
     { href: "/settings/labels", label: t("labels") },
     { href: "/settings/preferences", label: t("preferences") },
-    { href: "/settings/llm", label: t("llm") }
+    { href: "/settings/llm", label: t("llm") },
+    { href: "/settings/embedding", label: t("embedding") }
   ];
 
   if (canManageWorkspaceSettings(user.role)) {

@@ -17,6 +17,7 @@ import { ResearchTaskActivity } from "./research-task-activity";
 import { TaskDeliverables } from "./task-deliverables";
 import { TaskDependencyEditor } from "./task-dependency-editor";
 import { TaskDetailActions } from "./task-detail-actions";
+import { InspectButton } from "./shell/inspector";
 
 /**
  * WF-3A — focused, server-rendered task detail surface.
@@ -76,6 +77,7 @@ export async function TaskDetail({
     >
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
+          <InspectButton id={task.id} type="TASK" />
           <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium text-ink">
             {tStatus(task.status)}
           </span>

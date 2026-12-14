@@ -6,6 +6,7 @@ import { AgentActivityTimeline, type AgentActivityItem } from "./agent-activity-
 import { AgentResearchMessage, type AgentMessageView } from "./agent-research-message";
 import { AgentApprovalPanel, type AgentApprovalItem } from "./agent-approval-panel";
 import { AgentArtifactsPanel, type AgentArtifactItem } from "./agent-artifacts-panel";
+import { InspectButton } from "@/components/shell/inspector";
 
 type Conversation = {
   id: string;
@@ -598,6 +599,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
                   <span className="rounded bg-muted/10 px-1.5 py-0.5" dir="ltr">{run.status}</span>
                   {run.errorCode ? <span className="text-red-600" dir="ltr">{run.errorCode}</span> : null}
                   <span className="text-muted">{new Date(run.createdAt).toLocaleString(dateLocale)}</span>
+                  <InspectButton id={run.id} type="AGENT_RUN" />
                 </li>
               ))}
             </ul>

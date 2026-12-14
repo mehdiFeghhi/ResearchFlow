@@ -98,7 +98,7 @@ test("setting a display name replaces the email in the header and members list",
 
 test("the top nav highlights the tab a paper was opened from", async ({ page }) => {
   await signIn(page);
-  const nav = page.locator("header nav");
+  const nav = page.getByRole("navigation", { name: "主导航" });
 
   // Opened from Today: the Today tab is current, Library is not.
   await page.goto(`/papers/${paperId}?from=today`);

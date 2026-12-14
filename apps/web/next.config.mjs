@@ -35,6 +35,10 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@paper-viewer/core", "@paper-viewer/db", "@paper-viewer/storage"],
+  // The development status badge overlaps the Workstation rail and appears in
+  // every visual-regression screenshot. Production never renders it.
+  devIndicators: false,
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   async headers() {
     return [
       {
