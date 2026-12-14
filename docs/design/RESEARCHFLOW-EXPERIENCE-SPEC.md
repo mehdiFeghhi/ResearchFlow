@@ -230,3 +230,106 @@ as a successful save.
 - Regression Playwright suite for bounded Journey reads, deep links, owner-only
   controls, and responsive usability, extended with the new representation
   switch.
+
+## 15. Persian Cosmic Carpet — Journey art direction (current)
+
+This section supersedes the physical architectural language described for the
+Journey Atlas in §8. The Workstation shell, typography, tokens, Inspector,
+command palette, navigation, authorization, and all 2D Journey views remain as
+specified above.
+
+### 15.1 Concept
+
+The Research Journey is a single Persian carpet suspended in a dark cosmic
+field. The canonical Journey layout is read as concentric carpet ornament: the
+topic core sits inside the central medallion, papers and findings occupy the
+inner field, reports and tasks sit in the outer field, and researcher paths are
+luminous silk threads woven across the pile. The carpet is an art direction, not
+a new domain model: no resource, path, or relationship is invented, duplicated,
+or renamed.
+
+### 15.2 Palette
+
+- Deep Persian blue and midnight navy ground (`#040e27`, `#091b45`).
+- Lapis field and border bands.
+- Warm ivory and restrained antique gold for ornament.
+- Persian turquoise `#2dd4bf` reserved for active threads, region guides, and
+  selected-state illumination.
+- Researcher path colours remain the canonical owner colours from the Journey
+  model; ornament never reassigns researcher identity.
+
+### 15.3 Composition system
+
+The production direction (`tabriz`) uses one coherent Tabriz-led language:
+
+- layered sixteen-point central medallion with a scalloped outer ring and a
+  dark-ground rosette;
+- five-band border with repeated eight-point stars, corner knots, and gold
+  selvedge trim;
+- four mirrored corner lachak fans;
+- four field boteh motifs with turquoise/gold florets;
+- mirrored eslimi vines and small khataei florets in the field;
+- raised 3D medallion rings, central star, stitched silk ring, four corner
+  stars, instanced border stars, and a textured fringe;
+- a subtle eight-fold girih lattice under the field.
+
+Isfahan (airy floral scrollwork, smaller lotus medallion, lighter border) and
+Kashan (bold eight-point star, strong corner lachak, geometric lattice) remain
+available as comparison prototypes in the Carpet Studio. They are not mixed into
+the production Tabriz direction.
+
+### 15.4 Three.js implementation
+
+- Direct Three.js retained; no second rendering architecture or new dependency.
+- One procedural 2048 px carpet colour canvas + a 1024 px luminance-derived bump
+  texture. The carpet is not a photograph or an image plane alone: rings, stars,
+  stitches, border ornaments, trim, and fringe are real geometry above the pile.
+- `InstancedMesh` for border stars and for the medallion stitch ring; one
+  `Points` draw for the starfield; one `LineSegments` draw for fringe.
+- One hemispherical light, one warm key directional light, one lapis fill, and
+  one turquoise silk point light. No real-time shadow maps are enabled for the
+  carpet.
+- Cosmic setting: round glow-textured starfield, four additive nebula sprites,
+  a dark soft contact plane, and a faint turquoise under-carpet aura.
+- No continuous particle system and no auto-rotating camera. The only ambient
+  animation is a slow, low-amplitude medallion/silk shimmer; reduced motion
+  freezes it. Path threads carry the directional flow pulse.
+- Disposal covers textures (colour, bump, glow), geometries, materials, control
+  listeners, observers, animation frames, and the WebGL context.
+
+### 15.5 Research semantics overlay
+
+- Nodes are canonical resources: faceted gems coloured by researcher path,
+  standing on a small ivory plinth with a turquoise rune ring; shared resources
+  keep the achromatic double ring and appear exactly once.
+- Edges are canonical path segments rendered as luminous ribbons with a dark
+  underlay so threads stay legible over dense ornament. Flow pulses are
+  decorative motion only; they do not imply progression or state.
+- Region guides are thin rings at the canonical layout radii (12, 21, 30, 40),
+  matched to the carpet's concentric design. Elevation still encodes aggregated
+  journey state as a compressed relief above the pile.
+- Selecting a node focuses the camera, lights a halo, beam, rings, and floor
+  glow, and opens the existing canonical details / Inspector flow. Deep links
+  focus the camera once the renderer is ready.
+- The camera auto-fits the initial carpet framing for narrow viewports, with
+  orbit, zoom, and pan bounded so the carpet never flips or leaves the viewer
+  lost. `Reset view` returns to the authored composition.
+
+### 15.6 Carpet Studio
+
+`/w/[workspaceId]/journey/art-direction?concept=tabriz|isfahan|kashan&quality=…`
+renders all three prototypes over the same canonical snapshot. It is linked
+from the Journey header as "Carpet studio" and is localized in all six locales.
+The studio is an exploration surface; production always opens `tabriz`.
+
+### 15.7 Performance and limits
+
+- Quality modes: high (2048 colour texture, pixel ratio up to 2), adaptive
+  (1024-era balanced pixel ratio 1.5 on hardware), low/performance (1536 colour
+  texture, pixel ratio 1.15). Auto falls back to low on software WebGL.
+- No hardware-accelerated GPU was available in the validation environment. The
+  software measurements in `docs/audits/RESEARCHFLOW-PERSIAN-COSMIC-CARPET-REPORT.md`
+  are reported as measured and are not evidence of the 60 FPS hardware target.
+- Fine ornament detail is canvas-rendered with selective geometry relief; this
+  is a deliberate trade-off for a lightweight, maintainable Atlas rather than a
+  fully modelled carpet.
