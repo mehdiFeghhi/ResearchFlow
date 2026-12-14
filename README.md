@@ -1,5 +1,13 @@
 # ResearchFlow
 
+[![CI](https://github.com/mehdiFeghhi/ResearchFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mehdiFeghhi/ResearchFlow/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/mehdiFeghhi/ResearchFlow/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/mehdiFeghhi/ResearchFlow/actions/workflows/codeql.yml)
+[![Deployment smoke](https://github.com/mehdiFeghhi/ResearchFlow/actions/workflows/deploy-smoke.yml/badge.svg?branch=main)](https://github.com/mehdiFeghhi/ResearchFlow/actions/workflows/deploy-smoke.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
+
+**Status:** controlled private beta. `main` is protected and all required checks are green.
+Security reports are handled through private vulnerability reporting; see [`SECURITY.md`](./SECURITY.md).
+
 ResearchFlow is a self-hosted **collaborative research workstation**: a workspace for
 reading papers, annotating PDFs, running research tasks, tracking time, retrieving evidence,
 and using a sandboxed research agent. It is designed to run on a single Linux server with
@@ -465,8 +473,10 @@ without a successful restore drill is not a backup.
 - Put a TLS reverse proxy in front of `127.0.0.1:3000`; set `APP_URL` to the public HTTPS URL.
 - Set `TRUST_PROXY=true` only if the proxy sets `X-Forwarded-For`.
 - Keep PostgreSQL, MinIO, Qdrant and SearXNG ports unpublished.
-- Enable GitHub branch protection, secret scanning, Dependabot alerts, CodeQL and private
-  vulnerability reporting for the repository (see the audit report).
+- GitHub protections are enabled on `main`: pull requests with eight required checks, strict
+  up-to-date enforcement, secret scanning, push protection, Dependabot alerts and security
+  updates, CodeQL, and private vulnerability reporting. Re-verify them after any ownership or
+  plan change; the M12.2 report records the effective state.
 - Schedule `backup.sh`, audit-spool draining, and a periodic restore drill.
 - Monitor `/api/health`, `/api/metrics` (bearer token), container health, disk space, backup
   freshness and worker queue age. Configure `RESEARCHFLOW_ALERT_WEBHOOK_URL` and verify a
@@ -557,7 +567,7 @@ real `crun` sandboxes.
 
 | Capability | Status | Evidence |
 |---|---|---|
-| Typecheck, unit/component tests | **Verified** | All packages pass; default suite 1,683 web tests passed / 527 skipped |
+| Typecheck, unit/component tests | **Verified** | All packages pass; 2,029 tests passed / 732 skipped (web 1,684 / 527 skipped) |
 | Fresh database migrations | **Verified** | 74 migrations on disposable databases |
 | Production build | **Verified** | `next build` succeeds |
 | Browser first-user flow | **Verified** | 3/3 Playwright deployment checks: login, upload, extraction, reader, task creation, Agent page |
@@ -574,9 +584,14 @@ real `crun` sandboxes.
 | Approval concurrency | **Verified** | Real PostgreSQL concurrent test: one execution, one replay/conflict, one canonical mutation |
 | Backup and restore | **Verified** | Encrypted backup (5 artifacts); restore into separate DB/bucket; app login and PDF SHA-256 match |
 | Monitoring and alerting | **Verified** | Bearer-protected metrics; test alert and forced health/stale-backup alerts delivered to a local webhook |
-| Docker image build and Compose stack | **Verified** | M12 deployment smoke `49177334115`: image build, SBOM/scan, full stack, scoped MinIO, migrations, first use, restart |
-| GitHub branch protection / scanning | **Not verified** | Requires repository administrator authentication; network was unavailable |
+| Docker image build and Compose stack | **Verified** | M12.2 deployment smoke `49275392404`: image build, SBOM/scan, full stack, scoped MinIO, migrations, first use, restart |
+| Container image scan | **Verified, findings triaged** | 3 Critical / 94 High entries are pnpm/npm bundled tooling and Debian base packages, not the application request path; see M12.2 §5.5 |
+| GitHub governance and scanning | **Verified (M12.2)** | `main` ruleset `29466749` with 8 required checks, secret scanning (0 alerts), push protection, Dependabot alerts/updates, CodeQL, and private vulnerability reporting |
 | Full Playwright suite | **Partial** | Release-critical suites pass; the remaining broad suite still has pre-existing strict-locator and HTTP-PDF fixture defects |
+
+Full evidence: [`M12 readiness`](./docs/audits/M12-PRIVATE-BETA-READINESS-REPORT.md),
+[`M12.1 governance`](./docs/audits/M12.1-REPOSITORY-GOVERNANCE-REPORT.md), and
+[`M12.2 final consolidation`](./docs/audits/M12.2-FINAL-GOVERNANCE-AND-CONSOLIDATION-REPORT.md).
 
 Additional known limitations:
 
@@ -586,11 +601,15 @@ Additional known limitations:
 - The full Playwright suite (not just the release-critical suites) contains unrelated
   responsive-locator strict-mode failures and three HTTP-PDF preview fixtures. These are test
   harness defects, not authorization regressions; they are listed in the M12 report.
-- GitHub `main` protection, secret scanning, push protection, Dependabot alerts, CodeQL and
-  private vulnerability reporting remain a manual administrator step.
+- The container image still ships the pnpm/corepack tooling and the base image's npm; their
+  bundled dependencies account for the scan's Critical/High entries. They are not invoked at
+  runtime. A multi-stage image and a deliberate base-digest refresh are the next hardening
+  step (M12.2 §5.5).
 - Localization is complete for English and Chinese; other advertised locales fall back to
   English for most namespaces.
-- No metrics, tracing, error-reporting or alerting integration ships in the repository.
+- No third-party APM, tracing or error-reporting integration ships in the repository.
+  First-party `/api/metrics` (bearer-protected) and `RESEARCHFLOW_ALERT_WEBHOOK_URL` alerting
+  are built in.
 - OCR is not supported. Document extraction is direct-text only.
 - Retrieval quality has not been benchmarked; service connectivity is not an accuracy claim.
 
