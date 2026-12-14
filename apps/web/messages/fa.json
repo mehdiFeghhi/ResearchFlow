@@ -393,7 +393,19 @@
     "selectorCollaborators": "{count, plural, =1 {# همکار} other {# همکار}}",
     "legendThreadPattern": "رنگ + بخیه = پژوهشگر",
     "legendPorts": "مهره‌ها = گاه‌های اتصال مشترک",
-    "close": "بستن"
+    "close": "بستن",
+    "pathActive": "فعال",
+    "pathInactive": "غیرفعال",
+    "focusPathFor": "در کانون قرار دادن مسیر {name}",
+    "clearPathFocusFor": "برداشتن کانون از {name}",
+    "clearPathFocus": "پاک کردن کانون مسیر",
+    "pathFocusHint": "برای کانونی کردن رشتهٔ این پژوهشگر کلیک کنید؛ برای بازگشت به کل سفر دوباره کلیک کنید.",
+    "selectorSearch": "جستجوی مسیرها، همکاران یا منابع",
+    "selectorNoMatches": "هیچ مسیری با این جستجو مطابقت ندارد.",
+    "selectorManage": "ایجاد یا مدیریت مسیرهای پژوهشی",
+    "selectorManageHint": "ویرایشگر متعارف مسیرها را باز می‌کند. این کارگاه یک سفر مشترک دارد و مسیرهای پژوهشگران مسیرهای آن هستند.",
+    "pathHoverPreview": "پیش‌نمایش",
+    "legendConnected": "حلقه = متصل به انتخاب"
   },
   "settingsEmbedding": {
     "title": "ارائه‌دهنده تعبیه",

@@ -76,41 +76,41 @@ const PALETTES: Record<ArtDirection, Palette> = {
   tabriz: {
     skyTop: "#07142d",
     skyMid: "#0c2144",
-    skyHorizon: "#1b416e",
-    fog: "#10294d",
-    fieldCenter: "#17427a",
-    fieldMid: "#133361",
-    fieldOuter: "#0e274e",
-    fieldDeep: "#0a1c3c",
+    skyHorizon: "#183b66",
+    fog: "#0e2646",
+    fieldCenter: "#133a6b",
+    fieldMid: "#0f2e59",
+    fieldOuter: "#0c244a",
+    fieldDeep: "#091b38",
     royal: "#285b9b",
     indigo: "#101d42",
     lapis: "#173a70",
-    gold: "#c3a05e",
-    goldDark: "#7f6235",
-    ivory: "#ece2c8",
+    gold: "#b8955a",
+    goldDark: "#7a5f34",
+    ivory: "#e7dcc0",
     turquoise: "#35cfc4",
     turquoiseLight: "#82e5d7",
     amethyst: "#9b8fd6",
     emerald: "#58b8a4",
     accent: "#a64c62",
-    medallion: "#102f60",
-    medallionAlt: "#0c254d"
+    medallion: "#0d2853",
+    medallionAlt: "#0a2044"
   },
   isfahan: {
     skyTop: "#081831",
     skyMid: "#102a50",
     skyHorizon: "#204a78",
     fog: "#122e53",
-    fieldCenter: "#1c487e",
-    fieldMid: "#143763",
-    fieldOuter: "#0f294f",
-    fieldDeep: "#0b1f40",
+    fieldCenter: "#194170",
+    fieldMid: "#12315b",
+    fieldOuter: "#0e264b",
+    fieldDeep: "#0a1c3b",
     royal: "#2f67a6",
     indigo: "#122149",
     lapis: "#1a4179",
-    gold: "#cfb77d",
-    goldDark: "#887347",
-    ivory: "#f1e8d0",
+    gold: "#c5ad73",
+    goldDark: "#806c43",
+    ivory: "#ebe1c8",
     turquoise: "#49d9cf",
     turquoiseLight: "#9bf0e4",
     amethyst: "#a99cdd",
@@ -124,16 +124,16 @@ const PALETTES: Record<ArtDirection, Palette> = {
     skyMid: "#0c1f40",
     skyHorizon: "#193b67",
     fog: "#0f2648",
-    fieldCenter: "#163c6c",
-    fieldMid: "#12305a",
-    fieldOuter: "#0c2145",
-    fieldDeep: "#081a36",
+    fieldCenter: "#133764",
+    fieldMid: "#0f2b53",
+    fieldOuter: "#0b2144",
+    fieldDeep: "#081a35",
     royal: "#24548f",
     indigo: "#0f1c40",
     lapis: "#153566",
-    gold: "#d0ab67",
-    goldDark: "#735a32",
-    ivory: "#efe5cb",
+    gold: "#c4a05f",
+    goldDark: "#6d552f",
+    ivory: "#e9dfc5",
     turquoise: "#2db8b2",
     turquoiseLight: "#7fe0d4",
     amethyst: "#8f86cf",
@@ -166,6 +166,7 @@ export function buildEnvironment(
 
   addAtmosphere(THREE, group, palette, glowTexture, quality, animations);
   addInfiniteField(THREE, group, palette, materials);
+  addWovenRelief(THREE, group, palette, materials);
   addRegionRings(THREE, group, palette, materials);
   addMedallionRelief(THREE, group, direction, palette, materials);
   addFieldRelief(THREE, group, direction, palette, materials);
@@ -179,11 +180,11 @@ export function buildEnvironment(
     floorY: () => CARPET_SURFACE,
     animations,
     camera: {
-      position: [0, 66, 80],
+      position: [0, 72, 92],
       target: [0, 0, 1]
     },
     fogColor: new THREE.Color(palette.fog).getHex(),
-    fogDensity: 0.00135,
+    fogDensity: 0.00125,
     shadows: { enabled: false, mapSize: 0, extent: 0 },
     stats: { ornaments: direction === "tabriz" ? 96 : direction === "isfahan" ? 72 : 64, stitches: 88 },
     micro,
@@ -233,8 +234,8 @@ function createMaterials(
     depthWrite: false
   });
   if (quality !== "low") {
-    applyWeaveShader(field, 10.5, 0.8);
-    applyWeaveShader(core, 13.5, 0.7);
+    applyWeaveShader(field, 16.5, 0.85);
+    applyWeaveShader(core, 20.5, 0.75);
   }
 
   const gold = new THREE.MeshStandardMaterial({
@@ -268,7 +269,7 @@ function createMaterials(
   const turquoiseGlow = new THREE.MeshBasicMaterial({
     color: new THREE.Color(palette.turquoiseLight),
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.44,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     toneMapped: false
@@ -283,7 +284,7 @@ function createMaterials(
   const glass = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(palette.turquoiseLight),
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.17,
     roughness: 0.08,
     metalness: 0.12,
     clearcoat: 1,
@@ -346,15 +347,19 @@ function applyWeaveShader(material: ThreeNS.Material, scale: number, strength = 
         `#include <color_fragment>
         vec2 weaveUv = vCarpetPos * uWeaveScale;
         float weaveW = max(fwidth(weaveUv.x), 1e-4);
-        float weaveDetail = clamp(1.0 - weaveW * 0.75, 0.0, 1.0);
+        float weaveDetail = clamp(1.0 - weaveW * 0.85, 0.0, 1.0);
         float warp = sin(weaveUv.x) * 0.5 + 0.5;
-        float weft = sin(weaveUv.y + (warp > 0.5 ? 1.5707963 : 0.0)) * 0.5 + 0.5;
-        float cell = step(0.0, sin(weaveUv.x * 0.5 + weaveUv.y * 0.5));
+        float weft = sin(weaveUv.y) * 0.5 + 0.5;
+        // Plain weave: alternating cells expose warp or weft, with a narrow
+        // groove where the two thread families cross beneath one another.
+        float cell = step(0.0, sin(weaveUv.x * 0.5) * sin(weaveUv.y * 0.5));
         float thread = mix(warp, weft, cell);
-        float threadSheen = mix(0.5, thread, weaveDetail);
-        diffuseColor.rgb *= 1.0 + (threadSheen - 0.5) * 0.26 * uWeaveStrength;
-        // silk warp catches slightly warmer light, weft slightly cooler.
-        diffuseColor.rgb += vec3(0.03, 0.025, 0.015) * (weaveDetail * cell * uWeaveStrength);`
+        float ridge = smoothstep(0.16, 0.88, thread);
+        float gap = smoothstep(0.0, 0.28, min(warp, weft));
+        float sheen = (ridge - 0.5) * 0.36 - (1.0 - gap) * 0.2;
+        diffuseColor.rgb *= 1.0 + sheen * weaveDetail * uWeaveStrength;
+        // Silk warp catches a slightly warmer light than the weft.
+        diffuseColor.rgb += vec3(0.04, 0.034, 0.02) * ridge * cell * weaveDetail * uWeaveStrength;`
       );
   };
   material.customProgramCacheKey = () => `rf-carpet-weave-${scale}-${strength}`;
@@ -518,6 +523,119 @@ function addInfiniteField(
   void palette;
 }
 
+/**
+ * Layer B — woven relief. Real, low-profile geometry above the painted pile:
+ * radial warp threads across the field, concentric weft lines, and fine band
+ * knots that catch the light as the camera orbits. All share two or three
+ * instanced/material draws instead of per-thread meshes.
+ */
+function addWovenRelief(
+  THREE: typeof ThreeNS,
+  group: ThreeNS.Group,
+  palette: Palette,
+  materials: CarpetMaterials
+) {
+  const y = CARPET_SURFACE + 0.018;
+  const warpCount = 48;
+  const warpMaterial = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(palette.ivory),
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false
+  });
+  const warps = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.042, 0.042, 1, 4, 1),
+    warpMaterial,
+    warpCount
+  );
+  const dummy = new THREE.Object3D();
+  const up = new THREE.Vector3(0, 1, 0);
+  const direction = new THREE.Vector3();
+  for (let index = 0; index < warpCount; index += 1) {
+    const angle = (index / warpCount) * Math.PI * 2;
+    direction.set(Math.cos(angle), 0, Math.sin(angle));
+    dummy.position.set(direction.x * 93, y, direction.z * 93);
+    dummy.quaternion.setFromUnitVectors(up, direction);
+    dummy.scale.set(1, 104, 1);
+    dummy.updateMatrix();
+    warps.setMatrixAt(index, dummy.matrix);
+  }
+  warps.instanceMatrix.needsUpdate = true;
+  group.add(warps);
+
+  const weftMaterial = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(palette.ivory),
+    transparent: true,
+    opacity: 0.1,
+    depthWrite: false
+  });
+  for (const radius of [45, 53, 62, 72, 83, 95, 108, 121, 134]) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 0.032, 4, 180),
+      weftMaterial
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = y;
+    group.add(ring);
+  }
+
+  // Fine knots along the woven bands, one instanced draw for the whole field.
+  const knotRings: Array<[number, number]> = [
+    [12, 26],
+    [21, 42],
+    [30, 60],
+    [40, 78],
+    [52, 96],
+    [64, 116],
+    [78, 140]
+  ];
+  const totalKnots = knotRings.reduce((sum, [, count]) => sum + count, 0);
+  const knotMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.58,
+    metalness: 0.24,
+    emissive: new THREE.Color("#191a16"),
+    emissiveIntensity: 0.2
+  });
+  const knots = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(0.09, 0),
+    knotMaterial,
+    totalKnots
+  );
+  const color = new THREE.Color();
+  let cursor = 0;
+  knotRings.forEach(([radius, count], ringIndex) => {
+    for (let index = 0; index < count; index += 1) {
+      const angle =
+        (index / count) * Math.PI * 2 +
+        (ringIndex % 2 === 0 ? 0 : Math.PI / count);
+      dummy.position.set(
+        Math.cos(angle) * radius,
+        CARPET_SURFACE + 0.075,
+        Math.sin(angle) * radius
+      );
+      dummy.rotation.set(0, -angle, Math.PI / 4);
+      dummy.scale.set(0.8, 1.45, 0.8);
+      dummy.updateMatrix();
+      knots.setMatrixAt(cursor, dummy.matrix);
+      color.set(
+        ringIndex % 3 === 0
+          ? palette.gold
+          : ringIndex % 3 === 1
+            ? palette.ivory
+            : palette.turquoise
+      );
+      color.lerp(new THREE.Color(palette.fieldMid), 0.25);
+      knots.setColorAt(cursor, color);
+      cursor += 1;
+    }
+  });
+  knots.instanceMatrix.needsUpdate = true;
+  if (knots.instanceColor) knots.instanceColor.needsUpdate = true;
+  group.add(knots);
+  void materials;
+}
+
 function makeOuterFieldTexture(THREE: typeof ThreeNS, palette: Palette): ThreeNS.CanvasTexture {
   const size = 1024;
   const canvas = document.createElement("canvas");
@@ -536,6 +654,23 @@ function makeOuterFieldTexture(THREE: typeof ThreeNS, palette: Palette): ThreeNS
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, size, size);
 
+    // Broad garden plots / tonal regions so the horizon is composed rather
+    // than a repeated tiled pattern.
+    const plots: Array<[number, number, string, number]> = [
+      [150, 254, palette.royal, 0.1],
+      [254, 420, palette.indigo, 0.12],
+      [420, 690, palette.royal, 0.055]
+    ];
+    for (const [inner, outer, color, alpha] of plots) {
+      ctx.beginPath();
+      ctx.arc(c, c, toPx(outer), 0, Math.PI * 2);
+      ctx.arc(c, c, toPx(inner), 0, Math.PI * 2, true);
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     // Broad concentric garden bands continue the woven world to the horizon.
     const bandRadii = [150, 196, 246, 304, 380, 476, 600, 760, 960, 1220];
     bandRadii.forEach((radius, index) => {
@@ -543,14 +678,14 @@ function makeOuterFieldTexture(THREE: typeof ThreeNS, palette: Palette): ThreeNS
       ctx.beginPath();
       ctx.arc(c, c, px, 0, Math.PI * 2);
       ctx.strokeStyle = index % 2 === 0 ? palette.gold : palette.turquoise;
-      ctx.globalAlpha = index < 3 ? 0.28 : Math.max(0.045, 0.24 - index * 0.023);
-      ctx.lineWidth = index < 3 ? 2.2 : 1.5;
+      ctx.globalAlpha = index < 3 ? 0.2 : Math.max(0.03, 0.16 - index * 0.016);
+      ctx.lineWidth = index < 3 ? 1.9 : 1.2;
       ctx.stroke();
       if (index < 6) {
         ctx.beginPath();
         ctx.arc(c, c, px - (index % 2 === 0 ? 4 : -4), 0, Math.PI * 2);
         ctx.strokeStyle = palette.ivory;
-        ctx.globalAlpha = Math.max(0.04, 0.16 - index * 0.02);
+        ctx.globalAlpha = Math.max(0.03, 0.12 - index * 0.016);
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -565,14 +700,14 @@ function makeOuterFieldTexture(THREE: typeof ThreeNS, palette: Palette): ThreeNS
       ctx.translate(c, c);
       ctx.rotate(angle);
       ctx.strokeStyle = palette.gold;
-      ctx.globalAlpha = 0.17;
-      ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.11;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(toPx(146), 0);
       ctx.lineTo(toPx(900), 0);
       ctx.stroke();
       ctx.strokeStyle = palette.turquoise;
-      ctx.globalAlpha = 0.08;
+      ctx.globalAlpha = 0.05;
       ctx.beginPath();
       ctx.moveTo(toPx(146), 4);
       ctx.lineTo(toPx(760), 4);
@@ -588,7 +723,7 @@ function makeOuterFieldTexture(THREE: typeof ThreeNS, palette: Palette): ThreeNS
         const x = c + Math.cos(angle) * toPx(radius);
         const y = c + Math.sin(angle) * toPx(radius);
         const r = Math.max(2.2, toPx(radius) * (ringIndex < 2 ? 0.055 : 0.045));
-        const alpha = Math.max(0.07, 0.32 - ringIndex * 0.055);
+        const alpha = Math.max(0.045, 0.2 - ringIndex * 0.032);
         if (ringIndex % 2 === 0) {
           drawStar(
             ctx,
@@ -628,11 +763,37 @@ function makeOuterFieldTexture(THREE: typeof ThreeNS, palette: Palette): ThreeNS
       }
     });
 
+    // Sparse garden cypresses in the outer plots; intentional regional rhythm.
+    const cypressRings: Array<[number, number]> = [
+      [186, 12],
+      [286, 16],
+      [418, 18]
+    ];
+    cypressRings.forEach(([radius, count], ringIndex) => {
+      for (let index = 0; index < count; index += 1) {
+        const angle = (index / count) * Math.PI * 2 + ringIndex * 0.22;
+        ctx.save();
+        ctx.translate(
+          c + Math.cos(angle) * toPx(radius),
+          c + Math.sin(angle) * toPx(radius)
+        );
+        ctx.rotate(angle);
+        drawCypress(
+          ctx,
+          toPx(radius * 0.03),
+          index % 3 === 0 ? palette.turquoise : palette.gold,
+          palette.medallionAlt,
+          Math.max(0.1, 0.24 - ringIndex * 0.045)
+        );
+        ctx.restore();
+      }
+    });
+
     // Soft horizon veil so the outer field dissolves into the sky.
     const veil = ctx.createRadialGradient(c, c, c * 0.36, c, c, c);
-    veil.addColorStop(0, "rgba(17,42,77,0)");
-    veil.addColorStop(0.62, "rgba(17,42,77,0.14)");
-    veil.addColorStop(1, "rgba(27,65,110,0.92)");
+    veil.addColorStop(0, "rgba(14,38,70,0)");
+    veil.addColorStop(0.62, "rgba(14,38,70,0.16)");
+    veil.addColorStop(1, "rgba(24,59,102,0.92)");
     ctx.globalAlpha = 1;
     ctx.fillStyle = veil;
     ctx.fillRect(0, 0, size, size);
@@ -1113,7 +1274,7 @@ function addRegionRings(
 ) {
   MAJOR_RINGS.forEach((radius, index) => {
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(radius, index === 0 ? 0.06 : 0.045, 6, 160),
+      new THREE.TorusGeometry(radius, index === 0 ? 0.05 : 0.038, 6, 160),
       index === 0 ? materials.turquoiseGlow : materials.ivory
     );
     ring.rotation.x = Math.PI / 2;
@@ -1180,11 +1341,56 @@ function addMedallionRelief(
     group.add(ring);
   });
 
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  // Interlocking geometric star bands: true raised relief that lets the
+  // twelvefold/fourfold court grammar catch the directional light.
+  const starBands: Array<[number, number, number, number, number, ThreeNS.Material]> = [
+    [12, 40.0, 39.0, 38.5, 0.04, materials.gold],
+    [8, 33.8, 32.8, 32.3, 0.045, materials.ivory],
+    [16, 26.0, 25.1, 24.7, 0.042, materials.gold],
+    [8, 16.9, 16.1, 15.7, 0.042, materials.turquoise]
+  ];
+  for (const [points, outer, inner, hole, depth, material] of starBands) {
+    const factor = directionScale * 0.78;
+    const geometry = extrudeFlatShape(
+      THREE,
+      starBandShape(THREE, points, outer * factor, inner * factor, hole * factor),
+      depth
+    );
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.y = CARPET_SURFACE + 0.085;
+    group.add(mesh);
+  }
+
+  // Four raised Lachak palmette anchors at the medallion diagonals.
+  const lachakGeometry = extrudeFlatShape(THREE, lachakShape(THREE), 0.07);
+  const lachakMaterial = materials.silk.clone();
+  lachakMaterial.color.set(0xffffff);
+  const lachaks = new THREE.InstancedMesh(lachakGeometry, lachakMaterial, 4);
+  const lachakAngles = [Math.PI / 4, (Math.PI * 3) / 4, (Math.PI * 5) / 4, (Math.PI * 7) / 4];
+  lachakAngles.forEach((angle, index) => {
+    const radius = 36 * scale;
+    dummy.position.set(
+      Math.cos(angle) * radius,
+      CARPET_SURFACE + 0.12,
+      Math.sin(angle) * radius
+    );
+    dummy.rotation.set(0, angle - Math.PI / 2, 0);
+    dummy.scale.setScalar(direction === "isfahan" ? 1.15 : direction === "kashan" ? 1.35 : 1.25);
+    dummy.updateMatrix();
+    lachaks.setMatrixAt(index, dummy.matrix);
+    color.set(index % 2 === 0 ? palette.gold : palette.turquoise);
+    lachaks.setColorAt(index, color);
+  });
+  lachaks.instanceMatrix.needsUpdate = true;
+  if (lachaks.instanceColor) lachaks.instanceColor.needsUpdate = true;
+  group.add(lachaks);
+
   // Three rings of sculpted petals: court rosette, inner lotus, outer orbit.
   const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   const spin = new THREE.Quaternion();
-  const dummy = new THREE.Object3D();
-  const petalShape = petalGeometryShape(THREE);
+  const petalShape = crownPetalShape(THREE);
   const placePetalRing = (
     count: number,
     radius: number,
@@ -1226,8 +1432,8 @@ function addMedallionRelief(
   placePetalRing(
     outerCount,
     44.2 * scale,
-    0.42,
-    0.31,
+    0.34,
+    0.25,
     0.1,
     [palette.gold, palette.medallionAlt, palette.turquoise, palette.medallionAlt],
     Math.PI / outerCount
@@ -1235,8 +1441,8 @@ function addMedallionRelief(
   placePetalRing(
     direction === "kashan" ? 16 : 24,
     26.4 * scale,
-    0.62,
-    0.38,
+    0.48,
+    0.32,
     0.22,
     [palette.turquoise, palette.medallionAlt, palette.gold, palette.medallionAlt],
     Math.PI / 24
@@ -1244,8 +1450,8 @@ function addMedallionRelief(
   placePetalRing(
     direction === "isfahan" ? 12 : 16,
     9.5 * scale,
-    0.38,
-    0.24,
+    0.3,
+    0.2,
     0.32,
     [palette.turquoise, palette.ivory],
     Math.PI / 16
@@ -1350,6 +1556,82 @@ function addFieldRelief(
   if (florets.instanceColor) florets.instanceColor.needsUpdate = true;
   group.add(florets);
 
+  // Boteh (paisley) motifs raised in the outer field, alternating direction.
+  const botehCount = direction === "isfahan" ? 8 : 12;
+  const botehGeometry = extrudeFlatShape(THREE, botehShape(THREE), 0.07);
+  const botehMaterial = materials.silk.clone();
+  botehMaterial.color.set(0xffffff);
+  const botehs = new THREE.InstancedMesh(botehGeometry, botehMaterial, botehCount);
+  const botehInlayMaterial = materials.silk.clone();
+  botehInlayMaterial.color.set(0xffffff);
+  const botehInlays = new THREE.InstancedMesh(
+    botehGeometry,
+    botehInlayMaterial,
+    botehCount
+  );
+  const botehGems = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(0.12, 0),
+    materials.gold,
+    botehCount
+  );
+  const botehColor = new THREE.Color();
+  const inlayColor = new THREE.Color();
+  for (let index = 0; index < botehCount; index += 1) {
+    const angle = (index / botehCount) * Math.PI * 2 + Math.PI / botehCount;
+    const radius = index % 2 === 0 ? 62 : 80;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    const rotation = angle - Math.PI / 2 + (index % 2 === 0 ? 0.12 : -0.12);
+    const scale = index % 2 === 0 ? 0.82 : 0.98;
+    dummy.position.set(x, CARPET_SURFACE + 0.1, z);
+    dummy.rotation.set(0, rotation, 0);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    botehs.setMatrixAt(index, dummy.matrix);
+    const outer =
+      index % 4 === 0
+        ? palette.turquoise
+        : index % 4 === 1
+          ? palette.gold
+          : index % 4 === 2
+            ? palette.ivory
+            : palette.emerald;
+    botehColor.set(outer).lerp(new THREE.Color(palette.fieldMid), 0.22);
+    botehs.setColorAt(index, botehColor);
+
+    // Two-tone enamel inlay: a smaller contrasting boteh nested inside the
+    // outer relief, so the motif reads as crafted inlay rather than a flat leaf.
+    dummy.position.set(x, CARPET_SURFACE + 0.17, z);
+    dummy.rotation.set(0, rotation, 0);
+    dummy.scale.setScalar(scale * 0.54);
+    dummy.updateMatrix();
+    botehInlays.setMatrixAt(index, dummy.matrix);
+    inlayColor
+      .set(
+        index % 4 === 0
+          ? palette.ivory
+          : index % 4 === 1
+            ? palette.turquoise
+            : index % 4 === 2
+              ? palette.gold
+              : palette.medallionAlt
+      )
+      .lerp(new THREE.Color(palette.fieldMid), 0.12);
+    botehInlays.setColorAt(index, inlayColor);
+
+    dummy.position.set(x, CARPET_SURFACE + 0.23, z);
+    dummy.rotation.set(0, rotation, Math.PI / 4);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    botehGems.setMatrixAt(index, dummy.matrix);
+  }
+  botehs.instanceMatrix.needsUpdate = true;
+  if (botehs.instanceColor) botehs.instanceColor.needsUpdate = true;
+  botehInlays.instanceMatrix.needsUpdate = true;
+  if (botehInlays.instanceColor) botehInlays.instanceColor.needsUpdate = true;
+  botehGems.instanceMatrix.needsUpdate = true;
+  group.add(botehs, botehInlays, botehGems);
+
   // Bakhtiari garden hedge lines beyond the researcher rings.
   const hedgeAngles = direction === "isfahan" ? 12 : 8;
   const hedges = new THREE.InstancedMesh(
@@ -1404,15 +1686,15 @@ function addGlassCrown(
   );
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  const baseRadius = direction === "isfahan" ? 21.5 : 23.2;
+  const baseRadius = direction === "isfahan" ? 21.4 : 22.4;
   for (let index = 0; index < count; index += 1) {
     const angle = (index / count) * Math.PI * 2 + Math.PI / count;
     const radius = baseRadius;
-    dummy.position.set(Math.cos(angle) * radius, 1.82, Math.sin(angle) * radius);
+    dummy.position.set(Math.cos(angle) * radius, 1.5, Math.sin(angle) * radius);
     // Petal long axis rises vertically; leaf plane faces radially outward.
     dummy.rotation.set(0, Math.PI / 2 - angle, 0);
-    dummy.rotation.z = -0.18;
-    dummy.scale.set(direction === "isfahan" ? 0.78 : 0.92, direction === "isfahan" ? 0.78 : 0.98, 1);
+    dummy.rotation.z = -0.14;
+    dummy.scale.set(direction === "isfahan" ? 0.42 : 0.46, direction === "isfahan" ? 0.56 : 0.64, 1);
     dummy.updateMatrix();
     petals.setMatrixAt(index, dummy.matrix);
     color.set(
@@ -1439,9 +1721,9 @@ function addGlassCrown(
   for (let index = 0; index < crystalCount; index += 1) {
     const angle = (index / crystalCount) * Math.PI * 2 + Math.PI / 4;
     const radius = direction === "kashan" ? 27 : 29;
-    dummy.position.set(Math.cos(angle) * radius, 1.12, Math.sin(angle) * radius);
+    dummy.position.set(Math.cos(angle) * radius, 0.92, Math.sin(angle) * radius);
     dummy.rotation.set(0.2, angle, 0.1);
-    dummy.scale.set(0.48, 1.45, 0.48);
+    dummy.scale.set(0.34, 1.05, 0.34);
     dummy.updateMatrix();
     crystals.setMatrixAt(index, dummy.matrix);
     color.set(index % 2 === 0 ? palette.turquoiseLight : palette.ivory);
@@ -1452,10 +1734,15 @@ function addGlassCrown(
   crystals.renderOrder = 6;
   glassGroup.add(crystals);
 
-  // Gold sockets anchor each crystal into the woven surface.
+  // Gold sockets anchor each crystal into the woven surface. Dedicated
+  // transparent material so glass-group LOD fades them with the crystals.
+  const socketMaterial = materials.gold.clone();
+  socketMaterial.transparent = true;
+  socketMaterial.depthWrite = false;
+  socketMaterial.opacity = 0.9;
   const sockets = new THREE.InstancedMesh(
-    new THREE.TorusGeometry(0.44, 0.075, 6, 24),
-    materials.gold,
+    new THREE.TorusGeometry(0.34, 0.06, 6, 24),
+    socketMaterial,
     crystalCount
   );
   for (let index = 0; index < crystalCount; index += 1) {
@@ -1472,7 +1759,7 @@ function addGlassCrown(
 
   if (quality !== "low") {
     animations.push((time) => {
-      materials.glass.opacity = 0.18 + Math.sin(time * 0.55) * 0.03;
+      // Keep glass opacity stable so distance LOD can fade it smoothly.
       materials.turquoise.emissiveIntensity = 0.98 + Math.sin(time * 0.7) * 0.1;
     });
   }
@@ -1486,17 +1773,37 @@ function addMicroOrnament(
   palette: Palette,
   materials: CarpetMaterials
 ) {
+  // Dedicated transparent micro materials; the Atlas fades this whole group
+  // smoothly with camera distance instead of toggling it visibly.
+  const microSilk = materials.silk.clone();
+  microSilk.transparent = true;
+  microSilk.depthWrite = false;
+  microSilk.opacity = 0.9;
+  const microGold = materials.gold.clone();
+  microGold.transparent = true;
+  microGold.depthWrite = false;
+  const microIvory = materials.ivory.clone();
+  microIvory.transparent = true;
+  microIvory.depthWrite = false;
+
   const stitchRings: Array<[number, number, string]> = [
     [6.9, 16, palette.turquoise],
     [12.6, 24, palette.gold],
     [19.5, 32, palette.ivory],
-    [25.4, 40, palette.gold]
+    [25.4, 40, palette.gold],
+    [12, 18, palette.ivory],
+    [21, 30, palette.gold],
+    [30, 42, palette.turquoise],
+    [40, 54, palette.gold],
+    [52, 68, palette.ivory],
+    [64, 82, palette.gold],
+    [78, 98, palette.turquoise]
   ];
   if (direction === "isfahan") stitchRings.push([22.6, 32, palette.ivory]);
   const stitchCount = stitchRings.reduce((total, entry) => total + entry[1], 0);
   const stitches = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.075, 0.11, 0.72),
-    materials.silk.clone(),
+    new THREE.BoxGeometry(0.06, 0.085, 0.56),
+    microSilk,
     stitchCount
   );
   const dummy = new THREE.Object3D();
@@ -1505,10 +1812,10 @@ function addMicroOrnament(
   for (const [radius, count, tint] of stitchRings) {
     for (let index = 0; index < count; index += 1) {
       const angle = (index / count) * Math.PI * 2;
-      const scale = direction === "isfahan" ? 0.76 : 1;
+      const scale = direction === "isfahan" && radius < 30 ? 0.76 : 1;
       dummy.position.set(
         Math.cos(angle) * (radius * scale),
-        CARPET_SURFACE + 0.2,
+        CARPET_SURFACE + 0.15,
         Math.sin(angle) * (radius * scale)
       );
       // Box depth runs radially across the ring.
@@ -1517,6 +1824,7 @@ function addMicroOrnament(
       dummy.updateMatrix();
       stitches.setMatrixAt(cursor, dummy.matrix);
       color.set(index % 4 === 0 ? palette.turquoiseLight : tint);
+      color.lerp(new THREE.Color(palette.fieldMid), 0.16);
       stitches.setColorAt(cursor, color);
       cursor += 1;
     }
@@ -1528,8 +1836,8 @@ function addMicroOrnament(
   // Tiny gold knots around the outer medallion petals.
   const knotCount = 48;
   const knots = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.11, 6, 6),
-    materials.gold,
+    new THREE.SphereGeometry(0.1, 6, 6),
+    microGold,
     knotCount
   );
   for (let index = 0; index < knotCount; index += 1) {
@@ -1537,7 +1845,7 @@ function addMicroOrnament(
     const radius = index % 2 === 0 ? 33.5 : 35.5;
     dummy.position.set(
       Math.cos(angle) * radius,
-      CARPET_SURFACE + 0.18,
+      CARPET_SURFACE + 0.16,
       Math.sin(angle) * radius
     );
     dummy.rotation.set(0, 0, 0);
@@ -1548,10 +1856,10 @@ function addMicroOrnament(
   knots.instanceMatrix.needsUpdate = true;
   micro.add(knots);
 
-  // Engraved diamond ticks at the four cardinal directions.
+  // Engraved diamond ticks at the cardinal directions.
   const cardinal = new THREE.InstancedMesh(
-    new THREE.OctahedronGeometry(0.22, 0),
-    materials.ivory,
+    new THREE.OctahedronGeometry(0.19, 0),
+    microIvory,
     8
   );
   for (let index = 0; index < 8; index += 1) {
@@ -1559,7 +1867,7 @@ function addMicroOrnament(
     const radius = index % 2 === 0 ? 37.5 : 40.5;
     dummy.position.set(
       Math.cos(angle) * radius,
-      CARPET_SURFACE + 0.2,
+      CARPET_SURFACE + 0.17,
       Math.sin(angle) * radius
     );
     dummy.rotation.set(0, angle, Math.PI / 4);
@@ -1875,6 +2183,75 @@ function drawFloret(
 /* ------------------------------------------------------------------------- */
 /* 3D shape helpers                                                           */
 /* ------------------------------------------------------------------------- */
+
+function extrudeFlatShape(
+  THREE: typeof ThreeNS,
+  shape: ThreeNS.Shape,
+  depth: number
+): ThreeNS.ExtrudeGeometry {
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: false,
+    curveSegments: 12
+  });
+  geometry.rotateX(-Math.PI / 2);
+  return geometry;
+}
+
+function starBandShape(
+  THREE: typeof ThreeNS,
+  points: number,
+  outer: number,
+  inner: number,
+  holeRadius: number
+): ThreeNS.Shape {
+  const shape = new THREE.Shape();
+  for (let index = 0; index < points * 2; index += 1) {
+    const radius = index % 2 === 0 ? outer : inner;
+    const angle = Math.PI / points + (index / (points * 2)) * Math.PI * 2;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    if (index === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const hole = new THREE.Path();
+  const segments = 72;
+  for (let index = 0; index <= segments; index += 1) {
+    const angle = -(index / segments) * Math.PI * 2;
+    const x = Math.cos(angle) * holeRadius;
+    const y = Math.sin(angle) * holeRadius;
+    if (index === 0) hole.moveTo(x, y);
+    else hole.lineTo(x, y);
+  }
+  hole.closePath();
+  shape.holes.push(hole);
+  return shape;
+}
+
+function lachakShape(THREE: typeof ThreeNS): ThreeNS.Shape {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 2.25);
+  shape.bezierCurveTo(0.85, 1.75, 1.65, 0.95, 1.55, 0.08);
+  shape.bezierCurveTo(1.5, -0.65, 0.95, -1.15, 0.35, -0.92);
+  shape.bezierCurveTo(0.15, -0.85, 0.08, -0.72, 0, -0.5);
+  shape.bezierCurveTo(-0.08, -0.72, -0.15, -0.85, -0.35, -0.92);
+  shape.bezierCurveTo(-0.95, -1.15, -1.5, -0.65, -1.55, 0.08);
+  shape.bezierCurveTo(-1.65, 0.95, -0.85, 1.75, 0, 2.25);
+  shape.closePath();
+  return shape;
+}
+
+function botehShape(THREE: typeof ThreeNS): ThreeNS.Shape {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -1.9);
+  shape.bezierCurveTo(1.25, -1.25, 1.38, 0.25, 0.55, 1.35);
+  shape.bezierCurveTo(0.15, 1.95, -0.65, 2.05, -0.95, 1.45);
+  shape.bezierCurveTo(-1.35, 0.7, -0.85, -0.25, -0.35, -0.55);
+  shape.bezierCurveTo(0.05, -0.8, 0.15, -1.25, 0, -1.9);
+  shape.closePath();
+  return shape;
+}
 
 function starShape(
   THREE: typeof ThreeNS,

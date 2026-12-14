@@ -1857,7 +1857,19 @@
     "selectorCollaborators": "{count, plural, =1 {# collaborator} other {# collaborators}}",
     "legendThreadPattern": "Colour + stitch = researcher",
     "legendPorts": "Beads = shared attachment ports",
-    "close": "Close"
+    "close": "Close",
+    "pathActive": "Active",
+    "pathInactive": "Inactive",
+    "focusPathFor": "Focus path {name}",
+    "clearPathFocusFor": "Clear focus from {name}",
+    "clearPathFocus": "Clear path focus",
+    "pathFocusHint": "Click to focus this researcher's thread. Click again to return to the whole Journey.",
+    "selectorSearch": "Search paths, collaborators or resources",
+    "selectorNoMatches": "No paths match this search.",
+    "selectorManage": "Create or manage research paths",
+    "selectorManageHint": "Opens the canonical path editor. This workspace has one shared Journey; researcher paths are its trajectories.",
+    "pathHoverPreview": "Preview",
+    "legendConnected": "Ring = connected to selection"
   },
   "settingsEmbedding": {
     "title": "Embedding provider",

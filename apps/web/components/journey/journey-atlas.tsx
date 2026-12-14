@@ -37,6 +37,7 @@ type Engine = {
   renderer: ThreeNS.WebGLRenderer;
   controls: OrbitControlsImpl;
   dataRoot: ThreeNS.Group;
+  overlayRoot: ThreeNS.Group;
   environment: UniverseEnvironment;
   selection: SelectionVisuals;
   glowTexture: ThreeNS.Texture;
@@ -53,6 +54,8 @@ type Engine = {
 type EdgeUniforms = {
   uTime: { value: number };
   uMotion: { value: number };
+  uHoverPath: { value: number };
+  uHasHover: { value: number };
 };
 
 /**
@@ -77,6 +80,9 @@ export function JourneyAtlas({
   ariaLabel,
   regionLabels,
   focusedPathId = null,
+  hoveredPathId = null,
+  onHoverPath,
+  onFocusPath,
   cameraCommand = null
 }: {
   nodes: AtlasNode[];
@@ -92,6 +98,9 @@ export function JourneyAtlas({
   ariaLabel: string;
   regionLabels: Record<JourneyEntityTypeValue, string>;
   focusedPathId?: string | null;
+  hoveredPathId?: string | null;
+  onHoverPath?: (pathId: string | null) => void;
+  onFocusPath?: (pathId: string | null) => void;
   cameraCommand?: { mode: "home" | "top" | "angled"; tick: number } | null;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -106,12 +115,18 @@ export function JourneyAtlas({
   const environmentNodesRef = useRef(environmentNodes);
   const reducedMotionRef = useRef(reducedMotion);
   const edgeUniformsRef = useRef<EdgeUniforms | null>(null);
+  const edgePickMeshRef = useRef<ThreeNS.Mesh | null>(null);
+  const pathOrderRef = useRef<Map<string, number>>(new Map());
+  const onHoverPathRef = useRef(onHoverPath);
+  const onFocusPathRef = useRef(onFocusPath);
+  const sceneHoverPathRef = useRef<string | null>(null);
   const hoveredRef = useRef<string | null>(null);
   const selectedLabelRef = useRef<HTMLDivElement>(null);
   const hoveredLabelRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [sceneHoveredPathId, setSceneHoveredPathId] = useState<string | null>(null);
 
   const hoveredNode = useMemo(
     () => nodes.find((node) => node.key === hoveredKey) ?? null,
@@ -135,6 +150,27 @@ export function JourneyAtlas({
   useEffect(() => {
     hoveredRef.current = hoveredKey;
   }, [hoveredKey]);
+
+  useEffect(() => {
+    onHoverPathRef.current = onHoverPath;
+    onFocusPathRef.current = onFocusPath;
+  }, [onFocusPath, onHoverPath]);
+
+  const effectiveHoveredPathId = hoveredPathId || sceneHoveredPathId;
+  useEffect(() => {
+    sceneHoverPathRef.current = sceneHoveredPathId;
+  }, [sceneHoveredPathId]);
+
+  // Hover emphasis without rebuilding thread geometry.
+  useEffect(() => {
+    const uniforms = edgeUniformsRef.current;
+    if (!uniforms) return;
+    const index = effectiveHoveredPathId
+      ? pathOrderRef.current.get(effectiveHoveredPathId)
+      : undefined;
+    uniforms.uHoverPath.value = index ?? -1;
+    uniforms.uHasHover.value = index === undefined ? 0 : 1;
+  }, [effectiveHoveredPathId, ready, edges, focusedPathId]);
 
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
@@ -217,9 +253,19 @@ export function JourneyAtlas({
         const homeTarget = new THREE.Vector3(...environment.camera.target);
         const homeCamera = new THREE.Vector3(...environment.camera.position);
         const hostAspect = (host.clientWidth || 1) / (host.clientHeight || 1);
-        if (hostAspect < 1.13) {
-          const fit = Math.min(1.62, 1.13 / hostAspect);
+        if (hostAspect < 1.2) {
+          const fit = Math.min(1.9, 1.16 / hostAspect);
           homeCamera.sub(homeTarget).multiplyScalar(fit).add(homeTarget);
+          if (window.innerWidth < 640) {
+            // On narrow screens a steeper home angle fills the short canvas
+            // with the carpet instead of leaving a large empty horizon band.
+            const distance = homeCamera.distanceTo(homeTarget);
+            homeCamera.set(
+              homeTarget.x,
+              homeTarget.y + distance * 0.78,
+              homeTarget.z + distance * 0.62
+            );
+          }
         }
         camera.position.copy(homeCamera);
         controls.target.copy(homeTarget);
@@ -236,6 +282,8 @@ export function JourneyAtlas({
 
         const dataRoot = new THREE.Group();
         scene.add(dataRoot);
+        const overlayRoot = new THREE.Group();
+        scene.add(overlayRoot);
 
         const selectionRingMaterial = new THREE.MeshBasicMaterial({
           color: 0x5eead4,
@@ -336,6 +384,7 @@ export function JourneyAtlas({
           renderer,
           controls,
           dataRoot,
+          overlayRoot,
           environment,
           selection: { ring, outerRing, beam, glyph, halo, hover },
           glowTexture,
@@ -371,15 +420,36 @@ export function JourneyAtlas({
           pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
           pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
         };
-        const pick = (event: PointerEvent): string | null => {
-          const mesh = nodeMeshRef.current;
-          if (!mesh) return null;
+        type PickTarget = { nodeKey: string | null; pathId: string | null };
+        const pickTarget = (event: PointerEvent): PickTarget => {
           pointerToNdc(event);
           raycaster.setFromCamera(pointer, camera);
-          const hits = raycaster.intersectObject(mesh, false);
-          const hit = hits.find((item) => typeof item.instanceId === "number");
-          if (!hit || hit.instanceId === undefined) return null;
-          return nodeKeysRef.current[hit.instanceId] ?? null;
+          const mesh = nodeMeshRef.current;
+          if (mesh) {
+            const hits = raycaster.intersectObject(mesh, false);
+            const hit = hits.find((item) => typeof item.instanceId === "number");
+            if (hit && hit.instanceId !== undefined) {
+              const key = nodeKeysRef.current[hit.instanceId];
+              if (key) return { nodeKey: key, pathId: null };
+            }
+          }
+          const edgeMesh = edgePickMeshRef.current;
+          if (edgeMesh) {
+            const hits = raycaster.intersectObject(edgeMesh, false);
+            const mapping = edgeMesh.userData.facePathIds as string[] | undefined;
+            for (const hit of hits) {
+              if (typeof hit.faceIndex !== "number") continue;
+              const pathId = mapping?.[hit.faceIndex] ?? null;
+              if (pathId) return { nodeKey: null, pathId };
+            }
+          }
+          return { nodeKey: null, pathId: null };
+        };
+        const applySceneHoverPath = (pathId: string | null) => {
+          if (sceneHoverPathRef.current === pathId) return;
+          sceneHoverPathRef.current = pathId;
+          setSceneHoveredPathId(pathId);
+          onHoverPathRef.current?.(pathId);
         };
         const onPointerDown = (event: PointerEvent) => {
           downX = event.clientX;
@@ -388,19 +458,23 @@ export function JourneyAtlas({
         };
         const onPointerUp = (event: PointerEvent) => {
           if (Math.hypot(event.clientX - downX, event.clientY - downY) > 5) return;
-          const key = pick(event);
-          onSelectRef.current(key);
+          const target = pickTarget(event);
+          if (target.nodeKey) onSelectRef.current(target.nodeKey);
+          else if (target.pathId) onFocusPathRef.current?.(target.pathId);
+          else onSelectRef.current(null);
         };
         const onPointerMove = (event: PointerEvent) => {
           const now = performance.now();
           if (now - lastHoverCheck < 45) return;
           lastHoverCheck = now;
-          const key = pick(event);
-          renderer.domElement.style.cursor = key ? "pointer" : "grab";
-          setHoveredKey((current) => (current === key ? current : key));
+          const target = pickTarget(event);
+          renderer.domElement.style.cursor = target.nodeKey || target.pathId ? "pointer" : "grab";
+          setHoveredKey((current) => (current === target.nodeKey ? current : target.nodeKey));
+          applySceneHoverPath(target.nodeKey ? null : target.pathId);
         };
         const onPointerLeave = () => {
           setHoveredKey(null);
+          applySceneHoverPath(null);
           renderer.domElement.style.cursor = "grab";
         };
         renderer.domElement.addEventListener("pointerdown", onPointerDown);
@@ -453,6 +527,9 @@ export function JourneyAtlas({
           element.style.opacity = "1";
         };
 
+        let lastEnvMicroBlend = -1;
+        let lastNodeMicroBlend = -1;
+        let lastGlassBlend = -1;
         const frame = () => {
           raf = requestAnimationFrame(frame);
           if (!engine.active || !engine.visible) return;
@@ -492,14 +569,25 @@ export function JourneyAtlas({
           }
 
           // Macro / meso / micro evolution: close examination reveals a finer
-          // layer of woven ornament and engraved node rings rather than only
-          // scaling the overview geometry.
+          // layer of woven ornament and engraved node rings. Fades are smooth
+          // so zooming in or out never pops geometry in or out.
           const viewDistance = camera.position.distanceTo(controls.target);
-          const closeView = viewDistance < 104;
-          environment.micro.visible = viewDistance < 96;
+          const envMicroBlend = 1 - smoothstepRange(84, 122, viewDistance);
+          const nodeMicroBlend = 1 - smoothstepRange(90, 130, viewDistance);
+          const glassBlend = quality === "low" ? 1 - smoothstepRange(150, 198, viewDistance) : 1;
+          if (blendChanged(envMicroBlend, lastEnvMicroBlend)) {
+            lastEnvMicroBlend = envMicroBlend;
+            setGroupBlend(environment.micro, envMicroBlend);
+          }
           const nodeMicro = dataRoot.getObjectByName("node-micro");
-          if (nodeMicro) nodeMicro.visible = closeView;
-          environment.glass.visible = quality !== "low" || viewDistance < 160;
+          if (nodeMicro && blendChanged(nodeMicroBlend, lastNodeMicroBlend)) {
+            lastNodeMicroBlend = nodeMicroBlend;
+            setGroupBlend(nodeMicro, nodeMicroBlend);
+          }
+          if (blendChanged(glassBlend, lastGlassBlend)) {
+            lastGlassBlend = glassBlend;
+            setGroupBlend(environment.glass, glassBlend);
+          }
 
           const selected = selectedRef.current
             ? nodesByKeyRef.current.get(selectedRef.current)
@@ -588,6 +676,7 @@ export function JourneyAtlas({
           controls.dispose();
           disposeGroup(THREE, environment.group);
           disposeGroup(THREE, dataRoot);
+          disposeGroup(THREE, overlayRoot);
           disposeObject(THREE, ring);
           disposeObject(THREE, outerRing);
           disposeObject(THREE, beam);
@@ -601,6 +690,8 @@ export function JourneyAtlas({
           renderer.domElement.remove();
           engineRef.current = null;
           edgeUniformsRef.current = null;
+          edgePickMeshRef.current = null;
+          pathOrderRef.current = new Map();
           nodeMeshRef.current = null;
           setReady(false);
         };
@@ -626,6 +717,12 @@ export function JourneyAtlas({
     disposeGroup(THREE, dataRoot);
     dataRoot.clear();
     edgeUniformsRef.current = null;
+    edgePickMeshRef.current = null;
+    const pathOrder = new Map<string, number>();
+    for (const edge of edges) {
+      if (!pathOrder.has(edge.pathId)) pathOrder.set(edge.pathId, pathOrder.size);
+    }
+    pathOrderRef.current = pathOrder;
 
     const nodeMap = new Map(nodes.map((node) => [node.key, node]));
     const dummy = new THREE.Object3D();
@@ -660,12 +757,24 @@ export function JourneyAtlas({
       side: THREE.DoubleSide
     });
 
+    const muted = new THREE.Color("#55677f");
+    const focusMatches = (node: AtlasNode) =>
+      focusedPathId == null ||
+      node.participants.some((participant) => participant.pathId === focusedPathId);
     const frameTint = (node: AtlasNode) => {
+      if (node.targetArchived) return "#77808c";
       if (node.status === "COMPLETED") return "#dcc48d";
       if (node.status === "ACTIVE") return "#d2c5a5";
       if (node.status === "BLOCKED") return "#b9a8a2";
       if (node.status === "ABANDONED") return "#7d858f";
       return "#b9b2a2";
+    };
+    const applyNodeTone = (node: AtlasNode, base: string) => {
+      color.set(base);
+      if (node.status === "ABANDONED") color.lerp(muted, 0.38);
+      if (node.targetArchived) color.lerp(muted, 0.48);
+      if (!focusMatches(node)) color.lerp(muted, 0.52);
+      return color;
     };
 
     /* --------------------------- ornamental plinth -------------------------- */
@@ -721,8 +830,7 @@ export function JourneyAtlas({
         dummy.scale.setScalar(scale * NODE_SCALE * (node.shared ? 1.05 : 1));
         dummy.updateMatrix();
         bases.setMatrixAt(index, dummy.matrix);
-        color.set(frameTint(node));
-        bases.setColorAt(index, color);
+        bases.setColorAt(index, applyNodeTone(node, frameTint(node)));
 
         dummy.position.set(node.position.x, floor + 0.2, node.position.z);
         dummy.rotation.set(Math.PI / 2, 0, 0);
@@ -733,8 +841,7 @@ export function JourneyAtlas({
         );
         dummy.updateMatrix();
         statusRing.setMatrixAt(index, dummy.matrix);
-        color.set(STATUS_ACCENT[node.status]);
-        statusRing.setColorAt(index, color);
+        statusRing.setColorAt(index, applyNodeTone(node, STATUS_ACCENT[node.status]));
       });
       bases.instanceMatrix.needsUpdate = true;
       if (bases.instanceColor) bases.instanceColor.needsUpdate = true;
@@ -776,8 +883,7 @@ export function JourneyAtlas({
         dummy.scale.setScalar((opts.scale ?? 1) * NODE_SCALE * (node.shared ? 1.04 : 1));
         dummy.updateMatrix();
         mesh.setMatrixAt(index, dummy.matrix);
-        color.set(tint(node));
-        mesh.setColorAt(index, color);
+        mesh.setColorAt(index, applyNodeTone(node, tint(node)));
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -826,8 +932,10 @@ export function JourneyAtlas({
           dummy.scale.set(0.3 * NODE_SCALE, 0.27 * NODE_SCALE, 1);
           dummy.updateMatrix();
           crown.setMatrixAt(instance, dummy.matrix);
-          color.set(petal % 2 === 0 ? "#e8d7af" : "#c3a05e");
-          crown.setColorAt(instance, color);
+          crown.setColorAt(
+            instance,
+            applyNodeTone(node, petal % 2 === 0 ? "#e8d7af" : "#c3a05e")
+          );
           instance += 1;
         }
       }
@@ -863,8 +971,13 @@ export function JourneyAtlas({
         dummy.scale.setScalar((node.shared ? 0.86 : 0.8) * NODE_SCALE);
         dummy.updateMatrix();
         pages.setMatrixAt(index, dummy.matrix);
+        color.set("#ffffff");
+        if (node.targetArchived) color.lerp(muted, 0.45);
+        if (!focusMatches(node)) color.lerp(muted, 0.42);
+        pages.setColorAt(index, color);
       });
       pages.instanceMatrix.needsUpdate = true;
+      if (pages.instanceColor) pages.instanceColor.needsUpdate = true;
       dataRoot.add(pages);
     }
 
@@ -897,6 +1010,8 @@ export function JourneyAtlas({
           dummy.updateMatrix();
           petals.setMatrixAt(instance, dummy.matrix);
           color.copy(baseColor).lerp(gold, petal % 2 === 0 ? 0.28 : 0.05);
+          if (node.targetArchived) color.lerp(muted, 0.42);
+          if (!focusMatches(node)) color.lerp(muted, 0.42);
           petals.setColorAt(instance, color);
           instance += 1;
         }
@@ -957,8 +1072,7 @@ export function JourneyAtlas({
         dummy.scale.setScalar((node.shared ? 1.04 : 1) * NODE_SCALE);
         dummy.updateMatrix();
         glyphs.setMatrixAt(index, dummy.matrix);
-        color.set(STATUS_ACCENT[status]);
-        glyphs.setColorAt(index, color);
+        glyphs.setColorAt(index, applyNodeTone(node, STATUS_ACCENT[status]));
       });
       glyphs.instanceMatrix.needsUpdate = true;
       if (glyphs.instanceColor) glyphs.instanceColor.needsUpdate = true;
@@ -999,9 +1113,17 @@ export function JourneyAtlas({
       color.set(node.participants[0]?.color ?? "#a9b6c9");
       if (node.shared) color.lerp(ivory, 0.26);
       if (node.status === "ABANDONED") color.lerp(new THREE.Color("#657286"), 0.58);
+      if (node.targetArchived) color.lerp(muted, 0.55);
+      if (!focusMatches(node)) color.lerp(muted, 0.5);
       gems.setColorAt(index, color);
       const typeBoost = node.entityType === "TOPIC" ? 1.45 : node.entityType === "REPORT" ? 1.15 : 1;
-      glowSizes[index] = (node.shared ? 15.2 : 10.4) * STATUS_GLOW[node.status] * typeBoost;
+      const focusGlow = focusMatches(node) ? 1 : 0.46;
+      glowSizes[index] =
+        (node.shared ? 15.2 : 10.4) *
+        STATUS_GLOW[node.status] *
+        typeBoost *
+        focusGlow *
+        (node.targetArchived ? 0.5 : 1);
       glowColors[index * 3] = color.r;
       glowColors[index * 3 + 1] = color.g;
       glowColors[index * 3 + 2] = color.b;
@@ -1131,39 +1253,54 @@ export function JourneyAtlas({
           flatShading: true
         });
         const beads = new THREE.InstancedMesh(
-          new THREE.OctahedronGeometry(0.24, 0),
+          new THREE.OctahedronGeometry(0.28, 0),
           portMaterial,
           portEntries.length
         );
         const portRings = new THREE.InstancedMesh(
-          new THREE.TorusGeometry(0.38, 0.044, 6, 28),
+          new THREE.TorusGeometry(0.43, 0.05, 6, 30),
           portMaterial,
+          portEntries.length
+        );
+        const sockets = new THREE.InstancedMesh(
+          new THREE.TorusGeometry(0.46, 0.035, 5, 30),
+          sharedMaterial,
           portEntries.length
         );
         portEntries.forEach((entry, index) => {
           const radius = 2.92 * NODE_SCALE;
           const x = entry.node.position.x + Math.cos(entry.angle) * radius;
           const z = entry.node.position.z + Math.sin(entry.angle) * radius;
-          dummy.position.set(x, entry.node.position.y + 0.03, z);
+          const portDim = focusMatches(entry.node) ? 1 : 0.45;
+          dummy.position.set(x, entry.node.position.y + 0.11, z);
           dummy.rotation.set(0.2, entry.angle, Math.PI / 4);
           dummy.scale.setScalar(NODE_SCALE);
           dummy.updateMatrix();
           beads.setMatrixAt(index, dummy.matrix);
           color.set(entry.color);
+          color.lerp(gold, 0.1);
+          if (portDim < 1) color.lerp(muted, 1 - portDim);
           beads.setColorAt(index, color);
 
-          dummy.position.set(x, entry.node.position.y - 0.1, z);
+          dummy.position.set(x, entry.node.position.y - 0.04, z);
           dummy.rotation.set(Math.PI / 2, 0, 0);
           dummy.scale.setScalar(NODE_SCALE);
           dummy.updateMatrix();
           portRings.setMatrixAt(index, dummy.matrix);
           portRings.setColorAt(index, color);
+
+          dummy.position.set(x, entry.node.position.y - 0.08, z);
+          dummy.rotation.set(Math.PI / 2, 0, 0);
+          dummy.scale.setScalar(NODE_SCALE);
+          dummy.updateMatrix();
+          sockets.setMatrixAt(index, dummy.matrix);
         });
         beads.instanceMatrix.needsUpdate = true;
         if (beads.instanceColor) beads.instanceColor.needsUpdate = true;
         portRings.instanceMatrix.needsUpdate = true;
         if (portRings.instanceColor) portRings.instanceColor.needsUpdate = true;
-        dataRoot.add(beads, portRings);
+        sockets.instanceMatrix.needsUpdate = true;
+        dataRoot.add(beads, portRings, sockets);
       }
     }
 
@@ -1172,22 +1309,36 @@ export function JourneyAtlas({
     nodeMicro.name = "node-micro";
     nodeMicro.visible = false;
     if (nodes.length > 0) {
+      const microRingMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const microBeadMaterial = silkMaterial.clone();
+      microBeadMaterial.color.set(0xffffff);
+      microBeadMaterial.transparent = true;
+      microBeadMaterial.depthWrite = false;
+      const microGoldMaterial = new THREE.MeshStandardMaterial({
+        color: 0xdcbf83,
+        roughness: 0.3,
+        metalness: 0.58,
+        emissive: new THREE.Color("#3a2a10"),
+        emissiveIntensity: 0.42,
+        transparent: true,
+        depthWrite: false
+      });
       const microRings = new THREE.InstancedMesh(
         new THREE.TorusGeometry(1, 0.022, 5, 56),
-        new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.34,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          toneMapped: false
-        }),
+        microRingMaterial,
         nodes.length
       );
       const beadsPerNode = 8;
       const microBeads = new THREE.InstancedMesh(
         new THREE.OctahedronGeometry(0.1, 0),
-        silkMaterial,
+        microBeadMaterial,
         nodes.length * beadsPerNode
       );
       let beadInstance = 0;
@@ -1209,6 +1360,8 @@ export function JourneyAtlas({
         dummy.updateMatrix();
         microRings.setMatrixAt(index, dummy.matrix);
         color.set(node.participants[0]?.color ?? "#a9b6c9");
+        if (!focusMatches(node)) color.lerp(muted, 0.55);
+        if (node.targetArchived) color.lerp(muted, 0.55);
         microRings.setColorAt(index, color);
 
         for (let bead = 0; bead < beadsPerNode; bead += 1) {
@@ -1225,6 +1378,7 @@ export function JourneyAtlas({
           dummy.updateMatrix();
           microBeads.setMatrixAt(beadInstance, dummy.matrix);
           color.set(bead % 3 === 0 ? "#e8d7af" : node.participants[0]?.color ?? "#a9b6c9");
+          if (!focusMatches(node)) color.lerp(muted, 0.5);
           microBeads.setColorAt(beadInstance, color);
           beadInstance += 1;
         }
@@ -1234,6 +1388,83 @@ export function JourneyAtlas({
       microBeads.instanceMatrix.needsUpdate = true;
       if (microBeads.instanceColor) microBeads.instanceColor.needsUpdate = true;
       nodeMicro.add(microRings, microBeads);
+
+      // Family-specific close-range detail: topic star beads, milestone crown
+      // finials and finding pistils. Only visible in the micro LOD band.
+      if (topics.length > 0) {
+        const topicBeads = new THREE.InstancedMesh(
+          new THREE.OctahedronGeometry(0.085, 0),
+          microGoldMaterial,
+          topics.length * 12
+        );
+        let instance = 0;
+        for (const node of topics) {
+          for (let bead = 0; bead < 12; bead += 1) {
+            const angle = (bead / 12) * Math.PI * 2;
+            const radius = 2.34 * NODE_SCALE;
+            dummy.position.set(
+              node.position.x + Math.cos(angle) * radius,
+              node.position.y + 0.26,
+              node.position.z + Math.sin(angle) * radius
+            );
+            dummy.rotation.set(0, angle, Math.PI / 4);
+            dummy.scale.setScalar(NODE_SCALE);
+            dummy.updateMatrix();
+            topicBeads.setMatrixAt(instance, dummy.matrix);
+            color.set(bead % 2 === 0 ? "#e8d7af" : "#b8955a");
+            topicBeads.setColorAt(instance, color);
+            instance += 1;
+          }
+        }
+        topicBeads.instanceMatrix.needsUpdate = true;
+        if (topicBeads.instanceColor) topicBeads.instanceColor.needsUpdate = true;
+        nodeMicro.add(topicBeads);
+      }
+      if (reports.length > 0) {
+        const finials = new THREE.InstancedMesh(
+          new THREE.ConeGeometry(0.08, 0.3, 4),
+          microGoldMaterial,
+          reports.length * 8
+        );
+        let instance = 0;
+        for (const node of reports) {
+          for (let point = 0; point < 8; point += 1) {
+            const angle = (point / 8) * Math.PI * 2 + Math.PI / 8;
+            const radius = 2.42 * NODE_SCALE;
+            dummy.position.set(
+              node.position.x + Math.cos(angle) * radius,
+              node.position.y + 0.74,
+              node.position.z + Math.sin(angle) * radius
+            );
+            dummy.rotation.set(0, -angle, 0);
+            dummy.scale.setScalar(NODE_SCALE);
+            dummy.updateMatrix();
+            finials.setMatrixAt(instance, dummy.matrix);
+            color.set(point % 2 === 0 ? "#e8d7af" : "#b8955a");
+            finials.setColorAt(instance, color);
+            instance += 1;
+          }
+        }
+        finials.instanceMatrix.needsUpdate = true;
+        if (finials.instanceColor) finials.instanceColor.needsUpdate = true;
+        nodeMicro.add(finials);
+      }
+      if (findings.length > 0) {
+        const pistils = new THREE.InstancedMesh(
+          new THREE.TorusGeometry(0.32, 0.038, 5, 24),
+          microGoldMaterial,
+          findings.length
+        );
+        findings.forEach((node, index) => {
+          dummy.position.set(node.position.x, node.position.y + 0.36, node.position.z);
+          dummy.rotation.set(Math.PI / 2, 0, 0);
+          dummy.scale.setScalar(NODE_SCALE);
+          dummy.updateMatrix();
+          pistils.setMatrixAt(index, dummy.matrix);
+        });
+        pistils.instanceMatrix.needsUpdate = true;
+        nodeMicro.add(pistils);
+      }
     }
     dataRoot.add(nodeMicro);
 
@@ -1248,8 +1479,10 @@ export function JourneyAtlas({
       const seeds: number[] = [];
       const lives: number[] = [];
       const focuses: number[] = [];
+      const pathIndices: number[] = [];
       const indices: number[] = [];
       const underIndices: number[] = [];
+      const facePathIds: string[] = [];
       const LIFE_BY_STATUS: Record<JourneyNodeStatusValue, number> = {
         ACTIVE: 1,
         COMPLETED: 0.8,
@@ -1257,6 +1490,7 @@ export function JourneyAtlas({
         BLOCKED: 0.86,
         ABANDONED: 0.42
       };
+
       for (const edge of edges) {
         const fromNode = nodeMap.get(edge.fromKey);
         const toNode = nodeMap.get(edge.toKey);
@@ -1271,6 +1505,7 @@ export function JourneyAtlas({
         const total = Math.max(distances[distances.length - 1]!, 0.001);
         const seed = (hashString(edge.id) % 1000) / 1000;
         const pattern = PATH_THREAD_PATTERNS[edge.colorKey] ?? 0;
+        const pathIndex = pathOrder.get(edge.pathId) ?? 0;
         const life = Math.max(
           LIFE_BY_STATUS[fromNode.status] ?? 0.8,
           LIFE_BY_STATUS[toNode.status] ?? 0.8
@@ -1278,7 +1513,8 @@ export function JourneyAtlas({
         const focus = focusedPathId == null || focusedPathId === edge.pathId ? 1 : 0;
         color.set(edge.color);
 
-        // Dark cloth underlay keeps each thread delicate but legible.
+        // Dark cloth underlay keeps each thread delicate but legible, and is
+        // also the invisible-width hit target for path hover / selection.
         const underStart = underPositions.length / 3;
         samples.forEach((sample, index) => {
           const previous = samples[Math.max(0, index - 1)]!;
@@ -1288,21 +1524,24 @@ export function JourneyAtlas({
           tangent.normalize();
           const side = tangent.clone().cross(new THREE.Vector3(0, 1, 0));
           if (side.lengthSq() < 0.0001) side.set(1, 0, 0);
-          side.normalize().multiplyScalar(0.94);
+          side.normalize().multiplyScalar(0.4);
           for (const direction of [-1, 1]) {
             underPositions.push(
               sample.x + side.x * direction,
-              sample.y - 0.12,
+              sample.y - 0.11,
               sample.z + side.z * direction
             );
           }
           if (index < samples.length - 1) {
             const offset = underStart + index * 2;
             underIndices.push(offset, offset + 1, offset + 2, offset + 1, offset + 3, offset + 2);
+            facePathIds.push(edge.pathId, edge.pathId);
           }
         });
 
-        // Three braided silk strands per canonical edge.
+        // Three braided silk strands per canonical edge. Each strand has a
+        // raised crest vertex, so the thread catches light like a fibre rather
+        // than a flat neon ribbon. Tapering ties each strand into its port.
         for (const strand of [-1, 0, 1]) {
           const startVertex = positions.length / 3;
           samples.forEach((sample, index) => {
@@ -1315,27 +1554,43 @@ export function JourneyAtlas({
             if (side.lengthSq() < 0.0001) side.set(1, 0, 0);
             side.normalize();
             const along = distances[index]! / total;
-            const weaveOffset = Math.sin(along * Math.PI * 2 * 4.5 + strand * 2.1 + seed * 6.28) * 0.072;
-            const lift = Math.sin(along * Math.PI * 2 * 4 + strand * 2.1 + seed * 6.28) * 0.086;
-            const strandCenter = strand * 0.165 + weaveOffset;
-            for (const direction of [-1, 1]) {
-              const lateral = strandCenter + direction * 0.098;
+            const taper =
+              smoothstepRange(0, 0.075, along) * smoothstepRange(0, 0.075, 1 - along);
+            const weavePhase = along * Math.PI * 2 * 4.25 + strand * 2.05 + seed * 6.28;
+            const weaveOffset = Math.sin(weavePhase) * 0.062 * taper;
+            const lift = Math.sin(weavePhase * 0.9 + 1.2) * 0.05 * taper;
+            const strandCenter = strand * 0.135 * taper + weaveOffset;
+            const halfWidth = 0.022 + 0.082 * taper;
+            const crestLift = 0.032 * taper;
+
+            // left edge (-1), raised crest (0), right edge (+1)
+            const lateralValues = [strandCenter - halfWidth, strandCenter, strandCenter + halfWidth];
+            const sideValues = [-1, 0, 1];
+            const verticalOffsets = [-0.014 * taper, crestLift, -0.014 * taper];
+            for (let vertex = 0; vertex < 3; vertex += 1) {
+              const lateral = lateralValues[vertex]!;
               positions.push(
                 sample.x + side.x * lateral,
-                sample.y + lift + direction * 0.006,
+                sample.y + lift + verticalOffsets[vertex]!,
                 sample.z + side.z * lateral
               );
               colors.push(color.r, color.g, color.b);
               alongs.push(along);
-              sides.push(direction);
+              sides.push(sideValues[vertex]!);
               patterns.push(pattern);
               seeds.push(seed);
               lives.push(life);
               focuses.push(focus);
+              pathIndices.push(pathIndex);
             }
             if (index < samples.length - 1) {
-              const offset = startVertex + index * 2;
-              indices.push(offset, offset + 1, offset + 2, offset + 1, offset + 3, offset + 2);
+              const offset = startVertex + index * 3;
+              indices.push(
+                offset, offset + 1, offset + 4,
+                offset, offset + 4, offset + 3,
+                offset + 1, offset + 2, offset + 5,
+                offset + 1, offset + 5, offset + 4
+              );
             }
           });
         }
@@ -1356,12 +1611,18 @@ export function JourneyAtlas({
         ribbonGeometry.setAttribute("aSeed", new THREE.Float32BufferAttribute(seeds, 1));
         ribbonGeometry.setAttribute("aLife", new THREE.Float32BufferAttribute(lives, 1));
         ribbonGeometry.setAttribute("aFocus", new THREE.Float32BufferAttribute(focuses, 1));
+        ribbonGeometry.setAttribute(
+          "aPathIndex",
+          new THREE.Float32BufferAttribute(pathIndices, 1)
+        );
         ribbonGeometry.setIndex(indices);
         ribbonGeometry.computeBoundingSphere();
 
         const uniforms: EdgeUniforms = {
           uTime: { value: 0 },
-          uMotion: { value: reducedMotionRef.current ? 0 : 1 }
+          uMotion: { value: reducedMotionRef.current ? 0 : 1 },
+          uHoverPath: { value: -1 },
+          uHasHover: { value: 0 }
         };
         const ribbonMaterial = new THREE.ShaderMaterial({
           uniforms: {
@@ -1376,6 +1637,7 @@ export function JourneyAtlas({
             attribute float aSeed;
             attribute float aLife;
             attribute float aFocus;
+            attribute float aPathIndex;
             varying vec3 vColor;
             varying float vAlong;
             varying float vSide;
@@ -1383,6 +1645,7 @@ export function JourneyAtlas({
             varying float vSeed;
             varying float vLife;
             varying float vFocus;
+            varying float vPathIndex;
             void main() {
               vColor = aColor;
               vAlong = aAlong;
@@ -1391,6 +1654,7 @@ export function JourneyAtlas({
               vSeed = aSeed;
               vLife = aLife;
               vFocus = aFocus;
+              vPathIndex = aPathIndex;
               gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
             }
           `,
@@ -1398,6 +1662,8 @@ export function JourneyAtlas({
             uniform float uTime;
             uniform float uMotion;
             uniform float uHasFocus;
+            uniform float uHoverPath;
+            uniform float uHasHover;
             varying vec3 vColor;
             varying float vAlong;
             varying float vSide;
@@ -1405,6 +1671,7 @@ export function JourneyAtlas({
             varying float vSeed;
             varying float vLife;
             varying float vFocus;
+            varying float vPathIndex;
 
             float stitchPattern(float pattern, float along, float side, float seed) {
               float v = along * 18.0 + seed * 2.0;
@@ -1420,16 +1687,21 @@ export function JourneyAtlas({
 
             void main() {
               float across = abs(vSide);
-              float edge = smoothstep(1.0, 0.12, across);
-              float core = smoothstep(0.82, 0.12, across);
+              float crest = exp(-across * across * 3.6);
+              float core = smoothstep(0.95, 0.12, across);
               float stitch = clamp(stitchPattern(vPattern, vAlong, vSide, vSeed), 0.0, 1.0);
               float flow = sin((vAlong * 4.0 - uTime * 0.17 + vSeed * 6.2831) * 6.2831);
-              float pulse = smoothstep(0.88, 1.0, flow) * uMotion * smoothstep(0.55, 1.0, vLife);
-              float focusMul = mix(1.0, mix(0.34, 1.0, vFocus), uHasFocus);
-              float lifeMul = mix(0.66, 1.0, vLife);
-              vec3 threadColor = vColor * (0.8 + 0.3 * stitch + 0.36 * pulse) * lifeMul;
-              float alpha = (0.46 + 0.34 * edge + 0.16 * core + 0.2 * pulse * edge)
-                * (0.8 + 0.2 * stitch) * lifeMul * focusMul;
+              float pulse = smoothstep(0.9, 1.0, flow) * uMotion * smoothstep(0.55, 1.0, vLife);
+              float focusMul = mix(1.0, mix(0.3, 1.0, vFocus), uHasFocus);
+              float hoverMatch = 1.0 - step(0.05, abs(vPathIndex - uHoverPath));
+              float hoverMul = mix(1.0, mix(0.52, 1.24, hoverMatch), uHasHover);
+              float emphasis = focusMul * hoverMul;
+              float lifeMul = mix(0.64, 1.0, vLife);
+              vec3 threadColor = vColor * (0.76 + 0.2 * stitch + 0.24 * crest + 0.18 * pulse)
+                * lifeMul * emphasis * 0.88;
+              float alpha = (0.38 + 0.24 * crest + 0.12 * core + 0.14 * pulse)
+                * (0.84 + 0.16 * stitch) * lifeMul;
+              alpha *= clamp(emphasis, 0.0, 1.0);
               gl_FragColor = vec4(threadColor, clamp(alpha, 0.0, 1.0));
             }
           `,
@@ -1443,13 +1715,15 @@ export function JourneyAtlas({
           new THREE.MeshBasicMaterial({
             color: 0x03101f,
             transparent: true,
-            opacity: 0.62,
+            opacity: 0.56,
             depthWrite: false,
             side: THREE.DoubleSide
           })
         );
         underlay.renderOrder = 3;
         underlay.frustumCulled = false;
+        underlay.userData.facePathIds = facePathIds;
+        edgePickMeshRef.current = underlay;
         const ribbon = new THREE.Mesh(ribbonGeometry, ribbonMaterial);
         ribbon.renderOrder = 4;
         ribbon.frustumCulled = false;
@@ -1481,6 +1755,69 @@ export function JourneyAtlas({
     controls.target.copy(focus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedNode, ready]);
+
+  // Connected state: canonical neighbours of the selected resource receive a
+  // restrained ivory ring so the selection reads as a woven relationship, not
+  // as an isolated object.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || !ready) return;
+    const { three: THREE, overlayRoot, environment } = engine;
+    disposeGroup(THREE, overlayRoot);
+    overlayRoot.clear();
+    if (!selectedKey) return;
+    const neighbourKeys = new Set<string>();
+    for (const edge of edges) {
+      if (edge.fromKey === selectedKey) neighbourKeys.add(edge.toKey);
+      if (edge.toKey === selectedKey) neighbourKeys.add(edge.fromKey);
+    }
+    neighbourKeys.delete(selectedKey);
+    const neighbours = [...neighbourKeys]
+      .map((key) => nodes.find((node) => node.key === key))
+      .filter((node): node is AtlasNode => Boolean(node))
+      .slice(0, 64);
+    if (neighbours.length === 0) return;
+    const material = new THREE.MeshBasicMaterial({
+      color: 0xf0e2bf,
+      transparent: true,
+      opacity: 0.46,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false
+    });
+    const rings = new THREE.InstancedMesh(
+      new THREE.TorusGeometry(1, 0.03, 5, 56),
+      material,
+      neighbours.length
+    );
+    const dummy = new THREE.Object3D();
+    neighbours.forEach((node, index) => {
+      const radius =
+        (node.entityType === "TOPIC"
+          ? 2.5
+          : node.entityType === "REPORT"
+            ? 2.55
+            : node.entityType === "PAPER"
+              ? 2.05
+              : node.entityType === "FINDING"
+                ? 2.25
+                : 1.8) *
+        NODE_SCALE *
+        (node.shared ? 1.16 : 1.04);
+      dummy.position.set(node.position.x, environment.floorY(node) + 0.26, node.position.z);
+      dummy.rotation.set(Math.PI / 2, 0, 0);
+      dummy.scale.setScalar(radius);
+      dummy.updateMatrix();
+      rings.setMatrixAt(index, dummy.matrix);
+    });
+    rings.instanceMatrix.needsUpdate = true;
+    overlayRoot.add(rings);
+    return () => {
+      disposeGroup(THREE, overlayRoot);
+      overlayRoot.clear();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edges, nodes, ready, selectedKey]);
 
   // Reset signal restores the composition's authored camera.
   useEffect(() => {
@@ -1942,6 +2279,46 @@ function makePageTexture(THREE: typeof ThreeNS): ThreeNS.CanvasTexture {
   texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
+}
+
+function smoothstepRange(edge0: number, edge1: number, value: number): number {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function blendChanged(next: number, previous: number): boolean {
+  if (previous < 0) return true;
+  if (next === 0 && previous !== 0) return true;
+  if (next === 1 && previous !== 1) return true;
+  return Math.abs(next - previous) > 0.02;
+}
+
+/**
+ * Smooth distance-based LOD. Groups own dedicated materials so their opacity
+ * can fade without affecting the shared relief/node materials elsewhere.
+ */
+function setGroupBlend(group: ThreeNS.Object3D, blend: number): void {
+  const visible = blend > 0.015;
+  group.visible = visible;
+  if (!visible) return;
+  group.traverse((object) => {
+    const mesh = object as ThreeNS.Mesh;
+    if (!mesh.material) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) {
+      const target = material as ThreeNS.Material & {
+        userData: { rfBaseOpacity?: number; rfBlend?: number };
+      };
+      if (target.userData.rfBaseOpacity === undefined) {
+        target.userData.rfBaseOpacity = target.opacity;
+      }
+      if (target.userData.rfBlend !== blend) {
+        target.transparent = true;
+        target.opacity = (target.userData.rfBaseOpacity as number) * blend;
+        target.userData.rfBlend = blend;
+      }
+    }
+  });
 }
 
 function hashString(value: string): number {

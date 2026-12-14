@@ -1857,7 +1857,19 @@
     "selectorCollaborators": "{count, plural, =1 {# 位合作者} other {# 位合作者}}",
     "legendThreadPattern": "颜色 + 针法 = 研究者",
     "legendPorts": "珠点 = 共享连接端口",
-    "close": "关闭"
+    "close": "关闭",
+    "pathActive": "活跃",
+    "pathInactive": "非活跃",
+    "focusPathFor": "聚焦路径 {name}",
+    "clearPathFocusFor": "取消聚焦 {name}",
+    "clearPathFocus": "清除路径聚焦",
+    "pathFocusHint": "点击聚焦该研究者的丝线；再次点击返回完整旅程。",
+    "selectorSearch": "搜索路径、合作者或资源",
+    "selectorNoMatches": "没有匹配的路径。",
+    "selectorManage": "创建或管理研究路径",
+    "selectorManageHint": "打开规范的路径编辑器。此工作区只有一条共享旅程；研究者路径是它的轨迹。",
+    "pathHoverPreview": "预览",
+    "legendConnected": "圆环 = 与选中资源相连"
   },
   "settingsEmbedding": {
     "title": "嵌入提供商",

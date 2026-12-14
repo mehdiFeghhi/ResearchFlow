@@ -125,6 +125,8 @@ export type AtlasNode = {
   subtitle: string | null;
   href: string;
   status: JourneyNodeStatusValue;
+  /** Canonical target is archived: still inspectable, visually subdued. */
+  targetArchived: boolean;
   participants: AtlasParticipant[];
   shared: boolean;
   createdAt: string;
@@ -256,6 +258,7 @@ export function buildJourneyModel(
         existing.updatedAt =
           node.updatedAt > existing.updatedAt ? node.updatedAt : existing.updatedAt;
         existing.shared = existing.participants.length > 1;
+        existing.targetArchived = existing.targetArchived || node.target.archived;
       } else {
         byKey.set(key, {
           key,
@@ -265,6 +268,7 @@ export function buildJourneyModel(
           subtitle: targetSubtitle(node),
           href: node.target.href,
           status: node.status,
+          targetArchived: node.target.archived,
           participants: [participant],
           shared: false,
           createdAt: node.createdAt,

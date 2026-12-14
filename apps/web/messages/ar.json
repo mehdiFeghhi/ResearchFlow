@@ -344,7 +344,19 @@
     "selectorCollaborators": "{count, plural, =1 {# متعاون} other {# متعاونين}}",
     "legendThreadPattern": "اللون + الغرزة = الباحث",
     "legendPorts": "الخرزات = منافذ الاتصال المشتركة",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "pathActive": "نشط",
+    "pathInactive": "غير نشط",
+    "focusPathFor": "تركيز المسار {name}",
+    "clearPathFocusFor": "إزالة التركيز من {name}",
+    "clearPathFocus": "مسح تركيز المسار",
+    "pathFocusHint": "انقر لتركيز خيط هذا الباحث، وانقر مرة أخرى للعودة إلى الرحلة الكاملة.",
+    "selectorSearch": "البحث في المسارات أو المتعاونين أو الموارد",
+    "selectorNoMatches": "لا توجد مسارات تطابق هذا البحث.",
+    "selectorManage": "إنشاء مسارات البحث أو إدارتها",
+    "selectorManageHint": "يفتح محرر المسارات المعياري. تحتوي مساحة العمل هذه على رحلة مشتركة واحدة، ومسارات الباحثين هي مساراتها.",
+    "pathHoverPreview": "معاينة",
+    "legendConnected": "حلقة = متصل بالتحديد"
   },
   "settingsEmbedding": {
     "title": "موفر التضمين",

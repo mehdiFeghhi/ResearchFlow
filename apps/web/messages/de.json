@@ -344,7 +344,19 @@
     "selectorCollaborators": "{count, plural, =1 {# Mitwirkende Person} other {# Mitwirkende}}",
     "legendThreadPattern": "Farbe + Stich = Forschende Person",
     "legendPorts": "Perlen = gemeinsame Befestigungspunkte",
-    "close": "Schließen"
+    "close": "Schließen",
+    "pathActive": "Aktiv",
+    "pathInactive": "Inaktiv",
+    "focusPathFor": "Pfad {name} fokussieren",
+    "clearPathFocusFor": "Fokus von {name} aufheben",
+    "clearPathFocus": "Pfadfokus aufheben",
+    "pathFocusHint": "Klicken Sie, um den Faden dieser forschenden Person zu fokussieren; erneut klicken für die gesamte Reise.",
+    "selectorSearch": "Pfade, Mitwirkende oder Ressourcen suchen",
+    "selectorNoMatches": "Keine Pfade entsprechen dieser Suche.",
+    "selectorManage": "Forschungspfade erstellen oder verwalten",
+    "selectorManageHint": "Öffnet den kanonischen Pfadeditor. Dieser Arbeitsbereich hat eine gemeinsame Reise; Forschungspfade sind ihre Verläufe.",
+    "pathHoverPreview": "Vorschau",
+    "legendConnected": "Ring = mit Auswahl verbunden"
   },
   "settingsEmbedding": {
     "title": "Embedding-Anbieter",

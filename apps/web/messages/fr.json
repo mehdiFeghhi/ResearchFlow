@@ -344,7 +344,19 @@
     "selectorCollaborators": "{count, plural, =1 {# collaborateur} other {# collaborateurs}}",
     "legendThreadPattern": "Couleur + point = chercheur",
     "legendPorts": "Perles = ports d’attache partagés",
-    "close": "Fermer"
+    "close": "Fermer",
+    "pathActive": "Actif",
+    "pathInactive": "Inactif",
+    "focusPathFor": "Cibler le chemin {name}",
+    "clearPathFocusFor": "Retirer le ciblage de {name}",
+    "clearPathFocus": "Effacer le ciblage du chemin",
+    "pathFocusHint": "Cliquez pour cibler le fil de ce chercheur ; cliquez à nouveau pour revenir au parcours complet.",
+    "selectorSearch": "Rechercher chemins, collaborateurs ou ressources",
+    "selectorNoMatches": "Aucun chemin ne correspond à cette recherche.",
+    "selectorManage": "Créer ou gérer les chemins de recherche",
+    "selectorManageHint": "Ouvre l’éditeur canonique des chemins. Cet espace de travail comporte un parcours partagé ; les chemins des chercheurs en sont les trajectoires.",
+    "pathHoverPreview": "Aperçu",
+    "legendConnected": "Anneau = lié à la sélection"
   },
   "settingsEmbedding": {
     "title": "Fournisseur d’embeddings",

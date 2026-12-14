@@ -80,6 +80,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
   const [resetSignal, setResetSignal] = useState(0);
   const [quality, setQuality] = useState<Quality>("auto");
   const [focusedPathId, setFocusedPathId] = useState<string | null>(null);
+  const [hoveredPathId, setHoveredPathId] = useState<string | null>(null);
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [cameraCommand, setCameraCommand] = useState<{
     mode: "home" | "top" | "angled";
@@ -175,6 +176,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
 
   const focusPath = useCallback((pathId: string | null) => {
     setFocusedPathId(pathId);
+    setHoveredPathId(null);
     setSelectorOpen(false);
     if (pathId) {
       setVisiblePaths((current) => {
@@ -256,6 +258,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
   const switchView = useCallback(
     (next: JourneyView) => {
       setView(next);
+      setHoveredPathId(null);
       setMobilePathsOpen(false);
       if (next === "manage") {
         setDetailOpen(false);
@@ -286,12 +289,17 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-semibold tracking-tight text-ink">{t("title")}</h1>
               <JourneyScopeSelector
+                canManage={snapshot.workspaceWritable}
                 focusedPathId={focusedPathId}
                 onClose={() => setSelectorOpen(false)}
                 onFocus={focusPath}
+                onManage={() => {
+                  setSelectorOpen(false);
+                  switchView("manage");
+                }}
                 onToggle={() => setSelectorOpen((value) => !value)}
                 open={selectorOpen}
-                paths={availablePaths}
+                paths={snapshot.paths}
               />
             </div>
             <p className="mt-1 hidden max-w-2xl text-xs leading-relaxed text-muted sm:block">
@@ -437,6 +445,8 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
               availablePaths={availablePaths}
               focusedPathId={focusedPathId}
               model={model}
+              onFocusPath={focusPath}
+              onHoverPath={setHoveredPathId}
               onCloseMobile={() => setMobilePathsOpen(false)}
               onSelectAll={() =>
                 setVisiblePaths(
@@ -467,7 +477,12 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   environmentNodes={model.nodes}
                   fallback={t("webglUnavailable")}
                   focusedPathId={focusedPathId}
+                  hoveredPathId={hoveredPathId}
                   nodes={filtered.nodes}
+                  onFocusPath={(pathId) =>
+                    focusPath(pathId && focusedPathId === pathId ? null : pathId)
+                  }
+                  onHoverPath={setHoveredPathId}
                   onSelect={select}
                   quality={quality}
                   reducedMotion={reducedMotion}
@@ -515,6 +530,12 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   ) : null}
                 </div>
                 <Legend />
+                <PathScopePill
+                  focusedPathId={focusedPathId}
+                  hoveredPathId={hoveredPathId}
+                  onClear={() => focusPath(null)}
+                  paths={snapshot.paths}
+                />
               </div>
             ) : null}
             {view === "graph" ? (
@@ -609,6 +630,8 @@ function PathRail({
   focusedPathId,
   visiblePaths,
   onTogglePath,
+  onFocusPath,
+  onHoverPath,
   onSelectAll,
   allActiveVisible,
   showArchived,
@@ -622,6 +645,8 @@ function PathRail({
   focusedPathId: string | null;
   visiblePaths: Set<string>;
   onTogglePath: (pathId: string) => void;
+  onFocusPath: (pathId: string | null) => void;
+  onHoverPath: (pathId: string | null) => void;
   onSelectAll: () => void;
   allActiveVisible: boolean;
   showArchived: boolean;
@@ -676,25 +701,42 @@ function PathRail({
         <ul className="space-y-1">
           {availablePaths.map((path) => {
             const checked = visiblePaths.has(path.id);
+            const isFocused = focusedPathId === path.id;
+            const activeCount = path.nodes.filter((node) => node.status === "ACTIVE").length;
             return (
               <li key={path.id}>
-                <label
-                  className={`flex cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 transition-colors ${
-                    focusedPathId === path.id
+                <div
+                  className={`flex items-start gap-2 rounded-md border px-2.5 py-2 transition-colors ${
+                    isFocused
                       ? "border-accent/55 bg-accent/[0.09]"
                       : checked
                         ? "border-border/70 bg-surface/50"
                         : "border-transparent opacity-60 hover:opacity-90"
                   }`}
-                  data-focused={focusedPathId === path.id ? "true" : undefined}
+                  data-focused={isFocused ? "true" : undefined}
+                  data-path-id={path.id}
+                  onMouseEnter={() => onHoverPath(checked ? path.id : null)}
+                  onMouseLeave={() => onHoverPath(null)}
                 >
                   <input
+                    aria-label={t("pathToggle", { name: path.name })}
                     checked={checked}
                     className="mt-1 h-3 w-3 shrink-0 accent-[#5eead4]"
                     onChange={() => onTogglePath(path.id)}
                     type="checkbox"
                   />
-                  <span className="min-w-0 flex-1">
+                  <button
+                    aria-label={
+                      isFocused
+                        ? t("clearPathFocusFor", { name: path.name })
+                        : t("focusPathFor", { name: path.name })
+                    }
+                    aria-pressed={isFocused}
+                    className="min-w-0 flex-1 rounded text-start outline-none transition-colors hover:text-accent focus-visible:ring-1 focus-visible:ring-accent/60"
+                    onClick={() => onFocusPath(isFocused ? null : path.id)}
+                    title={t("pathFocusHint")}
+                    type="button"
+                  >
                     <span className="flex items-center gap-1.5">
                       <span
                         aria-hidden="true"
@@ -704,7 +746,7 @@ function PathRail({
                       <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
                         {path.name}
                       </span>
-                      {focusedPathId === path.id ? (
+                      {isFocused ? (
                         <span className="shrink-0 rounded bg-accent/15 px-1 text-[9px] font-medium text-accent">
                           {t("selectorFocused")}
                         </span>
@@ -715,12 +757,27 @@ function PathRail({
                         </span>
                       ) : null}
                     </span>
-                    <span className="mt-0.5 block truncate text-[10px] text-muted">
-                      {path.isOwner ? t("ownerYou") : path.owner.name} ·{" "}
-                      {t("resources", { count: path.nodeCount })}
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
+                      <span className="min-w-0 truncate">
+                        {path.isOwner ? t("ownerYou") : path.owner.name} ·{" "}
+                        {t("resources", { count: path.nodeCount })}
+                      </span>
+                      <span
+                        className={`ms-auto inline-flex shrink-0 items-center gap-1 text-[9px] ${
+                          activeCount > 0 ? "text-accent/90" : "text-muted/65"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            activeCount > 0 ? "bg-accent" : "bg-muted/50"
+                          }`}
+                        />
+                        {activeCount > 0 ? t("pathActive") : t("pathInactive")}
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -825,7 +882,9 @@ function JourneyScopeSelector({
   open,
   onToggle,
   onClose,
-  onFocus
+  onFocus,
+  onManage,
+  canManage
 }: {
   paths: JourneySnapshotDto["paths"];
   focusedPathId: string | null;
@@ -833,8 +892,11 @@ function JourneyScopeSelector({
   onToggle: () => void;
   onClose: () => void;
   onFocus: (pathId: string | null) => void;
+  onManage: () => void;
+  canManage: boolean;
 }) {
   const t = useTranslations("journeyAtlas");
+  const [query, setQuery] = useState("");
   const focused = paths.find((path) => path.id === focusedPathId) ?? null;
   const activePaths = paths.filter((path) => path.archivedAt === null);
   const collaborators = Array.from(
@@ -842,6 +904,23 @@ function JourneyScopeSelector({
       activePaths.map((path) => (path.isOwner ? t("ownerYou") : path.owner.name))
     )
   );
+  const trimmed = query.trim().toLocaleLowerCase();
+  const visiblePaths = trimmed
+    ? paths.filter((path) =>
+        [
+          path.name,
+          path.isOwner ? t("ownerYou") : path.owner.name,
+          ...path.nodes.map((node) => node.target.title)
+        ]
+          .join(" ")
+          .toLocaleLowerCase()
+          .includes(trimmed)
+      )
+    : paths;
+
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
 
   return (
     <div className="relative" data-testid="journey-selector">
@@ -923,12 +1002,33 @@ function JourneyScopeSelector({
                 </span>
               </span>
             </button>
-            <p className="mt-2 px-2 pb-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
-              {t("selectorPaths")}
-            </p>
-            <div className="max-h-[260px] space-y-0.5 overflow-y-auto">
-              {paths.map((path) => {
+            <div className="mt-2 flex items-center gap-2 px-2 pb-1">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
+                {t("selectorPaths")}
+              </p>
+              <span className="rf-tabular text-[9px] text-muted/70">{paths.length}</span>
+            </div>
+            <div className="relative mx-2 mb-1.5">
+              <ShellIcon
+                className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-muted"
+                name="search"
+                size={12}
+              />
+              <input
+                aria-label={t("selectorSearch")}
+                className="h-7 w-full rounded-md border border-border/70 bg-surface/60 ps-7 pe-2 text-[11px] text-ink placeholder:text-muted focus:border-accent/50"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("selectorSearch")}
+                value={query}
+              />
+            </div>
+            <div className="max-h-[240px] space-y-0.5 overflow-y-auto">
+              {visiblePaths.length === 0 ? (
+                <p className="px-2 py-3 text-[10px] text-muted">{t("selectorNoMatches")}</p>
+              ) : null}
+              {visiblePaths.map((path) => {
                 const active = focusedPathId === path.id;
+                const pathActive = path.nodes.some((node) => node.status === "ACTIVE");
                 return (
                   <button
                     aria-checked={active}
@@ -961,9 +1061,24 @@ function JourneyScopeSelector({
                           </span>
                         ) : null}
                       </span>
-                      <span className="mt-0.5 block truncate text-[10px] text-muted">
-                        {path.isOwner ? t("ownerYou") : path.owner.name} ·{" "}
-                        {t("resources", { count: path.nodeCount })}
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
+                        <span className="min-w-0 truncate">
+                          {path.isOwner ? t("ownerYou") : path.owner.name} ·{" "}
+                          {t("resources", { count: path.nodeCount })}
+                        </span>
+                        <span
+                          className={`ms-auto inline-flex shrink-0 items-center gap-1 text-[9px] ${
+                            pathActive ? "text-accent/90" : "text-muted/65"
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              pathActive ? "bg-accent" : "bg-muted/50"
+                            }`}
+                          />
+                          {pathActive ? t("pathActive") : t("pathInactive")}
+                        </span>
                       </span>
                     </span>
                   </button>
@@ -973,9 +1088,73 @@ function JourneyScopeSelector({
             <p className="mt-2 border-t border-border/60 px-2 pt-2 text-[9px] leading-relaxed text-muted/75">
               {t("selectorCanonicalNote")}
             </p>
+            {canManage ? (
+              <button
+                className="mt-2 flex w-full items-center gap-2 rounded-md border border-border/70 px-2.5 py-2 text-start text-[11px] text-muted transition-colors hover:border-accent/40 hover:bg-raised/70 hover:text-accent"
+                onClick={onManage}
+                title={t("selectorManageHint")}
+                type="button"
+              >
+                <ShellIcon name="layers" size={13} />
+                {t("selectorManage")}
+              </button>
+            ) : null}
           </div>
         </>
       ) : null}
+    </div>
+  );
+}
+
+function PathScopePill({
+  paths,
+  focusedPathId,
+  hoveredPathId,
+  onClear
+}: {
+  paths: JourneySnapshotDto["paths"];
+  focusedPathId: string | null;
+  hoveredPathId: string | null;
+  onClear: () => void;
+}) {
+  const t = useTranslations("journeyAtlas");
+  const hovered = hoveredPathId ? paths.find((path) => path.id === hoveredPathId) : null;
+  const focused = focusedPathId ? paths.find((path) => path.id === focusedPathId) : null;
+  const shown = hovered ?? focused;
+  if (!shown) return null;
+  const isFocus = shown.id === focusedPathId;
+  const pathActive = shown.nodes.some((node) => node.status === "ACTIVE");
+  return (
+    <div
+      className="pointer-events-auto absolute bottom-3 end-3 z-20 hidden max-w-[230px] items-center gap-2 rounded-full border border-border/70 bg-[#08111e]/90 py-1 pe-1.5 ps-2.5 text-[10px] shadow-overlay backdrop-blur sm:flex"
+      data-testid="path-scope-pill"
+    >
+      <span
+        aria-hidden="true"
+        className="h-1.5 w-5 shrink-0 rounded-full"
+        style={pathThreadSwatchStyle(shown.colorKey)}
+      />
+      <span className="min-w-0 flex-1 truncate">
+        <span className="block truncate font-medium text-ink">{shown.name}</span>
+        <span className="block truncate text-[9px] text-muted">
+          {shown.isOwner ? t("ownerYou") : shown.owner.name} ·{" "}
+          {pathActive ? t("pathActive") : t("pathInactive")}
+        </span>
+      </span>
+      {isFocus ? (
+        <button
+          aria-label={t("clearPathFocus")}
+          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-ink"
+          onClick={onClear}
+          type="button"
+        >
+          <ShellIcon name="close" size={11} />
+        </button>
+      ) : (
+        <span className="shrink-0 rounded-full bg-accent/10 px-1.5 py-0.5 text-[8px] uppercase tracking-[0.1em] text-accent/85">
+          {t("pathHoverPreview")}
+        </span>
+      )}
     </div>
   );
 }
@@ -1005,6 +1184,10 @@ function Legend() {
         <p className="flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rotate-45 rounded-sm bg-[#82e5d7]" />
           {t("legendPorts")}
+        </p>
+        <p className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full border border-[#f0e2bf]/80" />
+          {t("legendConnected")}
         </p>
       </div>
     </div>
@@ -1045,8 +1228,15 @@ function NodeDetails({
             <p className="mt-1 break-words text-[11px] leading-relaxed text-muted">{node.subtitle}</p>
           ) : null}
         </div>
-        <span className={`shrink-0 rounded-md border border-border/70 px-1.5 py-0.5 text-[9px] font-medium ${statusClass(node.status)}`}>
-          {tStatus(node.status)}
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className={`rounded-md border border-border/70 px-1.5 py-0.5 text-[9px] font-medium ${statusClass(node.status)}`}>
+            {tStatus(node.status)}
+          </span>
+          {node.targetArchived ? (
+            <span className="rounded-md border border-border/70 px-1.5 py-0.5 text-[9px] text-muted">
+              {t("archived")}
+            </span>
+          ) : null}
         </span>
       </div>
 

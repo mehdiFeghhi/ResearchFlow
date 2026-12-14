@@ -144,6 +144,22 @@ describe("buildJourneyModel", () => {
     expect(model.paths.find((item) => item.id === "p2")?.visible).toBe(false);
   });
 
+  it("keeps archived canonical targets inspectable and marks them", () => {
+    const archived = node({
+      id: "n1",
+      pathId: "p1",
+      entityType: "PAPER",
+      entityId: "archived-paper",
+      position: 1
+    });
+    archived.target = { ...archived.target, archived: true };
+    const model = buildJourneyModel(
+      snapshot([path({ id: "p1", name: "Ava", colorKey: "teal", nodes: [archived], nodeCount: 1 })])
+    );
+    expect(model.nodes).toHaveLength(1);
+    expect(model.nodes[0]?.targetArchived).toBe(true);
+  });
+
   it("is deterministic for identical input", () => {
     const n = node({ id: "n1", pathId: "p1", entityType: "PAPER", entityId: "a", position: 1 });
     const data = snapshot([path({ id: "p1", name: "Ava", colorKey: "teal", nodes: [n], nodeCount: 1 })]);
