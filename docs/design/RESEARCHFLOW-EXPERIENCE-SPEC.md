@@ -333,3 +333,121 @@ The studio is an exploration surface; production always opens `tabriz`.
 - Fine ornament detail is canvas-rendered with selective geometry relief; this
   is a deliberate trade-off for a lightweight, maintainable Atlas rather than a
   fully modelled carpet.
+
+## 16. Living Three-Dimensional Persian Carpet (current)
+
+This section supersedes the finite rectangular carpet composition in §15. The
+canonical snapshot, authorization, Inspector, 2D Journey views, and Workstation
+shell are unchanged.
+
+### 16.1 Infinite woven world
+
+- Remove the finite box, rectangular border, fringe, floating platform, and
+  contact shadow. The carpet is now a layered radial world: a detailed inner
+  field (radius 148 world units) over an outer field extending to radius 1500
+  and dissolving into sky fog, with no rectangular edge.
+- Regional composition is intentional, not tiled: a central Toranj / court
+  medallion (Tabriz/Kashan), Isfahan/Qom eslimi vines, Khataei florets and
+  cypresses in the field, Bakhtiari garden spokes and hedge lines across the
+  researcher rings, and a Qashqai-inspired geometric belt continuing outward.
+- Palette: lapis/royal blue field (not black), warm ivory, restrained antique
+  gold, Persian turquoise for active silk/selection, soft amethyst/emerald
+  accents. The sky is a deep-blue-to-horizon gradient with sparse soft dust and
+  three faint nebula sprites; there is no dense starfield or sci-fi scenery.
+
+### 16.2 Three-dimensional layers
+
+- **A — Foundation**: unlit painted colour layers for the field, outer world and
+  crisp central medallion overlay. Unlit floor colour keeps the large surface
+  calm and avoids a PBR cost on every background pixel.
+- **B — Woven threads**: world-space warp/weft silk weave injected into the
+  field material for balanced/high quality (skipped on low); raised Bakhtiari
+  hedge lines; canonical researcher paths rendered as three braided silk strands
+  per edge with a dark cloth underlay.
+- **C — Ornamental relief**: five raised medallion torus rings with dark
+  under-rings, three instanced petal rings, 2×10 curved tube eslimi branches,
+  two rings of instanced Khataei blossoms, Bakhtiari hedge lines, three raised
+  outer belts, and eight marker knots per canonical region ring.
+- **D — Spatial ornamentation**: a restrained translucent glass crown
+  (8–16 pointed petals) around the medallion, four faceted crystal finials in
+  gold sockets, and selection beam/rings/halo/glyph. No bloom or shadow maps.
+- **E — Micro craftsmanship**: a distance-gated environment micro layer
+  (stitched silk ticks on medallion rings, 48 gold knots, cardinal ticks) and a
+  per-node close-up layer (engraved outer thread ring and eight beads per node).
+  Paper pages carry fine text-like linework and folded-corner detail; task
+  glyphs, report crowns and finding petals are real geometry.
+
+### 16.3 Adaptive depth and camera
+
+- Level of detail is distance-gated: environment micro ornament appears inside
+  camera-to-target distance 96; node micro rings/beads appear inside 104; glass
+  is hidden on low quality at far distance; weave shader detail fades with
+  screen-space derivatives. This reveals new ornament rather than only scaling
+  overview geometry.
+- Orbit, zoom and pan remain user-controlled (min distance 12, max 360,
+  polar clamp), with top-down / angled / recenter presets. No auto-rotating
+  camera. Reduced motion freezes ambient animation and thread flow; selection
+  and path focus still work.
+- Deep links focus the selected resource once the renderer is ready; if a slow
+  software renderer completes fewer frames inside the easing window, the camera
+  lands exactly on the requested composition instead of stopping halfway.
+
+### 16.4 Node families
+
+Every canonical resource remains one node. Shape encodes family; colour encodes
+researcher ownership; status has a dedicated ring/material/flow treatment.
+
+- **TOPIC** — larger twelve-fold star medallion with raised inner star, large
+  faceted gem.
+- **PAPER** — open folded-page spread with fine ivory text lines and folded
+  corner on an octagonal gold frame; central spine gem.
+- **FINDING** — eight-lobed Khataei rosette with an eight-petal raised ring and
+  gem. The Journey model has no separate *Experiment/Implementation* entity, so
+  that visual family is not represented; all five canonical families are.
+- **REPORT / milestone** — layered eight-point court star with eight raised
+  crown petals; completed reports receive the warm gold treatment.
+- **TASK** — compact hexagonal instrument frame with status glyph: hollow
+  diamond (planned/abandoned), glowing turquoise diamond (active), check
+  (completed), crossed bars (blocked).
+- Every node stands on an eight-point ornamental plinth with a soft dark woven
+  setting so it separates from the ornate field, plus a status ring and
+  participant-coloured gem/glow. Shared resources add achromatic double rings
+  and one coloured bead/ring port per participating researcher path.
+
+### 16.5 Researcher threads and shared resources
+
+- Soft glass/silk palette for the eight canonical colour keys, paired with
+  eight stitch patterns so more than six collaborators never rely on colour
+  alone.
+- Each canonical edge is three braided strands with a dark underlay. Flow only
+  travels along active paths; finished/planned/abandoned life levels are dimmer.
+- A shared resource keeps one canonical node; each participant path gets a
+  fixed attachment port and edges start/end at that port. Selecting a shared
+  node shows all paths and their thread swatches in the details panel.
+- Journey selector focuses the whole shared carpet or one canonical researcher
+  path, dimming other threads to 34% visibility without hiding or duplicating
+  them. Focus also makes a hidden path visible; hiding the focused path clears
+  focus.
+
+### 16.6 Journey selector and workstation
+
+- Explicit Journey selector in the Journey header lists the whole Journey and
+  each canonical researcher path with owner identity and resource count. The
+  canonical schema contains one workspace-level Journey with `JourneyPath`
+  rows; there is no separate multi-Journey container to switch between, and the
+  selector does not invent one.
+- Legend documents status, colour + stitch identity, and shared attachment
+  beads. Thread swatches replace plain dots in the path rail, selector, and
+  path-ownership list. Inspector, deep links, filters, archive handling, Manage
+  paths, and Graph/Tree/Timeline/Outline remain unchanged.
+
+### 16.7 Performance modes
+
+- High: 2048 field texture, crisp medallion, weave shader, antialias, up to 2×
+  device pixel ratio.
+- Auto/balanced: 1536 field texture, weave shader; on software WebGL auto falls
+  to low.
+- Low/performance: 1024 field texture, no weave shader; on software WebGL uses
+  0.82 pixel ratio and skips MSAA. Measured software numbers and limitations
+  are in `docs/audits/RESEARCHFLOW-LIVING-CARPET-REPORT.md`; hardware FPS is not
+  verified in this environment.
