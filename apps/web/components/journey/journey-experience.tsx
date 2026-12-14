@@ -10,6 +10,7 @@ import type {
 import type { JourneySnapshotDto } from "@/lib/journey";
 import { JourneyWorkstation } from "@/components/journey-workstation";
 import { JourneyAtlas } from "@/components/journey/journey-atlas";
+import { JOURNEY_ART_DIRECTION } from "@/components/journey/journey-universe";
 import {
   ENTITY_ORDER,
   STATUS_ORDER,
@@ -301,6 +302,14 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
             <ShellIcon name="layers" size={15} />
             {t("manage")}
           </button>
+          <Link
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-ink"
+            href={`/w/${encodeURIComponent(snapshot.workspaceId)}/journey/art-direction`}
+            title={t("studioHint")}
+          >
+            <ShellIcon name="spark" size={15} />
+            {t("studio")}
+          </Link>
 
           <div className="ms-auto flex shrink-0 items-center gap-1.5">
             {view !== "manage" ? (
@@ -405,10 +414,12 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
 
           <section className="relative min-w-0 flex-1">
             {view === "spatial" ? (
-              <div className="absolute inset-0 rf-grid-floor" data-testid="journey-atlas">
+              <div className="absolute inset-0" data-testid="journey-atlas">
                 <JourneyAtlas
                   ariaLabel={t("interactAria")}
+                  artDirection={JOURNEY_ART_DIRECTION}
                   edges={filtered.edges}
+                  environmentNodes={model.nodes}
                   fallback={t("webglUnavailable")}
                   nodes={filtered.nodes}
                   onSelect={select}
@@ -424,6 +435,9 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   resetSignal={resetSignal}
                   selectedKey={selectedKey}
                 />
+                <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_32%,rgba(3,6,12,0.4)_100%)]" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-24 bg-gradient-to-b from-[#05080f]/80 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-28 bg-gradient-to-t from-[#05080f]/80 to-transparent" />
                 <div className="pointer-events-none absolute bottom-3 start-3 z-10 max-w-[280px] rounded-md border border-border/60 bg-[#08111e]/78 px-2.5 py-2 text-[10px] leading-relaxed text-muted backdrop-blur">
                   <p>{t("atlasNote")}</p>
                   <p className="mt-1 text-muted/80">{t("interactionHint")}</p>

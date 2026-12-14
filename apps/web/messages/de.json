@@ -330,7 +330,9 @@
     "legendTypeShape": "Form/Region = Ressourcentyp",
     "legendElevation": "Höhe = Reisestatus",
     "loadMoreResources": "Weitere Ressourcen laden",
-    "loadingMore": "Wird geladen…"
+    "loadingMore": "Wird geladen…",
+    "studio": "Teppich-Studio",
+    "studioHint": "Drei persische Teppichrichtungen auf derselben kanonischen Forschungsreise vergleichen"
   },
   "settingsEmbedding": {
     "title": "Embedding-Anbieter",
@@ -493,5 +495,34 @@
   "researchFindingProvenance": {
     "HUMAN": "Menschlich",
     "AI_ASSISTED": "KI-unterstützt"
+  },
+  "journeyStudio": {
+    "back": "Zurück zur Forschungsreise",
+    "title": "Studio des persischen kosmischen Teppichs",
+    "subtitle": "Drei Teppichtraditionen über einem kanonischen Schnappschuss der Forschungsreise. Vergleichen Sie Ornamentdichte, räumliche Tiefe, Lesbarkeit der Pfade und Rendering-Einfachheit.",
+    "canonicalBadge": "Kanonischer Schnappschuss",
+    "selected": "Ausgewählt",
+    "detail": "Detail",
+    "mapAria": "Dreidimensionaler Prototyp eines persischen Teppichs. Nutzen Sie die Knotenliste für die Tastaturnavigation.",
+    "conceptTabriz": "Tabris",
+    "conceptTabrizTagline": "Dichtes Hofmedaillon",
+    "conceptTabrizDescription": "Ein dichter Hofteppich: geschichtetes Sechzehnzacken-Medaillon, fünf Bordürenbänder, gespiegelte Arabeskenranken und feine Eck-Lachak. Die reichste Option und die stärkste Bindung des Forschungskerns an ein einziges Medaillon.",
+    "conceptIsfahan": "Isfahan",
+    "conceptIsfahanTagline": "Florale Ranken",
+    "conceptIsfahanDescription": "Eine luftige Isfahan-Komposition: offenes Lapisfeld, fließende Elfenbein- und Goldranken, ein zartes Lotusmedaillon mit zwölf Blütenblättern und feine Blumenbordüren. Die eleganteste und am wenigsten dichte Option.",
+    "conceptKashan": "Kaschan",
+    "conceptKashanTagline": "Kräftiges Zentralmedaillon",
+    "conceptKashanDescription": "Eine kraftvolle Kaschan-Komposition: kräftiges Achtzacken-Sternmedaillon, kontrastreiche Eck-Lachak, geometrisches Girih-Gitter und drei sichere Bordürenbänder. Die klarste Forschungshierarchie aus der Distanz.",
+    "dataNote": "Jeder Teppich zeigt dieselben kanonischen Knoten und forschereigenen Pfade. Ornament erzeugt niemals eine doppelte Domänenentität.",
+    "craft": "Teppichhandwerk",
+    "craft1": "Handgeknüpftes Relief im Flor",
+    "craft2": "Gespiegelte Girih- und Eslimi-Motive",
+    "craft3": "Türkisfarbene Seide markiert lebendige Pfade",
+    "noSelection": "Wählen Sie eine Ressource, um sie im Gewebe zu lesen.",
+    "whatChanges": "Was sich zwischen den Teppichen ändert",
+    "whatChanges1": "Medaillonproportion und Bordürenrhythmus.",
+    "whatChanges2": "Ornamentdichte, Palette und Flortiefe.",
+    "whatChanges3": "Nie die kanonischen Ressourcen oder Pfadbeziehungen.",
+    "clear": "Auswahl aufheben"
   }
 }

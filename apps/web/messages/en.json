@@ -1843,7 +1843,9 @@
     "legendTypeShape": "Shape/region = resource type",
     "legendElevation": "Elevation = journey state",
     "loadMoreResources": "Load more resources",
-    "loadingMore": "Loading more…"
+    "loadingMore": "Loading more…",
+    "studio": "Carpet studio",
+    "studioHint": "Compare three Persian carpet directions over the canonical Journey"
   },
   "settingsEmbedding": {
     "title": "Embedding provider",
@@ -1951,5 +1953,34 @@
     "relatedFindings": "Related findings",
     "steps": "Recent steps",
     "approvals": "Approvals"
+  },
+  "journeyStudio": {
+    "back": "Back to Journey",
+    "title": "Persian Cosmic Carpet Studio",
+    "subtitle": "Three carpet traditions rendered over one canonical Journey snapshot. Compare ornamental density, spatial depth, path readability, and rendering simplicity.",
+    "canonicalBadge": "Canonical snapshot",
+    "selected": "Selected",
+    "detail": "Detail",
+    "mapAria": "Three-dimensional Persian carpet prototype. Use the node list for keyboard navigation.",
+    "conceptTabriz": "Tabriz",
+    "conceptTabrizTagline": "Dense court medallion",
+    "conceptTabrizDescription": "A dense court carpet: layered sixteen-point medallion, five border bands, mirrored arabesque vines, and fine corner lachak. The richest option and the strongest mapping of the research core to a single medallion.",
+    "conceptIsfahan": "Isfahan",
+    "conceptIsfahanTagline": "Floral scrollwork",
+    "conceptIsfahanDescription": "An airy Isfahan composition: open lapis field, flowing ivory and gold arabesque scrolls, a delicate twelve-petal lotus medallion, and fine floral borders. The most elegant and least dense option.",
+    "conceptKashan": "Kashan",
+    "conceptKashanTagline": "Bold central medallion",
+    "conceptKashanDescription": "A bold Kashan composition: strong eight-point star medallion, high-contrast corner lachak, geometric girih lattice, and three confident border bands. The clearest research hierarchy at a distance.",
+    "dataNote": "Each carpet renders the same canonical nodes and researcher-owned paths. Ornament never creates a duplicate domain entity.",
+    "craft": "Carpet craft",
+    "craft1": "Hand-knotted relief in the pile",
+    "craft2": "Mirrored girih and eslimi motifs",
+    "craft3": "Turquoise silk marks live paths",
+    "noSelection": "Select a resource to read it against the weave.",
+    "whatChanges": "What changes between carpets",
+    "whatChanges1": "Medallion proportion and border rhythm.",
+    "whatChanges2": "Ornament density, palette, and pile depth.",
+    "whatChanges3": "Never the canonical resources or path relationships.",
+    "clear": "Clear selection"
   }
 }

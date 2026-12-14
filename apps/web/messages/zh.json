@@ -1843,7 +1843,9 @@
     "legendTypeShape": "形状/区域 = 资源类型",
     "legendElevation": "高度 = 旅程状态",
     "loadMoreResources": "加载更多资源",
-    "loadingMore": "正在加载更多…"
+    "loadingMore": "正在加载更多…",
+    "studio": "地毯工作室",
+    "studioHint": "在同一份规范研究旅程上比较三种波斯地毯方向"
   },
   "settingsEmbedding": {
     "title": "嵌入提供商",
@@ -1951,5 +1953,34 @@
     "relatedFindings": "相关发现",
     "steps": "最近步骤",
     "approvals": "审批"
+  },
+  "journeyStudio": {
+    "back": "返回研究旅程",
+    "title": "波斯宇宙地毯工作室",
+    "subtitle": "在同一份规范研究旅程快照上呈现三种地毯传统。比较纹样密度、空间纵深、路径可读性与渲染简洁度。",
+    "canonicalBadge": "规范快照",
+    "selected": "已采用",
+    "detail": "细节",
+    "mapAria": "三维波斯地毯原型。可使用节点列表进行键盘导航。",
+    "conceptTabriz": "大不里士",
+    "conceptTabrizTagline": "紧密宫廷团花",
+    "conceptTabrizDescription": "紧密的宫廷地毯：层叠十六瓣团花、五道边框、镜像阿拉伯式藤蔓与精致角隅。最丰富，也最能把研究核心映射为单一团花。",
+    "conceptIsfahan": "伊斯法罕",
+    "conceptIsfahanTagline": "花卉卷草",
+    "conceptIsfahanDescription": "通透的伊斯法罕构图：开阔的青金石场、流动的象牙与金色卷草、精致十二瓣莲花团花与花卉边框。最优雅、最疏朗。",
+    "conceptKashan": "卡尚",
+    "conceptKashanTagline": "强烈中央团花",
+    "conceptKashanDescription": "强烈的卡尚构图：八角星团花、高对比角隅、几何格网与三道有力边框。远观时研究层级最清晰。",
+    "dataNote": "每张地毯都渲染相同的规范节点与研究者自有路径。纹样绝不会产生重复的领域实体。",
+    "craft": "地毯工艺",
+    "craft1": "绒面中的手工打结浮雕",
+    "craft2": "镜像几何与阿拉伯式纹样",
+    "craft3": "绿松石丝线标示活跃路径",
+    "noSelection": "选择一个资源，在织物中阅读它。",
+    "whatChanges": "地毯之间的变化",
+    "whatChanges1": "团花比例与边框节奏。",
+    "whatChanges2": "纹样密度、配色与绒面纵深。",
+    "whatChanges3": "绝不改变规范资源或路径关系。",
+    "clear": "清除选择"
   }
 }

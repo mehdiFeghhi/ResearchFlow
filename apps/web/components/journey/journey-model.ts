@@ -318,8 +318,12 @@ function assignPositions(nodes: AtlasNode[]): void {
             ? 4.5 + Math.sqrt(index + 1) * 1.7
             : 0
           : base + Math.sqrt(index + 1) * 2.15;
+      // On the carpet, elevation is a quiet status relief above the pile:
+      // the canonical region radius does the spatial work.
       const elevation =
-        STATUS_ELEVATION[node.status] + ((hashString(node.key) % 9) - 4) * 0.045;
+        0.86 +
+        STATUS_ELEVATION[node.status] * 0.18 +
+        ((hashString(node.key) % 9) - 4) * 0.012;
       node.position = {
         x: Math.cos(angle) * ring,
         y: elevation,

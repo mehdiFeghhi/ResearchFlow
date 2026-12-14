@@ -330,7 +330,9 @@
     "legendTypeShape": "Forme/région = type de ressource",
     "legendElevation": "Élévation = état du parcours",
     "loadMoreResources": "Charger plus de ressources",
-    "loadingMore": "Chargement…"
+    "loadingMore": "Chargement…",
+    "studio": "Studio tapis",
+    "studioHint": "Comparez trois directions de tapis persan sur le parcours canonique"
   },
   "settingsEmbedding": {
     "title": "Fournisseur d’embeddings",
@@ -493,5 +495,34 @@
   "researchFindingProvenance": {
     "HUMAN": "Humain",
     "AI_ASSISTED": "Assisté par IA"
+  },
+  "journeyStudio": {
+    "back": "Retour au parcours",
+    "title": "Studio du tapis cosmique persan",
+    "subtitle": "Trois traditions de tapis sur un même instantané canonique du parcours. Comparez densité ornementale, profondeur spatiale, lisibilité des chemins et simplicité de rendu.",
+    "canonicalBadge": "Instantané canonique",
+    "selected": "Retenu",
+    "detail": "Détail",
+    "mapAria": "Prototype tridimensionnel de tapis persan. Utilisez la liste des nœuds pour la navigation au clavier.",
+    "conceptTabriz": "Tabriz",
+    "conceptTabrizTagline": "Médaillon de cour dense",
+    "conceptTabrizDescription": "Un tapis de cour dense : médaillon à seize pointes en couches, cinq bandes de bordure, arabesques en miroir et lachak d’angle raffinés. L’option la plus riche et la plus forte pour inscrire le cœur de la recherche dans un médaillon unique.",
+    "conceptIsfahan": "Ispahan",
+    "conceptIsfahanTagline": "Rinceaux floraux",
+    "conceptIsfahanDescription": "Une composition d’Ispahan aérée : champ lapis ouvert, rinceaux ivoire et or fluides, médaillon lotus à douze pétales et bordures florales fines. L’option la plus élégante et la moins dense.",
+    "conceptKashan": "Kachan",
+    "conceptKashanTagline": "Médaillon central affirmé",
+    "conceptKashanDescription": "Une composition de Kachan affirmée : médaillon étoilé à huit pointes, lachak d’angle contrastés, treillis géométrique et trois bandes de bordure assurées. La hiérarchie de recherche la plus lisible à distance.",
+    "dataNote": "Chaque tapis rend les mêmes nœuds canoniques et chemins de chercheurs. L’ornement ne crée jamais d’entité de domaine en double.",
+    "craft": "Art du tapis",
+    "craft1": "Relief noué main dans la pile",
+    "craft2": "Motifs girih et eslimi en miroir",
+    "craft3": "La soie turquoise marque les chemins actifs",
+    "noSelection": "Sélectionnez une ressource pour la lire dans la trame.",
+    "whatChanges": "Ce qui change entre les tapis",
+    "whatChanges1": "La proportion du médaillon et le rythme des bordures.",
+    "whatChanges2": "La densité ornementale, la palette et la profondeur de pile.",
+    "whatChanges3": "Jamais les ressources ni les relations de parcours.",
+    "clear": "Effacer la sélection"
   }
 }
