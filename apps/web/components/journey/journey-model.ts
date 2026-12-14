@@ -14,16 +14,64 @@ import type { JourneyNodeDto, JourneyPathDto, JourneySnapshotDto } from "@/lib/j
  * position is deterministic so switching views never reshuffles the world.
  */
 
+/**
+ * Soft glass/silk palette for researcher threads. Colour still encodes path
+ * ownership and never entity type, but the tones are tuned for the living
+ * carpet: turquoise, sapphire, amethyst, rose quartz, soft amber, emerald.
+ */
 export const PATH_COLORS: Record<JourneyColorKeyValue, string> = {
-  indigo: "#818cf8",
-  teal: "#2dd4bf",
-  rose: "#fb7185",
-  amber: "#fbbf24",
-  violet: "#c084fc",
-  cyan: "#67e8f9",
-  olive: "#a3e635",
-  slate: "#94a3b8"
+  indigo: "#8ea8ff",
+  teal: "#42d6c8",
+  rose: "#f29bb0",
+  amber: "#e9bf7e",
+  violet: "#c3a6f5",
+  cyan: "#80d7f0",
+  olive: "#9fd3a8",
+  slate: "#a9b6c9"
 };
+
+/**
+ * Each researcher path also has a stitch pattern, so a Journey with more than
+ * six collaborators never relies on colour alone. The renderer uses the same
+ * index in its thread shader and the UI uses it for swatches.
+ */
+export const PATH_THREAD_PATTERNS: Record<JourneyColorKeyValue, number> = {
+  indigo: 6,
+  teal: 1,
+  rose: 2,
+  amber: 3,
+  violet: 4,
+  cyan: 5,
+  olive: 0,
+  slate: 7
+};
+
+const PATH_THREAD_CSS: Record<JourneyColorKeyValue, string> = {
+  indigo:
+    "repeating-linear-gradient(90deg, rgba(6,18,38,0.88) 0 2px, transparent 2px 6px), linear-gradient(90deg, transparent, transparent)",
+  teal: "repeating-linear-gradient(90deg, rgba(6,18,38,0.88) 0 3px, transparent 3px 9px)",
+  rose: "radial-gradient(circle at 3px 50%, rgba(6,18,38,0.9) 0 1.4px, transparent 1.7px)",
+  amber:
+    "repeating-linear-gradient(120deg, rgba(6,18,38,0.82) 0 2px, transparent 2px 7px)",
+  violet:
+    "repeating-linear-gradient(90deg, transparent 0 4px, rgba(6,18,38,0.85) 4px 6px, transparent 6px 8px)",
+  cyan: "radial-gradient(circle at 2px 50%, rgba(6,18,38,0.86) 0 1.1px, transparent 1.4px)",
+  olive:
+    "repeating-linear-gradient(90deg, transparent 0 2px, rgba(6,18,38,0.82) 2px 4px, transparent 4px 8px)",
+  slate: "repeating-linear-gradient(45deg, rgba(6,18,38,0.8) 0 1.5px, transparent 1.5px 6px)"
+};
+
+export function pathThreadSwatchStyle(colorKey: JourneyColorKeyValue): {
+  backgroundColor: string;
+  backgroundImage: string;
+  backgroundSize: string;
+} {
+  return {
+    backgroundColor: PATH_COLORS[colorKey] ?? PATH_COLORS.slate,
+    backgroundImage: PATH_THREAD_CSS[colorKey] ?? PATH_THREAD_CSS.slate,
+    backgroundSize: colorKey === "rose" || colorKey === "cyan" ? "6px 100%" : "auto"
+  };
+}
 
 export const ENTITY_ORDER: JourneyEntityTypeValue[] = [
   "TOPIC",

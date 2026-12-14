@@ -89,10 +89,10 @@ export function JourneyConceptStudio({
 
   return (
     <div
-      className="flex h-[calc(100vh-4rem)] min-h-[640px] flex-col bg-[#05080f]"
+      className="flex h-[calc(100vh-4rem)] min-h-[640px] flex-col bg-[#08162b]"
       data-testid="journey-art-direction-studio"
     >
-      <header className="shrink-0 border-b border-border/60 bg-[#070d17]/92 backdrop-blur">
+      <header className="shrink-0 border-b border-border/60 bg-[#0a172b]/92 backdrop-blur">
         <div className="flex flex-wrap items-start justify-between gap-4 px-4 py-3 lg:px-5">
           <div className="min-w-0">
             <Link
@@ -205,17 +205,17 @@ export function JourneyConceptStudio({
             resetSignal={resetSignal}
             selectedKey={selectedKey}
           />
-          <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_38%,rgba(3,6,12,0.36)_100%)]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-24 bg-gradient-to-b from-[#05080f]/85 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(4,12,26,0.2)_100%)]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-[#08162b]/60 to-transparent" />
 
-          <div className="pointer-events-none absolute bottom-3 start-3 z-10 rounded-md border border-border/60 bg-[#070d17]/72 px-2.5 py-1.5 text-[10px] text-muted backdrop-blur xl:hidden">
+          <div className="pointer-events-none absolute bottom-3 start-3 z-10 rounded-md border border-border/60 bg-[#08111e]/78 px-2.5 py-1.5 text-[10px] text-muted backdrop-blur xl:hidden">
             <span className={`me-1.5 inline-block h-2 w-2 rounded-sm ${copy.stone}`} />
             <span className="font-semibold text-ink">{t(copy.name)}</span>
             <span className="ms-1.5 text-muted/80">{t(copy.tagline)}</span>
           </div>
         </section>
 
-        <aside className="hidden w-[318px] shrink-0 overflow-y-auto border-s border-border/60 bg-[#070d17]/75 xl:block">
+        <aside className="hidden w-[318px] shrink-0 overflow-y-auto border-s border-border/60 bg-[#0a172b]/78 xl:block">
           <div className="border-b border-border/60 p-4">
             <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
               <span className={`h-2 w-2 rounded-sm ${copy.stone}`} />

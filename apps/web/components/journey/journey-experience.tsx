@@ -17,6 +17,7 @@ import {
   buildJourneyModel,
   filterModel,
   nodeByKey,
+  pathThreadSwatchStyle,
   type AtlasNode
 } from "@/components/journey/journey-model";
 import {
@@ -78,6 +79,12 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
   );
   const [resetSignal, setResetSignal] = useState(0);
   const [quality, setQuality] = useState<Quality>("auto");
+  const [focusedPathId, setFocusedPathId] = useState<string | null>(null);
+  const [selectorOpen, setSelectorOpen] = useState(false);
+  const [cameraCommand, setCameraCommand] = useState<{
+    mode: "home" | "top" | "angled";
+    tick: number;
+  } | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [mobilePathsOpen, setMobilePathsOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -166,6 +173,29 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
     setDetailOpen(Boolean(key));
   }, []);
 
+  const focusPath = useCallback((pathId: string | null) => {
+    setFocusedPathId(pathId);
+    setSelectorOpen(false);
+    if (pathId) {
+      setVisiblePaths((current) => {
+        if (current.has(pathId)) return current;
+        const next = new Set(current);
+        next.add(pathId);
+        return next;
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (focusedPathId && !visiblePaths.has(focusedPathId)) {
+      setFocusedPathId(null);
+    }
+  }, [focusedPathId, visiblePaths]);
+
+  const issueCamera = useCallback((mode: "home" | "top" | "angled") => {
+    setCameraCommand((current) => ({ mode, tick: (current?.tick ?? 0) + 1 }));
+  }, []);
+
   const openSelection = useCallback(() => {
     if (!selectedNode) return;
     if (selectedNode.entityType === "TOPIC") return;
@@ -246,14 +276,24 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
     snapshot.paths.filter((path) => path.archivedAt === null).length === visiblePaths.size;
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] min-h-[620px] flex-col bg-[#060b13]" data-testid="journey-experience">
-      <header className="shrink-0 border-b border-border/60 bg-[#080f1b]/85 backdrop-blur">
+    <div className="flex h-[calc(100vh-4rem)] min-h-[620px] flex-col bg-[#08162b]" data-testid="journey-experience">
+      <header className="relative z-40 shrink-0 border-b border-border/60 bg-[#0a172b]/90 backdrop-blur">
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 lg:px-5">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
               {t("title")}
             </p>
-            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-ink">{t("title")}</h1>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight text-ink">{t("title")}</h1>
+              <JourneyScopeSelector
+                focusedPathId={focusedPathId}
+                onClose={() => setSelectorOpen(false)}
+                onFocus={focusPath}
+                onToggle={() => setSelectorOpen((value) => !value)}
+                open={selectorOpen}
+                paths={availablePaths}
+              />
+            </div>
             <p className="mt-1 hidden max-w-2xl text-xs leading-relaxed text-muted sm:block">
               {t("subtitle")}
             </p>
@@ -352,7 +392,10 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 {view === "spatial" ? (
                   <button
                     className="inline-flex h-8 items-center gap-1 rounded-md border border-border/70 px-2 text-[11px] text-muted transition-colors hover:text-ink"
-                    onClick={() => setResetSignal((value) => value + 1)}
+                    onClick={() => {
+                      setResetSignal((value) => value + 1);
+                      issueCamera("home");
+                    }}
                     type="button"
                   >
                     <ShellIcon name="cube" size={14} />
@@ -387,11 +430,12 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
               mobilePathsOpen
                 ? "absolute inset-y-0 start-0 z-30 flex w-[280px] flex-col border-e border-border/70 bg-[#08111e]/98 shadow-overlay"
                 : "hidden"
-            } lg:relative lg:flex lg:w-[252px] lg:flex-col lg:shrink-0 lg:border-e lg:border-border/60 lg:bg-[#07101c]/70`}
+            } lg:relative lg:flex lg:w-[252px] lg:flex-col lg:shrink-0 lg:border-e lg:border-border/60 lg:bg-[#09182e]/78`}
           >
             <PathRail
               allActiveVisible={allActiveVisible}
               availablePaths={availablePaths}
+              focusedPathId={focusedPathId}
               model={model}
               onCloseMobile={() => setMobilePathsOpen(false)}
               onSelectAll={() =>
@@ -418,9 +462,11 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 <JourneyAtlas
                   ariaLabel={t("interactAria")}
                   artDirection={JOURNEY_ART_DIRECTION}
+                  cameraCommand={cameraCommand}
                   edges={filtered.edges}
                   environmentNodes={model.nodes}
                   fallback={t("webglUnavailable")}
+                  focusedPathId={focusedPathId}
                   nodes={filtered.nodes}
                   onSelect={select}
                   quality={quality}
@@ -435,12 +481,35 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   resetSignal={resetSignal}
                   selectedKey={selectedKey}
                 />
-                <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_32%,rgba(3,6,12,0.4)_100%)]" />
-                <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-24 bg-gradient-to-b from-[#05080f]/80 to-transparent" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-28 bg-gradient-to-t from-[#05080f]/80 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_44%,rgba(4,12,26,0.22)_100%)]" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-[#08162b]/65 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-[#08162b]/70 to-transparent" />
+                <div className="absolute start-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-border/60 bg-[#08111e]/80 p-1 shadow-overlay backdrop-blur" data-testid="camera-controls" role="group" aria-label={t("cameraHint")}>
+                  <CameraPresetButton
+                    active={cameraCommand?.mode === "top"}
+                    label={t("cameraTop")}
+                    mode="top"
+                    onSelect={issueCamera}
+                  />
+                  <CameraPresetButton
+                    active={cameraCommand?.mode === "angled"}
+                    label={t("cameraAngle")}
+                    mode="angled"
+                    onSelect={issueCamera}
+                  />
+                  <CameraPresetButton
+                    active={cameraCommand?.mode === "home"}
+                    label={t("cameraReset")}
+                    mode="home"
+                    onSelect={issueCamera}
+                  />
+                </div>
                 <div className="pointer-events-none absolute bottom-3 start-3 z-10 max-w-[280px] rounded-md border border-border/60 bg-[#08111e]/78 px-2.5 py-2 text-[10px] leading-relaxed text-muted backdrop-blur">
                   <p>{t("atlasNote")}</p>
                   <p className="mt-1 text-muted/80">{t("interactionHint")}</p>
+                  {focusedPathId ? (
+                    <p className="mt-1 text-accent/90">{t("selectorFocusedHint")}</p>
+                  ) : null}
                   {reducedMotion ? (
                     <p className="mt-1 text-accent/85">{t("reducedMotion")}</p>
                   ) : null}
@@ -486,7 +555,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
             ) : null}
           </section>
 
-          <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-s border-border/60 bg-[#07101c]/70 xl:block">
+          <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-s border-border/60 bg-[#0a182d]/78 xl:block">
             <NodeDetails
               node={selectedNode}
               onInspect={openSelection}
@@ -537,6 +606,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 function PathRail({
   model,
   availablePaths,
+  focusedPathId,
   visiblePaths,
   onTogglePath,
   onSelectAll,
@@ -549,6 +619,7 @@ function PathRail({
 }: {
   model: ReturnType<typeof buildJourneyModel>;
   availablePaths: JourneySnapshotDto["paths"];
+  focusedPathId: string | null;
   visiblePaths: Set<string>;
   onTogglePath: (pathId: string) => void;
   onSelectAll: () => void;
@@ -609,10 +680,13 @@ function PathRail({
               <li key={path.id}>
                 <label
                   className={`flex cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 transition-colors ${
-                    checked
-                      ? "border-border/70 bg-surface/50"
-                      : "border-transparent opacity-60 hover:opacity-90"
+                    focusedPathId === path.id
+                      ? "border-accent/55 bg-accent/[0.09]"
+                      : checked
+                        ? "border-border/70 bg-surface/50"
+                        : "border-transparent opacity-60 hover:opacity-90"
                   }`}
+                  data-focused={focusedPathId === path.id ? "true" : undefined}
                 >
                   <input
                     checked={checked}
@@ -623,12 +697,18 @@ function PathRail({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: model.paths.find((entry) => entry.id === path.id)?.color }}
+                        aria-hidden="true"
+                        className="h-1.5 w-5 shrink-0 rounded-full shadow-[0_0_8px_rgba(255,255,255,0.12)]"
+                        style={pathThreadSwatchStyle(path.colorKey)}
                       />
                       <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
                         {path.name}
                       </span>
+                      {focusedPathId === path.id ? (
+                        <span className="shrink-0 rounded bg-accent/15 px-1 text-[9px] font-medium text-accent">
+                          {t("selectorFocused")}
+                        </span>
+                      ) : null}
                       {path.archivedAt ? (
                         <span className="shrink-0 rounded bg-surface px-1 text-[9px] text-muted">
                           {t("archived")}
@@ -671,19 +751,26 @@ function PathRail({
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{t("legend")}</p>
         <ul className="mt-1.5 space-y-1 text-[10px] text-muted">
           <li className="flex items-center gap-2">
-            <span className="flex -space-x-1">
-              <span className="h-2 w-2 rounded-full bg-[#2dd4bf]" />
-              <span className="h-2 w-2 rounded-full bg-[#fb7185]" />
-              <span className="h-2 w-2 rounded-full bg-[#818cf8]" />
+            <span className="flex flex-col gap-0.5">
+              <span className="h-1 w-5 rounded-full" style={pathThreadSwatchStyle("teal")} />
+              <span className="h-1 w-5 rounded-full" style={pathThreadSwatchStyle("rose")} />
+              <span className="h-1 w-5 rounded-full" style={pathThreadSwatchStyle("violet")} />
             </span>
             {t("legendPathColor")}
           </li>
           <li className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full border border-ivory/70" />
+            <span className="flex items-center gap-0.5">
+              <span className="h-1.5 w-1.5 rounded-full border border-ivory/80" />
+              <span className="h-1.5 w-1.5 rounded-full border border-ivory/50" />
+            </span>
             {t("legendShared")}
           </li>
           <li className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-sm bg-lapis/60" />
+            <span className="flex gap-0.5">
+              <span className="h-1.5 w-1.5 rotate-45 bg-lapis/80" />
+              <span className="h-1.5 w-1.5 rounded-full bg-accent/80" />
+              <span className="h-1.5 w-1.5 bg-[#c3a05e]" />
+            </span>
             {t("legendTypeShape")}
           </li>
           <li className="flex items-center gap-2">
@@ -704,11 +791,200 @@ function PathRail({
   );
 }
 
+function CameraPresetButton({
+  mode,
+  label,
+  active,
+  onSelect
+}: {
+  mode: "home" | "top" | "angled";
+  label: string;
+  active: boolean;
+  onSelect: (mode: "home" | "top" | "angled") => void;
+}) {
+  return (
+    <button
+      aria-pressed={active}
+      className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] font-medium transition-colors ${
+        active
+          ? "bg-accent/15 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.3)]"
+          : "text-muted hover:bg-raised/70 hover:text-ink"
+      }`}
+      onClick={() => onSelect(mode)}
+      type="button"
+    >
+      <ShellIcon name={mode === "top" ? "layers" : mode === "angled" ? "cube" : "journey"} size={12} />
+      <span className="hidden sm:inline">{label}</span>
+    </button>
+  );
+}
+
+function JourneyScopeSelector({
+  paths,
+  focusedPathId,
+  open,
+  onToggle,
+  onClose,
+  onFocus
+}: {
+  paths: JourneySnapshotDto["paths"];
+  focusedPathId: string | null;
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onFocus: (pathId: string | null) => void;
+}) {
+  const t = useTranslations("journeyAtlas");
+  const focused = paths.find((path) => path.id === focusedPathId) ?? null;
+  const activePaths = paths.filter((path) => path.archivedAt === null);
+  const collaborators = Array.from(
+    new Set(
+      activePaths.map((path) => (path.isOwner ? t("ownerYou") : path.owner.name))
+    )
+  );
+
+  return (
+    <div className="relative" data-testid="journey-selector">
+      <button
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className={`inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border px-2 text-[11px] transition-colors ${
+          focused
+            ? "border-accent/45 bg-accent/[0.08] text-ink"
+            : "border-border/70 bg-surface/55 text-ink hover:border-accent/35"
+        }`}
+        onClick={onToggle}
+        title={t("selectorHint")}
+        type="button"
+      >
+        <ShellIcon className="text-accent" name="journey" size={13} />
+        <span className="hidden text-[9px] font-semibold uppercase tracking-[0.14em] text-muted sm:inline">
+          {t("journeySelector")}
+        </span>
+        <span className="max-w-[150px] truncate text-[11px] font-medium">
+          {focused ? focused.name : t("selectorAll")}
+        </span>
+        <ShellIcon
+          className={`text-muted transition-transform ${open ? "rotate-180" : ""}`}
+          name="chevron"
+          size={12}
+        />
+      </button>
+
+      {open ? (
+        <>
+          <button
+            aria-label={t("close")}
+            className="fixed inset-0 z-40 cursor-default"
+            onClick={onClose}
+            tabIndex={-1}
+            type="button"
+          />
+          <div
+            aria-label={t("journeySelector")}
+            className="absolute start-0 top-full z-50 mt-1.5 w-[330px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border/80 bg-[#0a172b] p-2 shadow-overlay"
+            role="menu"
+          >
+            <div className="px-2 pb-2 pt-1">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-accent">
+                {t("journeySelector")}
+              </p>
+              <p className="mt-1 text-[10px] leading-relaxed text-muted">{t("selectorHint")}</p>
+            </div>
+            <button
+              aria-checked={focusedPathId === null}
+              className={`flex w-full items-start gap-2 rounded-md border px-2.5 py-2 text-start transition-colors ${
+                focusedPathId === null
+                  ? "border-accent/45 bg-accent/[0.09]"
+                  : "border-transparent hover:bg-raised/70"
+              }`}
+              onClick={() => onFocus(null)}
+              role="menuitemradio"
+              type="button"
+            >
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent/45 bg-accent/10 text-accent">
+                <ShellIcon name="journey" size={12} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-ink">{t("selectorAll")}</span>
+                  {focusedPathId === null ? (
+                    <span className="rounded bg-accent/15 px-1 text-[9px] font-medium text-accent">
+                      {t("selectorFocused")}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block text-[10px] leading-relaxed text-muted">
+                  {t("selectorAllHint")}
+                </span>
+                <span className="mt-1 block truncate text-[10px] text-muted/80">
+                  {t("selectorCollaborators", { count: collaborators.length })} ·{" "}
+                  {collaborators.join(" · ")}
+                </span>
+              </span>
+            </button>
+            <p className="mt-2 px-2 pb-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
+              {t("selectorPaths")}
+            </p>
+            <div className="max-h-[260px] space-y-0.5 overflow-y-auto">
+              {paths.map((path) => {
+                const active = focusedPathId === path.id;
+                return (
+                  <button
+                    aria-checked={active}
+                    className={`flex w-full items-center gap-2 rounded-md border px-2.5 py-2 text-start transition-colors ${
+                      active
+                        ? "border-accent/45 bg-accent/[0.09]"
+                        : "border-transparent hover:bg-raised/70"
+                    }`}
+                    key={path.id}
+                    onClick={() => onFocus(path.id)}
+                    role="menuitemradio"
+                    type="button"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-6 shrink-0 rounded-full"
+                      style={pathThreadSwatchStyle(path.colorKey)}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-medium text-ink">{path.name}</span>
+                        {path.archivedAt ? (
+                          <span className="rounded bg-surface px-1 text-[9px] text-muted">
+                            {t("archived")}
+                          </span>
+                        ) : null}
+                        {active ? (
+                          <span className="ms-auto shrink-0 rounded bg-accent/15 px-1 text-[9px] font-medium text-accent">
+                            {t("selectorFocused")}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[10px] text-muted">
+                        {path.isOwner ? t("ownerYou") : path.owner.name} ·{" "}
+                        {t("resources", { count: path.nodeCount })}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 border-t border-border/60 px-2 pt-2 text-[9px] leading-relaxed text-muted/75">
+              {t("selectorCanonicalNote")}
+            </p>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function Legend() {
   const t = useTranslations("journeyAtlas");
   const tStatus = useTranslations("journeyNodeStatus");
   return (
-    <div className="pointer-events-none absolute end-3 top-3 z-10 hidden w-[180px] rounded-md border border-border/60 bg-[#08111e]/72 px-2.5 py-2 backdrop-blur md:block">
+    <div className="pointer-events-none absolute end-3 top-3 z-10 hidden w-[196px] rounded-md border border-border/60 bg-[#08111e]/76 px-2.5 py-2 backdrop-blur md:block">
       <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">{t("legend")}</p>
       <ul className="mt-1 space-y-0.5 text-[10px] text-muted">
         {STATUS_ORDER.map((status) => (
@@ -718,6 +994,19 @@ function Legend() {
           </li>
         ))}
       </ul>
+      <div className="mt-2 space-y-1 border-t border-border/50 pt-2 text-[9px] leading-snug text-muted">
+        <p className="flex items-center gap-1.5">
+          <span className="flex -space-x-0.5">
+            <span className="h-1 w-4 rounded-full" style={pathThreadSwatchStyle("teal")} />
+            <span className="h-1 w-4 rounded-full" style={pathThreadSwatchStyle("rose")} />
+          </span>
+          {t("legendThreadPattern")}
+        </p>
+        <p className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rotate-45 rounded-sm bg-[#82e5d7]" />
+          {t("legendPorts")}
+        </p>
+      </div>
     </div>
   );
 }
@@ -775,8 +1064,9 @@ function NodeDetails({
           {node.participants.map((participant) => (
             <li className="flex items-start gap-2" key={participant.pathId}>
               <span
-                className="mt-1 h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: participant.color }}
+                aria-hidden="true"
+                className="mt-1.5 h-1.5 w-5 shrink-0 rounded-full"
+                style={pathThreadSwatchStyle(participant.colorKey)}
               />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs text-ink">{participant.pathName}</span>
