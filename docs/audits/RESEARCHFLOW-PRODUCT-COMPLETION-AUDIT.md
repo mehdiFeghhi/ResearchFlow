@@ -27,6 +27,7 @@ The actual source, Prisma schema and 80 migrations, 191 API route handlers, 43 p
 | 9 | Localization | Usage table headers hardcoded English; project/activity error boundaries and no-access/not-found pages hardcoded English; `Tool` labels for website tools missing; browser title stayed "Paper Viewer" | Added all keys to six complete catalogs (2,705 flattened keys per locale), localized metadata/errors/not-found/no-access; tool labels localized | `messages.test.ts` 13/13; 78/78 rendered locale checks |
 | 10 | Error/reliability | No root error/not-found page; no admin workspace detail; SSE monitor console-abort noise documented | Added localized `app/error.tsx`, `app/not-found.tsx`; workspace detail; SSE abort documented as expected navigation behavior | Build, axe, responsive, console audit |
 | 11 | CI/DB coverage | CI DB-gated environment omitted website tool handler DB suite | Added `WEBSITE_TOOLS_TEST_DATABASE_URL` to CI DB test environment | `.github/workflows/ci.yml` |
+| 12 | Packaging/admin logs (found during integration) | Broad `**/logs/` ignore rule excluded `app/admin/logs/page.tsx` and `app/api/admin/logs/route.ts` from commits, so a fresh checkout/build lacked the Admin logs surface and Link prefetch stalled | Added narrow `.gitignore` source exceptions and tracked both files (`96767da`) | Fresh integration build lists `/admin/logs` and `/api/admin/logs`; 7/7 admin/product-completion specs passed; 41/41 canonical E2E passed |
 
 ## 3. Canonical architecture confirmation
 
@@ -56,3 +57,8 @@ The actual source, Prisma schema and 80 migrations, 191 API route handlers, 43 p
 - Interactive remote authenticated browser login/CAPTCHA not implemented; explicit encrypted user-owned header session only.
 - WebKit/Playwright launch blocked by missing host `libavif13`; Firefox smoke only 11 routes; no physical mobile/tablet or manual screen-reader certification; headless WebGL uses software rendering (no hardware-GPU FPS claim).
 - Website snapshots intentionally not indexed into Qdrant/paper Document Intelligence.
+
+
+## 6. Post-merge integration verification (2026-12-15)
+
+The completion commit (`dfacaaf`) was merged normally into an integration branch created from `origin/main` (`d4f2578`). Validation on that merged tree caught the ignored Admin logs page/API packaging gap above; it was fixed in `96767da`, re-merged, rebuilt, and revalidated. Final merged-tree results: frozen install; Prisma validate/generate; fresh DB 80 migrations/88 tables with no drift; 74→80 migration upgrade from the main baseline with no drift; lint pass; 2,102 passed / 736 skipped unit/integration tests; DB-gated website-tools 2/2 and agent-actions 14/14; live local Ollama 1/1; production build; **41/41 canonical Chromium E2E**; refreshed milestone-5 QA (324/324 responsive, 48/48 zoom, 27-route axe 0 violations/errors, 78/78 six-locale checks with 0 issues, 0 console errors). Full ledger and limitations are in `RESEARCHFLOW-FINAL-INTEGRATION-REPORT.md`.

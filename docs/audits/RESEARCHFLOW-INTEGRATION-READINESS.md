@@ -108,3 +108,27 @@ Fallback if `main` has independent commits by then: merge `main` into the integr
   - `83635cb191fe043ba1ad96f26d9af94ce03e9f5c` — complete six-locale catalogs + axe accessibility fixes
   - final docs/QA commit (includes six-locale German heading fix, browser-render conditional metadata/embed-block integration, responsive settings fixes, deterministic time-tracking assertion, reports, spec sections 31–32, screenshots and validation evidence): see final delivery / `git log -1`; exact HEAD is reported in the completion delivery and `git rev-parse feat/platform-product-milestone`.
 - Final completion HEAD: see final delivery message / `git rev-parse feat/platform-product-milestone`. `main` remains `d4f2578beaf88da2fcb9de9c9b729131abda5b71`, untouched; no merge into main; the primary worktree's pre-existing untracked consolidation report remains preserved.
+
+
+## 8. Final completion and authorized main integration execution (2026-12-15)
+
+This section records execution of the staged plan above after explicit authorization to merge into `main`.
+
+- **Product feature HEAD (pushed):** `feat/platform-product-milestone` at `96767dad9493d7baf2d163d55eea81de342b4ce8`. Completion commits since the prior milestone:
+  - `583ba4ee1b52fa51d87c61b9e6ec232c5abe60e0` — workspace settings/member UI, Journey edit/archive/path editing, admin resend/session revocation/workspace detail/health email, website snapshot-bound reports and Markdown export, localization/error/not-found/no-access/usage/tool labels, migration `20261216090000_admin_session_revocation`, product completion E2E.
+  - `a15aea6e3e9b6cac6ee706dc86678fb52a1ac3ab` — Hermes plugin website tools (v1.4.0, 36 tools), gateway website report/note binding, process-driver memory/skills config parity, CI website-tools DB env, real local Hermes evidence.
+  - `f75e07d9a44316e50571a560cf48236f06de0954` — Enter/Space dropdown selection, synchronous deliverable draft reset/keyed form, shared stable-test navigation fixture and legacy fixture/selector stabilization.
+  - `dfacaaf41707e9a02589faa3593a9ddcbdb59598` — final completion reports, spec sections 32–33, milestone-5 QA evidence and 31 screenshots.
+  - `96767dad9493d7baf2d163d55eea81de342b4ce8` — narrow `.gitignore` exceptions and tracked Admin logs page/API source routes that the broad `**/logs/` pattern had excluded.
+- **Integration branch:** `integrate/platform-product-milestone` created from `origin/main` (`d4f2578beaf88da2fcb9de9c9b729131abda5b71`), with normal merge commits `663d5a891773be8c5f6857c48d7d9e9ffee5fdfc` and `5cfca47b92264374950268d0a01668ebbfe0f6ce`. No force-push, reset, clean, or history rewrite was used.
+- **Post-merge validation on the merged tree:**
+  - Frozen install and Prisma generate/validate passed.
+  - Fresh disposable DB: all 80 migrations applied, 88 tables, schema diff clean. Upgrade from the 74-migration `main` baseline to 80 migrations succeeded with schema diff clean.
+  - `pnpm -r lint` passed.
+  - `pnpm -r test`: **2,102 passed / 736 skipped** (253 files passed / 68 skipped): storage 2/2, core 246/246, db 110 passed/205 skipped, web 1,744 passed/531 skipped.
+  - Explicit DB-gated checks: website tools 2/2, Agent actions 14/14; `LIVE_OLLAMA_TEST=1` 1/1.
+  - Production build passed and now includes `/admin/logs` and `/api/admin/logs`.
+  - Canonical Chromium E2E: **41/41 passed** across 13 specs (`product-milestone`, `product-completion`, `website-sync`, `website-session-render`, `pdf-reader-completion`, `preview-pdf`, `pdf-zoom`, `journey`, `journey-positioning-report`, `activity-journal`, `time-tracking-ux`, `members-page`, `task-draft-safety`).
+  - Refreshed milestone-5 QA on the merged build: responsive 324/324 checks, zoom 48/48, axe 27 routes (22 English + 5 Persian RTL) 0 violations/0 errors, localization 78/78 route-locale checks with 0 issues, browser console/response errors 0, Firefox 11/11 route checks (one expected SSE navigation-abort console entry when leaving `/admin/monitor`), 31 screenshots; WebKit launch remains host-blocked by missing `libavif13`.
+- **Authorized release merge:** the normal merge of the validated integration branch into `main` and push to `origin/main` complete this release; final hashes are verified with `git merge-base --is-ancestor`, remote ref checks and clean-worktree checks. The exact post-merge `main` commit is recorded in `RESEARCHFLOW-FINAL-INTEGRATION-REPORT.md` and the final delivery.
+- **Preserved unrelated work:** other worktrees (`feat-cinematic-universe`, `feat-experience-transformation`, `feat-m10c1`, `wip-m2`, `workstation-ux`) and the primary checkout's pre-existing untracked `docs/audits/LOCAL-REPOSITORY-CONSOLIDATION-REPORT.md` were left untouched. Dirty M10-C1/WIP-m2 changes remain unmerged and require separate review.
