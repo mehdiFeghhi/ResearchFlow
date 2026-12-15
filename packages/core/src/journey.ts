@@ -44,6 +44,10 @@ export const JOURNEY_COLOR_KEYS = [
 export type JourneyColorKeyValue = (typeof JOURNEY_COLOR_KEYS)[number];
 
 export const JOURNEY_PATH_NAME_MAX = 120;
+export const JOURNEY_NAME_MAX = 120;
+export const JOURNEY_DESCRIPTION_MAX = 2000;
+/** Shared/personal spatial layouts stay on the carpet field. */
+export const JOURNEY_LAYOUT_MAX_RADIUS = 120;
 
 /**
  * Bounded Journey reads. Each path returns at most this many nodes per page;
@@ -105,5 +109,32 @@ export function canEditJourneyPath(
 }
 
 export function normalizeJourneyPathName(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+/** Any active Workspace member may create a Journey. */
+export function canCreateJourney(role: WorkspaceRole | null): boolean {
+  return role !== null;
+}
+
+/**
+ * Journey lifecycle (rename / describe / archive) belongs to the creator or a
+ * Workspace OWNER/ADMIN, and only while the Workspace is writable.
+ */
+export function canManageJourney(
+  role: WorkspaceRole | null,
+  isCreator: boolean,
+  workspaceWritable: boolean
+): boolean {
+  if (role === null || !workspaceWritable) return false;
+  return isCreator || role === "owner" || role === "admin";
+}
+
+/** Shared spatial layout is collaborative for every member of a writable Workspace. */
+export function canEditJourneyLayout(role: WorkspaceRole | null, workspaceWritable: boolean): boolean {
+  return role !== null && workspaceWritable;
+}
+
+export function normalizeJourneyName(value: string): string {
   return value.trim().replace(/\s+/g, " ");
 }

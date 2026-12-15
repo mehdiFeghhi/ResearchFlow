@@ -453,6 +453,10 @@ enum ActivityType {
   JOURNEY_NODE_REMOVED
   JOURNEY_NODE_STATUS_CHANGED
   JOURNEY_NODE_MOVED
+  JOURNEY_CREATED
+  JOURNEY_UPDATED
+  JOURNEY_ARCHIVED
+  JOURNEY_NODE_LAYOUT_UPDATED
   // Project Manager V1 — Workspace-authoritative Project lifecycle, Task
   // association and optional Project Lead. Metadata is ids/flags only.
   PROJECT_CREATED
@@ -545,6 +549,7 @@ model User {
   createdLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectCreatedBy")
   removedLibraryResourceProjects LibraryResourceProject[] @relation("LibraryResourceProjectRemovedBy")
   ownedJourneyPaths JourneyPath[] @relation("JourneyPathOwner")
+  createdJourneys Journey[] @relation("JourneyCreatedBy")
   /// M8 — display/report timezone (IANA) and week start (0=Sunday, 1=Monday).
   timezone      String @default("UTC")
   weekStartsOn  Int    @default(1)
@@ -628,8 +633,10 @@ model Workspace {
   libraryResources LibraryResource[]
   libraryResourceTasks LibraryResourceTask[]
   libraryResourceProjects LibraryResourceProject[]
+  journeys        Journey[]
   journeyPaths    JourneyPath[]
   journeyPathNodes JourneyPathNode[]
+  journeyNodeLayouts JourneyNodeLayout[]
   activitySessions       ActivitySession[]
   activitySessionContexts ActivitySessionContext[]
   activitySessionEvents  ActivitySessionEvent[]
@@ -2074,10 +2081,16 @@ model ReadingReport {
   id                    String              @id @default(cuid())
   workspaceId           String
   paperId               String?
+  /// Node report anchor for canonical resources other than a Library paper.
+  /// PAPER reports keep `paperId` as the computed anchor and mirror it here.
+  subjectType           JourneyEntityType?
+  subjectId             String?
   authorId              String?
   authorNameSnapshot    String
   title                 String
   body                  String              @default("")
+  /// Structured per-node report sections: { summary, objectives, ... }.
+  sections              Json?
   status                ReadingReportStatus @default(DRAFT)
   visibility            Visibility          @default(WORKSPACE)
   /// M9-D — bounded, validated canonical source pointers attached by the Agent.
@@ -2097,6 +2110,7 @@ model ReadingReport {
   @@index([workspaceId, status, updatedAt])
   @@index([workspaceId, archivedAt])
   @@index([workspaceId, paperId])
+  @@index([workspaceId, subjectType, subjectId])
   @@index([workspaceId, visibility, authorId])
   @@index([authorId])
 }
@@ -2229,8 +2243,67 @@ model Discussion {
 }
 
 /**
- * WF-1 — one researcher's identifiable path through the shared Workspace
- * Journey.
+ * WF-1 / UX — a canonical collaborative Journey container.
+ *
+ * A Workspace may contain several independent Journeys. Each Journey has its
+ * own researcher paths and its own shared spatial layout over canonical
+ * resources. Participation in a Journey is owning a path in it; Workspace
+ * membership remains the single access boundary (PD-02/JD-01).
+ */
+model Journey {
+  id                    String    @id @default(cuid())
+  workspaceId           String
+  name                  String
+  description           String?
+  createdById           String?
+  createdByNameSnapshot String
+  archivedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  workspace  Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy  User?                 @relation("JourneyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  paths      JourneyPath[]
+  nodeLayouts JourneyNodeLayout[]
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, archivedAt, createdAt])
+  @@index([createdById])
+}
+
+/**
+ * UX — a persisted spatial position for one canonical resource within a
+ * Journey. `ownerKey` is "shared" for the collaborative arrangement or
+ * "user:<id>" for a researcher's private arrangement. `version` is optimistic
+ * concurrency for drag saves; clearing rows restores the deterministic auto
+ * layout.
+ */
+model JourneyNodeLayout {
+  id                    String            @id @default(cuid())
+  workspaceId           String
+  journeyId             String
+  ownerKey              String            @default("shared")
+  ownerId               String?
+  entityType            JourneyEntityType
+  entityId              String
+  x                     Float
+  z                     Float
+  version               Int               @default(1)
+  updatedById           String?
+  updatedByNameSnapshot String?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  journey   Journey   @relation(fields: [workspaceId, journeyId], references: [workspaceId, id], onDelete: Cascade)
+
+  @@unique([journeyId, ownerKey, entityType, entityId])
+  @@index([workspaceId, journeyId])
+  @@index([workspaceId, entityType, entityId])
+}
+
+/**
+ * WF-1 — one researcher's identifiable path through a Journey.
  *
  * Membership is active Workspace membership (PD-02/JD-01); there is no second
  * Journey membership table. A path is owned by one member and visible to all
@@ -2244,6 +2317,7 @@ model Discussion {
 model JourneyPath {
   id                String          @id @default(cuid())
   workspaceId       String
+  journeyId         String
   ownerId           String?
   ownerNameSnapshot String
   name              String
@@ -2253,11 +2327,13 @@ model JourneyPath {
   updatedAt         DateTime        @updatedAt
 
   workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  journey   Journey           @relation(fields: [workspaceId, journeyId], references: [workspaceId, id], onDelete: Cascade)
   owner     User?             @relation("JourneyPathOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   nodes     JourneyPathNode[]
 
   /// Composite target for tenant-safe path-node references.
   @@unique([workspaceId, id])
+  @@index([workspaceId, journeyId, archivedAt])
   @@index([workspaceId, archivedAt])
   @@index([workspaceId, ownerId, archivedAt])
   @@index([ownerId])

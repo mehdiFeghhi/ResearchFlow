@@ -20,6 +20,7 @@
     "./activity-tracking": "./src/activity-tracking.ts",
     "./projects": "./src/projects.ts",
     "./journey": "./src/journey.ts",
+    "./node-reports": "./src/node-reports.ts",
     "./topic-backfill": "./src/topic-backfill.ts",
     "./topic-classification": "./src/topic-classification.ts",
     "./topic-graph": "./src/topic-graph.ts",
