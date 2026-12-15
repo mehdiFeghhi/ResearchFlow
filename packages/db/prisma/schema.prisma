@@ -124,6 +124,8 @@ enum AuditAction {
   PROVIDER_CONNECTION_REVOKED
   WEBSITE_ADDED
   WEBSITE_REFRESHED
+  WEBSITE_SESSION_SAVED
+  WEBSITE_SESSION_REVOKED
 }
 
 /// Observability v1 — outcome of an audited action. Audit rows remain
@@ -426,6 +428,19 @@ enum WebsiteChangeStatus {
   EXTRACTION_FAILED
 }
 
+/// Explicit, user-owned authenticated access header for a website host.
+/// Credentials are encrypted at rest and destination-bound to that origin.
+enum WebsiteSessionHeader {
+  COOKIE
+  AUTHORIZATION
+}
+
+enum WebsiteSessionStatus {
+  UNTESTED
+  WORKING
+  REJECTED
+}
+
 /// Provider catalogue and ownership. A connection is either personal (owned by
 /// one user) or workspace-shared (managed by OWNER/ADMIN).
 enum ProviderKind {
@@ -694,6 +709,7 @@ model User {
   providerConnections       ProviderConnection[]
   websiteAnnotations        WebsiteAnnotation[]
   websiteReadingStates      WebsiteReadingState[]
+  websiteAccessSessions     WebsiteAccessSession[]
 }
 
 /**
@@ -774,6 +790,7 @@ model Workspace {
   /// M10-C — Workspace-level consent for Agent external research.
   agentSettings      WorkspaceAgentSettings?
   websites           WebsiteResource[]
+  websiteAccessSessions WebsiteAccessSession[]
   providerConnections ProviderConnection[]
 
   @@index([status, deletedAt])
@@ -3610,5 +3627,29 @@ model WebsiteReadingState {
   user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([websiteId, userId])
+  @@index([workspaceId, userId])
+}
+
+/// Per-user, per-Workspace authenticated website access. Header values are
+/// AES-256-GCM encrypted and bound to the exact website origin; the API only
+/// returns a masked hint and status. Never shared with other researchers.
+model WebsiteAccessSession {
+  id                    String                @id @default(cuid())
+  workspaceId           String
+  userId                String
+  domain                String
+  headerName            WebsiteSessionHeader
+  credentialEnvelope    String
+  credentialDestination String
+  credentialHint        String
+  status                WebsiteSessionStatus @default(UNTESTED)
+  lastUsedAt            DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId, domain])
   @@index([workspaceId, userId])
 }

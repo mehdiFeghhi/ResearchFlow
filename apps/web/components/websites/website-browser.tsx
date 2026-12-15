@@ -109,6 +109,15 @@ type WebsiteDetail = {
     updatedAt: string;
   }>;
   readingState: { progress: number; scrollOffset: number; lastSnapshotId: string | null; updatedAt: string } | null;
+  session: {
+    domain: string;
+    configured: boolean;
+    headerName: "COOKIE" | "AUTHORIZATION" | null;
+    hint: string | null;
+    status: "UNTESTED" | "WORKING" | "REJECTED" | null;
+    lastUsedAt: string | null;
+    updatedAt: string | null;
+  };
 };
 
 type WebsiteComparison = {
@@ -183,6 +192,10 @@ export function WebsiteBrowser({
   const [comparison, setComparison] = useState<WebsiteComparison | null>(null);
   const [compareError, setCompareError] = useState("");
   const [comparing, setComparing] = useState(false);
+  const [sessionHeaderName, setSessionHeaderName] = useState<"COOKIE" | "AUTHORIZATION">("COOKIE");
+  const [sessionValue, setSessionValue] = useState("");
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [sessionMessage, setSessionMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const saveTimer = useRef<number | null>(null);
   const restoredRef = useRef(false);
@@ -450,6 +463,51 @@ export function WebsiteBrowser({
       setDetail((current) => ({ ...current, annotations: current.annotations.filter((item) => item.id !== id) }));
     } catch {
       setAnnotationError(t("annotationFailed"));
+    }
+  }
+
+  async function saveSession() {
+    if (sessionBusy || !sessionValue.trim()) return;
+    setSessionBusy(true);
+    setSessionMessage(null);
+    try {
+      const response = await fetch(`/api/w/${workspaceId}/websites/${detail.resource.id}/session`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ headerName: sessionHeaderName, value: sessionValue })
+      });
+      const body = (await response.json().catch(() => null)) as { error?: string; session?: WebsiteDetail["session"] } | null;
+      if (!response.ok || !body?.session) {
+        setSessionMessage({ kind: "error", text: body?.error ?? t("sessionSaveFailed") });
+        return;
+      }
+      setDetail((current) => ({ ...current, session: body.session! }));
+      setSessionValue("");
+      setSessionMessage({ kind: "ok", text: t("sessionSaved") });
+    } catch {
+      setSessionMessage({ kind: "error", text: t("sessionSaveFailed") });
+    } finally {
+      setSessionBusy(false);
+    }
+  }
+
+  async function revokeSession() {
+    if (sessionBusy) return;
+    setSessionBusy(true);
+    setSessionMessage(null);
+    try {
+      const response = await fetch(`/api/w/${workspaceId}/websites/${detail.resource.id}/session`, { method: "DELETE" });
+      const body = (await response.json().catch(() => null)) as { error?: string; session?: WebsiteDetail["session"] } | null;
+      if (!response.ok || !body?.session) {
+        setSessionMessage({ kind: "error", text: body?.error ?? t("sessionRevokeFailed") });
+        return;
+      }
+      setDetail((current) => ({ ...current, session: body.session! }));
+      setSessionMessage({ kind: "ok", text: t("sessionRevoked") });
+    } catch {
+      setSessionMessage({ kind: "error", text: t("sessionRevokeFailed") });
+    } finally {
+      setSessionBusy(false);
     }
   }
 
@@ -772,6 +830,93 @@ export function WebsiteBrowser({
                 ))}
               </ul>
             )}
+          </section>
+
+          <section className="min-w-0 rounded-xl border border-border bg-white p-4 shadow-card" data-testid="website-session">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold">{t("sessionTitle")}</h2>
+                <p className="mt-1 text-[11px] text-muted">{t("sessionHost", { host: detail.session.domain })}</p>
+              </div>
+              {detail.session.configured ? (
+                <span
+                  className={
+                    detail.session.status === "WORKING"
+                      ? "rounded border border-success-border bg-success-surface px-1.5 py-0.5 text-[10px] text-success-deep"
+                      : detail.session.status === "REJECTED"
+                        ? "rounded border border-danger-border bg-danger-surface px-1.5 py-0.5 text-[10px] text-danger-deep"
+                        : "rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] text-muted"
+                  }
+                  data-testid="website-session-status"
+                >
+                  {detail.session.status ? t(`sessionStatus_${detail.session.status}` as "sessionStatus_UNTESTED") : t("sessionNotConfigured")}
+                </span>
+              ) : (
+                <span className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] text-muted" data-testid="website-session-status">{t("sessionNotConfigured")}</span>
+              )}
+            </div>
+            <p className="mt-2 text-[11px] leading-relaxed text-muted">{t("sessionHint")}</p>
+            {detail.session.configured ? (
+              <dl className="mt-2 grid gap-1 text-[11px] text-muted">
+                <div><dt className="inline">{t("sessionHeaderLabel")}: </dt><dd className="inline font-mono">{detail.session.headerName}</dd></div>
+                <div><dt className="inline">{t("sessionHintMasked", { hint: detail.session.hint ?? "••••" })}</dt></div>
+                {detail.session.lastUsedAt ? <div>{t("sessionLastUsed", { date: new Date(detail.session.lastUsedAt).toLocaleString() })}</div> : null}
+              </dl>
+            ) : null}
+            {writable ? (
+              <div className="mt-3 space-y-2 border-t border-border pt-3">
+                <label className="grid gap-1 text-xs">
+                  <span className="font-medium">{t("sessionHeaderLabel")}</span>
+                  <select
+                    className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm"
+                    onChange={(event) => setSessionHeaderName(event.target.value as "COOKIE" | "AUTHORIZATION")}
+                    value={sessionHeaderName}
+                  >
+                    <option value="COOKIE">{t("sessionCookieOption")}</option>
+                    <option value="AUTHORIZATION">{t("sessionAuthorizationOption")}</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs">
+                  <span className="font-medium">{t("sessionValueLabel")}</span>
+                  <input
+                    autoComplete="off"
+                    className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm"
+                    data-testid="website-session-value"
+                    onChange={(event) => setSessionValue(event.target.value)}
+                    placeholder={t("sessionValuePlaceholder")}
+                    type="password"
+                    value={sessionValue}
+                  />
+                </label>
+                {sessionMessage ? (
+                  <p className={sessionMessage.kind === "ok" ? "text-[11px] text-success" : "text-[11px] text-danger"} role="status" data-testid="website-session-message">
+                    {sessionMessage.text}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-[#04121a] disabled:opacity-50"
+                    data-testid="website-session-save"
+                    disabled={sessionBusy || sessionValue.trim().length < 8}
+                    onClick={() => void saveSession()}
+                    type="button"
+                  >
+                    {sessionBusy ? t("sessionSaving") : t("sessionSave")}
+                  </button>
+                  {detail.session.configured ? (
+                    <button
+                      className="rounded border border-danger-border px-3 py-1.5 text-xs text-danger hover:bg-danger-surface disabled:opacity-50"
+                      data-testid="website-session-revoke"
+                      disabled={sessionBusy}
+                      onClick={() => void revokeSession()}
+                      type="button"
+                    >
+                      {sessionBusy ? t("sessionRevoking") : t("sessionRevoke")}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </section>
 
           <section className="min-w-0 rounded-xl border border-border bg-white p-4 shadow-card" data-testid="website-snapshot-history">

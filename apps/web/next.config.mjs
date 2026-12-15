@@ -35,6 +35,9 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@paper-viewer/core", "@paper-viewer/db", "@paper-viewer/storage"],
+  // playwright-core is an optional server-side website renderer; keep it
+  // external so Next does not bundle its browser driver.
+  serverExternalPackages: ["playwright-core"],
   // The development status badge overlaps the Workstation rail and appears in
   // every visual-regression screenshot. Production never renders it.
   devIndicators: false,

@@ -54,6 +54,13 @@ const envSchema = z.object({
   SMTP_ALLOW_INSECURE: blankAsUndefined(z.enum(["true", "false"]).default("false")),
   // Svix-signed Resend delivery/bounce webhook verification secret.
   RESEND_WEBHOOK_SECRET: blankAsUndefined(z.string().min(1).optional()),
+  // Optional isolated JS website capture. All browser network requests still
+  // pass through safeFetchUrl; "require" fails the snapshot when unavailable.
+  WEBSITE_BROWSER_RENDERING: blankAsUndefined(z.enum(["off", "auto", "require"]).default("off")),
+  WEBSITE_BROWSER_EXECUTABLE_PATH: blankAsUndefined(z.string().min(1).optional()),
+  WEBSITE_BROWSER_TIMEOUT_MS: blankAsUndefined(
+    z.coerce.number().int().min(1_000).max(120_000).default(20_000).catch(20_000)
+  ),
   LLM_API_KEY: blankAsUndefined(z.string().min(1).optional()),
   LLM_BASE_URL: blankAsUndefined(z.string().url().default("https://api.deepseek.com")),
   LLM_MODEL: blankAsUndefined(z.string().default("deepseek-v4-pro")),

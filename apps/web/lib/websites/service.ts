@@ -6,6 +6,11 @@ import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { fetchWebsiteSnapshot } from "./extract";
 import {
+  getWebsiteSessionInfo,
+  recordWebsiteSessionOutcome,
+  resolveWebsiteSessionForFetch
+} from "./sessions";
+import {
   classifyWebsiteChange,
   compareWebsiteMetadata,
   diffParagraphs,
@@ -204,7 +209,7 @@ export async function getWebsiteDetail(input: {
   });
   if (!resource) return null;
 
-  const [snapshotRows, annotations, readingState, reports] = await Promise.all([
+  const [snapshotRows, annotations, readingState, reports, session] = await Promise.all([
     prisma.websiteSnapshot.findMany({
       where: { websiteId: resource.id, workspaceId: input.workspaceId },
       orderBy: { version: "desc" },
@@ -240,6 +245,11 @@ export async function getWebsiteDetail(input: {
         subjectSnapshotId: true,
         updatedAt: true
       }
+    }),
+    getWebsiteSessionInfo({
+      workspaceId: input.workspaceId,
+      userId: input.userId,
+      normalizedUrl: resource.normalizedUrl
     })
   ]);
 
@@ -347,7 +357,8 @@ export async function getWebsiteDetail(input: {
           lastSnapshotId: readingState.lastSnapshotId,
           updatedAt: readingState.updatedAt.toISOString()
         }
-      : null
+      : null,
+    session
   };
 }
 
@@ -373,7 +384,20 @@ export async function addWebsite(input: {
     return { websiteId: existing.id, created: false, detail };
   }
 
-  const snapshot = await fetchWebsiteSnapshot(normalized.normalizedUrl);
+  const sessionHeader = await resolveWebsiteSessionForFetch({
+    workspaceId: input.workspaceId,
+    userId: input.actor.id,
+    normalizedUrl: normalized.normalizedUrl
+  });
+  const snapshot = await fetchWebsiteSnapshot(normalized.normalizedUrl, { sessionHeader });
+  await recordWebsiteSessionOutcome({
+    workspaceId: input.workspaceId,
+    userId: input.actor.id,
+    normalizedUrl: normalized.normalizedUrl,
+    used: sessionHeader !== null,
+    accessStatus: snapshot.accessStatus,
+    httpStatus: snapshot.httpStatus
+  });
   const initialChangeStatus: WebsiteChangeStatus =
     snapshot.extractionStatus === "READY" ? "INITIAL" : failureChangeStatus(snapshot);
   const created = await prisma.$transaction(async (tx) => {
@@ -515,10 +539,24 @@ export async function refreshWebsite(input: {
     ]);
     const newVersion = (latestAny?.version ?? 0) + 1;
 
+    const sessionHeader = await resolveWebsiteSessionForFetch({
+      workspaceId: input.workspaceId,
+      userId: input.actor.id,
+      normalizedUrl: resource.normalizedUrl
+    });
     const rawSnapshot = await fetchWebsiteSnapshot(resource.normalizedUrl, {
       signal: input.signal,
       etag: previous?.etag,
-      lastModified: previous?.lastModified
+      lastModified: previous?.lastModified,
+      sessionHeader
+    });
+    await recordWebsiteSessionOutcome({
+      workspaceId: input.workspaceId,
+      userId: input.actor.id,
+      normalizedUrl: resource.normalizedUrl,
+      used: sessionHeader !== null,
+      accessStatus: rawSnapshot.accessStatus,
+      httpStatus: rawSnapshot.httpStatus
     });
     const effective =
       rawSnapshot.notModified && previous
@@ -557,6 +595,7 @@ export async function refreshWebsite(input: {
             lastCheckedAt: effective.fetchedAt,
             lastChangeStatus: changeStatus,
             lastRefreshError: effective.errorCode ?? "extraction_failed",
+            accessStatus: effective.accessStatus,
             refreshLeaseUntil: null
           }
         });

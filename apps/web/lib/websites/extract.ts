@@ -7,12 +7,14 @@ import {
 } from "@paper-viewer/core/websites";
 import { safeFetchUrl, SafeFetchError } from "@/lib/safe-fetch-url";
 import { decodeHtmlBytes, decodeEntities, extractHtmlText } from "@/lib/external-research/html-text";
+import { renderWebsiteInBrowser, type BrowserRenderSessionHeader } from "./browser-render";
 
 export const WEBSITE_MAX_BYTES = 1_500_000;
 export const WEBSITE_MAX_TEXT_CHARS = 160_000;
 export const WEBSITE_MAX_LINKS = 80;
 export const WEBSITE_EXTRACTOR = "researchflow-website-reader";
 export const WEBSITE_EXTRACTOR_VERSION = "1";
+export const WEBSITE_BROWSER_EXTRACTOR = "researchflow-website-browser";
 
 export type FetchedWebsiteSnapshot = {
   requestedUrl: string;
@@ -48,6 +50,7 @@ export type WebsiteFetchOptions = {
   signal?: AbortSignal | undefined;
   etag?: string | null | undefined;
   lastModified?: string | null | undefined;
+  sessionHeader?: BrowserRenderSessionHeader | null | undefined;
 };
 
 function metaContent(html: string, patterns: RegExp[]): string | null {
@@ -59,22 +62,6 @@ function metaContent(html: string, patterns: RegExp[]): string | null {
     }
   }
   return null;
-}
-
-function extractLinkTags(html: string): Array<{ rel: string; href: string; hreflang: string | null }> {
-  const results: Array<{ rel: string; href: string; hreflang: string | null }> = [];
-  const tagPattern = /<link\b[^>]*>/gi;
-  let match: RegExpExecArray | null;
-  let count = 0;
-  while ((match = tagPattern.exec(html)) && count < 40) {
-    const tag = match[0];
-    const rel = /\brel\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase() ?? "";
-    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1] ?? "";
-    const hreflang = /\bhreflang\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase() ?? null;
-    if (rel && href) results.push({ rel, href: decodeEntities(href), hreflang });
-    count += 1;
-  }
-  return results;
 }
 
 function extractLinks(html: string, baseUrl: string): Array<{ url: string; text: string }> {
@@ -145,11 +132,12 @@ function failedSnapshot(input: {
       return input.domain;
     }
   })();
-  const accessStatus = input.httpStatus === 401 || input.httpStatus === 403 || input.httpStatus === 402
-    ? "ACCESS_RESTRICTED"
-    : input.embedBlocked
-      ? "EMBED_BLOCKED"
-      : "UNAVAILABLE";
+  const accessStatus =
+    input.httpStatus === 401 || input.httpStatus === 403 || input.httpStatus === 402
+      ? "ACCESS_RESTRICTED"
+      : input.embedBlocked
+        ? "EMBED_BLOCKED"
+        : "UNAVAILABLE";
   return {
     requestedUrl: input.requestedUrl,
     finalUrl: input.normalizedUrl,
@@ -181,9 +169,101 @@ function failedSnapshot(input: {
   };
 }
 
+function snapshotFromHtml(input: {
+  html: string;
+  requestedUrl: string;
+  finalUrl: string;
+  normalizedUrl: string;
+  domain: string;
+  httpStatus: number;
+  contentType: string | null;
+  contentLanguageHeader: string | null;
+  etag: string | null;
+  lastModified: string | null;
+  embedBlocked: boolean;
+  extractor: string;
+  extractorVersion: string;
+  byteLength?: number;
+  fetchedAt: Date;
+}): FetchedWebsiteSnapshot {
+  const { html, normalizedUrl, domain } = input;
+  const extracted = extractHtmlText(html, WEBSITE_MAX_TEXT_CHARS);
+  const title =
+    metaContent(html, [
+      /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
+      /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i
+    ]) ??
+    extracted.title ??
+    domain;
+  const description = metaContent(html, [
+    /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:description["']/i,
+    /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i
+  ]);
+  const author = metaContent(html, [
+    /<meta[^>]+name=["']author["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+property=["']article:author["'][^>]+content=["']([^"']+)["']/i
+  ]);
+  const siteName = metaContent(html, [
+    /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)["']/i
+  ]);
+  const language =
+    /<html[^>]*\blang\s*=\s*["']([a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})?)["']/i.exec(html.slice(0, 8_192))?.[1]?.toLowerCase() ??
+    declaredLanguageFromHeader(input.contentLanguageHeader);
+  const links = extractLinks(html, input.finalUrl || normalizedUrl);
+  const text = extracted.text.trim();
+  const contentHash = `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+  return {
+    requestedUrl: input.requestedUrl,
+    finalUrl: input.finalUrl,
+    httpStatus: input.httpStatus,
+    contentType: input.contentType,
+    title: title.slice(0, 500),
+    description,
+    author,
+    publishedAt: parsePublished(html),
+    language,
+    siteName,
+    textContent: text.length > 0 ? text.slice(0, WEBSITE_MAX_TEXT_CHARS) : null,
+    contentHash,
+    byteLength: input.byteLength ?? Buffer.byteLength(html, "utf8"),
+    truncated: extracted.truncated,
+    extractor: input.extractor,
+    extractorVersion: input.extractorVersion,
+    links,
+    embedBlocked: input.embedBlocked,
+    extractionStatus: text.length > 0 ? "READY" : "FAILED",
+    accessStatus: input.embedBlocked ? "EMBED_BLOCKED" : text.length > 0 ? "PUBLIC" : "UNAVAILABLE",
+    errorCode: text.length > 0 ? null : "no_readable_text",
+    resourceType: classifyWebsiteResourceType(normalizedUrl),
+    domain,
+    etag: input.etag,
+    lastModified: input.lastModified,
+    notModified: false,
+    fetchedAt: input.fetchedAt
+  };
+}
+
+export function websiteBrowserRenderConfig(): {
+  mode: "off" | "auto" | "require";
+  executablePath: string | null;
+  timeoutMs: number;
+} {
+  const rawMode = (process.env.WEBSITE_BROWSER_RENDERING ?? "off").trim().toLowerCase();
+  const mode = rawMode === "auto" || rawMode === "require" ? rawMode : "off";
+  const executablePath = process.env.WEBSITE_BROWSER_EXECUTABLE_PATH?.trim() || null;
+  const timeoutRaw = Number(process.env.WEBSITE_BROWSER_TIMEOUT_MS ?? "20000");
+  const timeoutMs = Number.isFinite(timeoutRaw) && timeoutRaw >= 1_000 && timeoutRaw <= 120_000 ? timeoutRaw : 20_000;
+  return { mode, executablePath, timeoutMs };
+}
+
 /**
  * Fetch a canonical website snapshot through the centralized SSRF-safe HTTP
- * layer. Failures still return a structured snapshot with an honest status.
+ * layer. When JS rendering is enabled, the optional isolated headless browser
+ * renders the page (with all requests still fetched through safeFetchUrl) and
+ * the same non-executing extractor builds the snapshot. Failures still return
+ * a structured snapshot with an honest status.
  */
 export async function fetchWebsiteSnapshot(
   rawUrl: string,
@@ -200,6 +280,57 @@ export async function fetchWebsiteSnapshot(
   if (url.protocol === "http:" && !local) {
     return failedSnapshot({ requestedUrl: rawUrl, normalizedUrl, domain, errorCode: "https_required" });
   }
+
+  const renderConfig = websiteBrowserRenderConfig();
+  if (renderConfig.mode !== "off") {
+    try {
+      if (!renderConfig.executablePath) throw new Error("browser executable is not configured");
+      const rendered = await renderWebsiteInBrowser({
+        url: normalizedUrl,
+        sessionHeader: options.sessionHeader,
+        executablePath: renderConfig.executablePath,
+        timeoutMs: renderConfig.timeoutMs
+      });
+      if (rendered.httpStatus >= 400) {
+        return failedSnapshot({
+          requestedUrl: normalizedUrl,
+          normalizedUrl,
+          domain,
+          errorCode: `http_${rendered.httpStatus}`,
+          httpStatus: rendered.httpStatus,
+          contentType: "text/html",
+          embedBlocked: false
+        });
+      }
+      return snapshotFromHtml({
+        html: rendered.html,
+        requestedUrl: normalizedUrl,
+        finalUrl: rendered.finalUrl,
+        normalizedUrl,
+        domain,
+        httpStatus: rendered.httpStatus,
+        contentType: "text/html; charset=utf-8",
+        contentLanguageHeader: null,
+        etag: null,
+        lastModified: null,
+        embedBlocked: false,
+        extractor: WEBSITE_BROWSER_EXTRACTOR,
+        extractorVersion: WEBSITE_EXTRACTOR_VERSION,
+        fetchedAt: new Date()
+      });
+    } catch {
+      if (renderConfig.mode === "require") {
+        return failedSnapshot({
+          requestedUrl: normalizedUrl,
+          normalizedUrl,
+          domain,
+          errorCode: "browser_render_failed"
+        });
+      }
+      // auto mode falls back to the static SSRF-safe fetch below.
+    }
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25_000);
   const forwardAbort = () => controller.abort();
@@ -215,6 +346,10 @@ export async function fetchWebsiteSnapshot(
     };
     if (options.etag) requestHeaders["If-None-Match"] = options.etag;
     if (options.lastModified) requestHeaders["If-Modified-Since"] = options.lastModified;
+    if (options.sessionHeader) {
+      requestHeaders[options.sessionHeader.name === "cookie" ? "Cookie" : "Authorization"] =
+        options.sessionHeader.value;
+    }
     const response = await safeFetchUrl(
       normalizedUrl,
       {
@@ -363,62 +498,23 @@ export async function fetchWebsiteSnapshot(
       };
     }
     const html = decodeHtmlBytes(bytes, contentType);
-    const extracted = extractHtmlText(html, WEBSITE_MAX_TEXT_CHARS);
-    const title =
-      metaContent(html, [
-        /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
-        /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i
-      ]) ??
-      extracted.title ??
-      domain;
-    const description = metaContent(html, [
-      /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i,
-      /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:description["']/i,
-      /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i,
-      /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i
-    ]);
-    const author = metaContent(html, [
-      /<meta[^>]+name=["']author["'][^>]+content=["']([^"']+)["']/i,
-      /<meta[^>]+property=["']article:author["'][^>]+content=["']([^"']+)["']/i
-    ]);
-    const siteName = metaContent(html, [
-      /<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)["']/i
-    ]);
-    const language =
-      /<html[^>]*\blang\s*=\s*["']([a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})?)["']/i.exec(html.slice(0, 8_192))?.[1]?.toLowerCase() ??
-      declaredLanguageFromHeader(response.headers.get("content-language"));
-    const links = extractLinks(html, normalizedUrl);
-    const text = extracted.text.trim();
-    const contentHash = `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
-    return {
+    return snapshotFromHtml({
+      html,
       requestedUrl: normalizedUrl,
       finalUrl: normalizedUrl,
+      normalizedUrl,
+      domain,
       httpStatus: response.status,
       contentType,
-      title: title.slice(0, 500),
-      description,
-      author,
-      publishedAt: parsePublished(html),
-      language,
-      siteName,
-      textContent: text.length > 0 ? text.slice(0, WEBSITE_MAX_TEXT_CHARS) : null,
-      contentHash,
-      byteLength: bytes.byteLength,
-      truncated: extracted.truncated,
-      extractor: WEBSITE_EXTRACTOR,
-      extractorVersion: WEBSITE_EXTRACTOR_VERSION,
-      links,
-      embedBlocked,
-      extractionStatus: text.length > 0 ? "READY" : "FAILED",
-      accessStatus: embedBlocked ? "EMBED_BLOCKED" : text.length > 0 ? "PUBLIC" : "UNAVAILABLE",
-      errorCode: text.length > 0 ? null : "no_readable_text",
-      resourceType: classifyWebsiteResourceType(normalizedUrl),
-      domain,
+      contentLanguageHeader: response.headers.get("content-language"),
       etag,
       lastModified,
-      notModified: false,
+      embedBlocked,
+      extractor: WEBSITE_EXTRACTOR,
+      extractorVersion: WEBSITE_EXTRACTOR_VERSION,
+      byteLength: bytes.byteLength,
       fetchedAt
-    };
+    });
   } catch (error) {
     const code = error instanceof SafeFetchError ? error.code.replaceAll("-", "_") : controller.signal.aborted ? "timeout" : "fetch_failed";
     return failedSnapshot({ requestedUrl: normalizedUrl, normalizedUrl, domain, errorCode: code });
