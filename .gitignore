@@ -12,6 +12,11 @@ playwright-report/
 .worktrees/
 logs/
 **/logs/
+# Source routes named "logs" are application code, not runtime logs.
+!apps/web/app/admin/logs/
+!apps/web/app/admin/logs/**
+!apps/web/app/api/admin/logs/
+!apps/web/app/api/admin/logs/**
 .audit-spool/
 *.log
 
