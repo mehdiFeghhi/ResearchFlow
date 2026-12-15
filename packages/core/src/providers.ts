@@ -190,7 +190,7 @@ export const PROVIDER_CATALOG: Readonly<Record<ProviderKindValue, ProviderCatalo
     family: "direct",
     authMethods: ["api_key"],
     protocol: "anthropic-messages",
-    executable: false,
+    executable: true,
     defaultBaseUrl: "https://api.anthropic.com/v1",
     modelsPath: "/models",
     requiresApiKey: true,
@@ -207,9 +207,9 @@ export const PROVIDER_CATALOG: Readonly<Record<ProviderKindValue, ProviderCatalo
     subscriptionEligible: false,
     defaultModel: "claude-sonnet-4-5",
     restrictions: [
-      "Direct Messages API protocol adapter is cataloged but not enabled in this gateway build.",
-      "Use OpenRouter or an OpenAI-compatible gateway endpoint for Claude models today.",
-      "Claude subscription OAuth tokens are not supported by this server-hosted gateway."
+      "API-key billing only; Claude Pro/Max subscription OAuth tokens are not supported by this server-hosted gateway.",
+      "Prompt caching uses explicit cache_control breakpoints on the system prompt, tools and latest message; short prompts below the model minimum do not create a cache.",
+      "Usage reports cache_read_input_tokens and cache_creation_input_tokens separately; cache writes can cost more than normal input."
     ],
     integrationStatus: "cataloged-unavailable"
   },
@@ -219,7 +219,7 @@ export const PROVIDER_CATALOG: Readonly<Record<ProviderKindValue, ProviderCatalo
     family: "direct",
     authMethods: ["api_key"],
     protocol: "gemini",
-    executable: false,
+    executable: true,
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     modelsPath: "/models",
     requiresApiKey: true,
@@ -229,16 +229,16 @@ export const PROVIDER_CATALOG: Readonly<Record<ProviderKindValue, ProviderCatalo
     supportsStreaming: true,
     supportsTools: true,
     supportsModelDiscovery: true,
-    promptCaching: "explicit-blocks",
+    promptCaching: "automatic",
     cacheReadMetrics: true,
     cacheWriteMetrics: false,
     stickyRouting: false,
     subscriptionEligible: false,
     defaultModel: "gemini-2.5-flash",
     restrictions: [
-      "Direct Gemini generateContent protocol adapter is cataloged but not enabled in this gateway build.",
-      "Use OpenRouter or the OpenCode Console Gemini endpoint via the OpenAI-compatible gateway today.",
-      "Gemini subscription/app sign-in is not usable as a server API credential."
+      "API-key billing only; Google app/Gemini subscription sign-in is not usable as a server API credential.",
+      "Implicit context caching is provider-managed and eligible prefixes/models only; cachedContentTokenCount is recorded when reported, explicit cachedContent lifecycle is not managed by ResearchFlow.",
+      "Gemini has no cache-write token billing category exposed here."
     ],
     integrationStatus: "cataloged-unavailable"
   },

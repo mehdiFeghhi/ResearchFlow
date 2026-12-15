@@ -7,6 +7,7 @@ import {
   type ProviderKindValue
 } from "@paper-viewer/core/providers";
 import { resolveLlmConfig } from "@/lib/llm-config";
+import { buildProviderRequest } from "./adapters";
 import { assertLlmDestination, readStoredApiKey } from "@/lib/llm-key-store";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
@@ -204,62 +205,4 @@ export async function resolveAgentProviderCandidates(input: {
   return { policy: "SHARED_ONLY", sessionKey, candidates: [shared] };
 }
 
-const CACHE_TOP_LEVEL_MODELS = /(claude|anthropic\/|gemini|google\/)/i;
-const STREAM_USAGE_PROVIDERS = new Set<ProviderKindValue>([
-  "OPENAI",
-  "OPENCODE_GO",
-  "OPENCODE_ZEN",
-  "OPENROUTER",
-  "DEEPSEEK"
-]);
-
-/**
- * Apply provider-specific headers and request fields without altering message
- * semantics. Conversation history stays untouched; only cache/routing hints
- * and streaming usage opt-in are added.
- */
-export function buildProviderRequest(input: {
-  candidate: ResolvedProviderCandidate;
-  baseBody: Record<string, unknown>;
-  sessionKey: string;
-  stream: boolean;
-}): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {
-  const { candidate, sessionKey, stream } = input;
-  const url = `${candidate.baseUrl.replace(/\/+$/, "")}/chat/completions`;
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    "User-Agent": "ResearchFlow-Hermes/1.0"
-  };
-  if (candidate.apiKey) headers.Authorization = `Bearer ${candidate.apiKey}`;
-  const body: Record<string, unknown> = { ...input.baseBody, model: candidate.model };
-
-  if (stream && STREAM_USAGE_PROVIDERS.has(candidate.provider)) {
-    const existing = body.stream_options;
-    body.stream_options = {
-      ...(existing && typeof existing === "object" && !Array.isArray(existing) ? (existing as Record<string, unknown>) : {}),
-      include_usage: true
-    };
-  }
-
-  if (candidate.provider === "OPENROUTER") {
-    headers["x-session-id"] = sessionKey;
-    headers["HTTP-Referer"] = process.env.APP_URL ?? "http://localhost:3000";
-    headers["X-OpenRouter-Title"] = "ResearchFlow";
-    body.session_id = sessionKey;
-    const model = typeof body.model === "string" ? body.model : candidate.model;
-    if (CACHE_TOP_LEVEL_MODELS.test(model)) {
-      body.cache_control = { type: "ephemeral" };
-    }
-  } else if (candidate.provider === "OPENCODE_GO" || candidate.provider === "OPENCODE_ZEN") {
-    headers["x-opencode-session"] = sessionKey;
-    headers["User-Agent"] = `ResearchFlow-Hermes/1.0 (${candidate.provider === "OPENCODE_GO" ? "Go" : "Console"})`;
-  } else if (candidate.provider === "OPENAI") {
-    body.prompt_cache_key = sessionKey;
-  } else if (candidate.requiresSessionHeader === "x-opencode-session") {
-    headers["x-opencode-session"] = sessionKey;
-  } else if (candidate.requiresSessionHeader === "x-session-id") {
-    headers["x-session-id"] = sessionKey;
-  }
-
-  return { url, headers, body };
-}
+export { buildProviderRequest } from "./adapters";

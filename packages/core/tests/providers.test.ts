@@ -27,8 +27,10 @@ describe("provider catalogue", () => {
     expect(isExecutableProvider("OPENCODE_GO")).toBe(true);
     expect(isExecutableProvider("OPENCODE_ZEN")).toBe(true);
     expect(isExecutableProvider("OPENROUTER")).toBe(true);
-    expect(isExecutableProvider("ANTHROPIC")).toBe(false);
-    expect(isExecutableProvider("GEMINI")).toBe(false);
+    expect(isExecutableProvider("ANTHROPIC")).toBe(true);
+    expect(isExecutableProvider("GEMINI")).toBe(true);
+    expect(PROVIDER_CATALOG.ANTHROPIC.protocol).toBe("anthropic-messages");
+    expect(PROVIDER_CATALOG.GEMINI.promptCaching).toBe("automatic");
     expect(PROVIDER_CATALOG.OPENCODE_GO.requiresSessionHeader).toBe("x-opencode-session");
     expect(PROVIDER_CATALOG.OPENROUTER.requiresSessionHeader).toBe("x-session-id");
   });

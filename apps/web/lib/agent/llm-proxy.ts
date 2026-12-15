@@ -17,10 +17,14 @@ import { createLogger } from "../logging/logger";
 import { LOG_EVENTS } from "../logging/types";
 import {
   ProviderSelectionError,
-  buildProviderRequest,
   resolveAgentProviderCandidates,
   type ResolvedProviderCandidate
 } from "../providers/runtime";
+import {
+  buildUpstreamHttpRequest,
+  normalizeProviderNonStreamResponse,
+  transformProviderStream
+} from "../providers/adapters";
 import {
   captureStreamUsage,
   providerRequestIdFromHeaders,
@@ -101,8 +105,14 @@ export async function resolveActiveRun(input: {
   return run;
 }
 
-function parseBody(raw: unknown): {
-  messages: Array<{ role: string; content: unknown }>;
+export function parseChatBody(raw: unknown): {
+  messages: Array<{
+    role: string;
+    content: unknown;
+    name?: string;
+    tool_calls?: unknown[];
+    tool_call_id?: string;
+  }>;
   stream: boolean;
   maxTokens: number | undefined;
   passthrough: Record<string, unknown>;
@@ -120,7 +130,13 @@ function parseBody(raw: unknown): {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_MESSAGES) {
     throw new AgentError("INVALID_ARGUMENT", "messages must be a non-empty array");
   }
-  const normalized: Array<{ role: string; content: unknown }> = [];
+  const normalized: Array<{
+    role: string;
+    content: unknown;
+    name?: string;
+    tool_calls?: unknown[];
+    tool_call_id?: string;
+  }> = [];
   for (const message of messages) {
     if (!message || typeof message !== "object") {
       throw new AgentError("INVALID_ARGUMENT", "Invalid message");
@@ -129,7 +145,19 @@ function parseBody(raw: unknown): {
     if (typeof record.role !== "string" || record.role.length === 0 || record.role.length > 32) {
       throw new AgentError("INVALID_ARGUMENT", "Invalid message role");
     }
-    normalized.push({ role: record.role, content: record.content ?? "" });
+    // Preserve the fields a multi-turn tool conversation needs. Dropping them
+    // broke tool calls and changed the cacheable conversation prefix.
+    const entry: {
+      role: string;
+      content: unknown;
+      name?: string;
+      tool_calls?: unknown[];
+      tool_call_id?: string;
+    } = { role: record.role, content: record.content ?? "" };
+    if (typeof record.name === "string") entry.name = record.name.slice(0, 128);
+    if (Array.isArray(record.tool_calls)) entry.tool_calls = record.tool_calls.slice(0, 64);
+    if (typeof record.tool_call_id === "string") entry.tool_call_id = record.tool_call_id.slice(0, 128);
+    normalized.push(entry);
   }
   const stream = body.stream === true;
   const maxTokensRaw = body.max_tokens;
@@ -160,7 +188,7 @@ async function callProvider(input: {
   sessionKey: string;
   stream: boolean;
 }): Promise<Response> {
-  const request = buildProviderRequest(input);
+  const request = buildUpstreamHttpRequest(input);
   const { loopback, hostname } = loopbackBaseUrl(input.candidate.baseUrl);
   const url = new URL(request.url);
   const httpLoopback = loopback && url.protocol === "http:";
@@ -233,7 +261,7 @@ export async function handleChatCompletions(input: {
     throw new AgentError("INVALID_ARGUMENT", "Request body is too large");
   }
   const raw = await input.request.json().catch(() => null);
-  const parsed = parseBody(raw);
+  const parsed = parseChatBody(raw);
 
   const tools = Array.isArray(parsed.passthrough.tools) ? parsed.passthrough.tools : [];
   const toolNames = tools
@@ -340,7 +368,7 @@ export async function handleChatCompletions(input: {
         throw new AgentError("UNAVAILABLE", "Model provider returned no stream");
       }
       const recordedRun = run;
-      const body = captureStreamUsage(upstream.body, async (usage) => {
+      const onUsage = async (usage: unknown) => {
         await recordProviderUsage({
           db: input.db,
           run: recordedRun,
@@ -350,7 +378,10 @@ export async function handleChatCompletions(input: {
           startedAt,
           providerRequestId
         });
-      });
+      };
+      const body =
+        transformProviderStream({ candidate, source: upstream.body, onUsage }) ??
+        captureStreamUsage(upstream.body, onUsage);
       return new Response(body, {
         status: 200,
         headers: {
@@ -369,7 +400,8 @@ export async function handleChatCompletions(input: {
     } catch {
       throw new AgentError("UNAVAILABLE", "Model provider returned an invalid response");
     }
-    const usage = (json as { usage?: unknown }).usage;
+    const normalizedResponse = normalizeProviderNonStreamResponse({ candidate, json });
+    const usage = normalizedResponse.usage;
     if (usage && typeof usage === "object") {
       await recordProviderUsage({
         db: input.db,
@@ -384,7 +416,7 @@ export async function handleChatCompletions(input: {
         .update({ where: { id: run.id }, data: { usage: boundedPreview(usage, { maxBytes: 4_096 }) ?? {} } })
         .catch(() => undefined);
     }
-    return Response.json(json);
+    return Response.json(normalizedResponse.json);
   }
   throw lastError ?? new AgentError("UNAVAILABLE", "No model provider is available");
 }

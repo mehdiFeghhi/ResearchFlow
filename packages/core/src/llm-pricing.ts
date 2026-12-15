@@ -107,12 +107,23 @@ export function normalizeProviderUsage(
   const completionDetails =
     record(usage.completion_tokens_details) ?? record(usage.output_tokens_details) ?? {};
 
-  const rawInput = firstNumber(usage.prompt_tokens, usage.input_tokens, usage.inputTokens);
-  const rawOutput = firstNumber(usage.completion_tokens, usage.output_tokens, usage.outputTokens);
+  const rawInput = firstNumber(
+    usage.prompt_tokens,
+    usage.input_tokens,
+    usage.promptTokenCount,
+    usage.inputTokens
+  );
+  const rawOutput = firstNumber(
+    usage.completion_tokens,
+    usage.output_tokens,
+    usage.candidatesTokenCount,
+    usage.outputTokens
+  );
   const cached = firstNumber(
     promptDetails.cached_tokens,
     usage.prompt_cache_hit_tokens,
     usage.cache_read_input_tokens,
+    usage.cachedContentTokenCount,
     usage.cacheReadInputTokens,
     usage.cached_input_tokens
   );
@@ -125,9 +136,10 @@ export function normalizeProviderUsage(
   const reasoning = firstNumber(
     completionDetails.reasoning_tokens,
     usage.reasoning_tokens,
+    usage.thoughtsTokenCount,
     usage.reasoningTokens
   );
-  const total = firstNumber(usage.total_tokens, usage.totalTokens);
+  const total = firstNumber(usage.total_tokens, usage.totalTokenCount, usage.totalTokens);
   const providerReportedCostUsd = firstNumber(usage.cost, usage.total_cost, usage.totalCost);
 
   const cacheAvailable = cached !== null || cacheWrite !== null;

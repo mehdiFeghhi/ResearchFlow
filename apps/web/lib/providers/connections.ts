@@ -220,7 +220,16 @@ function providerAuthHeaders(
     Accept: "application/json",
     "User-Agent": "ResearchFlow-Agent/1.0"
   };
-  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  if (apiKey) {
+    if (kind === "ANTHROPIC") {
+      headers["x-api-key"] = apiKey;
+      headers["anthropic-version"] = "2023-06-01";
+    } else if (kind === "GEMINI") {
+      headers["x-goog-api-key"] = apiKey;
+    } else {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+  }
   if (kind === "OPENROUTER") {
     const appUrl = getEnv().APP_URL;
     headers["HTTP-Referer"] = appUrl;
@@ -276,10 +285,19 @@ export async function discoverProviderModels(input: {
         message: `Provider returned HTTP ${response.status}`
       };
     }
-    const json = (await response.json().catch(() => null)) as { data?: unknown } | null;
-    const entries = Array.isArray(json?.data) ? json.data : [];
+    const json = (await response.json().catch(() => null)) as { data?: unknown; models?: unknown } | null;
+    const entries = Array.isArray(json?.data)
+      ? json.data
+      : Array.isArray(json?.models)
+        ? json.models
+        : [];
     const models = entries
-      .map((entry) => (entry && typeof entry === "object" && "id" in entry ? String((entry as { id: unknown }).id) : ""))
+      .map((entry) => {
+        if (!entry || typeof entry !== "object") return "";
+        const record = entry as { id?: unknown; name?: unknown };
+        const raw = typeof record.id === "string" ? record.id : typeof record.name === "string" ? record.name : "";
+        return raw.replace(/^models\//, "").slice(0, 120);
+      })
       .filter((id) => id.length > 0 && id.length <= 120);
     const unique = [...new Set(models)].slice(0, MAX_MODELS);
     const model = input.model?.trim() ?? "";
