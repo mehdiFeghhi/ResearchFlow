@@ -14,6 +14,7 @@ export const PDF_WORKER_SRC = "/pdf.worker.min.mjs";
 
 /** The scale that fills the pane, and the default every document opens at. */
 export const FIT_WIDTH = "page-width";
+export const FIT_PAGE = "page-fit";
 
 /** One press of the zoom buttons. */
 const ZOOM_STEP = 1.2;
@@ -40,6 +41,12 @@ export function zoomViewer(
 export function fitViewerToWidth(viewer: ZoomableViewer | null | undefined): void {
   if (!viewer) return;
   viewer.currentScaleValue = FIT_WIDTH;
+}
+
+/** Fit the whole current page inside the pane. */
+export function fitViewerToPage(viewer: ZoomableViewer | null | undefined): void {
+  if (!viewer) return;
+  viewer.currentScaleValue = FIT_PAGE;
 }
 
 export type PixelRect = { left: number; top: number; width: number; height: number };

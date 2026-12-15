@@ -6,7 +6,7 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import { EventBus, LinkTarget, PDFFindController, PDFLinkService, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { PdfControls } from "./pdf-controls";
-import { FIT_WIDTH, fitViewerToWidth, PDF_WORKER_SRC, zoomViewer } from "@/lib/pdf-viewer";
+import { FIT_WIDTH, fitViewerToPage, fitViewerToWidth, PDF_WORKER_SRC, zoomViewer } from "@/lib/pdf-viewer";
 import { extractPdfOutline, type OutlineCapableDocument, type PdfOutlineEntry } from "@/lib/pdf-outline";
 
 /**
@@ -198,6 +198,9 @@ export function PdfReader({ url, title }: { url: string; title: string }) {
     } else if (event.key.toLowerCase() === "f") {
       event.preventDefault();
       fitViewerToWidth(viewerRef.current);
+    } else if (event.key === "0") {
+      event.preventDefault();
+      fitViewerToPage(viewerRef.current);
     }
   }
 
@@ -256,6 +259,7 @@ export function PdfReader({ url, title }: { url: string; title: string }) {
         <PdfControls
           onZoomIn={() => zoomViewer(viewerRef.current, "in")}
           onFitWidth={() => fitViewerToWidth(viewerRef.current)}
+          onFitPage={() => fitViewerToPage(viewerRef.current)}
           onZoomOut={() => zoomViewer(viewerRef.current, "out")}
         />
         {outlineOpen && outline.length > 0 ? (

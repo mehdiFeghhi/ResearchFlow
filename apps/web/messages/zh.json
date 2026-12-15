@@ -410,7 +410,8 @@
     "projectSaving": "保存中…",
     "projectSaveFailed": "归档论文失败，请重试。",
     "manageProjects": "管理项目",
-    "backToSettings": "返回设置"
+    "backToSettings": "返回设置",
+    "downloadFile": "下载 PDF"
   },
   "paperLabels": {
     "label": "标签：",
@@ -467,7 +468,18 @@
     "searchNext": "下一个匹配项",
     "searchNoResults": "无匹配项",
     "outline": "目录",
-    "keyboardHint": "PDF 阅读器快捷键：加号和减号缩放，F 适应页宽。"
+    "keyboardHint": "PDF 阅读器快捷键：加号和减号缩放，F 适应页宽。",
+    "zoomFitPage": "适应页面",
+    "zoomFitPageShort": "整页",
+    "thumbnails": "页面缩略图",
+    "showThumbnails": "页面缩略图",
+    "hideThumbnails": "隐藏页面缩略图",
+    "pageJump": "跳转到页面",
+    "searchInDocument": "在 PDF 中搜索",
+    "searchClose": "关闭搜索",
+    "searchMatches": "第 {current} 个，共 {total} 个",
+    "searchTooMany": "匹配超过 500 个，请细化查询",
+    "keyboardHintExtended": "PDF 阅读器快捷键：+ 和 − 缩放，F 适应页宽，0 适应整页，Ctrl/Cmd+F 搜索。"
   },
   "chat": {
     "heading": "与论文对话",

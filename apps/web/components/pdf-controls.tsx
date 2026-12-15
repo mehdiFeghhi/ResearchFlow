@@ -18,12 +18,14 @@ import type { ReactNode } from "react";
 export function PdfControls({
   onZoomIn,
   onFitWidth,
+  onFitPage,
   onZoomOut,
   areaMode,
   onToggleAreaMode
 }: {
   onZoomIn: () => void;
   onFitWidth: () => void;
+  onFitPage?: () => void;
   onZoomOut: () => void;
   /** Omitted by the read-only preview, which has nothing to annotate. */
   areaMode?: boolean;
@@ -54,6 +56,11 @@ export function PdfControls({
       <RailButton label={t("zoomFitWidth")} onClick={onFitWidth}>
         <span className="text-xs">{t("zoomFitWidthShort")}</span>
       </RailButton>
+      {onFitPage ? (
+        <RailButton label={t("zoomFitPage")} onClick={onFitPage}>
+          <span className="text-xs">{t("zoomFitPageShort")}</span>
+        </RailButton>
+      ) : null}
       <RailButton label={t("zoomOut")} onClick={onZoomOut}>
         −
       </RailButton>

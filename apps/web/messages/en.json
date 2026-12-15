@@ -410,7 +410,8 @@
     "projectSaving": "Saving…",
     "projectSaveFailed": "Could not file this paper. Please try again.",
     "manageProjects": "Manage projects",
-    "backToSettings": "Back to settings"
+    "backToSettings": "Back to settings",
+    "downloadFile": "Download PDF"
   },
   "paperLabels": {
     "label": "Labels:",
@@ -467,7 +468,18 @@
     "searchNext": "Next match",
     "searchNoResults": "No matches",
     "outline": "Contents",
-    "keyboardHint": "PDF viewer keyboard shortcuts: plus and minus zoom, F fits page width."
+    "keyboardHint": "PDF viewer keyboard shortcuts: plus and minus zoom, F fits page width.",
+    "zoomFitPage": "Fit page",
+    "zoomFitPageShort": "Page",
+    "thumbnails": "Page thumbnails",
+    "showThumbnails": "Page thumbnails",
+    "hideThumbnails": "Hide page thumbnails",
+    "pageJump": "Jump to page",
+    "searchInDocument": "Search in PDF",
+    "searchClose": "Close search",
+    "searchMatches": "{current} of {total}",
+    "searchTooMany": "More than 500 matches; refine the query",
+    "keyboardHintExtended": "PDF viewer shortcuts: + and − zoom, F fits page width, 0 fits the whole page, Ctrl/Cmd+F searches."
   },
   "chat": {
     "heading": "Chat with Paper",
