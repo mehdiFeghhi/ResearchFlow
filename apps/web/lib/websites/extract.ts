@@ -38,7 +38,16 @@ export type FetchedWebsiteSnapshot = {
   errorCode: string | null;
   resourceType: WebsiteResourceTypeValue;
   domain: string;
+  etag: string | null;
+  lastModified: string | null;
+  notModified: boolean;
   fetchedAt: Date;
+};
+
+export type WebsiteFetchOptions = {
+  signal?: AbortSignal | undefined;
+  etag?: string | null | undefined;
+  lastModified?: string | null | undefined;
 };
 
 function metaContent(html: string, patterns: RegExp[]): string | null {
@@ -126,6 +135,8 @@ function failedSnapshot(input: {
   httpStatus?: number | null;
   contentType?: string | null;
   embedBlocked?: boolean;
+  etag?: string | null;
+  lastModified?: string | null;
 }): FetchedWebsiteSnapshot {
   const host = (() => {
     try {
@@ -163,6 +174,9 @@ function failedSnapshot(input: {
     errorCode: input.errorCode,
     resourceType: classifyWebsiteResourceType(input.normalizedUrl),
     domain: input.domain,
+    etag: input.etag ?? null,
+    lastModified: input.lastModified ?? null,
+    notModified: false,
     fetchedAt: new Date()
   };
 }
@@ -171,7 +185,10 @@ function failedSnapshot(input: {
  * Fetch a canonical website snapshot through the centralized SSRF-safe HTTP
  * layer. Failures still return a structured snapshot with an honest status.
  */
-export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsiteSnapshot> {
+export async function fetchWebsiteSnapshot(
+  rawUrl: string,
+  options: WebsiteFetchOptions = {}
+): Promise<FetchedWebsiteSnapshot> {
   const { normalizedUrl, domain } = normalizeWebsiteUrl(rawUrl);
   let url: URL;
   try {
@@ -185,16 +202,24 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 25_000);
+  const forwardAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener("abort", forwardAbort, { once: true });
+  }
   try {
+    const requestHeaders: Record<string, string> = {
+      Accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
+      "Accept-Encoding": "identity",
+      "User-Agent": "ResearchFlow-ResearchBrowser/1.0"
+    };
+    if (options.etag) requestHeaders["If-None-Match"] = options.etag;
+    if (options.lastModified) requestHeaders["If-Modified-Since"] = options.lastModified;
     const response = await safeFetchUrl(
       normalizedUrl,
       {
         method: "GET",
-        headers: {
-          Accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
-          "Accept-Encoding": "identity",
-          "User-Agent": "ResearchFlow-ResearchBrowser/1.0"
-        },
+        headers: requestHeaders,
         signal: controller.signal
       },
       {
@@ -209,6 +234,40 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
     );
     const contentType = response.headers.get("content-type");
     const embedBlocked = headersBlockEmbedding(response.headers);
+    const etag = response.headers.get("etag")?.slice(0, 500) ?? null;
+    const lastModified = response.headers.get("last-modified")?.slice(0, 200) ?? null;
+    if (response.status === 304) {
+      await response.body?.cancel().catch(() => undefined);
+      return {
+        requestedUrl: normalizedUrl,
+        finalUrl: normalizedUrl,
+        httpStatus: 304,
+        contentType: contentType ?? "text/html",
+        title: domain,
+        description: null,
+        author: null,
+        publishedAt: null,
+        language: null,
+        siteName: domain,
+        textContent: null,
+        contentHash: null,
+        byteLength: 0,
+        truncated: false,
+        extractor: WEBSITE_EXTRACTOR,
+        extractorVersion: WEBSITE_EXTRACTOR_VERSION,
+        links: [],
+        embedBlocked,
+        extractionStatus: "READY",
+        accessStatus: embedBlocked ? "EMBED_BLOCKED" : "PUBLIC",
+        errorCode: null,
+        resourceType: classifyWebsiteResourceType(normalizedUrl),
+        domain,
+        etag: etag ?? options.etag ?? null,
+        lastModified: lastModified ?? options.lastModified ?? null,
+        notModified: true,
+        fetchedAt: new Date()
+      };
+    }
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
       return failedSnapshot({
@@ -218,7 +277,9 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
         errorCode: `http_${response.status}`,
         httpStatus: response.status,
         contentType,
-        embedBlocked
+        embedBlocked,
+        etag,
+        lastModified
       });
     }
     const media = (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
@@ -231,7 +292,9 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
         errorCode: media === "application/pdf" ? "pdf_belongs_to_document_reader" : "unsupported_content_type",
         httpStatus: response.status,
         contentType,
-        embedBlocked
+        embedBlocked,
+        etag,
+        lastModified
       });
     }
     const encoding = response.headers.get("content-encoding");
@@ -244,7 +307,9 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
         errorCode: "compressed_body_rejected",
         httpStatus: response.status,
         contentType,
-        embedBlocked
+        embedBlocked,
+        etag,
+        lastModified
       });
     }
     let bytes: Uint8Array;
@@ -258,7 +323,9 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
         errorCode: controller.signal.aborted ? "timeout" : "body_read_failed",
         httpStatus: response.status,
         contentType,
-        embedBlocked
+        embedBlocked,
+        etag,
+        lastModified
       });
     }
     const fetchedAt = new Date();
@@ -289,6 +356,9 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
         errorCode: decoded.trim().length > 0 ? null : "no_readable_text",
         resourceType: classifyWebsiteResourceType(normalizedUrl),
         domain,
+        etag,
+        lastModified,
+        notModified: false,
         fetchedAt
       };
     }
@@ -344,6 +414,9 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
       errorCode: text.length > 0 ? null : "no_readable_text",
       resourceType: classifyWebsiteResourceType(normalizedUrl),
       domain,
+      etag,
+      lastModified,
+      notModified: false,
       fetchedAt
     };
   } catch (error) {
@@ -351,5 +424,6 @@ export async function fetchWebsiteSnapshot(rawUrl: string): Promise<FetchedWebsi
     return failedSnapshot({ requestedUrl: normalizedUrl, normalizedUrl, domain, errorCode: code });
   } finally {
     clearTimeout(timer);
+    options.signal?.removeEventListener("abort", forwardAbort);
   }
 }

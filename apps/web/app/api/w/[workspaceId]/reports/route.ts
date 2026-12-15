@@ -23,6 +23,7 @@ const createSchema = z
     paperId: z.string().min(1).max(200).nullable().optional(),
     subjectType: z.enum(JOURNEY_ENTITY_TYPES).nullable().optional(),
     subjectId: z.string().min(1).max(200).nullable().optional(),
+    subjectSnapshotId: z.string().min(1).max(200).nullable().optional(),
     sections: z.unknown().optional(),
     visibility: z.enum(["PERSONAL", "WORKSPACE"]).optional()
   })
@@ -68,6 +69,7 @@ export async function POST(request: Request, { params }: Params) {
       ...(parsed.data.paperId === undefined ? {} : { paperId: parsed.data.paperId }),
       ...(parsed.data.subjectType === undefined ? {} : { subjectType: parsed.data.subjectType }),
       ...(parsed.data.subjectId === undefined ? {} : { subjectId: parsed.data.subjectId }),
+      ...(parsed.data.subjectSnapshotId === undefined ? {} : { subjectSnapshotId: parsed.data.subjectSnapshotId }),
       ...(parsed.data.sections === undefined
         ? {}
         : {

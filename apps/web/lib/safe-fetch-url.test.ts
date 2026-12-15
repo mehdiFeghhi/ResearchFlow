@@ -567,3 +567,20 @@ describe("real transport — local socket (no external requests)", () => {
     expect(dns.calls()).toBe(2);
   });
 });
+
+describe("conditional 304 responses", () => {
+  it("returns headers with a null body instead of constructing an invalid Response", async () => {
+    const response = await safeFetchUrl(
+      "https://example.com/article",
+      {},
+      {
+        dnsLookup: publicDns,
+        maxResponseBytes: 100,
+        requestImpl: async () => new Response(null, { status: 304, headers: { ETag: '"v1"' } })
+      }
+    );
+    expect(response.status).toBe(304);
+    expect(response.headers.get("etag")).toBe('"v1"');
+    expect(await response.text()).toBe("");
+  });
+});

@@ -681,10 +681,19 @@ function performRequest(
         // be able to tear down an in-flight body (that is how fetch behaves).
         onSettled();
         response.once("close", () => signal.removeEventListener("abort", abort));
+        const status = response.statusCode ?? 502;
+        const responseHeaders = toResponseHeaders(response.headers);
+        // Fetch's Response constructor forbids a body for 204/205/304; upstream
+        // 304 responses still carry headers (ETag/Last-Modified) for callers.
+        if (status === 204 || status === 205 || status === 304) {
+          response.resume();
+          resolve(new Response(null, { status, headers: responseHeaders }));
+          return;
+        }
         resolve(
           new Response(Readable.toWeb(response) as ReadableStream<Uint8Array>, {
-            status: response.statusCode ?? 502,
-            headers: toResponseHeaders(response.headers)
+            status,
+            headers: responseHeaders
           })
         );
       }
@@ -825,13 +834,17 @@ export async function safeFetchUrl(url: string, init: RequestInit = {}, options:
       }
 
       if (!isRedirect || !response.headers.has("location")) {
-        const completed = options.maxResponseBytes === undefined
-          ? response
-          : new Response(capBody(response.body, options.maxResponseBytes, () => timeoutController.abort()), {
-              status: response.status,
-              statusText: response.statusText,
-              headers: response.headers
-            });
+        const noBodyStatus = response.status === 204 || response.status === 205 || response.status === 304;
+        const completed = noBodyStatus
+          ? (await response.body?.cancel().catch(() => undefined),
+            new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }))
+          : options.maxResponseBytes === undefined
+            ? response
+            : new Response(capBody(response.body, options.maxResponseBytes, () => timeoutController.abort()), {
+                status: response.status,
+                statusText: response.statusText,
+                headers: response.headers
+              });
         log.debug(LOG_EVENTS.INTEGRATION_REQUEST_COMPLETED, {
           ...base,
           message: "Outbound request completed",

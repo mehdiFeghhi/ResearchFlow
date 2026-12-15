@@ -4,13 +4,23 @@ import { getWebsiteDetail, updateWebsiteResourceType } from "@/lib/websites/serv
 
 type Params = { params: Promise<{ workspaceId: string; websiteId: string }> };
 
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
-  const detail = await getWebsiteDetail({ workspaceId, userId: resolved.context.user.id, websiteId });
-  if (!detail) return Response.json({ error: "Website not found" }, { status: 404 });
-  return Response.json({ website: detail }, { headers: { "cache-control": "no-store" } });
+  const snapshotId = new URL(request.url).searchParams.get("snapshotId");
+  try {
+    const detail = await getWebsiteDetail({
+      workspaceId,
+      userId: resolved.context.user.id,
+      websiteId,
+      ...(snapshotId ? { snapshotId } : {})
+    });
+    if (!detail) return Response.json({ error: "Website not found" }, { status: 404 });
+    return Response.json({ website: detail }, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    return websiteErrorResponse(error);
+  }
 }
 
 export async function PATCH(request: Request, { params }: Params) {

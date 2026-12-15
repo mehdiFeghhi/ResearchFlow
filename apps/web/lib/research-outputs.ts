@@ -50,6 +50,8 @@ export type ReadingReportDto = {
   visibility: "PERSONAL" | "WORKSPACE";
   subjectType: JourneyEntityTypeValue | null;
   subjectId: string | null;
+  /** Immutable WebsiteSnapshot referenced by a WEBSITE node report. */
+  subjectSnapshotId: string | null;
   sections: NodeReportSections | null;
   /** M9-D — validated canonical source pointers, null for human-authored output. */
   citations: Prisma.JsonValue | null;
@@ -128,6 +130,7 @@ function reportSelect(viewerId: string) {
     visibility: true,
     subjectType: true,
     subjectId: true,
+    subjectSnapshotId: true,
     sections: true,
     citations: true,
     sharedAt: true,
@@ -237,6 +240,7 @@ export function serializeReadingReport(row: ReportRow): ReadingReportDto {
     visibility: row.visibility,
     subjectType: (row.subjectType as JourneyEntityTypeValue | null) ?? null,
     subjectId: row.subjectId ?? null,
+    subjectSnapshotId: row.subjectSnapshotId ?? null,
     sections: (row.sections as NodeReportSections | null) ?? null,
     citations: row.citations,
     sharedAt: toIso(row.sharedAt),
@@ -723,6 +727,7 @@ export type CreateReadingReportInput = {
   paperId?: string | null | undefined;
   subjectType?: JourneyEntityTypeValue | null | undefined;
   subjectId?: string | null | undefined;
+  subjectSnapshotId?: string | null | undefined;
   sections?: Record<string, unknown> | null | undefined;
   visibility?: "PERSONAL" | "WORKSPACE" | undefined;
   /** M9-D — validated canonical citations (Agent-created output only). */
@@ -776,6 +781,48 @@ export async function createReadingReport(
     subjectId = paperId;
   }
   await assertPaperInWorkspace(db, input.workspaceId, paperId, input.actor.id);
+  let subjectSnapshotId: string | null = null;
+  if (subjectType === "WEBSITE" && subjectId) {
+    if (input.subjectSnapshotId) {
+      const snapshot = await db.websiteSnapshot.findFirst({
+        where: { id: input.subjectSnapshotId, websiteId: subjectId, workspaceId: input.workspaceId },
+        select: { id: true }
+      });
+      if (!snapshot) {
+        throw new ResearchOutputError(
+          "Snapshot does not belong to this website",
+          400,
+          "INVALID_INPUT"
+        );
+      }
+      subjectSnapshotId = snapshot.id;
+    } else {
+      // Bind new website reports to the latest readable snapshot at creation
+      // time. Later refreshes never rewrite this immutable production reference.
+      const resource = await db.websiteResource.findFirst({
+        where: { id: subjectId, workspaceId: input.workspaceId },
+        select: { currentVersion: true }
+      });
+      const snapshot =
+        (resource
+          ? await db.websiteSnapshot.findFirst({
+              where: {
+                websiteId: subjectId,
+                workspaceId: input.workspaceId,
+                version: resource.currentVersion,
+                extractionStatus: "READY"
+              },
+              select: { id: true }
+            })
+          : null) ??
+        (await db.websiteSnapshot.findFirst({
+          where: { websiteId: subjectId, workspaceId: input.workspaceId, extractionStatus: "READY" },
+          orderBy: { version: "desc" },
+          select: { id: true }
+        }));
+      subjectSnapshotId = snapshot?.id ?? null;
+    }
+  }
   const sections =
     input.sections === undefined || input.sections === null
       ? undefined
@@ -790,6 +837,7 @@ export async function createReadingReport(
         ...(paperId ? { paperId } : {}),
         ...(subjectType ? { subjectType: subjectType as JourneyEntityType } : {}),
         ...(subjectId ? { subjectId } : {}),
+        ...(subjectSnapshotId ? { subjectSnapshotId } : {}),
         ...(sections !== undefined ? { sections: sections as Prisma.InputJsonValue } : {}),
         ...(input.citations !== undefined ? { citations: input.citations } : {}),
         visibility,

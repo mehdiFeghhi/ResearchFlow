@@ -415,6 +415,17 @@ enum WebsiteAccessStatus {
   UNAVAILABLE
 }
 
+/// Outcome of a snapshot refresh compared with the previous readable snapshot.
+enum WebsiteChangeStatus {
+  INITIAL
+  UNCHANGED
+  METADATA_ONLY
+  CONTENT_CHANGED
+  UNAVAILABLE
+  ACCESS_RESTRICTED
+  EXTRACTION_FAILED
+}
+
 /// Provider catalogue and ownership. A connection is either personal (owned by
 /// one user) or workspace-shared (managed by OWNER/ADMIN).
 enum ProviderKind {
@@ -2201,6 +2212,9 @@ model ReadingReport {
   /// PAPER reports keep `paperId` as the computed anchor and mirror it here.
   subjectType           JourneyEntityType?
   subjectId             String?
+  /// Immutable WebsiteSnapshot referenced by a WEBSITE node report; never
+  /// rewritten when the website refreshes.
+  subjectSnapshotId     String?
   authorId              String?
   authorNameSnapshot    String
   title                 String
@@ -3494,6 +3508,10 @@ model WebsiteResource {
   extractionStatus    WebsiteExtractionStatus @default(FAILED)
   accessStatus        WebsiteAccessStatus     @default(UNAVAILABLE)
   lastFetchedAt       DateTime?
+  lastCheckedAt       DateTime?
+  lastChangeStatus    WebsiteChangeStatus     @default(INITIAL)
+  lastRefreshError    String?
+  refreshLeaseUntil   DateTime?
   createdById         String?
   createdByNameSnapshot String
   createdAt           DateTime                @default(now())
@@ -3535,8 +3553,13 @@ model WebsiteSnapshot {
   extractorVersion  String?
   links             Json?
   embedBlocked      Boolean                 @default(false)
+  accessStatus      WebsiteAccessStatus     @default(UNAVAILABLE)
   extractionStatus  WebsiteExtractionStatus @default(FAILED)
   errorCode         String?
+  etag              String?
+  lastModified      String?
+  changeStatus      WebsiteChangeStatus     @default(INITIAL)
+  comparedToVersion Int?
   fetchedAt         DateTime                @default(now())
   createdAt         DateTime                @default(now())
 
