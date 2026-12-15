@@ -256,6 +256,36 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
     [snapshot.workspaceId, switchJourney, t]
   );
 
+  const updateJourney = useCallback(
+    async (
+      journeyId: string,
+      input: { name?: string; description?: string | null; archived?: boolean }
+    ): Promise<JourneyDto> => {
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journeys/${encodeURIComponent(journeyId)}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(input)
+        }
+      );
+      const payload = (await response.json().catch(() => null)) as
+        | { journey?: JourneyDto; error?: string }
+        | null;
+      if (!response.ok || !payload?.journey) {
+        throw new Error(payload?.error ?? t("journeyUpdateError"));
+      }
+      const updated = payload.journey;
+      setSnapshot((current) => ({
+        ...current,
+        journey: current.journey?.id === updated.id ? updated : current.journey,
+        journeys: current.journeys.map((row) => (row.id === updated.id ? updated : row))
+      }));
+      return updated;
+    },
+    [snapshot.workspaceId, t]
+  );
+
   const changeLayoutScope = useCallback(
     async (scope: "shared" | "personal") => {
       if (scope === layoutScope) return;
@@ -672,6 +702,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   switchView("manage");
                 }}
                 onSwitchJourney={(journeyId) => void switchJourney(journeyId)}
+                onUpdateJourney={updateJourney}
                 onToggle={() => setSelectorOpen((value) => !value)}
                 open={selectorOpen}
                 paths={snapshot.paths}
@@ -718,6 +749,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 ? "bg-lapis/15 text-lapis"
                 : "text-muted hover:bg-raised hover:text-ink"
             }`}
+            data-testid="journey-manage"
             onClick={() => switchView("manage")}
             title={t("manageHint")}
             type="button"
@@ -1429,6 +1461,7 @@ function JourneyScopeSelector({
   onFocus,
   onSwitchJourney,
   onCreateJourney,
+  onUpdateJourney,
   onManage,
   canManage
 }: {
@@ -1442,6 +1475,10 @@ function JourneyScopeSelector({
   onFocus: (pathId: string | null) => void;
   onSwitchJourney: (journeyId: string) => void;
   onCreateJourney: (name: string, description: string) => Promise<JourneyDto>;
+  onUpdateJourney: (
+    journeyId: string,
+    input: { name?: string; description?: string | null; archived?: boolean }
+  ) => Promise<JourneyDto>;
   onManage: () => void;
   canManage: boolean;
 }) {
@@ -1452,6 +1489,11 @@ function JourneyScopeSelector({
   const [newDescription, setNewDescription] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [updating, setUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const focused = paths.find((path) => path.id === focusedPathId) ?? null;
   const currentJourney = journeys.find((journey) => journey.id === currentJourneyId) ?? null;
   const activePaths = paths.filter((path) => path.archivedAt === null);
@@ -1481,8 +1523,17 @@ function JourneyScopeSelector({
       setCreateError(null);
       setNewName("");
       setNewDescription("");
+      setEditOpen(false);
+      setUpdateError(null);
+      setEditName("");
+      setEditDescription("");
     }
   }, [open]);
+
+  useEffect(() => {
+    setEditOpen(false);
+    setUpdateError(null);
+  }, [currentJourneyId]);
 
   async function submitJourney(event: React.FormEvent) {
     event.preventDefault();
@@ -1502,6 +1553,43 @@ function JourneyScopeSelector({
       setCreateError(error instanceof Error ? error.message : t("journeyCreateError"));
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function submitJourneyUpdate(event: React.FormEvent) {
+    event.preventDefault();
+    if (!currentJourney || updating) return;
+    if (editName.trim().length === 0) {
+      setUpdateError(t("journeyNameRequired"));
+      return;
+    }
+    setUpdating(true);
+    setUpdateError(null);
+    try {
+      await onUpdateJourney(currentJourney.id, {
+        name: editName.trim(),
+        description: editDescription.trim() || null
+      });
+      setEditOpen(false);
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : t("journeyUpdateError"));
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  async function toggleJourneyArchive() {
+    if (!currentJourney || updating) return;
+    const archiving = currentJourney.archivedAt === null;
+    if (archiving && !window.confirm(t("archiveJourneyConfirm"))) return;
+    setUpdating(true);
+    setUpdateError(null);
+    try {
+      await onUpdateJourney(currentJourney.id, { archived: archiving });
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : t("journeyUpdateError"));
+    } finally {
+      setUpdating(false);
     }
   }
 
@@ -1562,21 +1650,109 @@ function JourneyScopeSelector({
                 {t("journeys")}
               </p>
               <span className="rf-tabular text-[9px] text-muted">{journeys.length}</span>
-              {canManage ? (
-                <button
-                  className="ms-auto inline-flex items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 text-[9px] text-muted hover:border-accent/40 hover:text-accent"
-                  data-testid="journey-new-trigger"
-                  onClick={() => {
-                    setCreateOpen((value) => !value);
-                    setCreateError(null);
-                  }}
-                  type="button"
-                >
-                  <ShellIcon name="plus" size={11} />
-                  {t("journeyNew")}
-                </button>
-              ) : null}
+              <div className="ms-auto flex flex-wrap items-center gap-1">
+                {currentJourney?.canManage ? (
+                  <>
+                    <button
+                      className="inline-flex items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 text-[9px] text-muted hover:border-accent/40 hover:text-accent"
+                      data-testid="journey-edit-trigger"
+                      onClick={() => {
+                        setEditOpen((value) => !value);
+                        setEditName(currentJourney.name);
+                        setEditDescription(currentJourney.description ?? "");
+                        setUpdateError(null);
+                      }}
+                      type="button"
+                    >
+                      {t("editJourney")}
+                    </button>
+                    <button
+                      className="inline-flex items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 text-[9px] text-muted hover:border-accent/40 hover:text-accent disabled:opacity-50"
+                      data-testid="journey-archive-toggle"
+                      disabled={updating}
+                      onClick={() => void toggleJourneyArchive()}
+                      type="button"
+                    >
+                      {currentJourney.archivedAt ? t("restoreJourney") : t("archiveJourney")}
+                    </button>
+                  </>
+                ) : null}
+                {canManage ? (
+                  <button
+                    className="inline-flex items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 text-[9px] text-muted hover:border-accent/40 hover:text-accent"
+                    data-testid="journey-new-trigger"
+                    onClick={() => {
+                      setCreateOpen((value) => !value);
+                      setCreateError(null);
+                    }}
+                    type="button"
+                  >
+                    <ShellIcon name="plus" size={11} />
+                    {t("journeyNew")}
+                  </button>
+                ) : null}
+              </div>
             </div>
+
+            {currentJourney?.archivedAt ? (
+              <p className="mx-2 mb-2 rounded border border-warning-border bg-warning-surface px-2 py-1 text-[10px] text-warning" role="status">
+                {t("journeyArchivedNotice")}
+              </p>
+            ) : null}
+
+            {editOpen && currentJourney ? (
+              <form
+                className="mx-2 mb-2 space-y-2 rounded-md border border-accent/30 bg-surface/60 p-2"
+                data-testid="journey-edit-form"
+                onSubmit={submitJourneyUpdate}
+              >
+                <p className="text-[10px] font-semibold text-accent">{t("editingJourney")}</p>
+                <label className="block text-[10px] text-muted">
+                  {t("journeyNameLabel")}
+                  <input
+                    autoFocus
+                    className="mt-1 h-8 w-full rounded-md border border-control/60 bg-canvas/60 px-2 text-xs text-ink"
+                    data-testid="journey-edit-name"
+                    maxLength={120}
+                    onChange={(event) => setEditName(event.target.value)}
+                    value={editName}
+                  />
+                </label>
+                <label className="block text-[10px] text-muted">
+                  {t("journeyDescriptionLabel")}
+                  <textarea
+                    className="mt-1 min-h-[54px] w-full resize-y rounded-md border border-border/70 bg-canvas/60 px-2 py-1.5 text-xs text-ink"
+                    data-testid="journey-edit-description"
+                    maxLength={2000}
+                    onChange={(event) => setEditDescription(event.target.value)}
+                    value={editDescription}
+                  />
+                </label>
+                <p className="text-[9px] leading-relaxed text-muted">{t("journeyEditHint")}</p>
+                {updateError ? (
+                  <p className="text-[10px] text-danger" role="alert">
+                    {updateError}
+                  </p>
+                ) : null}
+                <div className="flex items-center gap-2">
+                  <button
+                    className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-semibold text-[#04121a] disabled:opacity-50"
+                    data-testid="journey-edit-submit"
+                    disabled={updating}
+                    type="submit"
+                  >
+                    {updating ? t("savingJourney") : t("saveJourney")}
+                  </button>
+                  <button
+                    className="rounded-md px-2 py-1 text-[10px] text-muted hover:text-ink"
+                    onClick={() => setEditOpen(false)}
+                    type="button"
+                  >
+                    {t("cancel")}
+                  </button>
+                </div>
+              </form>
+            ) : null}
 
             {createOpen ? (
               <form
@@ -1632,6 +1808,11 @@ function JourneyScopeSelector({
               </form>
             ) : null}
 
+            {updateError && !editOpen ? (
+              <p className="mx-2 mb-2 text-[10px] text-danger" role="alert">
+                {updateError}
+              </p>
+            ) : null}
             <div className="max-h-[170px] space-y-0.5 overflow-y-auto">
               {journeys.length === 0 ? (
                 <p className="px-2 py-2 text-[10px] text-muted">{t("journeysEmpty")}</p>

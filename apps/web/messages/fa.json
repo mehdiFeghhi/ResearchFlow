@@ -354,7 +354,11 @@
     "papersHeading": "مقالات",
     "openInLibrary": "در کتابخانه باز کن",
     "papersEmpty": "هنوز هیچ مقاله‌ای در این پروژه ثبت نشده است.",
-    "clearSearch": "جستجو را پاک کن"
+    "clearSearch": "جستجو را پاک کن",
+    "loadErrorTitle": "پروژه‌ها بارگیری نشدند",
+    "detailLoadErrorTitle": "پروژه بارگیری نشد",
+    "loadErrorBody": "لطفاً دوباره تلاش کنید. اگر مشکل ادامه داشت، با مالک فضای کاری تماس بگیرید.",
+    "retry": "تلاش دوباره"
   },
   "upload": {
     "uploadPdf": "PDF را بارگذاری کن",
@@ -559,7 +563,19 @@
     "membersHeading": "اعضای تیم",
     "invitationsHeading": "درخواست‌های باز",
     "invitationsEmpty": "هیچ درخواست بازیابی نداریم.",
-    "roleSelectLabel": "نقش"
+    "roleSelectLabel": "نقش",
+    "remove": "حذف",
+    "removing": "در حال حذف…",
+    "removeConfirm": "این عضو حذف شود؟ یادداشت‌ها و نظرات او حفظ می‌شوند.",
+    "removeFailed": "حذف این عضو ممکن نشد.",
+    "revoke": "ابطال",
+    "revoking": "در حال ابطال…",
+    "revokeConfirm": "این دعوت ابطال شود؟ پیوند از کار می‌افتد.",
+    "revokeFailed": "ابطال این دعوت ممکن نشد.",
+    "roleChangeFailed": "تغییر نقش ممکن نشد.",
+    "ownerOnlyHint": "فقط مالک فضای کاری می‌تواند نقش‌ها را تغییر دهد یا اعضا را حذف کند.",
+    "noMembers": "هنوز عضوی وجود ندارد.",
+    "workspaceSettings": "تنظیمات فضای کاری"
   },
   "settingsLlm": {
     "title": "تنظیمات LLM",
@@ -671,7 +687,11 @@
     "searchScholar": "جست‌وجو در Google Scholar",
     "preprint": "پیش‌چاپ",
     "preprintNote": "PDF نمایش‌داده‌شده نسخه پیش‌چاپ arXiv است و ممکن است با نسخه رسمی کنفرانس متفاوت باشد.",
-    "adminOnly": "تنها مدیران می‌توانند این را تغییر دهند"
+    "adminOnly": "تنها مدیران می‌توانند این را تغییر دهند",
+    "pageErrorTitle": "مشکلی پیش آمد",
+    "pageErrorBody": "این نمایش قابل رندر نبود. داده‌های شما امن است؛ دوباره تلاش کنید یا به «امروز» بازگردید.",
+    "pageErrorRetry": "تلاش دوباره",
+    "pageErrorHome": "بازگشت به امروز"
   },
   "preview": {
     "readOnlyNotice": "پیش‌نمایش: برای حاشیه‌نویسی، نظر دادن و بحث، در کتابخانه ذخیره کنید.",
@@ -1262,7 +1282,15 @@
     "metaVisibility": "نمایان‌بودن",
     "metaPaper": "مقاله",
     "metaProvenance": "منشأ",
-    "metaStatus": "وضعیت"
+    "metaStatus": "وضعیت",
+    "editPath": "ویرایش مسیر",
+    "pathNameLabel": "نام مسیر",
+    "pathColorLabel": "رنگ نخ",
+    "savePath": "ذخیره مسیر",
+    "savingPath": "در حال ذخیره…",
+    "cancel": "انصراف",
+    "pathUpdateError": "به‌روزرسانی این مسیر ممکن نشد.",
+    "pathActionsLabel": "اقدامات مسیر"
   },
   "journeyEntityType": {
     "PAPER": "مقاله",
@@ -1320,7 +1348,13 @@
     "loadMore": "بارگذاری موارد بیشتر",
     "loadingMore": "در حال بارگذاری موارد بیشتر…",
     "formerMember": "عضو سابق",
-    "discussion": "بحث"
+    "discussion": "بحث",
+    "websiteAnchor": "وبگاه",
+    "copyMarkdown": "کپی Markdown",
+    "downloadMarkdown": "دانلود Markdown",
+    "copiedMarkdown": "گزارش به‌صورت Markdown کپی شد.",
+    "copyMarkdownFailed": "کپی گزارش ممکن نشد.",
+    "downloadStarted": "دانلود گزارش آغاز شد."
   },
   "discussion": {
     "title": "بحث",
@@ -1622,7 +1656,10 @@
     "overviewTotal": "کل ثبت‌شده",
     "sourceSplitHint": "ورودی‌های دستی در برابر خودکار",
     "sourceAutomatic": "خودکار",
-    "sourceManualFlag": "دستی"
+    "sourceManualFlag": "دستی",
+    "loadErrorTitle": "فعالیت بارگیری نشد",
+    "loadErrorBody": "لطفاً دوباره تلاش کنید. اگر مشکل ادامه داشت، با مالک فضای کاری تماس بگیرید.",
+    "retry": "تلاش دوباره"
   },
   "agent": {
     "title": "دستیار پژوهش",
@@ -1753,7 +1790,13 @@
     "toolExternalFetch": "دریافت صفحه بیرونی",
     "disabledHint": "زمان اجرای هرمس در این استقرار پیکربندی نشده است. با فعال‌سازی آن توسط راهبر، گفتگوها، اقدامات وظیفه و تأییدها در دسترس قرار می‌گیرند.",
     "disabledConfigure": "پیکربندی تنظیمات عامل",
-    "disabledBrowseTasks": "مرور وظایف پژوهشی"
+    "disabledBrowseTasks": "مرور وظایف پژوهشی",
+    "toolListWebsites": "فهرست وبگاه‌های فضای کاری",
+    "toolReadWebsite": "خواندن عکس فوری وبگاه",
+    "toolSearchWebsite": "جستجو در عکس فوری وبگاه",
+    "toolCompareWebsiteVersions": "مقایسه نسخه‌های وبگاه",
+    "toolRefreshWebsite": "به‌روزرسانی عکس فوری وبگاه",
+    "toolAnnotateWebsite": "حاشیه‌نویسی عکس فوری وبگاه"
   },
   "settingsAgent": {
     "title": "عامل و پژوهش بیرونی",
@@ -1997,7 +2040,18 @@
     "moveRight": "جابه‌جایی گره به راست",
     "resetPosition": "بازگرداندن گره به موقعیت خودکار",
     "positionPadHint": "روی فرش بکشید یا از دکمه‌های جابه‌جایی استفاده کنید. هم‌پوشانی به‌طور خودکار رفع می‌شود.",
-    "dragShort": "کشیدن"
+    "dragShort": "کشیدن",
+    "editJourney": "ویرایش سفر",
+    "editingJourney": "در حال ویرایش سفر",
+    "journeyEditHint": "نام یا توضیح سفر انتخاب‌شده را تغییر دهید. فقط سازنده یا مالک/مدیر فضای کاری می‌تواند آن را ویرایش کند.",
+    "saveJourney": "ذخیره سفر",
+    "savingJourney": "در حال ذخیره…",
+    "journeyUpdateError": "به‌روزرسانی این سفر ممکن نشد.",
+    "archiveJourney": "بایگانی سفر",
+    "restoreJourney": "بازیابی سفر",
+    "archiveJourneyConfirm": "این سفر بایگانی شود؟ مسیرهای آن در تاریخچه فقط‌خواندنی باقی می‌مانند.",
+    "journeyActionsLabel": "اقدامات سفر",
+    "journeyArchivedNotice": "این سفر بایگانی شده و فقط‌خواندنی است."
   },
   "settingsEmbedding": {
     "title": "ارائه‌دهنده تعبیه",
@@ -2343,7 +2397,15 @@
     "time": "زمان",
     "providerModel": "ارائه‌دهنده · مدل",
     "cost": "هزینه",
-    "costSource": "منبع هزینه"
+    "costSource": "منبع هزینه",
+    "tableModelAgent": "مدل / عامل",
+    "tableRequests": "درخواست",
+    "tableInput": "ورودی",
+    "tableCached": "کش‌شده",
+    "tableCacheWrite": "نوشتن کش",
+    "tableOutput": "خروجی",
+    "tableActualCost": "هزینه واقعی",
+    "tableSavings": "صرفه‌جویی"
   },
   "websites": {
     "eyebrow": "منابع پژوهشی",
@@ -2508,7 +2570,16 @@
     "sessionStatus_UNTESTED": "آزمایش‌نشده",
     "sessionStatus_WORKING": "در آخرین دریافت پذیرفته شد",
     "sessionStatus_REJECTED": "در آخرین دریافت رد شد",
-    "sessionLastUsed": "آخرین استفاده: {date}"
+    "sessionLastUsed": "آخرین استفاده: {date}",
+    "createReportTitle": "نوشتن گزارش درباره این وبگاه",
+    "createReportTitleLabel": "عنوان گزارش",
+    "createReportTitlePlaceholder": "مثلاً نقد روش‌شناختی منبع",
+    "createReportBodyLabel": "یادداشت‌ها / متن",
+    "createReportBodyPlaceholder": "یافته‌ها، محدودیت‌ها و پیوندها با منابع دیگر را ثبت کنید…",
+    "createReportAction": "ایجاد گزارش",
+    "creatingReport": "در حال ایجاد…",
+    "reportCreated": "گزارش ایجاد و به {snapshot} پیوند شد.",
+    "reportCreateFailed": "ایجاد این گزارش ممکن نشد."
   },
   "admin": {
     "consoleTitle": "مدیریت سکوی کار",
@@ -2688,6 +2759,93 @@
     "actualCost": "هزینه واقعی",
     "connections": "اتصال‌ها",
     "owner": "مالک",
-    "lastTested": "آخرین آزمون"
+    "lastTested": "آخرین آزمون",
+    "resend": "ارسال دوباره",
+    "resending": "در حال ارسال…",
+    "resendInvitationConfirm": "پیوند دعوت جدید صادر و دوباره ایمیل شود؟ پیوند قبلی دیگر کار نخواهد کرد.",
+    "invitationResent": "دعوت دوباره ارسال شد ({status}).",
+    "inviteRoleMember": "عضو",
+    "inviteRoleAdmin": "مدیر",
+    "revokeSessions": "ابطال نشست‌ها",
+    "revokingSessions": "در حال ابطال…",
+    "revokeSessionsConfirm": "همه نشست‌های فعال این حساب ابطال شوند؟ کاربر باید دوباره وارد شود.",
+    "revokeSessionsHint": "بدون تعلیق حساب، کاربر را از همه‌جا خارج می‌کند.",
+    "sessionsRevoked": "همه نشست‌های فعال ابطال شدند.",
+    "selfActionUnavailable": "برای پایان دادن به نشست خودتان از «خروج» استفاده کنید.",
+    "statusArchived": "بایگانی‌شده",
+    "statusActiveWorkspace": "فعال",
+    "workspaceDetailTitle": "جزئیات فضای کاری",
+    "backToWorkspaces": "بازگشت به فضاهای کاری",
+    "workspaceOverview": "نمای کلی فضای کاری",
+    "workspaceIdLabel": "شناسه فضای کاری",
+    "activeMembers": "اعضای فعال",
+    "totalProjects": "پروژه‌ها",
+    "totalTasks": "وظایف",
+    "totalJourneys": "سفرها",
+    "totalWebsites": "وبگاه‌ها",
+    "totalLibrary": "منابع کتابخانه",
+    "membershipAndOwnership": "عضویت و مالکیت",
+    "person": "شخص",
+    "workspacePrivacyNote": "مدیریت سکو فقط عضویت، وضعیت و شمارش‌ها را نشان می‌دهد؛ محتوای پژوهشی خصوصی هرگز در این کنسول بارگیری نمی‌شود.",
+    "recentWorkspaceAudit": "رویدادهای اخیر حسابرسی فضای کاری",
+    "noWorkspaceAudit": "هنوز رویداد حسابرسی برای این فضای کاری وجود ندارد.",
+    "workspaceNotFound": "فضای کاری پیدا نشد."
+  },
+  "journeyColor": {
+    "indigo": "نیلی",
+    "teal": "سبزآبی",
+    "rose": "رز",
+    "amber": "کهربایی",
+    "violet": "بنفش",
+    "cyan": "فیروزه‌ای",
+    "olive": "زیتونی",
+    "slate": "خاکستری"
+  },
+  "workspaceSettings": {
+    "title": "تنظیمات فضای کاری",
+    "subtitle": "نام، چرخه عمر و اعضای این فضای کاری را مدیریت کنید. محتوای پژوهشی در فضای کاری باقی می‌ماند؛ نقش‌های سکو جداگانه مدیریت می‌شوند.",
+    "overviewTitle": "این فضای کاری",
+    "nameLabel": "نام فضای کاری",
+    "statusLabel": "وضعیت",
+    "statusActive": "فعال",
+    "statusArchived": "بایگانی‌شده — فقط‌خواندنی",
+    "roleLabel": "نقش شما",
+    "roleOwner": "مالک",
+    "roleAdmin": "مدیر",
+    "roleMember": "عضو",
+    "renameTitle": "تغییر نام فضای کاری",
+    "renameAction": "ذخیره نام",
+    "renaming": "در حال ذخیره…",
+    "renameSaved": "نام فضای کاری به‌روزرسانی شد.",
+    "renameFailed": "تغییر نام این فضای کاری ممکن نشد.",
+    "lifecycleTitle": "بایگانی و چرخه عمر",
+    "lifecycleHint": "بایگانی فضای کاری را فقط‌خواندنی می‌کند و پژوهش را حفظ می‌کند. حذف پس از تأیید مالک آن را برای اعضا به‌طور دائم پنهان می‌کند.",
+    "archiveAction": "بایگانی فضای کاری",
+    "archiveConfirm": "این فضای کاری بایگانی شود؟ اعضا دسترسی فقط‌خواندنی به تاریخچه آن خواهند داشت.",
+    "restoreAction": "بازیابی فضای کاری",
+    "restoreConfirm": "این فضای کاری به حالت فعال بازگردانده شود؟",
+    "archiveFailed": "به‌روزرسانی وضعیت فضای کاری ممکن نشد.",
+    "deleteTitle": "حذف فضای کاری",
+    "deleteHint": "برای تأیید حذف نرم، نام فضای کاری را تایپ کنید. این عمل از رابط قابل بازگشت نیست.",
+    "deleteConfirmationLabel": "برای تأیید {name} را وارد کنید",
+    "deleteAction": "حذف فضای کاری",
+    "deleteConfirm": "این فضای کاری برای اعضا به‌طور دائم حذف شود؟",
+    "deleteFailed": "تأیید نام فضای کاری مطابقت ندارد.",
+    "ownerOnly": "فقط مالک فضای کاری می‌تواند آن را تغییر نام دهد، بایگانی یا حذف کند.",
+    "membersLink": "مدیریت اعضا",
+    "generalLink": "تنظیمات عمومی",
+    "backToWorkspace": "بازگشت به فضای کاری",
+    "archivedNotice": "این فضای کاری بایگانی شده است. می‌توانید آن را بررسی کنید، اما تا بازیابی تغییرات غیرفعال است."
+  },
+  "noAccess": {
+    "title": "فضای کاری در دسترس نیست",
+    "body": "این فضای کاری وجود ندارد، فعال نیست، یا شما عضو آن نیستید.",
+    "createSwitch": "ایجاد یا جابه‌جایی فضای کاری",
+    "signIn": "ورود"
+  },
+  "notFound": {
+    "title": "صفحه پیدا نشد",
+    "body": "صفحه درخواستی وجود ندارد یا دیگر در دسترس نیست.",
+    "action": "بازگشت به امروز"
   }
 }

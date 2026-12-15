@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AdminPagination } from "@/components/admin/admin-pagination";
 import { listAdminWorkspaces } from "@/lib/admin/service";
@@ -31,8 +32,8 @@ export default async function AdminWorkspacesPage({
             <span className="font-medium">{t("status")}</span>
             <select className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm" defaultValue={params.status ?? ""} name="status">
               <option value="">{t("all")}</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="ARCHIVED">ARCHIVED</option>
+              <option value="ACTIVE">{t("statusActiveWorkspace")}</option>
+              <option value="ARCHIVED">{t("statusArchived")}</option>
             </select>
           </label>
           <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a]" type="submit">{t("filter")}</button>
@@ -44,8 +45,8 @@ export default async function AdminWorkspacesPage({
               <tbody className="divide-y divide-border">
                 {data.workspaces.map((workspace) => (
                   <tr key={workspace.id}>
-                    <td className="py-2 pe-3 font-medium">{workspace.name}<span className="block font-mono text-[10px] text-muted">{workspace.id}</span></td>
-                    <td className="py-2 pe-3">{workspace.status}</td>
+                    <td className="py-2 pe-3 font-medium"><Link className="text-accent hover:underline" href={`/admin/workspaces/${workspace.id}`}>{workspace.name}</Link><span className="block font-mono text-[10px] text-muted">{workspace.id}</span></td>
+                    <td className="py-2 pe-3">{workspace.status === "ACTIVE" ? t("statusActiveWorkspace") : t("statusArchived")}</td>
                     <td className="py-2 pe-3">{workspace.createdBy ?? "—"}</td>
                     <td className="py-2 pe-3 text-end tabular-nums">{workspace.members}</td>
                     <td className="py-2 pe-3 text-end tabular-nums">{workspace.journeys}</td>

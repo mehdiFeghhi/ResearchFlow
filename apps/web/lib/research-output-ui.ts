@@ -23,6 +23,9 @@ export type ReadingReportItem = {
   body: string;
   status: ReadingReportStatusValue;
   visibility: "PERSONAL" | "WORKSPACE";
+  subjectType: "PAPER" | "TASK" | "TOPIC" | "REPORT" | "FINDING" | "WEBSITE" | null;
+  subjectId: string | null;
+  subjectSnapshotId: string | null;
   sharedAt: string | null;
   publishedAt: string | null;
   archivedAt: string | null;

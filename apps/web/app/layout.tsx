@@ -6,8 +6,9 @@ import { getLocale, getMessages } from "next-intl/server";
 import { isRtlLocale } from "@/i18n/config";
 
 export const metadata: Metadata = {
-  title: "Paper Viewer",
-  description: "Research team paper workspace"
+  title: "ResearchFlow — Collaborative Research Workstation",
+  description:
+    "A collaborative research workstation for discovering, studying, organizing and delivering research."
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

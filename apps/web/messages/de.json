@@ -354,7 +354,11 @@
     "papersHeading": "Papers",
     "openInLibrary": "In Bibliothek öffnen",
     "papersEmpty": "In diesem Projekt sind keine sichtbaren Papers abgelegt.",
-    "clearSearch": "Suche zurücksetzen"
+    "clearSearch": "Suche zurücksetzen",
+    "loadErrorTitle": "Projekte konnten nicht geladen werden",
+    "detailLoadErrorTitle": "Projekt konnte nicht geladen werden",
+    "loadErrorBody": "Bitte erneut versuchen. Wenn das Problem weiterbesteht, wenden Sie sich an einen Workspace-Eigentümer.",
+    "retry": "Erneut versuchen"
   },
   "upload": {
     "uploadPdf": "PDF hochladen",
@@ -559,7 +563,19 @@
     "membersHeading": "Mitglieder",
     "invitationsHeading": "Offene Einladungen",
     "invitationsEmpty": "Keine offenen Einladungen.",
-    "roleSelectLabel": "Rolle"
+    "roleSelectLabel": "Rolle",
+    "remove": "Entfernen",
+    "removing": "Wird entfernt…",
+    "removeConfirm": "Dieses Mitglied entfernen? Annotationen und Kommentare bleiben erhalten.",
+    "removeFailed": "Das Mitglied konnte nicht entfernt werden.",
+    "revoke": "Widerrufen",
+    "revoking": "Widerruf…",
+    "revokeConfirm": "Diese Einladung widerrufen? Der Link wird ungültig.",
+    "revokeFailed": "Die Einladung konnte nicht widerrufen werden.",
+    "roleChangeFailed": "Die Rolle konnte nicht geändert werden.",
+    "ownerOnlyHint": "Nur der Workspace-Eigentümer kann Rollen ändern oder Mitglieder entfernen.",
+    "noMembers": "Noch keine Mitglieder.",
+    "workspaceSettings": "Workspace-Einstellungen"
   },
   "settingsLlm": {
     "title": "LLM-Einstellungen",
@@ -671,7 +687,11 @@
     "searchScholar": "Auf Google Scholar suchen",
     "preprint": "Preprint",
     "preprintNote": "Das hier angezeigte PDF ist der arXiv-Preprint; es kann von der Version der Konferenz abweichen.",
-    "adminOnly": "Nur Administratoren können dies ändern"
+    "adminOnly": "Nur Administratoren können dies ändern",
+    "pageErrorTitle": "Etwas ist schiefgelaufen",
+    "pageErrorBody": "Diese Ansicht konnte nicht dargestellt werden. Ihre Daten sind sicher; versuchen Sie es erneut oder kehren Sie zu Heute zurück.",
+    "pageErrorRetry": "Erneut versuchen",
+    "pageErrorHome": "Zurück zu Heute"
   },
   "preview": {
     "readOnlyNotice": "Vorschau: In der Bibliothek speichern, um zu annotieren, zu kommentieren und zu diskutieren.",
@@ -1262,7 +1282,15 @@
     "metaVisibility": "Sichtbarkeit",
     "metaPaper": "Paper",
     "metaProvenance": "Herkunft",
-    "metaStatus": "Status"
+    "metaStatus": "Status",
+    "editPath": "Pfad bearbeiten",
+    "pathNameLabel": "Pfadname",
+    "pathColorLabel": "Fadenfarbe",
+    "savePath": "Pfad speichern",
+    "savingPath": "Speichern…",
+    "cancel": "Abbrechen",
+    "pathUpdateError": "Der Pfad konnte nicht aktualisiert werden.",
+    "pathActionsLabel": "Pfadaktionen"
   },
   "journeyEntityType": {
     "PAPER": "Paper",
@@ -1320,7 +1348,13 @@
     "loadMore": "Mehr laden",
     "loadingMore": "Weitere werden geladen…",
     "formerMember": "ehemaliges Mitglied",
-    "discussion": "Diskussion"
+    "discussion": "Diskussion",
+    "websiteAnchor": "Website",
+    "copyMarkdown": "Markdown kopieren",
+    "downloadMarkdown": "Markdown herunterladen",
+    "copiedMarkdown": "Bericht als Markdown kopiert.",
+    "copyMarkdownFailed": "Der Bericht konnte nicht kopiert werden.",
+    "downloadStarted": "Bericht-Download gestartet."
   },
   "discussion": {
     "title": "Diskussion",
@@ -1622,7 +1656,10 @@
     "overviewTotal": "Insgesamt erfasst",
     "sourceSplitHint": "Manuelle und automatische Einträge",
     "sourceAutomatic": "Automatisch",
-    "sourceManualFlag": "Manuell"
+    "sourceManualFlag": "Manuell",
+    "loadErrorTitle": "Aktivität konnte nicht geladen werden",
+    "loadErrorBody": "Bitte erneut versuchen. Wenn das Problem weiterbesteht, wenden Sie sich an einen Workspace-Eigentümer.",
+    "retry": "Erneut versuchen"
   },
   "agent": {
     "title": "Forschungsagent",
@@ -1753,7 +1790,13 @@
     "toolExternalFetch": "Externe Seite abrufen",
     "disabledHint": "Die Hermes-Laufzeit ist in dieser Bereitstellung nicht konfiguriert. Gespräche, Aufgabenaktionen und Freigaben stehen zur Verfügung, sobald ein Betreiber die Agent-Laufzeit aktiviert.",
     "disabledConfigure": "Agent-Einstellungen konfigurieren",
-    "disabledBrowseTasks": "Forschungsaufgaben durchsuchen"
+    "disabledBrowseTasks": "Forschungsaufgaben durchsuchen",
+    "toolListWebsites": "Workspace-Websites auflisten",
+    "toolReadWebsite": "Website-Snapshot lesen",
+    "toolSearchWebsite": "Website-Snapshot durchsuchen",
+    "toolCompareWebsiteVersions": "Website-Versionen vergleichen",
+    "toolRefreshWebsite": "Website-Snapshot aktualisieren",
+    "toolAnnotateWebsite": "Website-Snapshot annotieren"
   },
   "settingsAgent": {
     "title": "Agent und externe Recherche",
@@ -1997,7 +2040,18 @@
     "moveRight": "Knoten nach rechts verschieben",
     "resetPosition": "Knoten auf automatische Position zurücksetzen",
     "positionPadHint": "Auf dem Teppich ziehen oder die Schaltflächen nutzen. Überlappungen werden automatisch aufgelöst.",
-    "dragShort": "Ziehen"
+    "dragShort": "Ziehen",
+    "editJourney": "Journey bearbeiten",
+    "editingJourney": "Journey bearbeiten",
+    "journeyEditHint": "Benennen Sie die ausgewählte Journey um oder beschreiben Sie sie. Nur der Ersteller oder ein Workspace-Eigentümer/-Administrator kann sie bearbeiten.",
+    "saveJourney": "Journey speichern",
+    "savingJourney": "Speichern…",
+    "journeyUpdateError": "Die Journey konnte nicht aktualisiert werden.",
+    "archiveJourney": "Journey archivieren",
+    "restoreJourney": "Journey wiederherstellen",
+    "archiveJourneyConfirm": "Diese Journey archivieren? Ihre Pfade bleiben schreibgeschützt sichtbar.",
+    "journeyActionsLabel": "Journey-Aktionen",
+    "journeyArchivedNotice": "Diese Journey ist archiviert und schreibgeschützt."
   },
   "settingsEmbedding": {
     "title": "Embedding-Anbieter",
@@ -2343,7 +2397,15 @@
     "time": "Zeit",
     "providerModel": "Anbieter · Modell",
     "cost": "Kosten",
-    "costSource": "Kostenquelle"
+    "costSource": "Kostenquelle",
+    "tableModelAgent": "Modell / Agent",
+    "tableRequests": "Anf.",
+    "tableInput": "Eingabe",
+    "tableCached": "Zwischengespeichert",
+    "tableCacheWrite": "Cache-Schreibvorgang",
+    "tableOutput": "Ausgabe",
+    "tableActualCost": "Tatsächliche Kosten",
+    "tableSavings": "Ersparnis"
   },
   "websites": {
     "eyebrow": "Forschungsressourcen",
@@ -2508,7 +2570,16 @@
     "sessionStatus_UNTESTED": "Nicht getestet",
     "sessionStatus_WORKING": "Beim letzten Abruf akzeptiert",
     "sessionStatus_REJECTED": "Beim letzten Abruf abgelehnt",
-    "sessionLastUsed": "Zuletzt verwendet: {date}"
+    "sessionLastUsed": "Zuletzt verwendet: {date}",
+    "createReportTitle": "Bericht zu dieser Website verfassen",
+    "createReportTitleLabel": "Berichtstitel",
+    "createReportTitlePlaceholder": "z. B. methodische Kritik der Quelle",
+    "createReportBodyLabel": "Notizen / Text",
+    "createReportBodyPlaceholder": "Erkenntnisse, Grenzen und Verbindungen zu anderen Quellen festhalten…",
+    "createReportAction": "Bericht erstellen",
+    "creatingReport": "Wird erstellt…",
+    "reportCreated": "Bericht erstellt und an {snapshot} gebunden.",
+    "reportCreateFailed": "Dieser Bericht konnte nicht erstellt werden."
   },
   "admin": {
     "consoleTitle": "Plattformverwaltung",
@@ -2688,6 +2759,93 @@
     "actualCost": "Tatsächliche Kosten",
     "connections": "Verbindungen",
     "owner": "Eigentümer",
-    "lastTested": "Zuletzt getestet"
+    "lastTested": "Zuletzt getestet",
+    "resend": "Erneut senden",
+    "resending": "Wird gesendet…",
+    "resendInvitationConfirm": "Einen neuen Einladungslink ausstellen und erneut per E-Mail senden? Der bisherige Link wird ungültig.",
+    "invitationResent": "Einladung erneut gesendet ({status}).",
+    "inviteRoleMember": "Mitglied",
+    "inviteRoleAdmin": "Administrator",
+    "revokeSessions": "Sitzungen widerrufen",
+    "revokingSessions": "Widerruf…",
+    "revokeSessionsConfirm": "Alle aktiven Sitzungen dieses Kontos widerrufen? Das Konto muss sich erneut anmelden.",
+    "revokeSessionsHint": "Meldet dieses Konto überall ab, ohne es zu sperren.",
+    "sessionsRevoked": "Alle aktiven Sitzungen wurden widerrufen.",
+    "selfActionUnavailable": "Verwenden Sie „Abmelden“, um Ihre eigene Sitzung zu beenden.",
+    "statusArchived": "Archiviert",
+    "statusActiveWorkspace": "Aktiv",
+    "workspaceDetailTitle": "Workspace-Details",
+    "backToWorkspaces": "Zurück zu den Workspaces",
+    "workspaceOverview": "Workspace-Übersicht",
+    "workspaceIdLabel": "Workspace-ID",
+    "activeMembers": "Aktive Mitglieder",
+    "totalProjects": "Projekte",
+    "totalTasks": "Aufgaben",
+    "totalJourneys": "Journeys",
+    "totalWebsites": "Websites",
+    "totalLibrary": "Bibliotheksressourcen",
+    "membershipAndOwnership": "Mitgliedschaft und Eigentum",
+    "person": "Person",
+    "workspacePrivacyNote": "Die Plattformverwaltung zeigt nur Mitgliedschaft, Status und Zählerstände; private Forschungsinhalte werden nie in diese Konsole geladen.",
+    "recentWorkspaceAudit": "Aktuelle Audit-Ereignisse des Workspaces",
+    "noWorkspaceAudit": "Noch keine Audit-Ereignisse für diesen Workspace.",
+    "workspaceNotFound": "Workspace nicht gefunden."
+  },
+  "journeyColor": {
+    "indigo": "Indigo",
+    "teal": "Petrol",
+    "rose": "Rosé",
+    "amber": "Bernstein",
+    "violet": "Violett",
+    "cyan": "Zyan",
+    "olive": "Oliv",
+    "slate": "Schiefer"
+  },
+  "workspaceSettings": {
+    "title": "Workspace-Einstellungen",
+    "subtitle": "Verwalten Sie Name, Lebenszyklus und Mitglieder dieses Workspaces. Forschungsinhalte bleiben im Workspace; Plattformrollen werden separat verwaltet.",
+    "overviewTitle": "Dieser Workspace",
+    "nameLabel": "Workspace-Name",
+    "statusLabel": "Status",
+    "statusActive": "Aktiv",
+    "statusArchived": "Archiviert — schreibgeschützt",
+    "roleLabel": "Ihre Rolle",
+    "roleOwner": "Eigentümer",
+    "roleAdmin": "Administrator",
+    "roleMember": "Mitglied",
+    "renameTitle": "Workspace umbenennen",
+    "renameAction": "Namen speichern",
+    "renaming": "Speichern…",
+    "renameSaved": "Workspace-Name aktualisiert.",
+    "renameFailed": "Der Workspace konnte nicht umbenannt werden.",
+    "lifecycleTitle": "Archivierung und Lebenszyklus",
+    "lifecycleHint": "Die Archivierung macht den Workspace schreibgeschützt und erhält die Forschung. Löschen blendet ihn nach Eigentümerbestätigung dauerhaft für Mitglieder aus.",
+    "archiveAction": "Workspace archivieren",
+    "archiveConfirm": "Diesen Workspace archivieren? Mitglieder behalten schreibgeschützten Zugriff auf den Verlauf.",
+    "restoreAction": "Workspace wiederherstellen",
+    "restoreConfirm": "Diesen Workspace wieder aktiv nutzbar machen?",
+    "archiveFailed": "Der Workspace-Status konnte nicht aktualisiert werden.",
+    "deleteTitle": "Workspace löschen",
+    "deleteHint": "Geben Sie den Workspace-Namen ein, um das Soft-Löschen zu bestätigen. Dies kann in der Oberfläche nicht rückgängig gemacht werden.",
+    "deleteConfirmationLabel": "Zur Bestätigung {name} eingeben",
+    "deleteAction": "Workspace löschen",
+    "deleteConfirm": "Diesen Workspace dauerhaft für seine Mitglieder löschen?",
+    "deleteFailed": "Die Namensbestätigung stimmt nicht überein.",
+    "ownerOnly": "Nur der Workspace-Eigentümer kann ihn umbenennen, archivieren oder löschen.",
+    "membersLink": "Mitglieder verwalten",
+    "generalLink": "Allgemeine Einstellungen",
+    "backToWorkspace": "Zurück zum Workspace",
+    "archivedNotice": "Dieser Workspace ist archiviert. Sie können ihn ansehen, aber Änderungen sind bis zur Wiederherstellung deaktiviert."
+  },
+  "noAccess": {
+    "title": "Workspace nicht verfügbar",
+    "body": "Dieser Workspace existiert nicht, ist nicht aktiv oder Sie sind kein Mitglied.",
+    "createSwitch": "Workspace erstellen oder wechseln",
+    "signIn": "Anmelden"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "body": "Die angeforderte Seite existiert nicht oder ist nicht mehr verfügbar.",
+    "action": "Zurück zu Heute"
   }
 }

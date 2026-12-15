@@ -354,7 +354,11 @@
     "papersHeading": "论文",
     "openInLibrary": "在文库中打开",
     "papersEmpty": "该项目中没有可见论文。",
-    "clearSearch": "清除搜索"
+    "clearSearch": "清除搜索",
+    "loadErrorTitle": "无法加载项目",
+    "detailLoadErrorTitle": "无法加载项目",
+    "loadErrorBody": "请重试。如果问题持续，请联系工作区所有者。",
+    "retry": "重试"
   },
   "upload": {
     "uploadPdf": "上传 PDF",
@@ -559,7 +563,19 @@
     "membersHeading": "成员",
     "invitationsHeading": "待接受的邀请",
     "invitationsEmpty": "暂无待接受的邀请。",
-    "roleSelectLabel": "角色"
+    "roleSelectLabel": "角色",
+    "remove": "移除",
+    "removing": "移除中…",
+    "removeConfirm": "移除此成员？其批注和评论将保留。",
+    "removeFailed": "无法移除此成员。",
+    "revoke": "撤销",
+    "revoking": "撤销中…",
+    "revokeConfirm": "撤销此邀请？链接将失效。",
+    "revokeFailed": "无法撤销此邀请。",
+    "roleChangeFailed": "无法更改角色。",
+    "ownerOnlyHint": "只有工作区所有者可以更改角色或移除成员。",
+    "noMembers": "暂无成员。",
+    "workspaceSettings": "工作区设置"
   },
   "settingsLlm": {
     "title": "LLM 配置",
@@ -671,7 +687,11 @@
     "searchScholar": "在 Google Scholar 中查找",
     "preprint": "预印本",
     "preprintNote": "站内显示的 PDF 是 arXiv 预印本，内容可能与会议正式版有差异。",
-    "adminOnly": "仅管理员可修改"
+    "adminOnly": "仅管理员可修改",
+    "pageErrorTitle": "出了点问题",
+    "pageErrorBody": "无法呈现此视图。您的数据安全，请重试或返回“今日”。",
+    "pageErrorRetry": "重试",
+    "pageErrorHome": "返回今日"
   },
   "preview": {
     "readOnlyNotice": "预览模式：存入文库后即可标注、评论与讨论。",
@@ -1262,7 +1282,15 @@
     "metaVisibility": "可见性",
     "metaPaper": "论文",
     "metaProvenance": "来源类型",
-    "metaStatus": "状态"
+    "metaStatus": "状态",
+    "editPath": "编辑路径",
+    "pathNameLabel": "路径名称",
+    "pathColorLabel": "线程颜色",
+    "savePath": "保存路径",
+    "savingPath": "保存中…",
+    "cancel": "取消",
+    "pathUpdateError": "无法更新此路径。",
+    "pathActionsLabel": "路径操作"
   },
   "journeyEntityType": {
     "PAPER": "论文",
@@ -1320,7 +1348,13 @@
     "loadMore": "加载更多",
     "loadingMore": "加载中…",
     "formerMember": "已离开成员",
-    "discussion": "讨论"
+    "discussion": "讨论",
+    "websiteAnchor": "网站",
+    "copyMarkdown": "复制 Markdown",
+    "downloadMarkdown": "下载 Markdown",
+    "copiedMarkdown": "报告已复制为 Markdown。",
+    "copyMarkdownFailed": "无法复制报告。",
+    "downloadStarted": "报告下载已开始。"
   },
   "discussion": {
     "title": "讨论",
@@ -1622,7 +1656,10 @@
     "overviewTotal": "累计记录",
     "sourceSplitHint": "手动与自动记录",
     "sourceAutomatic": "自动",
-    "sourceManualFlag": "手动"
+    "sourceManualFlag": "手动",
+    "loadErrorTitle": "无法加载活动",
+    "loadErrorBody": "请重试。如果问题持续，请联系工作区所有者。",
+    "retry": "重试"
   },
   "agent": {
     "title": "研究智能体",
@@ -1753,7 +1790,13 @@
     "toolExternalFetch": "获取外部页面",
     "disabledHint": "此部署尚未配置 Hermes 运行时。运维人员启用 Agent 运行时后，对话、任务操作和审批即可使用。",
     "disabledConfigure": "配置代理设置",
-    "disabledBrowseTasks": "浏览研究任务"
+    "disabledBrowseTasks": "浏览研究任务",
+    "toolListWebsites": "列出工作区网站",
+    "toolReadWebsite": "阅读网站快照",
+    "toolSearchWebsite": "搜索网站快照",
+    "toolCompareWebsiteVersions": "比较网站版本",
+    "toolRefreshWebsite": "刷新网站快照",
+    "toolAnnotateWebsite": "为网站快照添加批注"
   },
   "settingsAgent": {
     "title": "智能体与外部研究",
@@ -1997,7 +2040,18 @@
     "moveRight": "向右移动节点",
     "resetPosition": "将节点重置为自动位置",
     "positionPadHint": "在地毯上拖动或使用微调按钮。重叠会自动消除。",
-    "dragShort": "拖动"
+    "dragShort": "拖动",
+    "editJourney": "编辑旅程",
+    "editingJourney": "编辑旅程",
+    "journeyEditHint": "重命名或描述所选旅程。仅创建者或工作区所有者/管理员可编辑。",
+    "saveJourney": "保存旅程",
+    "savingJourney": "保存中…",
+    "journeyUpdateError": "无法更新此旅程。",
+    "archiveJourney": "归档旅程",
+    "restoreJourney": "恢复旅程",
+    "archiveJourneyConfirm": "归档此旅程？其路径将以只读历史保留。",
+    "journeyActionsLabel": "旅程操作",
+    "journeyArchivedNotice": "此旅程已归档且为只读。"
   },
   "settingsEmbedding": {
     "title": "嵌入提供商",
@@ -2343,7 +2397,15 @@
     "time": "时间",
     "providerModel": "提供商 · 模型",
     "cost": "成本",
-    "costSource": "成本来源"
+    "costSource": "成本来源",
+    "tableModelAgent": "模型 / 智能体",
+    "tableRequests": "请求",
+    "tableInput": "输入",
+    "tableCached": "缓存命中",
+    "tableCacheWrite": "缓存写入",
+    "tableOutput": "输出",
+    "tableActualCost": "实际费用",
+    "tableSavings": "节省"
   },
   "websites": {
     "eyebrow": "研究资源",
@@ -2508,7 +2570,16 @@
     "sessionStatus_UNTESTED": "未测试",
     "sessionStatus_WORKING": "上次抓取已接受",
     "sessionStatus_REJECTED": "上次抓取被拒绝",
-    "sessionLastUsed": "上次使用 {date}"
+    "sessionLastUsed": "上次使用 {date}",
+    "createReportTitle": "为此网站撰写报告",
+    "createReportTitleLabel": "报告标题",
+    "createReportTitlePlaceholder": "例如：来源的方法学评述",
+    "createReportBodyLabel": "笔记 / 正文",
+    "createReportBodyPlaceholder": "记录发现、局限以及与其他来源的联系…",
+    "createReportAction": "创建报告",
+    "creatingReport": "创建中…",
+    "reportCreated": "已创建报告并绑定到 {snapshot}。",
+    "reportCreateFailed": "无法创建此报告。"
   },
   "admin": {
     "consoleTitle": "平台管理",
@@ -2688,6 +2759,93 @@
     "actualCost": "实际成本",
     "connections": "连接",
     "owner": "所有者",
-    "lastTested": "上次测试"
+    "lastTested": "上次测试",
+    "resend": "重新发送",
+    "resending": "发送中…",
+    "resendInvitationConfirm": "签发新的邀请链接并再次发送邮件？旧链接将失效。",
+    "invitationResent": "邀请已重新发送（{status}）。",
+    "inviteRoleMember": "成员",
+    "inviteRoleAdmin": "管理员",
+    "revokeSessions": "撤销会话",
+    "revokingSessions": "撤销中…",
+    "revokeSessionsConfirm": "撤销此账户的所有活动会话？该用户需要重新登录。",
+    "revokeSessionsHint": "在不暂停账户的情况下在所有设备上退出登录。",
+    "sessionsRevoked": "已撤销所有活动会话。",
+    "selfActionUnavailable": "请使用“退出登录”结束您自己的会话。",
+    "statusArchived": "已归档",
+    "statusActiveWorkspace": "活动",
+    "workspaceDetailTitle": "工作区详情",
+    "backToWorkspaces": "返回工作区列表",
+    "workspaceOverview": "工作区概览",
+    "workspaceIdLabel": "工作区 ID",
+    "activeMembers": "活动成员",
+    "totalProjects": "项目",
+    "totalTasks": "任务",
+    "totalJourneys": "旅程",
+    "totalWebsites": "网站",
+    "totalLibrary": "文库资源",
+    "membershipAndOwnership": "成员与所有权",
+    "person": "成员",
+    "workspacePrivacyNote": "平台管理仅显示成员、状态和计数；不会将此工作区中的私有研究内容加载到此控制台。",
+    "recentWorkspaceAudit": "最近的工作区审计事件",
+    "noWorkspaceAudit": "此工作区暂无审计事件。",
+    "workspaceNotFound": "未找到工作区。"
+  },
+  "journeyColor": {
+    "indigo": "靛蓝",
+    "teal": "青绿",
+    "rose": "玫瑰",
+    "amber": "琥珀",
+    "violet": "紫罗兰",
+    "cyan": "青色",
+    "olive": "橄榄",
+    "slate": "石板灰"
+  },
+  "workspaceSettings": {
+    "title": "工作区设置",
+    "subtitle": "管理此工作区的名称、生命周期和成员。研究内容保留在工作区内；平台角色另行管理。",
+    "overviewTitle": "此工作区",
+    "nameLabel": "工作区名称",
+    "statusLabel": "状态",
+    "statusActive": "活动",
+    "statusArchived": "已归档 — 只读",
+    "roleLabel": "您的角色",
+    "roleOwner": "所有者",
+    "roleAdmin": "管理员",
+    "roleMember": "成员",
+    "renameTitle": "重命名工作区",
+    "renameAction": "保存名称",
+    "renaming": "保存中…",
+    "renameSaved": "工作区名称已更新。",
+    "renameFailed": "无法重命名此工作区。",
+    "lifecycleTitle": "归档与生命周期",
+    "lifecycleHint": "归档后工作区变为只读，研究内容保持不变。删除会在所有者确认后对成员永久隐藏该工作区。",
+    "archiveAction": "归档工作区",
+    "archiveConfirm": "归档此工作区？成员将保留对其历史的只读访问。",
+    "restoreAction": "恢复工作区",
+    "restoreConfirm": "将此工作区恢复为活动状态？",
+    "archiveFailed": "无法更新工作区状态。",
+    "deleteTitle": "删除工作区",
+    "deleteHint": "输入工作区名称以确认软删除。此操作无法从界面撤销。",
+    "deleteConfirmationLabel": "输入 {name} 以确认",
+    "deleteAction": "删除工作区",
+    "deleteConfirm": "为成员永久删除此工作区？",
+    "deleteFailed": "工作区名称确认不匹配。",
+    "ownerOnly": "只有工作区所有者可以重命名、归档或删除工作区。",
+    "membersLink": "管理成员",
+    "generalLink": "常规设置",
+    "backToWorkspace": "返回工作区",
+    "archivedNotice": "此工作区已归档。您可以查看，但恢复前无法进行更改。"
+  },
+  "noAccess": {
+    "title": "工作区不可用",
+    "body": "此工作区不存在、未激活，或您不是成员。",
+    "createSwitch": "创建或切换工作区",
+    "signIn": "登录"
+  },
+  "notFound": {
+    "title": "页面未找到",
+    "body": "您请求的页面不存在或已不可用。",
+    "action": "返回今日"
   }
 }

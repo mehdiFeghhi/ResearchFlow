@@ -354,7 +354,11 @@
     "papersHeading": "Articles",
     "openInLibrary": "Ouvrir dans la bibliothèque",
     "papersEmpty": "Aucun article visible n'est classé dans ce projet.",
-    "clearSearch": "Effacer la recherche"
+    "clearSearch": "Effacer la recherche",
+    "loadErrorTitle": "Impossible de charger les projets",
+    "detailLoadErrorTitle": "Impossible de charger le projet",
+    "loadErrorBody": "Veuillez réessayer. Si le problème persiste, contactez un propriétaire de l’espace de travail.",
+    "retry": "Réessayer"
   },
   "upload": {
     "uploadPdf": "Importer un PDF",
@@ -559,7 +563,19 @@
     "membersHeading": "Membres",
     "invitationsHeading": "Invitations en attente",
     "invitationsEmpty": "Aucune invitation en attente.",
-    "roleSelectLabel": "Rôle"
+    "roleSelectLabel": "Rôle",
+    "remove": "Retirer",
+    "removing": "Retrait…",
+    "removeConfirm": "Retirer ce membre ? Ses annotations et commentaires seront conservés.",
+    "removeFailed": "Impossible de retirer ce membre.",
+    "revoke": "Révoquer",
+    "revoking": "Révocation…",
+    "revokeConfirm": "Révoquer cette invitation ? Le lien ne fonctionnera plus.",
+    "revokeFailed": "Impossible de révoquer cette invitation.",
+    "roleChangeFailed": "Impossible de modifier le rôle.",
+    "ownerOnlyHint": "Seul le propriétaire de l’espace de travail peut modifier les rôles ou retirer des membres.",
+    "noMembers": "Aucun membre pour le moment.",
+    "workspaceSettings": "Paramètres de l’espace de travail"
   },
   "settingsLlm": {
     "title": "Paramètres du LLM",
@@ -671,7 +687,11 @@
     "searchScholar": "Rechercher sur Google Scholar",
     "preprint": "préimpression",
     "preprintNote": "Le PDF affiché ici est la préimpression arXiv ; il peut différer de la version officielle publiée dans les actes de la conférence.",
-    "adminOnly": "Seuls les administrateurs peuvent modifier ceci"
+    "adminOnly": "Seuls les administrateurs peuvent modifier ceci",
+    "pageErrorTitle": "Une erreur est survenue",
+    "pageErrorBody": "Cette vue n’a pas pu être affichée. Vos données sont intactes ; réessayez ou revenez à Aujourd’hui.",
+    "pageErrorRetry": "Réessayer",
+    "pageErrorHome": "Retour à Aujourd’hui"
   },
   "preview": {
     "readOnlyNotice": "Aperçu : enregistrez dans la bibliothèque pour annoter, commenter et discuter.",
@@ -1262,7 +1282,15 @@
     "metaVisibility": "Visibilité",
     "metaPaper": "Article",
     "metaProvenance": "Provenance",
-    "metaStatus": "Statut"
+    "metaStatus": "Statut",
+    "editPath": "Modifier le chemin",
+    "pathNameLabel": "Nom du chemin",
+    "pathColorLabel": "Couleur du fil",
+    "savePath": "Enregistrer le chemin",
+    "savingPath": "Enregistrement…",
+    "cancel": "Annuler",
+    "pathUpdateError": "Impossible de mettre à jour ce chemin.",
+    "pathActionsLabel": "Actions du chemin"
   },
   "journeyEntityType": {
     "PAPER": "Article",
@@ -1320,7 +1348,13 @@
     "loadMore": "Charger plus",
     "loadingMore": "Chargement…",
     "formerMember": "ancien membre",
-    "discussion": "Discussion"
+    "discussion": "Discussion",
+    "websiteAnchor": "Site web",
+    "copyMarkdown": "Copier le Markdown",
+    "downloadMarkdown": "Télécharger le Markdown",
+    "copiedMarkdown": "Rapport copié en Markdown.",
+    "copyMarkdownFailed": "Impossible de copier le rapport.",
+    "downloadStarted": "Téléchargement du rapport lancé."
   },
   "discussion": {
     "title": "Discussion",
@@ -1622,7 +1656,10 @@
     "overviewTotal": "Total suivi",
     "sourceSplitHint": "Saisies manuelles et automatiques",
     "sourceAutomatic": "Automatique",
-    "sourceManualFlag": "Manuel"
+    "sourceManualFlag": "Manuel",
+    "loadErrorTitle": "Impossible de charger l’activité",
+    "loadErrorBody": "Veuillez réessayer. Si le problème persiste, contactez un propriétaire de l’espace de travail.",
+    "retry": "Réessayer"
   },
   "agent": {
     "title": "Agent de recherche",
@@ -1753,7 +1790,13 @@
     "toolExternalFetch": "Récupération d’une page externe",
     "disabledHint": "Le runtime Hermes n’est pas configuré dans ce déploiement. Vos conversations, actions de tâches et approbations restent disponibles dès qu’un opérateur active le runtime de l’Agent.",
     "disabledConfigure": "Configurer l’agent",
-    "disabledBrowseTasks": "Parcourir les tâches de recherche"
+    "disabledBrowseTasks": "Parcourir les tâches de recherche",
+    "toolListWebsites": "Lister les sites de l’espace de travail",
+    "toolReadWebsite": "Lire une capture de site",
+    "toolSearchWebsite": "Rechercher dans une capture de site",
+    "toolCompareWebsiteVersions": "Comparer les versions d’un site",
+    "toolRefreshWebsite": "Actualiser une capture de site",
+    "toolAnnotateWebsite": "Annoter une capture de site"
   },
   "settingsAgent": {
     "title": "Agent et recherche externe",
@@ -1997,7 +2040,18 @@
     "moveRight": "Déplacer le nœud vers la droite",
     "resetPosition": "Rétablir la position automatique du nœud",
     "positionPadHint": "Faites glisser sur le tapis ou utilisez les boutons d’ajustement. Les chevauchements sont résolus automatiquement.",
-    "dragShort": "Glisser"
+    "dragShort": "Glisser",
+    "editJourney": "Modifier le parcours",
+    "editingJourney": "Modification du parcours",
+    "journeyEditHint": "Renommez ou décrivez le parcours sélectionné. Seuls son créateur ou un propriétaire/administrateur de l’espace de travail peuvent le modifier.",
+    "saveJourney": "Enregistrer le parcours",
+    "savingJourney": "Enregistrement…",
+    "journeyUpdateError": "Impossible de mettre à jour ce parcours.",
+    "archiveJourney": "Archiver le parcours",
+    "restoreJourney": "Restaurer le parcours",
+    "archiveJourneyConfirm": "Archiver ce parcours ? Ses chemins restent visibles en lecture seule.",
+    "journeyActionsLabel": "Actions du parcours",
+    "journeyArchivedNotice": "Ce parcours est archivé et en lecture seule."
   },
   "settingsEmbedding": {
     "title": "Fournisseur d’embeddings",
@@ -2343,7 +2397,15 @@
     "time": "Heure",
     "providerModel": "Fournisseur · modèle",
     "cost": "Coût",
-    "costSource": "Source du coût"
+    "costSource": "Source du coût",
+    "tableModelAgent": "Modèle / agent",
+    "tableRequests": "Req.",
+    "tableInput": "Entrée",
+    "tableCached": "En cache",
+    "tableCacheWrite": "Écriture cache",
+    "tableOutput": "Sortie",
+    "tableActualCost": "Coût réel",
+    "tableSavings": "Économies"
   },
   "websites": {
     "eyebrow": "Ressources de recherche",
@@ -2508,7 +2570,16 @@
     "sessionStatus_UNTESTED": "Non testée",
     "sessionStatus_WORKING": "Acceptée à la dernière récupération",
     "sessionStatus_REJECTED": "Rejetée à la dernière récupération",
-    "sessionLastUsed": "Dernière utilisation : {date}"
+    "sessionLastUsed": "Dernière utilisation : {date}",
+    "createReportTitle": "Rédiger un rapport sur ce site",
+    "createReportTitleLabel": "Titre du rapport",
+    "createReportTitlePlaceholder": "p. ex. critique méthodologique de la source",
+    "createReportBodyLabel": "Notes / corps",
+    "createReportBodyPlaceholder": "Consignez les constats, limites et liens avec d’autres sources…",
+    "createReportAction": "Créer le rapport",
+    "creatingReport": "Création…",
+    "reportCreated": "Rapport créé et lié à {snapshot}.",
+    "reportCreateFailed": "Impossible de créer ce rapport."
   },
   "admin": {
     "consoleTitle": "Administration de la plateforme",
@@ -2688,6 +2759,93 @@
     "actualCost": "Coût réel",
     "connections": "Connexions",
     "owner": "Propriétaire",
-    "lastTested": "Dernier test"
+    "lastTested": "Dernier test",
+    "resend": "Renvoyer",
+    "resending": "Envoi…",
+    "resendInvitationConfirm": "Émettre un nouveau lien d’invitation et l’envoyer à nouveau ? L’ancien lien ne fonctionnera plus.",
+    "invitationResent": "Invitation renvoyée ({status}).",
+    "inviteRoleMember": "Membre",
+    "inviteRoleAdmin": "Administrateur",
+    "revokeSessions": "Révoquer les sessions",
+    "revokingSessions": "Révocation…",
+    "revokeSessionsConfirm": "Révoquer toutes les sessions actives de ce compte ? L’utilisateur devra se reconnecter.",
+    "revokeSessionsHint": "Déconnecte ce compte partout sans le suspendre.",
+    "sessionsRevoked": "Toutes les sessions actives ont été révoquées.",
+    "selfActionUnavailable": "Utilisez « Se déconnecter » pour terminer votre propre session.",
+    "statusArchived": "Archivé",
+    "statusActiveWorkspace": "Actif",
+    "workspaceDetailTitle": "Détails de l’espace de travail",
+    "backToWorkspaces": "Retour aux espaces de travail",
+    "workspaceOverview": "Vue d’ensemble de l’espace de travail",
+    "workspaceIdLabel": "ID de l’espace de travail",
+    "activeMembers": "Membres actifs",
+    "totalProjects": "Projets",
+    "totalTasks": "Tâches",
+    "totalJourneys": "Parcours",
+    "totalWebsites": "Sites web",
+    "totalLibrary": "Ressources de bibliothèque",
+    "membershipAndOwnership": "Adhésion et propriété",
+    "person": "Personne",
+    "workspacePrivacyNote": "L’administration de la plateforme n’affiche que l’adhésion, le statut et les compteurs ; aucun contenu de recherche privé n’est chargé dans cette console.",
+    "recentWorkspaceAudit": "Événements d’audit récents de l’espace de travail",
+    "noWorkspaceAudit": "Aucun événement d’audit pour cet espace de travail pour le moment.",
+    "workspaceNotFound": "Espace de travail introuvable."
+  },
+  "journeyColor": {
+    "indigo": "Indigo",
+    "teal": "Sarcelle",
+    "rose": "Rose",
+    "amber": "Ambre",
+    "violet": "Violet",
+    "cyan": "Cyan",
+    "olive": "Olive",
+    "slate": "Ardoise"
+  },
+  "workspaceSettings": {
+    "title": "Paramètres de l’espace de travail",
+    "subtitle": "Gérez le nom, le cycle de vie et les membres de cet espace de travail. Le contenu de recherche reste dans l’espace de travail ; les rôles de plateforme sont gérés séparément.",
+    "overviewTitle": "Cet espace de travail",
+    "nameLabel": "Nom de l’espace de travail",
+    "statusLabel": "Statut",
+    "statusActive": "Actif",
+    "statusArchived": "Archivé — lecture seule",
+    "roleLabel": "Votre rôle",
+    "roleOwner": "Propriétaire",
+    "roleAdmin": "Administrateur",
+    "roleMember": "Membre",
+    "renameTitle": "Renommer l’espace de travail",
+    "renameAction": "Enregistrer le nom",
+    "renaming": "Enregistrement…",
+    "renameSaved": "Nom de l’espace de travail mis à jour.",
+    "renameFailed": "Impossible de renommer cet espace de travail.",
+    "lifecycleTitle": "Archivage et cycle de vie",
+    "lifecycleHint": "L’archivage rend l’espace de travail en lecture seule tout en conservant la recherche. La suppression le masque définitivement aux membres après confirmation du propriétaire.",
+    "archiveAction": "Archiver l’espace de travail",
+    "archiveConfirm": "Archiver cet espace de travail ? Les membres conserveront un accès en lecture seule à son historique.",
+    "restoreAction": "Restaurer l’espace de travail",
+    "restoreConfirm": "Rétablir cet espace de travail en usage actif ?",
+    "archiveFailed": "Impossible de mettre à jour le statut de l’espace de travail.",
+    "deleteTitle": "Supprimer l’espace de travail",
+    "deleteHint": "Saisissez le nom de l’espace de travail pour confirmer la suppression logique. Cette action est irréversible depuis l’interface.",
+    "deleteConfirmationLabel": "Saisissez {name} pour confirmer",
+    "deleteAction": "Supprimer l’espace de travail",
+    "deleteConfirm": "Supprimer définitivement cet espace de travail pour ses membres ?",
+    "deleteFailed": "La confirmation du nom de l’espace de travail ne correspond pas.",
+    "ownerOnly": "Seul le propriétaire de l’espace de travail peut le renommer, l’archiver ou le supprimer.",
+    "membersLink": "Gérer les membres",
+    "generalLink": "Paramètres généraux",
+    "backToWorkspace": "Retour à l’espace de travail",
+    "archivedNotice": "Cet espace de travail est archivé. Vous pouvez le consulter, mais les modifications sont désactivées jusqu’à sa restauration."
+  },
+  "noAccess": {
+    "title": "Espace de travail indisponible",
+    "body": "Cet espace de travail n’existe pas, n’est pas actif ou vous n’en êtes pas membre.",
+    "createSwitch": "Créer ou changer d’espace de travail",
+    "signIn": "Se connecter"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "body": "La page demandée n’existe pas ou n’est plus disponible.",
+    "action": "Retour à Aujourd’hui"
   }
 }

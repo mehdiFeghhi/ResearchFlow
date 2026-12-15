@@ -25,7 +25,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent">ResearchFlow</p>
-            <h1 className="text-sm font-semibold">{t("consoleTitle")}</h1>
+            <p className="text-sm font-semibold">{t("consoleTitle")}</p>
           </div>
           <nav aria-label={t("consoleNav")} className="flex min-w-0 flex-1 flex-wrap gap-1">
             {links.map((link) => (

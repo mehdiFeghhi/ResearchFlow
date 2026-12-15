@@ -83,7 +83,13 @@ const TOOL_LABEL_KEYS: Record<string, string> = {
   propose_task_assignment: "toolProposeTaskAssignment",
   propose_task_completion: "toolProposeTaskCompletion",
   external_search: "toolExternalSearch",
-  external_fetch: "toolExternalFetch"
+  external_fetch: "toolExternalFetch",
+  list_websites: "toolListWebsites",
+  read_website: "toolReadWebsite",
+  search_website: "toolSearchWebsite",
+  compare_website_versions: "toolCompareWebsiteVersions",
+  refresh_website_snapshot: "toolRefreshWebsite",
+  annotate_website: "toolAnnotateWebsite"
 };
 
 function eventData(event: Event): Record<string, unknown> {

@@ -54,12 +54,14 @@ function Breakdown({
   rows,
   locale,
   emptyLabel,
-  columns
+  columns,
+  t
 }: {
   rows: Array<{ key: string; label: string } & UsageTotals>;
   locale: string;
   emptyLabel: string;
   columns?: { provider?: boolean };
+  t: Awaited<ReturnType<typeof getTranslations<"usage">>>;
 }) {
   if (rows.length === 0) {
     return <p className="mt-3 text-sm text-muted">{emptyLabel}</p>;
@@ -69,14 +71,14 @@ function Breakdown({
       <table className="min-w-full text-start text-xs">
         <thead className="border-b border-border text-muted">
           <tr>
-            <th className="py-1.5 pe-3 text-start font-medium">Model / agent</th>
-            <th className="py-1.5 pe-3 text-end font-medium">Req</th>
-            <th className="py-1.5 pe-3 text-end font-medium">Input</th>
-            <th className="py-1.5 pe-3 text-end font-medium">Cached</th>
-            <th className="py-1.5 pe-3 text-end font-medium">Cache write</th>
-            <th className="py-1.5 pe-3 text-end font-medium">Output</th>
-            <th className="py-1.5 pe-3 text-end font-medium">Actual cost</th>
-            <th className="py-1.5 text-end font-medium">Savings</th>
+            <th className="py-1.5 pe-3 text-start font-medium">{t("tableModelAgent")}</th>
+            <th className="py-1.5 pe-3 text-end font-medium">{t("tableRequests")}</th>
+            <th className="py-1.5 pe-3 text-end font-medium">{t("tableInput")}</th>
+            <th className="py-1.5 pe-3 text-end font-medium">{t("tableCached")}</th>
+            <th className="py-1.5 pe-3 text-end font-medium">{t("tableCacheWrite")}</th>
+            <th className="py-1.5 pe-3 text-end font-medium">{t("tableOutput")}</th>
+            <th className="py-1.5 pe-3 text-end font-medium">{t("tableActualCost")}</th>
+            <th className="py-1.5 text-end font-medium">{t("tableSavings")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -167,9 +169,9 @@ export default async function UsageSettingsPage({
           })}
         </p>
         <h3 className="mt-5 text-sm font-semibold">{t("byModel")}</h3>
-        <Breakdown columns={{ provider: true }} emptyLabel={t("empty")} locale={locale} rows={personal.byModel} />
+        <Breakdown columns={{ provider: true }} emptyLabel={t("empty")} locale={locale} rows={personal.byModel} t={t} />
         <h3 className="mt-5 text-sm font-semibold">{t("byConversation")}</h3>
-        <Breakdown emptyLabel={t("empty")} locale={locale} rows={personal.byConversation} />
+        <Breakdown emptyLabel={t("empty")} locale={locale} rows={personal.byConversation} t={t} />
       </section>
 
       <section className="rounded-xl border border-border bg-white p-4 shadow-card" data-testid="usage-workspace">
@@ -183,13 +185,13 @@ export default async function UsageSettingsPage({
         {workspaceWide && workspace.byUser ? (
           <>
             <h3 className="mt-5 text-sm font-semibold">{t("byUser")}</h3>
-            <Breakdown emptyLabel={t("empty")} locale={locale} rows={workspace.byUser} />
+            <Breakdown emptyLabel={t("empty")} locale={locale} rows={workspace.byUser} t={t} />
           </>
         ) : null}
         <h3 className="mt-5 text-sm font-semibold">{t("byProvider")}</h3>
-        <Breakdown columns={{ provider: true }} emptyLabel={t("empty")} locale={locale} rows={workspace.byProvider} />
+        <Breakdown columns={{ provider: true }} emptyLabel={t("empty")} locale={locale} rows={workspace.byProvider} t={t} />
         <h3 className="mt-5 text-sm font-semibold">{t("byAgent")}</h3>
-        <Breakdown emptyLabel={t("empty")} locale={locale} rows={workspace.byAgent} />
+        <Breakdown emptyLabel={t("empty")} locale={locale} rows={workspace.byAgent} t={t} />
       </section>
 
       <section className="rounded-xl border border-border bg-white p-4 shadow-card">

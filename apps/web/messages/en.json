@@ -354,7 +354,11 @@
     "papersHeading": "Papers",
     "openInLibrary": "Open in Library",
     "papersEmpty": "No visible papers are filed in this project.",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "loadErrorTitle": "Projects could not be loaded",
+    "detailLoadErrorTitle": "Project could not be loaded",
+    "loadErrorBody": "Please retry. If the problem continues, contact a Workspace owner.",
+    "retry": "Retry"
   },
   "upload": {
     "uploadPdf": "Upload PDF",
@@ -559,7 +563,19 @@
     "membersHeading": "Members",
     "invitationsHeading": "Open invitations",
     "invitationsEmpty": "No open invitations.",
-    "roleSelectLabel": "Role"
+    "roleSelectLabel": "Role",
+    "remove": "Remove",
+    "removing": "Removing…",
+    "removeConfirm": "Remove this member? Their annotations and comments will be kept.",
+    "removeFailed": "Could not remove this member.",
+    "revoke": "Revoke",
+    "revoking": "Revoking…",
+    "revokeConfirm": "Revoke this invitation? The link will stop working.",
+    "revokeFailed": "Could not revoke this invitation.",
+    "roleChangeFailed": "Could not change the role.",
+    "ownerOnlyHint": "Only the workspace owner can change roles or remove members.",
+    "noMembers": "No members yet.",
+    "workspaceSettings": "Workspace settings"
   },
   "settingsLlm": {
     "title": "LLM settings",
@@ -671,7 +687,11 @@
     "searchScholar": "Search on Google Scholar",
     "preprint": "preprint",
     "preprintNote": "The PDF shown here is the arXiv preprint; it may differ from the conference's version of record.",
-    "adminOnly": "Only admins can change this"
+    "adminOnly": "Only admins can change this",
+    "pageErrorTitle": "Something went wrong",
+    "pageErrorBody": "This view could not be rendered. Your data is safe; try again or return to Today.",
+    "pageErrorRetry": "Try again",
+    "pageErrorHome": "Back to Today"
   },
   "preview": {
     "readOnlyNotice": "Preview: save to library to annotate, comment and discuss.",
@@ -1262,7 +1282,15 @@
     "metaVisibility": "Visibility",
     "metaPaper": "Paper",
     "metaProvenance": "Provenance",
-    "metaStatus": "Status"
+    "metaStatus": "Status",
+    "editPath": "Edit path",
+    "pathNameLabel": "Path name",
+    "pathColorLabel": "Thread color",
+    "savePath": "Save path",
+    "savingPath": "Saving…",
+    "cancel": "Cancel",
+    "pathUpdateError": "Could not update this path.",
+    "pathActionsLabel": "Path actions"
   },
   "journeyEntityType": {
     "PAPER": "Paper",
@@ -1320,7 +1348,13 @@
     "loadMore": "Load more",
     "loadingMore": "Loading more…",
     "formerMember": "former member",
-    "discussion": "Discussion"
+    "discussion": "Discussion",
+    "websiteAnchor": "Website",
+    "copyMarkdown": "Copy Markdown",
+    "downloadMarkdown": "Download Markdown",
+    "copiedMarkdown": "Report copied as Markdown.",
+    "copyMarkdownFailed": "Could not copy the report.",
+    "downloadStarted": "Report download started."
   },
   "discussion": {
     "title": "Discussion",
@@ -1622,7 +1656,10 @@
     "overviewTotal": "Total tracked",
     "sourceSplitHint": "Manual vs automatic entries",
     "sourceAutomatic": "Automatic",
-    "sourceManualFlag": "Manual"
+    "sourceManualFlag": "Manual",
+    "loadErrorTitle": "Activity could not be loaded",
+    "loadErrorBody": "Please retry. If the problem continues, contact a Workspace owner.",
+    "retry": "Retry"
   },
   "agent": {
     "title": "Research Agent",
@@ -1753,7 +1790,13 @@
     "toolExternalFetch": "Fetching an external page",
     "disabledHint": "The Hermes runtime is not configured in this deployment. Your conversations, task actions, and approvals stay available once an operator enables the Agent runtime.",
     "disabledConfigure": "Configure agent settings",
-    "disabledBrowseTasks": "Browse research tasks"
+    "disabledBrowseTasks": "Browse research tasks",
+    "toolListWebsites": "Listing workspace websites",
+    "toolReadWebsite": "Reading a website snapshot",
+    "toolSearchWebsite": "Searching a website snapshot",
+    "toolCompareWebsiteVersions": "Comparing website versions",
+    "toolRefreshWebsite": "Refreshing a website snapshot",
+    "toolAnnotateWebsite": "Annotating a website snapshot"
   },
   "settingsAgent": {
     "title": "Agent & External Research",
@@ -1997,7 +2040,18 @@
     "moveRight": "Move node right",
     "resetPosition": "Reset node to automatic position",
     "positionPadHint": "Drag on the carpet or use the nudge buttons. Overlaps are resolved automatically.",
-    "dragShort": "Drag"
+    "dragShort": "Drag",
+    "editJourney": "Edit Journey",
+    "editingJourney": "Editing Journey",
+    "journeyEditHint": "Rename or describe the selected Journey. Only its creator or a Workspace owner/admin can edit it.",
+    "saveJourney": "Save Journey",
+    "savingJourney": "Saving…",
+    "journeyUpdateError": "Could not update this Journey.",
+    "archiveJourney": "Archive Journey",
+    "restoreJourney": "Restore Journey",
+    "archiveJourneyConfirm": "Archive this Journey? Its paths remain visible in read-only history.",
+    "journeyActionsLabel": "Journey actions",
+    "journeyArchivedNotice": "This Journey is archived and read-only."
   },
   "settingsEmbedding": {
     "title": "Embedding provider",
@@ -2343,7 +2397,15 @@
     "time": "Time",
     "providerModel": "Provider · model",
     "cost": "Cost",
-    "costSource": "Cost source"
+    "costSource": "Cost source",
+    "tableModelAgent": "Model / agent",
+    "tableRequests": "Req",
+    "tableInput": "Input",
+    "tableCached": "Cached",
+    "tableCacheWrite": "Cache write",
+    "tableOutput": "Output",
+    "tableActualCost": "Actual cost",
+    "tableSavings": "Savings"
   },
   "websites": {
     "eyebrow": "Research resources",
@@ -2508,7 +2570,16 @@
     "sessionStatus_UNTESTED": "Untested",
     "sessionStatus_WORKING": "Accepted on last fetch",
     "sessionStatus_REJECTED": "Rejected on last fetch",
-    "sessionLastUsed": "Last used {date}"
+    "sessionLastUsed": "Last used {date}",
+    "createReportTitle": "Write a report on this website",
+    "createReportTitleLabel": "Report title",
+    "createReportTitlePlaceholder": "e.g. Methods critique of the source",
+    "createReportBodyLabel": "Notes / body",
+    "createReportBodyPlaceholder": "Record findings, limitations and connections to other sources…",
+    "createReportAction": "Create report",
+    "creatingReport": "Creating…",
+    "reportCreated": "Report created and bound to {snapshot}.",
+    "reportCreateFailed": "Could not create this report."
   },
   "admin": {
     "consoleTitle": "Platform Administration",
@@ -2688,6 +2759,93 @@
     "actualCost": "Actual cost",
     "connections": "Connections",
     "owner": "Owner",
-    "lastTested": "Last tested"
+    "lastTested": "Last tested",
+    "resend": "Resend",
+    "resending": "Sending…",
+    "resendInvitationConfirm": "Issue a new invitation link and email it again? The previous link will stop working.",
+    "invitationResent": "Invitation resent ({status}).",
+    "inviteRoleMember": "Member",
+    "inviteRoleAdmin": "Admin",
+    "revokeSessions": "Revoke sessions",
+    "revokingSessions": "Revoking…",
+    "revokeSessionsConfirm": "Revoke all active sessions for this account? They will need to sign in again.",
+    "revokeSessionsHint": "Signs this account out everywhere without suspending it.",
+    "sessionsRevoked": "All active sessions were revoked.",
+    "selfActionUnavailable": "Use Sign out to end your own session.",
+    "statusArchived": "Archived",
+    "statusActiveWorkspace": "Active",
+    "workspaceDetailTitle": "Workspace details",
+    "backToWorkspaces": "Back to workspaces",
+    "workspaceOverview": "Workspace overview",
+    "workspaceIdLabel": "Workspace ID",
+    "activeMembers": "Active members",
+    "totalProjects": "Projects",
+    "totalTasks": "Tasks",
+    "totalJourneys": "Journeys",
+    "totalWebsites": "Websites",
+    "totalLibrary": "Library resources",
+    "membershipAndOwnership": "Membership and ownership",
+    "person": "Person",
+    "workspacePrivacyNote": "Platform administration shows membership, status and counts only; private research content is never loaded into this console.",
+    "recentWorkspaceAudit": "Recent workspace audit events",
+    "noWorkspaceAudit": "No audit events for this workspace yet.",
+    "workspaceNotFound": "Workspace not found."
+  },
+  "journeyColor": {
+    "indigo": "Indigo",
+    "teal": "Teal",
+    "rose": "Rose",
+    "amber": "Amber",
+    "violet": "Violet",
+    "cyan": "Cyan",
+    "olive": "Olive",
+    "slate": "Slate"
+  },
+  "workspaceSettings": {
+    "title": "Workspace settings",
+    "subtitle": "Manage this Workspace's name, lifecycle and membership. Research content stays inside the Workspace; platform roles are managed separately.",
+    "overviewTitle": "This Workspace",
+    "nameLabel": "Workspace name",
+    "statusLabel": "Status",
+    "statusActive": "Active",
+    "statusArchived": "Archived — read-only",
+    "roleLabel": "Your role",
+    "roleOwner": "Owner",
+    "roleAdmin": "Admin",
+    "roleMember": "Member",
+    "renameTitle": "Rename Workspace",
+    "renameAction": "Save name",
+    "renaming": "Saving…",
+    "renameSaved": "Workspace name updated.",
+    "renameFailed": "Could not rename this Workspace.",
+    "lifecycleTitle": "Archive and lifecycle",
+    "lifecycleHint": "Archiving makes the Workspace read-only while keeping its research intact. Deleting hides it permanently for members after owner confirmation.",
+    "archiveAction": "Archive Workspace",
+    "archiveConfirm": "Archive this Workspace? Members will keep read-only access to its history.",
+    "restoreAction": "Restore Workspace",
+    "restoreConfirm": "Restore this Workspace to active use?",
+    "archiveFailed": "Could not update the Workspace status.",
+    "deleteTitle": "Delete Workspace",
+    "deleteHint": "Type the Workspace name to confirm soft deletion. This cannot be undone from the interface.",
+    "deleteConfirmationLabel": "Type {name} to confirm",
+    "deleteAction": "Delete Workspace",
+    "deleteConfirm": "Permanently delete this Workspace for its members?",
+    "deleteFailed": "Workspace name confirmation does not match.",
+    "ownerOnly": "Only the Workspace owner can rename, archive or delete it.",
+    "membersLink": "Manage members",
+    "generalLink": "General settings",
+    "backToWorkspace": "Back to Workspace",
+    "archivedNotice": "This Workspace is archived. You can inspect it, but changes are disabled until it is restored."
+  },
+  "noAccess": {
+    "title": "Workspace not available",
+    "body": "This workspace does not exist, is not active, or you are not a member.",
+    "createSwitch": "Create or switch workspace",
+    "signIn": "Sign in"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you requested does not exist or is no longer available.",
+    "action": "Back to Today"
   }
 }

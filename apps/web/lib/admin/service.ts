@@ -8,7 +8,7 @@ import { queryOperationalLogs, type LogQuery } from "@/lib/logging/query";
 import { sanitizeLogRecord } from "@/lib/logging/tail";
 import type { LogRecord } from "@/lib/logging/types";
 import { createInvitation } from "@/lib/invitations";
-import { sendTrackedEmail } from "@/lib/email";
+import { configuredEmailProvider, sendTrackedEmail } from "@/lib/email";
 import { renderInvitationEmail } from "@/lib/email-templates";
 import { getEnv } from "@/lib/env";
 import { recordPlatformAudit } from "@/lib/platform-admin";
@@ -308,6 +308,37 @@ export async function setUserSuspended(input: {
   return { ok: true as const, userId: target.id, suspended: input.suspended };
 }
 
+export async function revokeUserSessions(input: {
+  actor: { id: string; name: string | null };
+  targetUserId: string;
+}) {
+  const target = await prisma.user.findUnique({
+    where: { id: input.targetUserId },
+    select: { id: true, email: true, name: true, disabledAt: true }
+  });
+  if (!target) return { ok: false as const, status: 404, error: "User not found" };
+  if (target.id === input.actor.id) {
+    return {
+      ok: false as const,
+      status: 400,
+      error: "Use Sign out to end your own session"
+    };
+  }
+  const now = new Date();
+  const result = await prisma.session.updateMany({
+    where: { userId: target.id, revokedAt: null },
+    data: { revokedAt: now, revokedReason: "platform-admin-revocation" }
+  });
+  await recordPlatformAudit({
+    actor: input.actor,
+    action: "USER_SESSIONS_REVOKED",
+    targetType: "User",
+    targetId: target.id,
+    metadata: { revokedCount: result.count }
+  });
+  return { ok: true as const, userId: target.id, revokedCount: result.count };
+}
+
 export type AdminInvitationRow = Awaited<ReturnType<typeof listAdminInvitations>>["invitations"][number];
 
 function invitationState(row: { acceptedAt: Date | null; revokedAt: Date | null; expiresAt: Date }): "accepted" | "revoked" | "expired" | "pending" {
@@ -486,6 +517,88 @@ export async function revokeAdminInvitation(input: {
   return { ok: true as const, id: invitation.id };
 }
 
+/**
+ * Re-issue a pending or expired invitation. Only a token hash is stored, so a
+ * resend necessarily issues a fresh token and revokes the previous link; the
+ * new invitation row keeps the original address, role and Workspace.
+ */
+export async function resendAdminInvitation(input: {
+  actor: { id: string; name: string | null };
+  invitationId: string;
+}) {
+  const invitation = await prisma.invitation.findUnique({
+    where: { id: input.invitationId },
+    include: { workspace: { select: { id: true, name: true, status: true, deletedAt: true } } }
+  });
+  if (!invitation) return { ok: false as const, status: 404, error: "Invitation not found" };
+  if (invitation.acceptedAt) {
+    return { ok: false as const, status: 409, error: "Accepted invitations cannot be resent" };
+  }
+  if (invitation.revokedAt) {
+    return {
+      ok: false as const,
+      status: 409,
+      error: "Revoked invitations cannot be resent; create a new invitation instead"
+    };
+  }
+  if (!invitation.workspace || invitation.workspace.deletedAt !== null) {
+    return { ok: false as const, status: 404, error: "Workspace not found" };
+  }
+  if (invitation.workspace.status !== "ACTIVE") {
+    return { ok: false as const, status: 400, error: "Cannot invite into an archived workspace" };
+  }
+  if (invitation.role !== "admin" && invitation.role !== "member") {
+    return { ok: false as const, status: 400, error: "Invalid invitation role" };
+  }
+  const created = await createInvitation({
+    workspace: invitation.workspace,
+    actor: input.actor,
+    email: invitation.email,
+    role: invitation.role
+  });
+  const actionUrl = `${getEnv().APP_URL.replace(/\/+$/, "")}/invite/${created.token}`;
+  const template = renderInvitationEmail({
+    locale: "en",
+    workspaceName: invitation.workspace.name,
+    inviterName: input.actor.name ?? "ResearchFlow Platform",
+    role: invitation.role,
+    actionUrl
+  });
+  const delivery = await sendTrackedEmail({
+    kind: "INVITATION",
+    to: created.email,
+    workspaceId: invitation.workspace.id,
+    invitationId: created.id,
+    locale: "en",
+    subject: template.subject,
+    html: template.html,
+    text: template.text
+  });
+  await recordPlatformAudit({
+    actor: input.actor,
+    action: "PLATFORM_INVITATION_CREATED",
+    targetType: "Invitation",
+    targetId: created.id,
+    metadata: {
+      workspaceId: invitation.workspace.id,
+      role: invitation.role,
+      deliveryStatus: delivery.status,
+      resentFrom: invitation.id
+    }
+  });
+  return {
+    ok: true as const,
+    invitation: {
+      id: created.id,
+      email: created.email,
+      workspaceId: invitation.workspace.id,
+      workspaceName: invitation.workspace.name,
+      role: invitation.role,
+      deliveryStatus: delivery.status
+    }
+  };
+}
+
 export async function listAdminWorkspaces(input: { query?: string; status?: string; page?: number; pageSize?: number }) {
   const page = clampPage(input.page);
   const pageSize = clampPageSize(input.pageSize);
@@ -530,6 +643,105 @@ export async function listAdminWorkspaces(input: { query?: string; status?: stri
     page,
     pageSize,
     totalPages: Math.max(1, Math.ceil(total / pageSize))
+  };
+}
+
+export async function getAdminWorkspaceDetail(workspaceId: string) {
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      status: true,
+      deletedAt: true,
+      createdAt: true,
+      updatedAt: true,
+      createdBy: { select: { id: true, name: true, email: true } }
+    }
+  });
+  if (!workspace || workspace.deletedAt !== null) return null;
+  const [
+    activeMembers,
+    memberships,
+    projects,
+    tasks,
+    journeys,
+    websites,
+    libraryResources,
+    audit
+  ] = await Promise.all([
+    prisma.workspaceMembership.count({ where: { workspaceId, status: "ACTIVE" } }),
+    prisma.workspaceMembership.findMany({
+      where: { workspaceId },
+      orderBy: { createdAt: "asc" },
+      take: 200,
+      include: { user: { select: { id: true, name: true, email: true } } }
+    }),
+    prisma.project.count({ where: { workspaceId } }),
+    prisma.researchTask.count({ where: { workspaceId } }),
+    prisma.journey.count({ where: { workspaceId } }),
+    prisma.websiteResource.count({ where: { workspaceId } }),
+    prisma.libraryResource.count({ where: { workspaceId, state: "ACTIVE" } }),
+    prisma.auditEvent.findMany({
+      where: { workspaceId },
+      orderBy: { createdAt: "desc" },
+      take: 25,
+      select: {
+        id: true,
+        action: true,
+        event: true,
+        outcome: true,
+        actorName: true,
+        targetType: true,
+        targetId: true,
+        createdAt: true
+      }
+    })
+  ]);
+  return {
+    workspace: {
+      id: workspace.id,
+      name: workspace.name,
+      slug: workspace.slug,
+      status: workspace.status,
+      createdAt: workspace.createdAt.toISOString(),
+      updatedAt: workspace.updatedAt.toISOString(),
+      createdBy: workspace.createdBy
+        ? {
+            id: workspace.createdBy.id,
+            name: workspace.createdBy.name,
+            email: workspace.createdBy.email
+          }
+        : null
+    },
+    counts: {
+      activeMembers,
+      projects,
+      tasks,
+      journeys,
+      websites,
+      libraryResources
+    },
+    memberships: memberships.map((membership) => ({
+      id: membership.id,
+      userId: membership.userId,
+      name: membership.user.name,
+      email: membership.user.email,
+      role: membership.role,
+      status: membership.status,
+      joinedAt: membership.createdAt.toISOString()
+    })),
+    audit: audit.map((event) => ({
+      id: event.id,
+      action: event.action,
+      event: event.event,
+      outcome: event.outcome,
+      actorName: event.actorName,
+      targetType: event.targetType,
+      targetId: event.targetId,
+      createdAt: event.createdAt.toISOString()
+    }))
   };
 }
 
@@ -639,6 +851,12 @@ export async function getAdminHealth() {
   } catch {
     storageConfigured = false;
   }
+  let emailProvider: ReturnType<typeof configuredEmailProvider> = "none";
+  try {
+    emailProvider = configuredEmailProvider();
+  } catch {
+    emailProvider = "none";
+  }
   let agentRuntimeEnabled = false;
   let agentRuntimeValid = true;
   try {
@@ -679,6 +897,13 @@ export async function getAdminHealth() {
         status: storageConfigured ? ("configured" as const) : ("unconfigured" as const),
         source: "isPrivateStorageConfigured(); connectivity is exercised on real upload/download paths, not probed here"
       },
+      email: {
+        status: emailProvider !== "none" ? ("configured" as const) : ("unconfigured" as const),
+        provider: emailProvider,
+        captureOnly: emailProvider === "file",
+        source:
+          "configuredEmailProvider(); reports adapter selection only, not external inbox deliverability. SENT vs DELIVERED remains visible in delivery records."
+      },
       agentRuntime: {
         status: !agentRuntimeValid ? ("error" as const) : agentRuntimeEnabled ? ("enabled" as const) : ("disabled" as const),
         runs: agents,
@@ -704,7 +929,7 @@ export async function getAdminHealth() {
     },
     metricSources: [
       "API/DB/background/agent/provider statuses are measured server-side per request with no cache.",
-      "Storage reports configuration only; no synthetic connectivity is claimed.",
+      "Storage and email report configuration only; no synthetic connectivity or deliverability is claimed.",
       "Event stream uses the process log ring plus optional durable JSONL sink (LOG_DIR)."
     ]
   };

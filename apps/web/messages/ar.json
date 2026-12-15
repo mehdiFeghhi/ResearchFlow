@@ -354,7 +354,11 @@
     "papersHeading": "الأوراق",
     "openInLibrary": "فتح في المكتبة",
     "papersEmpty": "لا توجد أوراق مرئية محفوظة في هذا المشروع.",
-    "clearSearch": "مسح البحث"
+    "clearSearch": "مسح البحث",
+    "loadErrorTitle": "تعذّر تحميل المشاريع",
+    "detailLoadErrorTitle": "تعذّر تحميل المشروع",
+    "loadErrorBody": "يرجى إعادة المحاولة. إذا استمرت المشكلة فتواصل مع مالك مساحة العمل.",
+    "retry": "إعادة المحاولة"
   },
   "upload": {
     "uploadPdf": "رفع PDF",
@@ -559,7 +563,19 @@
     "membersHeading": "الأعضاء",
     "invitationsHeading": "الدعوات المفتوحة",
     "invitationsEmpty": "لا توجد دعوات مفتوحة.",
-    "roleSelectLabel": "الدور"
+    "roleSelectLabel": "الدور",
+    "remove": "إزالة",
+    "removing": "جارٍ الإزالة…",
+    "removeConfirm": "إزالة هذا العضو؟ ستبقى تعليقاته وملاحظاته.",
+    "removeFailed": "تعذّرت إزالة هذا العضو.",
+    "revoke": "إبطال",
+    "revoking": "جارٍ الإبطال…",
+    "revokeConfirm": "إبطال هذه الدعوة؟ سيتوقف الرابط عن العمل.",
+    "revokeFailed": "تعذّر إبطال هذه الدعوة.",
+    "roleChangeFailed": "تعذّر تغيير الدور.",
+    "ownerOnlyHint": "يمكن لمالك مساحة العمل فقط تغيير الأدوار أو إزالة الأعضاء.",
+    "noMembers": "لا يوجد أعضاء بعد.",
+    "workspaceSettings": "إعدادات مساحة العمل"
   },
   "settingsLlm": {
     "title": "إعدادات النموذج اللغوي",
@@ -671,7 +687,11 @@
     "searchScholar": "البحث في Google Scholar",
     "preprint": "نسخة أولية",
     "preprintNote": "ملف PDF المعروض هنا هو النسخة الأولية على arXiv؛ وقد يختلف عن النسخة المنشورة في المؤتمر.",
-    "adminOnly": "يمكن للمسؤولين فقط تغيير هذا"
+    "adminOnly": "يمكن للمسؤولين فقط تغيير هذا",
+    "pageErrorTitle": "حدث خطأ ما",
+    "pageErrorBody": "تعذّر عرض هذا العرض. بياناتك آمنة؛ أعد المحاولة أو ارجع إلى «اليوم».",
+    "pageErrorRetry": "إعادة المحاولة",
+    "pageErrorHome": "العودة إلى اليوم"
   },
   "preview": {
     "readOnlyNotice": "معاينة: احفظ في المكتبة لإضافة التعليقات التوضيحية والتعليق والمناقشة.",
@@ -1262,7 +1282,15 @@
     "metaVisibility": "الظهور",
     "metaPaper": "الورقة",
     "metaProvenance": "مصدر البيانات",
-    "metaStatus": "الحالة"
+    "metaStatus": "الحالة",
+    "editPath": "تعديل المسار",
+    "pathNameLabel": "اسم المسار",
+    "pathColorLabel": "لون الخيط",
+    "savePath": "حفظ المسار",
+    "savingPath": "جارٍ الحفظ…",
+    "cancel": "إلغاء",
+    "pathUpdateError": "تعذّر تحديث هذا المسار.",
+    "pathActionsLabel": "إجراءات المسار"
   },
   "journeyEntityType": {
     "PAPER": "ورقة",
@@ -1320,7 +1348,13 @@
     "loadMore": "تحميل المزيد",
     "loadingMore": "جارٍ تحميل المزيد…",
     "formerMember": "عضو سابق",
-    "discussion": "النقاش"
+    "discussion": "النقاش",
+    "websiteAnchor": "الموقع",
+    "copyMarkdown": "نسخ Markdown",
+    "downloadMarkdown": "تنزيل Markdown",
+    "copiedMarkdown": "نُسخ التقرير بصيغة Markdown.",
+    "copyMarkdownFailed": "تعذّر نسخ التقرير.",
+    "downloadStarted": "بدأ تنزيل التقرير."
   },
   "discussion": {
     "title": "النقاش",
@@ -1622,7 +1656,10 @@
     "overviewTotal": "إجمالي المسجل",
     "sourceSplitHint": "إدخالات يدوية مقابل تلقائية",
     "sourceAutomatic": "تلقائي",
-    "sourceManualFlag": "يدوي"
+    "sourceManualFlag": "يدوي",
+    "loadErrorTitle": "تعذّر تحميل النشاط",
+    "loadErrorBody": "يرجى إعادة المحاولة. إذا استمرت المشكلة فتواصل مع مالك مساحة العمل.",
+    "retry": "إعادة المحاولة"
   },
   "agent": {
     "title": "وكيل البحث",
@@ -1753,7 +1790,13 @@
     "toolExternalFetch": "جلب صفحة خارجية",
     "disabledHint": "لم يتم تكوين وقت تشغيل Hermes في هذا النشر. ستبقى المحادثات وإجراءات المهام والموافقات متاحة بمجرد أن يمكّن مشغّل النظام وقت التشغيل.",
     "disabledConfigure": "تكوين إعدادات الوكيل",
-    "disabledBrowseTasks": "تصفح مهام البحث"
+    "disabledBrowseTasks": "تصفح مهام البحث",
+    "toolListWebsites": "عرض مواقع مساحة العمل",
+    "toolReadWebsite": "قراءة لقطة موقع",
+    "toolSearchWebsite": "البحث في لقطة موقع",
+    "toolCompareWebsiteVersions": "مقارنة إصدارات الموقع",
+    "toolRefreshWebsite": "تحديث لقطة الموقع",
+    "toolAnnotateWebsite": "إضافة ملاحظة إلى لقطة الموقع"
   },
   "settingsAgent": {
     "title": "الوكيل والبحث الخارجي",
@@ -1997,7 +2040,18 @@
     "moveRight": "تحريك العقدة لليمين",
     "resetPosition": "إعادة العقدة إلى الموضع التلقائي",
     "positionPadHint": "اسحب على السجادة أو استخدم أزرار التحريك. تُحل التداخلات تلقائيًا.",
-    "dragShort": "سحب"
+    "dragShort": "سحب",
+    "editJourney": "تعديل الرحلة",
+    "editingJourney": "تعديل الرحلة",
+    "journeyEditHint": "أعد تسمية الرحلة المحددة أو وصفها. يمكن لمنشئها أو لمالك/مسؤول مساحة العمل فقط تعديلها.",
+    "saveJourney": "حفظ الرحلة",
+    "savingJourney": "جارٍ الحفظ…",
+    "journeyUpdateError": "تعذّر تحديث هذه الرحلة.",
+    "archiveJourney": "أرشفة الرحلة",
+    "restoreJourney": "استعادة الرحلة",
+    "archiveJourneyConfirm": "أرشفة هذه الرحلة؟ ستبقى مساراتها ظاهرة في السجل للقراءة فقط.",
+    "journeyActionsLabel": "إجراءات الرحلة",
+    "journeyArchivedNotice": "هذه الرحلة مؤرشفة وللقراءة فقط."
   },
   "settingsEmbedding": {
     "title": "موفر التضمين",
@@ -2343,7 +2397,15 @@
     "time": "الوقت",
     "providerModel": "المزود · النموذج",
     "cost": "التكلفة",
-    "costSource": "مصدر التكلفة"
+    "costSource": "مصدر التكلفة",
+    "tableModelAgent": "النموذج / الوكيل",
+    "tableRequests": "الطلبات",
+    "tableInput": "الإدخال",
+    "tableCached": "المخزّن مؤقتاً",
+    "tableCacheWrite": "كتابة الذاكرة المؤقتة",
+    "tableOutput": "الإخراج",
+    "tableActualCost": "التكلفة الفعلية",
+    "tableSavings": "التوفير"
   },
   "websites": {
     "eyebrow": "الموارد البحثية",
@@ -2508,7 +2570,16 @@
     "sessionStatus_UNTESTED": "غير مُختبرة",
     "sessionStatus_WORKING": "مقبولة في آخر جلب",
     "sessionStatus_REJECTED": "مرفوضة في آخر جلب",
-    "sessionLastUsed": "آخر استخدام {date}"
+    "sessionLastUsed": "آخر استخدام {date}",
+    "createReportTitle": "كتابة تقرير عن هذا الموقع",
+    "createReportTitleLabel": "عنوان التقرير",
+    "createReportTitlePlaceholder": "مثلاً نقد منهجي للمصدر",
+    "createReportBodyLabel": "الملاحظات / النص",
+    "createReportBodyPlaceholder": "سجّل النتائج والقيود والروابط بمصادر أخرى…",
+    "createReportAction": "إنشاء التقرير",
+    "creatingReport": "جارٍ الإنشاء…",
+    "reportCreated": "أُنشئ التقرير ورُبط بـ {snapshot}.",
+    "reportCreateFailed": "تعذّر إنشاء هذا التقرير."
   },
   "admin": {
     "consoleTitle": "إدارة المنصة",
@@ -2688,6 +2759,93 @@
     "actualCost": "التكلفة الفعلية",
     "connections": "الاتصالات",
     "owner": "المالك",
-    "lastTested": "آخر اختبار"
+    "lastTested": "آخر اختبار",
+    "resend": "إعادة الإرسال",
+    "resending": "جارٍ الإرسال…",
+    "resendInvitationConfirm": "إصدار رابط دعوة جديد وإرساله بالبريد مرة أخرى؟ سيتوقف الرابط السابق عن العمل.",
+    "invitationResent": "أُعيد إرسال الدعوة ({status}).",
+    "inviteRoleMember": "عضو",
+    "inviteRoleAdmin": "مسؤول",
+    "revokeSessions": "إبطال الجلسات",
+    "revokingSessions": "جارٍ الإبطال…",
+    "revokeSessionsConfirm": "إبطال جميع الجلسات النشطة لهذا الحساب؟ سيحتاج المستخدم إلى تسجيل الدخول مجدداً.",
+    "revokeSessionsHint": "تسجيل خروج الحساب من كل الأجهزة دون تعليقه.",
+    "sessionsRevoked": "تم إبطال جميع الجلسات النشطة.",
+    "selfActionUnavailable": "استخدم «تسجيل الخروج» لإنهاء جلستك.",
+    "statusArchived": "مؤرشف",
+    "statusActiveWorkspace": "نشط",
+    "workspaceDetailTitle": "تفاصيل مساحة العمل",
+    "backToWorkspaces": "العودة إلى مساحات العمل",
+    "workspaceOverview": "نظرة عامة على مساحة العمل",
+    "workspaceIdLabel": "معرّف مساحة العمل",
+    "activeMembers": "الأعضاء النشطون",
+    "totalProjects": "المشاريع",
+    "totalTasks": "المهام",
+    "totalJourneys": "الرحلات",
+    "totalWebsites": "المواقع",
+    "totalLibrary": "موارد المكتبة",
+    "membershipAndOwnership": "العضوية والملكية",
+    "person": "الشخص",
+    "workspacePrivacyNote": "تعرض إدارة المنصة العضوية والحالة والأعداد فقط؛ لا يُحمَّل أي محتوى بحثي خاص في هذه اللوحة.",
+    "recentWorkspaceAudit": "أحداث التدقيق الأخيرة لمساحة العمل",
+    "noWorkspaceAudit": "لا توجد أحداث تدقيق لمساحة العمل هذه بعد.",
+    "workspaceNotFound": "مساحة العمل غير موجودة."
+  },
+  "journeyColor": {
+    "indigo": "نيلي",
+    "teal": "أزرق مخضر",
+    "rose": "وردي",
+    "amber": "كهرماني",
+    "violet": "بنفسجي",
+    "cyan": "سماوي",
+    "olive": "زيتوني",
+    "slate": "رمادي"
+  },
+  "workspaceSettings": {
+    "title": "إعدادات مساحة العمل",
+    "subtitle": "إدارة اسم مساحة العمل ودورة حياتها وأعضائها. يبقى المحتوى البحثي داخل مساحة العمل؛ وتُدار أدوار المنصة بشكل منفصل.",
+    "overviewTitle": "مساحة العمل هذه",
+    "nameLabel": "اسم مساحة العمل",
+    "statusLabel": "الحالة",
+    "statusActive": "نشطة",
+    "statusArchived": "مؤرشفة — للقراءة فقط",
+    "roleLabel": "دورك",
+    "roleOwner": "المالك",
+    "roleAdmin": "مسؤول",
+    "roleMember": "عضو",
+    "renameTitle": "إعادة تسمية مساحة العمل",
+    "renameAction": "حفظ الاسم",
+    "renaming": "جارٍ الحفظ…",
+    "renameSaved": "تم تحديث اسم مساحة العمل.",
+    "renameFailed": "تعذّرت إعادة تسمية مساحة العمل.",
+    "lifecycleTitle": "الأرشفة ودورة الحياة",
+    "lifecycleHint": "تجعل الأرشفة مساحة العمل للقراءة فقط مع الحفاظ على البحث. يؤدي الحذف إلى إخفائها نهائياً عن الأعضاء بعد تأكيد المالك.",
+    "archiveAction": "أرشفة مساحة العمل",
+    "archiveConfirm": "أرشفة مساحة العمل؟ سيحتفظ الأعضاء بوصول للقراءة فقط إلى تاريخها.",
+    "restoreAction": "استعادة مساحة العمل",
+    "restoreConfirm": "استعادة مساحة العمل إلى الاستخدام النشط؟",
+    "archiveFailed": "تعذّر تحديث حالة مساحة العمل.",
+    "deleteTitle": "حذف مساحة العمل",
+    "deleteHint": "اكتب اسم مساحة العمل لتأكيد الحذف الناعم. لا يمكن التراجع عن ذلك من الواجهة.",
+    "deleteConfirmationLabel": "اكتب {name} للتأكيد",
+    "deleteAction": "حذف مساحة العمل",
+    "deleteConfirm": "حذف مساحة العمل نهائياً عن أعضائها؟",
+    "deleteFailed": "اسم مساحة العمل للتأكيد غير مطابق.",
+    "ownerOnly": "يمكن لمالك مساحة العمل فقط إعادة تسميتها أو أرشفتها أو حذفها.",
+    "membersLink": "إدارة الأعضاء",
+    "generalLink": "الإعدادات العامة",
+    "backToWorkspace": "العودة إلى مساحة العمل",
+    "archivedNotice": "هذه مساحة العمل مؤرشفة. يمكنك استعراضها، لكن التغييرات معطلة حتى استعادتها."
+  },
+  "noAccess": {
+    "title": "مساحة العمل غير متاحة",
+    "body": "مساحة العمل هذه غير موجودة أو غير نشطة أو أنك لست عضواً فيها.",
+    "createSwitch": "إنشاء مساحة عمل أو التبديل إليها",
+    "signIn": "تسجيل الدخول"
+  },
+  "notFound": {
+    "title": "الصفحة غير موجودة",
+    "body": "الصفحة المطلوبة غير موجودة أو لم تعد متاحة.",
+    "action": "العودة إلى اليوم"
   }
 }

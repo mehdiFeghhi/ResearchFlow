@@ -134,7 +134,7 @@ export function WorkspaceSwitcher({ current }: { current: { id: string; name: st
             + {t("create")}
           </Link>
           <Link
-            href="/settings/members"
+            href={`/w/${current.id}/settings`}
             role="menuitem"
             className="block rounded px-2 py-2 text-sm transition-colors duration-150 hover:bg-surface"
             onClick={() => setOpen(false)}

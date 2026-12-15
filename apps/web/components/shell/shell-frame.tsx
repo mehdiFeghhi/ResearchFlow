@@ -170,9 +170,13 @@ export function ShellFrame({
 
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 truncate text-[11px] font-medium uppercase tracking-[0.16em] text-muted">
-                  <span className="hidden truncate sm:inline">{workspace.name}</span>
-                  <span aria-hidden="true" className="hidden text-border sm:inline">/</span>
-                  <span className="truncate text-accent/90">{activeSection ?? tNav("today")}</span>
+                  <span className="truncate">{workspace.name}</span>
+                  {activeSection ? (
+                    <>
+                      <span aria-hidden="true" className="text-border">/</span>
+                      <span className="truncate text-accent/90">{activeSection}</span>
+                    </>
+                  ) : null}
                 </p>
                 <p className="mt-0.5 hidden truncate text-sm text-ink sm:block">
                   {t("tagline")}

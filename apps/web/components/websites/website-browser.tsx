@@ -185,6 +185,11 @@ export function WebsiteBrowser({
   const [visibility, setVisibility] = useState<"PERSONAL" | "WORKSPACE">("PERSONAL");
   const [savingAnnotation, setSavingAnnotation] = useState(false);
   const [annotationError, setAnnotationError] = useState("");
+  const [reportTitle, setReportTitle] = useState("");
+  const [reportBody, setReportBody] = useState("");
+  const [reportVisibility, setReportVisibility] = useState<"PERSONAL" | "WORKSPACE">("WORKSPACE");
+  const [creatingReport, setCreatingReport] = useState(false);
+  const [reportError, setReportError] = useState("");
   const [progress, setProgress] = useState(initialDetail.readingState?.progress ?? 0);
   const [progressState, setProgressState] = useState<"idle" | "saving" | "saved">("idle");
   const [compareFrom, setCompareFrom] = useState("");
@@ -449,6 +454,78 @@ export function WebsiteBrowser({
       setAnnotationError(t("annotationFailed"));
     } finally {
       setSavingAnnotation(false);
+    }
+  }
+
+  async function createReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (creatingReport || !reportTitle.trim() || !writable) return;
+    setCreatingReport(true);
+    setReportError("");
+    try {
+      const response = await fetch(`/api/w/${workspaceId}/reports`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title: reportTitle.trim(),
+          body: reportBody,
+          subjectType: "WEBSITE",
+          subjectId: detail.resource.id,
+          subjectSnapshotId: detail.snapshot?.id ?? null,
+          visibility: reportVisibility
+        })
+      });
+      const body = (await response.json().catch(() => null)) as
+        | {
+            error?: string;
+            report?: {
+              id: string;
+              title: string;
+              status: string;
+              visibility: string;
+              author: { name: string };
+              subjectSnapshotId: string | null;
+              updatedAt: string;
+            };
+          }
+        | null;
+      if (!response.ok || !body?.report) {
+        setReportError(body?.error ?? t("reportCreateFailed"));
+        return;
+      }
+      const created = body.report;
+      const snapshotVersion =
+        detail.snapshots.find((item) => item.id === created.subjectSnapshotId)?.version ?? null;
+      setDetail((current) => ({
+        ...current,
+        reports: [
+          {
+            id: created.id,
+            title: created.title,
+            status: created.status,
+            visibility: created.visibility,
+            authorName: created.author.name,
+            snapshotId: created.subjectSnapshotId,
+            snapshotVersion,
+            updatedAt: created.updatedAt
+          },
+          ...current.reports
+        ]
+      }));
+      setReportTitle("");
+      setReportBody("");
+      setReportVisibility("WORKSPACE");
+      setNotice(
+        t("reportCreated", {
+          snapshot: detail.snapshot
+            ? t("reportSnapshot", { version: detail.snapshot.version })
+            : t("reportSnapshotUnknown")
+        })
+      );
+    } catch {
+      setReportError(t("reportCreateFailed"));
+    } finally {
+      setCreatingReport(false);
     }
   }
 
@@ -960,12 +1037,59 @@ export function WebsiteBrowser({
           <section className="min-w-0 rounded-xl border border-border bg-white p-4 shadow-card" data-testid="website-reports">
             <h2 className="text-sm font-semibold">{t("reportsTitle")}</h2>
             <p className="mt-1 text-xs text-muted">{t("reportsHint")}</p>
+            {writable ? (
+              <form className="mt-3 grid gap-2 border-t border-border pt-3" data-testid="website-report-form" onSubmit={(event) => void createReport(event)}>
+                <p className="text-xs font-medium">{t("createReportTitle")}</p>
+                <label className="grid gap-1 text-[11px]">
+                  <span className="font-medium">{t("createReportTitleLabel")}</span>
+                  <input
+                    className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-xs"
+                    data-testid="website-report-title"
+                    maxLength={200}
+                    onChange={(event) => setReportTitle(event.target.value)}
+                    placeholder={t("createReportTitlePlaceholder")}
+                    value={reportTitle}
+                  />
+                </label>
+                <label className="grid gap-1 text-[11px]">
+                  <span className="font-medium">{t("createReportBodyLabel")}</span>
+                  <textarea
+                    className="min-h-16 w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-xs"
+                    data-testid="website-report-body"
+                    maxLength={20000}
+                    onChange={(event) => setReportBody(event.target.value)}
+                    placeholder={t("createReportBodyPlaceholder")}
+                    value={reportBody}
+                  />
+                </label>
+                <label className="grid gap-1 text-[11px]">
+                  <span className="font-medium">{t("visibilityLabel")}</span>
+                  <select
+                    className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-xs"
+                    onChange={(event) => setReportVisibility(event.target.value as "PERSONAL" | "WORKSPACE")}
+                    value={reportVisibility}
+                  >
+                    <option value="PERSONAL">{t("visibilityPersonal")}</option>
+                    <option value="WORKSPACE">{t("visibilityWorkspace")}</option>
+                  </select>
+                </label>
+                {reportError ? <p className="text-[11px] text-danger" role="alert">{reportError}</p> : null}
+                <button
+                  className="justify-self-start rounded bg-accent px-3 py-1.5 text-xs font-medium text-[#04121a] disabled:opacity-50"
+                  data-testid="website-report-save"
+                  disabled={creatingReport || !reportTitle.trim()}
+                  type="submit"
+                >
+                  {creatingReport ? t("creatingReport") : t("createReportAction")}
+                </button>
+              </form>
+            ) : null}
             {detail.reports.length === 0 ? (
               <p className="mt-3 text-xs text-muted">{t("noReports")}</p>
             ) : (
               <ul className="mt-3 space-y-2">
                 {detail.reports.map((report) => (
-                  <li className="rounded-lg border border-border/70 bg-surface/40 p-2.5 text-xs" key={report.id}>
+                  <li className="rounded-lg border border-border/70 bg-surface/40 p-2.5 text-xs" data-testid="website-report-item" key={report.id}>
                     <p className="font-medium">{report.title}</p>
                     <p className="mt-1 text-[11px] text-muted">
                       {report.authorName} · {report.status} · {report.snapshotVersion ? t("reportSnapshot", { version: report.snapshotVersion }) : t("reportSnapshotUnknown")}
@@ -975,7 +1099,7 @@ export function WebsiteBrowser({
                 ))}
               </ul>
             )}
-            <Link className="mt-3 inline-block text-xs text-accent hover:underline" href="/reports">{t("openReportsPage")}</Link>
+            <Link className="mt-3 inline-block text-xs text-accent hover:underline" href={`/reports?workspaceId=${encodeURIComponent(workspaceId)}`}>{t("openReportsPage")}</Link>
           </section>
 
           <section className="min-w-0 rounded-xl border border-border bg-white p-4 shadow-card">

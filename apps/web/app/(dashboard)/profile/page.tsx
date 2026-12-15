@@ -30,6 +30,7 @@ export default async function ProfilePage() {
   if (!overview) redirect("/login");
   const t = await getTranslations("profile");
   const tNav = await getTranslations("nav");
+  const tWorkspace = await getTranslations("workspaceSettings");
   const { user } = overview;
   const displayName = user.name ?? user.email;
   const locale = user.preferredLocale ?? "en";
@@ -115,6 +116,8 @@ export default async function ProfilePage() {
                     </div>
                     {membership.workspaceStatus === "ACTIVE" && membership.status === "ACTIVE" ? (
                       <Link className="shrink-0 text-xs text-accent hover:underline" href={`/w/${membership.workspaceId}/journey`}>{t("openWorkspace")}</Link>
+                    ) : membership.workspaceStatus === "ARCHIVED" ? (
+                      <Link className="shrink-0 text-xs text-accent hover:underline" href={`/w/${membership.workspaceId}/settings`}>{tWorkspace("title")}</Link>
                     ) : null}
                   </li>
                 ))}
