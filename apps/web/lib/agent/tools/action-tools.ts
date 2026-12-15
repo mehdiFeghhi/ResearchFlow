@@ -196,10 +196,28 @@ export const actionTools: Record<string, AgentToolManifest> = {
         title: string;
         body?: string;
         paperId?: string;
+        websiteId?: string;
+        websiteSnapshotVersion?: number;
         evidenceIds?: string[];
       };
       const citations = await resolveCitations(context, args.evidenceIds);
       assertCitationIntegrity({ citations, paperId: args.paperId });
+      let subjectSnapshotId: string | undefined;
+      if (args.websiteId) {
+        const website = await context.db.websiteResource.findFirst({
+          where: { id: args.websiteId, workspaceId: context.workspaceId },
+          select: { id: true }
+        });
+        if (!website) throw new AgentError("NOT_FOUND", "Website resource is not available in this Workspace");
+        if (args.websiteSnapshotVersion !== undefined) {
+          const snapshot = await context.db.websiteSnapshot.findFirst({
+            where: { websiteId: args.websiteId, workspaceId: context.workspaceId, version: args.websiteSnapshotVersion },
+            select: { id: true }
+          });
+          if (!snapshot) throw new AgentError("NOT_FOUND", "Requested website snapshot version was not found");
+          subjectSnapshotId = snapshot.id;
+        }
+      }
       const outcome = await withDomainErrors(() =>
         executeArtifactAction({
           db: context.db,
@@ -216,6 +234,13 @@ export const actionTools: Record<string, AgentToolManifest> = {
                 title: args.title,
                 ...(args.body !== undefined ? { body: args.body } : {}),
                 ...(args.paperId ? { paperId: args.paperId } : {}),
+                ...(args.websiteId
+                  ? {
+                      subjectType: "WEBSITE" as const,
+                      subjectId: args.websiteId,
+                      ...(subjectSnapshotId ? { subjectSnapshotId } : {})
+                    }
+                  : {}),
                 visibility: "WORKSPACE",
                 ...(citations.length > 0
                   ? { citations: serializeCitationSnapshots(citations)! }
@@ -229,6 +254,13 @@ export const actionTools: Record<string, AgentToolManifest> = {
                 title: report.title,
                 status: report.status,
                 citationCount: citations.length,
+                ...(report.subjectType === "WEBSITE"
+                  ? {
+                      subjectType: report.subjectType,
+                      subjectId: report.subjectId,
+                      subjectSnapshotId: report.subjectSnapshotId
+                    }
+                  : {}),
                 canonicalType: "reading_report",
                 canonicalId: report.id
               },
@@ -521,15 +553,20 @@ export const actionTools: Record<string, AgentToolManifest> = {
     name: "research.create_report_draft",
     version: "1.0.0",
     description:
-      "Create a DRAFT research report (canonical ReadingReport) with optional validated citations. Publication requires a separate explicit approval.",
+      "Create a DRAFT research report (canonical ReadingReport) with optional validated citations. For website research, pass websiteId (and optional websiteSnapshotVersion) to bind the report to that canonical WebsiteResource and immutable snapshot; cite the returned snapshot id/version/hash in the body. Publication requires a separate explicit approval.",
     inputSchema: z
       .object({
         title: z.string().trim().min(1).max(300),
         body: z.string().max(50_000).optional(),
         paperId: z.string().trim().min(1).max(200).optional(),
+        websiteId: z.string().trim().min(1).max(200).optional(),
+        websiteSnapshotVersion: z.number().int().min(1).max(1_000_000).optional(),
         evidenceIds: evidenceHandlesSchema
       })
-      .strict() as unknown as z.ZodType<Record<string, unknown>>,
+      .strict()
+      .refine((value) => !(value.paperId && value.websiteId), {
+        message: "Use either paperId or websiteId, not both"
+      }) as unknown as z.ZodType<Record<string, unknown>>,
     sideEffect: "WRITE",
     timeoutMs: 20_000,
     maxResultBytes: 16_384,

@@ -14,6 +14,7 @@ import { evidenceTools } from "./evidence-tools";
 import { contextTools } from "./context-tools";
 import { actionTools } from "./action-tools";
 import { externalTools } from "./external-tools";
+import { websiteTools } from "./website-tools";
 import { listAgentActionPolicies } from "../actions/policy";
 
 export type { AgentToolManifest, ToolExecutionContext, ResearchToolLimits } from "./types";
@@ -99,7 +100,8 @@ export const AGENT_TOOLS: Readonly<Record<string, AgentToolManifest>> = Object.f
   ...evidenceTools,
   ...contextTools,
   ...actionTools,
-  ...externalTools
+  ...externalTools,
+  ...websiteTools
 });
 
 export const AGENT_TOOL_NAMES = Object.freeze(Object.keys(AGENT_TOOLS));
