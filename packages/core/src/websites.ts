@@ -60,6 +60,14 @@ export function normalizeWebsiteUrl(raw: string): { url: string; normalizedUrl: 
   return { url: parsed.toString(), normalizedUrl, domain: host.replace(/^www\./, "") };
 }
 
+function isHostOrSubdomain(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
+function hostHasLabel(host: string, label: string): boolean {
+  return host.split(".").includes(label);
+}
+
 export function classifyWebsiteResourceType(url: string): WebsiteResourceTypeValue {
   let host = "";
   let path = "";
@@ -71,13 +79,13 @@ export function classifyWebsiteResourceType(url: string): WebsiteResourceTypeVal
     return "OTHER";
   }
   if (host === "github.com" || host === "gitlab.com" || host.endsWith(".github.io")) return "REPOSITORY";
-  if (host.startsWith("docs.") || host.startsWith("developer.") || host.includes("readthedocs") || /\/docs(\/|$)/.test(path)) {
+  if (host.startsWith("docs.") || host.startsWith("developer.") || hostHasLabel(host, "readthedocs") || /\/docs(\/|$)/.test(path)) {
     return "DOCUMENTATION";
   }
-  if (host.includes("medium.com") || host.includes("substack.com") || host.includes("blog.") || /\/blog(\/|$)/.test(path)) {
+  if (isHostOrSubdomain(host, "medium.com") || isHostOrSubdomain(host, "substack.com") || host.startsWith("blog.") || /\/blog(\/|$)/.test(path)) {
     return "BLOG";
   }
-  if (host.includes("arxiv.org") || host.includes("portal") || /\/wiki\//.test(path)) return "PORTAL";
+  if (isHostOrSubdomain(host, "arxiv.org") || hostHasLabel(host, "portal") || /\/wiki\//.test(path)) return "PORTAL";
   return "ARTICLE";
 }
 

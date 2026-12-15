@@ -26,6 +26,16 @@ describe("website URL normalization", () => {
     expect(classifyWebsiteResourceType("https://docs.example.org/guide")).toBe("DOCUMENTATION");
     expect(classifyWebsiteResourceType("https://example.org/blog/post")).toBe("BLOG");
     expect(classifyWebsiteResourceType("https://example.org/article")).toBe("ARTICLE");
+    // Host-family checks match the host or a real subdomain, never a lookalike
+    // suffix such as medium.com.evil.example or notarxiv.org.
+    expect(classifyWebsiteResourceType("https://writing.medium.com/post")).toBe("BLOG");
+    expect(classifyWebsiteResourceType("https://medium.com.evil.example/post")).toBe("ARTICLE");
+    expect(classifyWebsiteResourceType("https://notmedium.com/post")).toBe("ARTICLE");
+    expect(classifyWebsiteResourceType("https://foo.substack.com/post")).toBe("BLOG");
+    expect(classifyWebsiteResourceType("https://substack.com.evil.example/post")).toBe("ARTICLE");
+    expect(classifyWebsiteResourceType("https://export.arxiv.org/abs/1234")).toBe("PORTAL");
+    expect(classifyWebsiteResourceType("https://arxiv.org.evil.example/abs/1234")).toBe("ARTICLE");
+    expect(classifyWebsiteResourceType("https://notarxiv.org/abs/1234")).toBe("ARTICLE");
     expect(safePublishedDate("2026-12-01T00:00:00Z")?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
     expect(safePublishedDate("not-a-date")).toBeNull();
     expect(safePublishedDate("2999-01-01")).toBeNull();
