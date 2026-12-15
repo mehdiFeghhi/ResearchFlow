@@ -27,6 +27,7 @@ function assertSafeTarget() {
 const DEMO_PASSWORD = "researchflow-demo";
 const daysAgo = (days: number, hours = 0) =>
   new Date(Date.now() - days * 86_400_000 - hours * 3_600_000);
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
 
 async function main() {
   assertSafeTarget();
@@ -470,17 +471,52 @@ async function main() {
     }
   ] as const;
 
+  const reportSections: Record<string, Record<string, string>> = {
+    "Retrieval quality after hybrid fusion": {
+      summary:
+        "Hybrid lexical+dense retrieval improves recall on long scientific queries, while short exact-term queries remain dominated by sparse signals.",
+      objectives:
+        "Quantify recall, citation precision, and cost of hybrid fusion on the 2024 scientific query set.",
+      methodology:
+        "BM25 and dense embedding candidates were fused with reciprocal rank fusion; 1,200 queries were graded against a pooled relevance set.",
+      findings:
+        "Recall@20 improved by 8.4 points overall. Long technical noun-phrase queries captured most of the gain; short queries showed no reliable change.",
+      evidence:
+        "Evaluation table E2 (p. 7), ablation Table 4, and the verifier precision analysis in section 5.2.",
+      limitations:
+        "Single corpus, English-only judgments, and a small pool of 14 assessors. Query length was not stratified prospectively.",
+      conclusions:
+        "Keep both sparse and dense signals; improve the citation verifier next because precision is bounded by claim verification, not retrieval.",
+      nextSteps:
+        "Replicate with Persian and Arabic evaluation queries and freeze a shared evaluation set before the next sprint."
+    },
+    "Agent approval checkpoints: interim observations": {
+      summary:
+        "Reviewers begin pattern-approving after the second request; the approval surface must surface the changed claim rather than the tool name.",
+      objectives: "Understand how reviewers read approval checkpoints during agent runs.",
+      findings:
+        "Six of eight observed sessions skipped detail after two approvals; reviewers asked for claim-level diffs and explicit citations.",
+      evidence: "Session notes from the approval study (6 sessions) and two follow-up interviews.",
+      limitations: "Small sample; observer effect likely; no comparison with a claim-diff interface yet.",
+      conclusions: "Approval UI needs a claim-first presentation with traceable evidence.",
+      nextSteps: "Prototype a claim-diff approval card and run four more sessions."
+    }
+  };
   const reports = [];
   for (const seed of reportSeeds) {
+    const sections = reportSections[seed.title];
     reports.push(
       await prisma.readingReport.create({
         data: {
           workspaceId,
           paperId: seed.paper.paperId,
+          subjectType: "PAPER",
+          subjectId: seed.paper.paperId,
           authorId: seed.author.id,
           authorNameSnapshot: seed.author.name ?? seed.author.email,
           title: seed.title,
           body: seed.body,
+          ...(sections ? { sections } : {}),
           status: seed.status,
           visibility: seed.visibility,
           createdAt: daysAgo(18),
@@ -540,10 +576,34 @@ async function main() {
     }
   });
 
+  const primaryJourney = await prisma.journey.create({
+    data: {
+      workspaceId,
+      name: "Evidence & Retrieval Atlas",
+      description:
+        "Collaborative journey tracing retrieval, multilingual access, and evidence-grounded agents.",
+      createdById: ava.id,
+      createdByNameSnapshot: ava.name ?? ava.email,
+      createdAt: daysAgo(90),
+      updatedAt: daysAgo(6)
+    }
+  });
+  const sprintJourney = await prisma.journey.create({
+    data: {
+      workspaceId,
+      name: "Citation Integrity Sprint",
+      description:
+        "A second independent Journey with its own researchers and paths over the shared canonical Library.",
+      createdById: sam.id,
+      createdByNameSnapshot: sam.name ?? sam.email,
+      createdAt: daysAgo(12)
+    }
+  });
   const paths = await Promise.all([
     prisma.journeyPath.create({
       data: {
         workspaceId,
+        journeyId: primaryJourney.id,
         ownerId: ava.id,
         ownerNameSnapshot: ava.name ?? ava.email,
         name: "Retrieval foundations",
@@ -554,6 +614,7 @@ async function main() {
     prisma.journeyPath.create({
       data: {
         workspaceId,
+        journeyId: primaryJourney.id,
         ownerId: lina.id,
         ownerNameSnapshot: lina.name ?? lina.email,
         name: "Multilingual access",
@@ -564,6 +625,7 @@ async function main() {
     prisma.journeyPath.create({
       data: {
         workspaceId,
+        journeyId: primaryJourney.id,
         ownerId: noah.id,
         ownerNameSnapshot: noah.name ?? noah.email,
         name: "Agent evidence",
@@ -574,6 +636,7 @@ async function main() {
     prisma.journeyPath.create({
       data: {
         workspaceId,
+        journeyId: primaryJourney.id,
         ownerId: ava.id,
         ownerNameSnapshot: ava.name ?? ava.email,
         name: "Evaluation methods",
@@ -638,14 +701,77 @@ async function main() {
     });
   }
 
+  // Second independent Journey: different collaborators, independent paths,
+  // and shared canonical resources that remain a single node.
+  const sprintPaths = await Promise.all([
+    prisma.journeyPath.create({
+      data: {
+        workspaceId,
+        journeyId: sprintJourney.id,
+        ownerId: sam.id,
+        ownerNameSnapshot: sam.name ?? sam.email,
+        name: "Verifier evidence trail",
+        colorKey: "amber",
+        createdAt: daysAgo(11)
+      }
+    }),
+    prisma.journeyPath.create({
+      data: {
+        workspaceId,
+        journeyId: sprintJourney.id,
+        ownerId: lina.id,
+        ownerNameSnapshot: lina.name ?? lina.email,
+        name: "Multilingual claim audit",
+        colorKey: "rose",
+        createdAt: daysAgo(9)
+      }
+    })
+  ]);
+  const sprintSpecs: Array<{
+    path: (typeof sprintPaths)[number];
+    entityType: "PAPER" | "TASK" | "TOPIC" | "REPORT" | "FINDING";
+    entityId: string;
+    status: "PLANNED" | "ACTIVE" | "COMPLETED" | "BLOCKED" | "ABANDONED";
+    days: number;
+  }> = [
+    { path: sprintPaths[0]!, entityType: "PAPER", entityId: papers[5]!.paperId, status: "ACTIVE", days: 10 },
+    { path: sprintPaths[0]!, entityType: "FINDING", entityId: findings[5]!.id, status: "ACTIVE", days: 8 },
+    { path: sprintPaths[0]!, entityType: "REPORT", entityId: reports[2]!.id, status: "ACTIVE", days: 6 },
+    { path: sprintPaths[0]!, entityType: "TASK", entityId: tasks[3]!.id, status: "ACTIVE", days: 4 },
+    { path: sprintPaths[0]!, entityType: "PAPER", entityId: papers[8]!.paperId, status: "PLANNED", days: 2 },
+    { path: sprintPaths[1]!, entityType: "PAPER", entityId: papers[5]!.paperId, status: "ACTIVE", days: 8 },
+    { path: sprintPaths[1]!, entityType: "PAPER", entityId: papers[11]!.paperId, status: "COMPLETED", days: 7 },
+    { path: sprintPaths[1]!, entityType: "TASK", entityId: tasks[8]!.id, status: "ACTIVE", days: 5 },
+    { path: sprintPaths[1]!, entityType: "FINDING", entityId: findings[1]!.id, status: "COMPLETED", days: 3 }
+  ];
+  const sprintPositions = new Map<string, number>();
+  for (const spec of sprintSpecs) {
+    const next = (sprintPositions.get(spec.path.id) ?? 0) + 1;
+    sprintPositions.set(spec.path.id, next);
+    await prisma.journeyPathNode.create({
+      data: {
+        workspaceId,
+        pathId: spec.path.id,
+        entityType: spec.entityType,
+        entityId: spec.entityId,
+        status: spec.status,
+        position: next,
+        createdAt: daysAgo(spec.days),
+        updatedAt: daysAgo(Math.max(spec.days - 2, 0))
+      }
+    });
+  }
+
   const sessionSpecs = [
-    { task: tasks[0]!, project: projects[0]!, paper: papers[0]!, seconds: 5400, days: 3 },
-    { task: tasks[0]!, project: projects[0]!, paper: papers[4]!, seconds: 3600, days: 2 },
-    { task: tasks[2]!, project: projects[1]!, paper: papers[1]!, seconds: 7200, days: 8 },
-    { task: tasks[3]!, project: projects[2]!, paper: papers[3]!, seconds: 2400, days: 5 },
-    { task: tasks[0]!, project: projects[0]!, paper: papers[0]!, seconds: 1800, days: 1 }
+    { task: tasks[0]!, project: projects[0]!, paper: papers[0]!, seconds: 5400, startedAt: hoursAgo(26) },
+    { task: tasks[0]!, project: projects[0]!, paper: papers[4]!, seconds: 3600, startedAt: hoursAgo(4) },
+    { task: tasks[2]!, project: projects[1]!, paper: papers[1]!, seconds: 7200, startedAt: hoursAgo(52) },
+    { task: tasks[3]!, project: projects[2]!, paper: papers[3]!, seconds: 2400, startedAt: hoursAgo(76) },
+    { task: tasks[0]!, project: projects[0]!, paper: papers[0]!, seconds: 1800, startedAt: hoursAgo(1) },
+    { task: tasks[1]!, project: projects[2]!, paper: papers[3]!, seconds: 2700, startedAt: hoursAgo(120), reviewStatus: "PENDING_REVIEW" as const }
   ];
   for (const spec of sessionSpecs) {
+    const confirmedAt = new Date(spec.startedAt.getTime() + spec.seconds * 1000 + 30_000);
     const session = await prisma.activitySession.create({
       data: {
         workspaceId,
@@ -657,14 +783,14 @@ async function main() {
         createdById: ava.id,
         createdByNameSnapshot: ava.name ?? ava.email,
         description: spec.task.title,
-        startedAt: daysAgo(spec.days, 2),
-        endedAt: new Date(daysAgo(spec.days, 2).getTime() + spec.seconds * 1000),
+        startedAt: spec.startedAt,
+        endedAt: new Date(spec.startedAt.getTime() + spec.seconds * 1000),
         accumulatedSeconds: spec.seconds,
         timezone: "Europe/Berlin",
         source: "TIMER",
-        reviewStatus: "CONFIRMED",
-        confirmedAt: daysAgo(spec.days),
-        confirmedById: ava.id,
+        reviewStatus: spec.reviewStatus ?? "CONFIRMED",
+        confirmedAt: spec.reviewStatus === "PENDING_REVIEW" ? null : confirmedAt,
+        confirmedById: spec.reviewStatus === "PENDING_REVIEW" ? null : ava.id,
         projectId: spec.project.id,
         taskId: spec.task.id,
         contexts: {

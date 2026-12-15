@@ -96,7 +96,7 @@ export function WorkspaceSwitcher({ current }: { current: { id: string; name: st
         aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
         disabled={busy}
-        className="flex max-w-[180px] items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 transition-colors duration-150 hover:bg-surface disabled:opacity-60"
+        className="flex w-full max-w-full items-center justify-between gap-1.5 rounded-md border border-border px-2.5 py-1.5 transition-colors duration-150 hover:bg-surface disabled:opacity-60"
         title={`${t("label")}: ${current.name}`}
       >
         <span className="truncate font-medium" dir="auto">{busy ? t("switching") : current.name}</span>

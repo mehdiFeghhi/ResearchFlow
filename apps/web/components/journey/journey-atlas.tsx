@@ -83,7 +83,14 @@ export function JourneyAtlas({
   hoveredPathId = null,
   onHoverPath,
   onFocusPath,
-  cameraCommand = null
+  cameraCommand = null,
+  layoutEditable = false,
+  onNodeMove,
+  onNodeMoveEnd,
+  onNodeMoveCancel,
+  onNodeNudge,
+  dragHandleLabel = "Drag node to reposition",
+  dragHandleShortLabel = "Drag"
 }: {
   nodes: AtlasNode[];
   environmentNodes: AtlasNode[];
@@ -102,6 +109,13 @@ export function JourneyAtlas({
   onHoverPath?: (pathId: string | null) => void;
   onFocusPath?: (pathId: string | null) => void;
   cameraCommand?: { mode: "home" | "top" | "angled"; tick: number } | null;
+  layoutEditable?: boolean;
+  onNodeMove?: (key: string, x: number, z: number) => void;
+  onNodeMoveEnd?: (key: string, x: number, z: number) => void;
+  onNodeMoveCancel?: () => void;
+  onNodeNudge?: (key: string, dx: number, dz: number) => void;
+  dragHandleLabel?: string;
+  dragHandleShortLabel?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);
@@ -123,6 +137,12 @@ export function JourneyAtlas({
   const hoveredRef = useRef<string | null>(null);
   const selectedLabelRef = useRef<HTMLDivElement>(null);
   const hoveredLabelRef = useRef<HTMLDivElement>(null);
+  const dragHandleRef = useRef<HTMLButtonElement>(null);
+  const layoutEditableRef = useRef(layoutEditable);
+  const onNodeMoveRef = useRef(onNodeMove);
+  const onNodeMoveEndRef = useRef(onNodeMoveEnd);
+  const onNodeMoveCancelRef = useRef(onNodeMoveCancel);
+  const onNodeNudgeRef = useRef(onNodeNudge);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
@@ -155,6 +175,14 @@ export function JourneyAtlas({
     onHoverPathRef.current = onHoverPath;
     onFocusPathRef.current = onFocusPath;
   }, [onFocusPath, onHoverPath]);
+
+  useEffect(() => {
+    layoutEditableRef.current = layoutEditable;
+    onNodeMoveRef.current = onNodeMove;
+    onNodeMoveEndRef.current = onNodeMoveEnd;
+    onNodeMoveCancelRef.current = onNodeMoveCancel;
+    onNodeNudgeRef.current = onNodeNudge;
+  }, [layoutEditable, onNodeMove, onNodeMoveCancel, onNodeMoveEnd, onNodeNudge]);
 
   const effectiveHoveredPathId = hoveredPathId || sceneHoveredPathId;
   useEffect(() => {
@@ -451,10 +479,148 @@ export function JourneyAtlas({
           setSceneHoveredPathId(pathId);
           onHoverPathRef.current?.(pathId);
         };
+        type NodeDrag = {
+          key: string;
+          planeY: number;
+          offsetX: number;
+          offsetZ: number;
+          startX: number;
+          startY: number;
+          active: boolean;
+          pointerId: number;
+          lastX: number;
+          lastZ: number;
+        };
+        let nodeDrag: NodeDrag | null = null;
+        let handleDrag: NodeDrag | null = null;
+        const clampLayout = (value: number) => Math.max(-120, Math.min(120, value));
+        const groundPointAt = (clientX: number, clientY: number, planeY: number) => {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
+          const hit = new THREE.Vector3();
+          return raycaster.ray.intersectPlane(plane, hit) ? hit : null;
+        };
+        const updateDragFromPointer = (drag: NodeDrag, event: PointerEvent) => {
+          if (!drag.active) {
+            if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) <= 4) {
+              return;
+            }
+            drag.active = true;
+            controls.enabled = false;
+            renderer.domElement.style.cursor = "grabbing";
+            setHoveredKey(null);
+            applySceneHoverPath(null);
+          }
+          const hit = groundPointAt(event.clientX, event.clientY, drag.planeY);
+          if (!hit) return;
+          drag.lastX = clampLayout(hit.x + drag.offsetX);
+          drag.lastZ = clampLayout(hit.z + drag.offsetZ);
+          const current = nodesByKeyRef.current.get(drag.key);
+          if (current) {
+            current.position = { ...current.position, x: drag.lastX, z: drag.lastZ };
+          }
+          onNodeMoveRef.current?.(drag.key, drag.lastX, drag.lastZ);
+        };
+        const finishDrag = (drag: NodeDrag | null, cancelled: boolean) => {
+          if (!drag) return;
+          controls.enabled = true;
+          renderer.domElement.style.cursor = "grab";
+          if (!drag.active && !cancelled && drag === nodeDrag) {
+            onSelectRef.current(drag.key);
+          } else if (drag.active && drag !== handleDrag) {
+            if (cancelled) onNodeMoveCancelRef.current?.();
+            else onNodeMoveEndRef.current?.(drag.key, drag.lastX, drag.lastZ);
+          }
+        };
+        const onWindowPointerMove = (event: PointerEvent) => {
+          if (nodeDrag && event.pointerId === nodeDrag.pointerId) {
+            updateDragFromPointer(nodeDrag, event);
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+          if (handleDrag) {
+            updateDragFromPointer(handleDrag, event);
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        };
+        const onWindowPointerUp = (event: PointerEvent) => {
+          if (nodeDrag && event.pointerId === nodeDrag.pointerId) {
+            const drag = nodeDrag;
+            nodeDrag = null;
+            if (drag.active && drag.pointerId !== undefined) {
+              try {
+                renderer.domElement.releasePointerCapture(drag.pointerId);
+              } catch {
+                // pointer capture may already be released
+              }
+            }
+            finishDrag(drag, false);
+            event.stopPropagation();
+            return;
+          }
+          if (handleDrag) {
+            const drag = handleDrag;
+            handleDrag = null;
+            controls.enabled = true;
+            renderer.domElement.style.cursor = "grab";
+            if (drag.active) {
+              onNodeMoveEndRef.current?.(drag.key, drag.lastX, drag.lastZ);
+            } else {
+              onSelectRef.current(drag.key);
+            }
+            event.stopPropagation();
+          }
+        };
+        const onWindowPointerCancel = (event: PointerEvent) => {
+          if (nodeDrag && event.pointerId === nodeDrag.pointerId) {
+            const drag = nodeDrag;
+            nodeDrag = null;
+            finishDrag(drag, true);
+          }
+          if (handleDrag) {
+            handleDrag = null;
+            controls.enabled = true;
+            onNodeMoveCancelRef.current?.();
+          }
+        };
         const onPointerDown = (event: PointerEvent) => {
           downX = event.clientX;
           downY = event.clientY;
           engine.lastInteraction = performance.now();
+          if (!layoutEditableRef.current) return;
+          const target = pickTarget(event);
+          if (!target.nodeKey) return;
+          const node = nodesByKeyRef.current.get(target.nodeKey);
+          if (!node) return;
+          const hit = groundPointAt(event.clientX, event.clientY, node.position.y);
+          if (!hit) return;
+          nodeDrag = {
+            key: node.key,
+            planeY: node.position.y,
+            offsetX: node.position.x - hit.x,
+            offsetZ: node.position.z - hit.z,
+            startX: event.clientX,
+            startY: event.clientY,
+            active: false,
+            pointerId: event.pointerId,
+            lastX: node.position.x,
+            lastZ: node.position.z
+          };
+          engine.focusTarget = null;
+          engine.focusCamera = null;
+          engine.focusUntil = 0;
+          event.stopPropagation();
+          event.preventDefault();
+          try {
+            renderer.domElement.setPointerCapture(event.pointerId);
+          } catch {
+            // capture is best-effort
+          }
         };
         const onPointerUp = (event: PointerEvent) => {
           if (Math.hypot(event.clientX - downX, event.clientY - downY) > 5) return;
@@ -468,7 +634,13 @@ export function JourneyAtlas({
           if (now - lastHoverCheck < 45) return;
           lastHoverCheck = now;
           const target = pickTarget(event);
-          renderer.domElement.style.cursor = target.nodeKey || target.pathId ? "pointer" : "grab";
+          renderer.domElement.style.cursor = target.nodeKey
+            ? layoutEditableRef.current
+              ? "grab"
+              : "pointer"
+            : target.pathId
+              ? "pointer"
+              : "grab";
           setHoveredKey((current) => (current === target.nodeKey ? current : target.nodeKey));
           applySceneHoverPath(target.nodeKey ? null : target.pathId);
         };
@@ -477,10 +649,61 @@ export function JourneyAtlas({
           applySceneHoverPath(null);
           renderer.domElement.style.cursor = "grab";
         };
-        renderer.domElement.addEventListener("pointerdown", onPointerDown);
+        const onHostHandlePointerDown = (event: PointerEvent) => {
+          const target = event.target as HTMLElement | null;
+          if (!target?.closest("[data-journey-drag-handle]")) return;
+          if (!layoutEditableRef.current) return;
+          const key = selectedRef.current;
+          if (!key) return;
+          const node = nodesByKeyRef.current.get(key);
+          if (!node) return;
+          const hit = groundPointAt(event.clientX, event.clientY, node.position.y);
+          if (!hit) return;
+          handleDrag = {
+            key,
+            planeY: node.position.y,
+            offsetX: node.position.x - hit.x,
+            offsetZ: node.position.z - hit.z,
+            startX: event.clientX,
+            startY: event.clientY,
+            active: false,
+            pointerId: event.pointerId,
+            lastX: node.position.x,
+            lastZ: node.position.z
+          };
+          controls.enabled = false;
+          engine.focusTarget = null;
+          engine.focusCamera = null;
+          engine.focusUntil = 0;
+          event.preventDefault();
+          event.stopPropagation();
+        };
+        const onHostHandleKeyDown = (event: KeyboardEvent) => {
+          const target = event.target as HTMLElement | null;
+          if (!target?.closest("[data-journey-drag-handle]")) return;
+          const key = selectedRef.current;
+          if (!key || !layoutEditableRef.current) return;
+          const step = event.shiftKey ? 4.8 : 2.4;
+          let dx = 0;
+          let dz = 0;
+          if (event.key === "ArrowLeft") dx = -step;
+          else if (event.key === "ArrowRight") dx = step;
+          else if (event.key === "ArrowUp") dz = -step;
+          else if (event.key === "ArrowDown") dz = step;
+          else return;
+          event.preventDefault();
+          event.stopPropagation();
+          onNodeNudgeRef.current?.(key, dx, dz);
+        };
+        renderer.domElement.addEventListener("pointerdown", onPointerDown, true);
         renderer.domElement.addEventListener("pointerup", onPointerUp);
         renderer.domElement.addEventListener("pointermove", onPointerMove);
         renderer.domElement.addEventListener("pointerleave", onPointerLeave);
+        window.addEventListener("pointermove", onWindowPointerMove, true);
+        window.addEventListener("pointerup", onWindowPointerUp, true);
+        window.addEventListener("pointercancel", onWindowPointerCancel, true);
+        host.addEventListener("pointerdown", onHostHandlePointerDown, true);
+        host.addEventListener("keydown", onHostHandleKeyDown);
 
         const onVisibility = () => {
           engine.active = !document.hidden;
@@ -657,6 +880,35 @@ export function JourneyAtlas({
 
           positionLabel(selectedLabelRef.current, selectedRef.current);
           positionLabel(hoveredLabelRef.current, hoveredRef.current);
+          const handleElement = dragHandleRef.current;
+          if (handleElement) {
+            const selectedForHandle = selectedRef.current
+              ? nodesByKeyRef.current.get(selectedRef.current)
+              : null;
+            if (!selectedForHandle || !layoutEditableRef.current) {
+              handleElement.style.opacity = "0";
+              handleElement.style.pointerEvents = "none";
+            } else {
+              projected.set(
+                selectedForHandle.position.x,
+                selectedForHandle.position.y,
+                selectedForHandle.position.z
+              );
+              projected.project(camera);
+              if (projected.z > 1) {
+                handleElement.style.opacity = "0";
+                handleElement.style.pointerEvents = "none";
+              } else {
+                const width = host.clientWidth;
+                const height = host.clientHeight;
+                const x = (projected.x * 0.5 + 0.5) * width;
+                const y = (-projected.y * 0.5 + 0.5) * height;
+                handleElement.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -165%)`;
+                handleElement.style.opacity = "1";
+                handleElement.style.pointerEvents = "auto";
+              }
+            }
+          }
 
           renderer.render(scene, camera);
           void tmpColor;
@@ -669,10 +921,15 @@ export function JourneyAtlas({
           observer.disconnect();
           intersectionObserver.disconnect();
           document.removeEventListener("visibilitychange", onVisibility);
-          renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+          renderer.domElement.removeEventListener("pointerdown", onPointerDown, true);
           renderer.domElement.removeEventListener("pointerup", onPointerUp);
           renderer.domElement.removeEventListener("pointermove", onPointerMove);
           renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+          window.removeEventListener("pointermove", onWindowPointerMove, true);
+          window.removeEventListener("pointerup", onWindowPointerUp, true);
+          window.removeEventListener("pointercancel", onWindowPointerCancel, true);
+          host.removeEventListener("pointerdown", onHostHandlePointerDown, true);
+          host.removeEventListener("keydown", onHostHandleKeyDown);
           controls.dispose();
           disposeGroup(THREE, environment.group);
           disposeGroup(THREE, dataRoot);
@@ -1738,10 +1995,13 @@ export function JourneyAtlas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edges, focusedPathId, nodes, ready]);
 
-  // Selection focus: ease the camera toward the selected resource.
+  // Selection focus: ease the camera toward the selected resource. Position
+  // updates during a drag must not re-trigger camera easing.
   useEffect(() => {
     const engine = engineRef.current;
-    if (!engine || !selectedNode) return;
+    if (!engine || !selectedKey) return;
+    const selectedNode = nodesByKeyRef.current.get(selectedKey);
+    if (!selectedNode) return;
     const { three: THREE, camera, controls } = engine;
     const focus = new THREE.Vector3(
       selectedNode.position.x,
@@ -1754,7 +2014,7 @@ export function JourneyAtlas({
     engine.focusUntil = performance.now() + 1200;
     controls.target.copy(focus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedNode, ready]);
+  }, [selectedKey, ready]);
 
   // Connected state: canonical neighbours of the selected resource receive a
   // restrained ivory ring so the selection reads as a woven relationship, not
@@ -1887,6 +2147,19 @@ export function JourneyAtlas({
 
       {!failed ? (
         <>
+          <button
+            aria-label={dragHandleLabel}
+            className="absolute z-20 inline-flex h-7 items-center gap-1 rounded-full border border-accent/50 bg-canvas/90 px-2.5 text-[10px] font-medium text-accent shadow-overlay backdrop-blur transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent"
+            data-journey-drag-handle="true"
+            data-testid="journey-node-drag-handle"
+            ref={dragHandleRef}
+            style={{ left: 0, top: 0, opacity: 0, pointerEvents: "none", touchAction: "none" }}
+            title={dragHandleLabel}
+            type="button"
+          >
+            <span aria-hidden="true">✥</span>
+            <span className="hidden sm:inline">{dragHandleShortLabel}</span>
+          </button>
           <div
             className="pointer-events-none absolute z-10 max-w-[260px] rounded-md border border-accent/35 bg-canvas/88 px-2.5 py-1.5 text-xs shadow-overlay backdrop-blur"
             ref={selectedLabelRef}
@@ -1913,7 +2186,13 @@ export function JourneyAtlas({
       <ul className="sr-only">
         {nodes.map((node) => (
           <li key={node.key}>
-            <button onClick={() => onSelect(node.key)} type="button">
+            <button
+              data-entity-id={node.entityId}
+              data-entity-type={node.entityType}
+              data-node-key={node.key}
+              onClick={() => onSelect(node.key)}
+              type="button"
+            >
               {node.entityType}: {node.title}
             </button>
           </li>

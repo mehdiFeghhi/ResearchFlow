@@ -467,8 +467,38 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
 
   if (!enabled) {
     return (
-      <div className="rounded-lg border border-border bg-surface p-4 text-start text-sm text-muted">
-        {t("disabled")}
+      <div
+        className="space-y-3 rounded-lg border border-border bg-surface/60 p-5 text-start"
+        data-testid="agent-disabled"
+      >
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/70 bg-raised text-muted"
+          >
+            ✦
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-ink">{t("disabled")}</p>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+              {t("disabledHint")}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <a
+            className="rounded-md border border-border/70 px-2.5 py-1.5 text-muted hover:border-accent/40 hover:text-accent"
+            href={`/settings/agent`}
+          >
+            {t("disabledConfigure")}
+          </a>
+          <a
+            className="rounded-md border border-border/70 px-2.5 py-1.5 text-muted hover:border-accent/40 hover:text-accent"
+            href={`/w/${workspaceId}/work/tasks`}
+          >
+            {t("disabledBrowseTasks")}
+          </a>
+        </div>
       </div>
     );
   }

@@ -12,6 +12,7 @@ import type {
 } from "@/lib/research-tasks";
 import type { DeliverableAnchorOptions } from "@/lib/research-task-ui";
 import { TaskActivitySummary } from "./activity/task-activity-summary";
+import { TaskTimerControl } from "./activity/task-timer-control";
 import { DiscussionThread } from "./discussion-thread";
 import { ResearchTaskActivity } from "./research-task-activity";
 import { TaskDeliverables } from "./task-deliverables";
@@ -116,6 +117,13 @@ export async function TaskDetail({
         workspaceActive={workspaceActive}
         members={members}
         projects={projects}
+      />
+
+      <TaskTimerControl
+        canTrack={!readOnly && (isAssignee || canEdit || canAssign)}
+        taskId={task.id}
+        taskTitle={task.title}
+        workspaceId={workspaceId}
       />
 
       <TaskActivitySummary

@@ -7,17 +7,25 @@ import type {
   JourneyEntityTypeValue,
   JourneyNodeStatusValue
 } from "@paper-viewer/core/journey";
-import type { JourneySnapshotDto } from "@/lib/journey";
+import type {
+  JourneyDto,
+  JourneyLayoutPositionDto,
+  JourneySnapshotDto
+} from "@/lib/journey";
 import { JourneyWorkstation } from "@/components/journey-workstation";
 import { JourneyAtlas } from "@/components/journey/journey-atlas";
 import { JOURNEY_ART_DIRECTION } from "@/components/journey/journey-universe";
+import { NodeReportPanel } from "@/components/journey/node-report-panel";
 import {
   ENTITY_ORDER,
+  LAYOUT_NUDGE_STEP,
   STATUS_ORDER,
   buildJourneyModel,
   filterModel,
   nodeByKey,
+  nudgeNodePosition,
   pathThreadSwatchStyle,
+  resolveNodeCollision,
   type AtlasNode
 } from "@/components/journey/journey-model";
 import {
@@ -91,7 +99,21 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
   const [detailOpen, setDetailOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [previewPositions, setPreviewPositions] = useState<
+    Map<string, { x: number; z: number }>
+  >(new Map());
+  const [layoutStatus, setLayoutStatus] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const [layoutError, setLayoutError] = useState<string | null>(null);
+  const [layoutHistory, setLayoutHistory] = useState<JourneyLayoutPositionDto[][]>([]);
+  const [layoutFuture, setLayoutFuture] = useState<JourneyLayoutPositionDto[][]>([]);
+  const [detailTab, setDetailTab] = useState<"details" | "report">("details");
+  const [layoutScope, setLayoutScope] = useState<"shared" | "personal">(
+    initialSnapshot.layout.scope
+  );
   const initialDeepLink = useRef(false);
+  const snapshotRequestSeq = useRef(0);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -102,8 +124,12 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
   }, []);
 
   const model = useMemo(
-    () => buildJourneyModel(snapshot, { visiblePathIds: visiblePaths }),
-    [snapshot, visiblePaths]
+    () =>
+      buildJourneyModel(snapshot, {
+        visiblePathIds: visiblePaths,
+        positionOverrides: previewPositions
+      }),
+    [snapshot, visiblePaths, previewPositions]
   );
 
   const filtered = useMemo(
@@ -116,16 +142,29 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
     [filtered, model, selectedKey]
   );
 
-  const refresh = useCallback(async () => {
-    try {
-      setLoadError(null);
+  const requestSnapshot = useCallback(
+    async (journeyId: string | null, scope: "shared" | "personal") => {
+      const params = new URLSearchParams({ includeArchived: "true" });
+      if (journeyId) params.set("journeyId", journeyId);
+      params.set("layout", scope);
       const response = await fetch(
-        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey?includeArchived=true`,
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey?${params.toString()}`,
         { headers: { accept: "application/json" } }
       );
       if (!response.ok) throw new Error("journey refresh failed");
-      const next = (await response.json()) as JourneySnapshotDto;
+      return (await response.json()) as JourneySnapshotDto;
+    },
+    [snapshot.workspaceId]
+  );
+
+  const refresh = useCallback(async () => {
+    const seq = ++snapshotRequestSeq.current;
+    try {
+      setLoadError(null);
+      const next = await requestSnapshot(snapshot.journey?.id ?? null, layoutScope);
+      if (seq !== snapshotRequestSeq.current) return;
       setSnapshot(next);
+      setPreviewPositions(new Map());
       setVisiblePaths((current) => {
         const existing = new Set(next.paths.map((path) => path.id));
         const kept = [...current].filter((id) => existing.has(id));
@@ -137,7 +176,104 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
     } catch {
       setLoadError(t("loadError"));
     }
-  }, [snapshot.workspaceId, t]);
+  }, [layoutScope, requestSnapshot, snapshot.journey?.id, t]);
+
+  const updateUrl = useCallback(
+    (journeyId: string | null, scope: "shared" | "personal", clearSelection: boolean) => {
+      const params = new URLSearchParams(window.location.search);
+      if (journeyId) params.set("journeyId", journeyId);
+      else params.delete("journeyId");
+      if (scope === "personal") params.set("layout", "personal");
+      else params.delete("layout");
+      if (clearSelection) {
+        params.delete("entityType");
+        params.delete("entityId");
+        params.delete("path");
+        params.delete("node");
+      }
+      const qs = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${qs ? `?${qs}` : ""}`
+      );
+    },
+    []
+  );
+
+  const switchJourney = useCallback(
+    async (journeyId: string) => {
+      if (journeyId === snapshot.journey?.id) {
+        setSelectorOpen(false);
+        return;
+      }
+      setLoadError(null);
+      setLayoutError(null);
+      try {
+        const next = await requestSnapshot(journeyId, layoutScope);
+        setSnapshot(next);
+        setVisiblePaths(
+          new Set(
+            next.paths.filter((path) => path.archivedAt === null).map((path) => path.id)
+          )
+        );
+        setSelectedKey(null);
+        setDetailOpen(false);
+        setFocusedPathId(null);
+        setPreviewPositions(new Map());
+        setLayoutHistory([]);
+        setLayoutFuture([]);
+        setLayoutStatus("idle");
+        setDetailTab("details");
+        setSelectorOpen(false);
+        updateUrl(journeyId, layoutScope, true);
+      } catch {
+        setLoadError(t("loadError"));
+      }
+    },
+    [layoutScope, requestSnapshot, snapshot.journey?.id, t, updateUrl]
+  );
+
+  const createJourney = useCallback(
+    async (name: string, description: string) => {
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journeys`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name, description: description.trim() || null })
+        }
+      );
+      const payload = (await response.json().catch(() => null)) as
+        | { journey?: JourneyDto; error?: string }
+        | null;
+      if (!response.ok || !payload?.journey) {
+        throw new Error(payload?.error ?? t("journeyCreateError"));
+      }
+      await switchJourney(payload.journey.id);
+      return payload.journey;
+    },
+    [snapshot.workspaceId, switchJourney, t]
+  );
+
+  const changeLayoutScope = useCallback(
+    async (scope: "shared" | "personal") => {
+      if (scope === layoutScope) return;
+      setLayoutError(null);
+      try {
+        const next = await requestSnapshot(snapshot.journey?.id ?? null, scope);
+        setSnapshot(next);
+        setLayoutScope(next.layout.scope);
+        setPreviewPositions(new Map());
+        setLayoutStatus("idle");
+        updateUrl(next.journey?.id ?? null, next.layout.scope, true);
+      } catch {
+        setLayoutError(t("layoutSaveError"));
+        setLayoutStatus("error");
+      }
+    },
+    [layoutScope, requestSnapshot, snapshot.journey?.id, t, updateUrl]
+  );
 
   // Deep link: ?entityType=…&entityId=… resolves to a canonical resource once.
   useEffect(() => {
@@ -150,7 +286,10 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
     const match = model.nodes.find(
       (node) => node.entityType === type && node.entityId === id
     );
-    if (match) setSelectedKey(match.key);
+    if (match) {
+      setSelectedKey(match.key);
+      setDetailOpen(true);
+    }
   }, [model.nodes]);
 
   // Keep the selection shareable while exploring.
@@ -209,6 +348,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
       (path) => path.hasMoreNodes && visiblePaths.has(path.id)
     );
     if (pending.length === 0) return;
+    const seq = ++snapshotRequestSeq.current;
     setLoadingMore(true);
     setLoadError(null);
     try {
@@ -226,6 +366,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
           return (await response.json()) as { path: JourneySnapshotDto["paths"][number] };
         })
       );
+      if (seq !== snapshotRequestSeq.current) return;
       setSnapshot((current) => ({
         ...current,
         paths: current.paths.map((path) => {
@@ -245,6 +386,236 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
       setLoadingMore(false);
     }
   }, [snapshot.paths, snapshot.workspaceId, t, visiblePaths]);
+
+
+  const handleNodeMove = useCallback((key: string, x: number, z: number) => {
+    setLayoutStatus("idle");
+    setLayoutError(null);
+    setPreviewPositions((current) => {
+      const existing = current.get(key);
+      if (existing && Math.abs(existing.x - x) < 0.005 && Math.abs(existing.z - z) < 0.005) {
+        return current;
+      }
+      const next = new Map(current);
+      next.set(key, { x, z });
+      return next;
+    });
+  }, []);
+
+  const handleNodeMoveCancel = useCallback(() => {
+    setPreviewPositions(new Map());
+    setLayoutStatus("idle");
+  }, []);
+
+  const putLayout = useCallback(
+    async (
+      positions: Array<{
+        entityType: AtlasNode["entityType"];
+        entityId: string;
+        x: number;
+        z: number;
+        expectedVersion?: number | null;
+      }>
+    ) => {
+      if (!snapshot.journey) throw new Error(t("layoutSaveError"));
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journeys/${encodeURIComponent(snapshot.journey.id)}/layout`,
+        {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ scope: layoutScope, positions })
+        }
+      );
+      const payload = (await response.json().catch(() => null)) as
+        | { layout?: JourneySnapshotDto["layout"]; error?: string }
+        | null;
+      if (!response.ok || !payload?.layout) {
+        throw new Error(payload?.error ?? t("layoutSaveError"));
+      }
+      return payload.layout;
+    },
+    [layoutScope, snapshot.journey, snapshot.workspaceId, t]
+  );
+
+  const commitNodeMove = useCallback(
+    async (key: string, x: number, z: number) => {
+      if (!snapshot.journey || !snapshot.workspaceWritable) return;
+      const node = model.nodes.find((candidate) => candidate.key === key);
+      if (!node) return;
+      const points = model.nodes.map((candidate) => ({
+        key: candidate.key,
+        x: candidate.key === key ? x : candidate.position.x,
+        z: candidate.key === key ? z : candidate.position.z
+      }));
+      const resolved = resolveNodeCollision(points, key);
+      const previousLayout = snapshot.layout.positions;
+      setPreviewPositions((current) => new Map(current).set(key, resolved));
+      setLayoutStatus("saving");
+      setLayoutError(null);
+      try {
+        const layout = await putLayout([
+          {
+            entityType: node.entityType,
+            entityId: node.entityId,
+            x: resolved.x,
+            z: resolved.z,
+            expectedVersion: node.layoutVersion ?? 0
+          }
+        ]);
+        setSnapshot((current) => ({ ...current, layout }));
+        setPreviewPositions((current) => {
+          const next = new Map(current);
+          next.delete(key);
+          return next;
+        });
+        setLayoutHistory((current) => [...current.slice(-19), previousLayout]);
+        setLayoutFuture([]);
+        setLayoutStatus("saved");
+      } catch (error) {
+        setPreviewPositions((current) => {
+          const next = new Map(current);
+          next.delete(key);
+          return next;
+        });
+        setLayoutStatus("error");
+        setLayoutError(error instanceof Error ? error.message : t("layoutSaveError"));
+      }
+    },
+    [model.nodes, putLayout, snapshot.journey, snapshot.layout.positions, snapshot.workspaceWritable, t]
+  );
+
+  const nudgeSelected = useCallback(
+    (key: string, dx: number, dz: number) => {
+      const next = nudgeNodePosition(model.nodes, key, dx, dz);
+      setPreviewPositions((current) => new Map(current).set(key, next));
+      void commitNodeMove(key, next.x, next.z);
+    },
+    [commitNodeMove, model.nodes]
+  );
+
+  const applyLayoutSnapshot = useCallback(
+    async (positions: JourneyLayoutPositionDto[]) => {
+      if (!snapshot.journey) return false;
+      setLayoutStatus("saving");
+      setLayoutError(null);
+      setPreviewPositions(new Map());
+      try {
+        const base = `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journeys/${encodeURIComponent(snapshot.journey.id)}/layout?scope=${layoutScope}`;
+        const cleared = await fetch(base, { method: "DELETE" });
+        const clearedPayload = (await cleared.json().catch(() => null)) as
+          | { layout?: JourneySnapshotDto["layout"]; error?: string }
+          | null;
+        if (!cleared.ok) throw new Error(clearedPayload?.error ?? t("layoutSaveError"));
+        let layout = clearedPayload?.layout ?? { scope: layoutScope, positions: [] };
+        if (positions.length > 0) {
+          layout = await putLayout(
+            positions.map((position) => ({
+              entityType: position.entityType,
+              entityId: position.entityId,
+              x: position.x,
+              z: position.z,
+              expectedVersion: 0
+            }))
+          );
+        }
+        setSnapshot((current) => ({ ...current, layout }));
+        setLayoutStatus("saved");
+        return true;
+      } catch (error) {
+        setLayoutStatus("error");
+        setLayoutError(error instanceof Error ? error.message : t("layoutSaveError"));
+        return false;
+      }
+    },
+    [layoutScope, putLayout, snapshot.journey, snapshot.workspaceId, t]
+  );
+
+  const undoLayout = useCallback(async () => {
+    const target = layoutHistory.at(-1);
+    if (!target || layoutStatus === "saving") return;
+    const current = snapshot.layout.positions;
+    const ok = await applyLayoutSnapshot(target);
+    if (ok) {
+      setLayoutHistory((history) => history.slice(0, -1));
+      setLayoutFuture((future) => [current, ...future].slice(0, 20));
+    }
+  }, [applyLayoutSnapshot, layoutHistory, layoutStatus, snapshot.layout.positions]);
+
+  const redoLayout = useCallback(async () => {
+    const target = layoutFuture[0];
+    if (!target || layoutStatus === "saving") return;
+    const current = snapshot.layout.positions;
+    const ok = await applyLayoutSnapshot(target);
+    if (ok) {
+      setLayoutFuture((future) => future.slice(1));
+      setLayoutHistory((history) => [...history.slice(-19), current]);
+    }
+  }, [applyLayoutSnapshot, layoutFuture, layoutStatus, snapshot.layout.positions]);
+
+  const resetLayout = useCallback(async () => {
+    if (!snapshot.journey || !snapshot.workspaceWritable) return;
+    const previous = snapshot.layout.positions;
+    setLayoutStatus("saving");
+    setLayoutError(null);
+    setPreviewPositions(new Map());
+    try {
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journeys/${encodeURIComponent(snapshot.journey.id)}/layout?scope=${layoutScope}`,
+        { method: "DELETE" }
+      );
+      const payload = (await response.json().catch(() => null)) as
+        | { layout?: JourneySnapshotDto["layout"]; error?: string }
+        | null;
+      if (!response.ok || !payload?.layout) {
+        throw new Error(payload?.error ?? t("layoutSaveError"));
+      }
+      setSnapshot((current) => ({ ...current, layout: payload.layout! }));
+      if (previous.length > 0) {
+        setLayoutHistory((history) => [...history.slice(-19), previous]);
+        setLayoutFuture([]);
+      }
+      setLayoutStatus("saved");
+    } catch (error) {
+      setLayoutStatus("error");
+      setLayoutError(error instanceof Error ? error.message : t("layoutSaveError"));
+    }
+  }, [layoutScope, snapshot.journey, snapshot.layout.positions, snapshot.workspaceId, snapshot.workspaceWritable, t]);
+
+  const resetNodePosition = useCallback(
+    async (key: string) => {
+      if (!snapshot.journey || !snapshot.workspaceWritable) return;
+      const node = model.nodes.find((candidate) => candidate.key === key);
+      if (!node) return;
+      const previous = snapshot.layout.positions;
+      setLayoutStatus("saving");
+      setLayoutError(null);
+      setPreviewPositions((current) => {
+        const next = new Map(current);
+        next.delete(key);
+        return next;
+      });
+      try {
+        const response = await fetch(
+          `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journeys/${encodeURIComponent(snapshot.journey.id)}/layout?scope=${layoutScope}&entityType=${encodeURIComponent(node.entityType)}&entityId=${encodeURIComponent(node.entityId)}`,
+          { method: "DELETE" }
+        );
+        const payload = (await response.json().catch(() => null)) as
+          | { layout?: JourneySnapshotDto["layout"]; error?: string }
+          | null;
+        if (!response.ok || !payload?.layout) {
+          throw new Error(payload?.error ?? t("layoutSaveError"));
+        }
+        setSnapshot((current) => ({ ...current, layout: payload.layout! }));
+        setLayoutHistory((history) => [...history.slice(-19), previous]);
+        setLayoutFuture([]);
+        setLayoutStatus("saved");
+      } catch (error) {
+        setLayoutStatus("error");
+        setLayoutError(error instanceof Error ? error.message : t("layoutSaveError"));
+      }
+    },
+    [layoutScope, model.nodes, snapshot.journey, snapshot.layout.positions, snapshot.workspaceId, snapshot.workspaceWritable, t]
+  );
 
   const togglePath = useCallback((pathId: string) => {
     setVisiblePaths((current) => {
@@ -290,13 +661,17 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
               <h1 className="text-xl font-semibold tracking-tight text-ink">{t("title")}</h1>
               <JourneyScopeSelector
                 canManage={snapshot.workspaceWritable}
+                currentJourneyId={snapshot.journey?.id ?? null}
                 focusedPathId={focusedPathId}
+                journeys={snapshot.journeys}
                 onClose={() => setSelectorOpen(false)}
+                onCreateJourney={createJourney}
                 onFocus={focusPath}
                 onManage={() => {
                   setSelectorOpen(false);
                   switchView("manage");
                 }}
+                onSwitchJourney={(journeyId) => void switchJourney(journeyId)}
                 onToggle={() => setSelectorOpen((value) => !value)}
                 open={selectorOpen}
                 paths={snapshot.paths}
@@ -314,8 +689,8 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
           </div>
         </div>
 
-        <div className="flex items-center gap-1 overflow-x-auto px-3 pb-2 lg:px-4">
-          <div aria-label={t("title")} className="flex items-center gap-1" role="tablist">
+        <div className="flex flex-wrap items-center gap-1 px-3 pb-2 lg:px-4">
+          <div aria-label={t("title")} className="flex flex-wrap items-center gap-1" role="tablist">
             {VIEWS.map((item) => (
               <button
                 aria-selected={view === item.key}
@@ -359,7 +734,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
             {t("studio")}
           </Link>
 
-          <div className="ms-auto flex shrink-0 items-center gap-1.5">
+          <div className="ms-auto flex flex-wrap items-center gap-1.5">
             {view !== "manage" ? (
               <>
                 <div className="relative hidden lg:block">
@@ -473,17 +848,27 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   ariaLabel={t("interactAria")}
                   artDirection={JOURNEY_ART_DIRECTION}
                   cameraCommand={cameraCommand}
+                  dragHandleLabel={t("dragHandle")}
+                  dragHandleShortLabel={t("dragShort")}
                   edges={filtered.edges}
                   environmentNodes={model.nodes}
                   fallback={t("webglUnavailable")}
                   focusedPathId={focusedPathId}
                   hoveredPathId={hoveredPathId}
+                  layoutEditable={snapshot.workspaceWritable}
                   nodes={filtered.nodes}
                   onFocusPath={(pathId) =>
                     focusPath(pathId && focusedPathId === pathId ? null : pathId)
                   }
                   onHoverPath={setHoveredPathId}
-                  onSelect={select}
+                  onNodeMove={handleNodeMove}
+                  onNodeMoveCancel={handleNodeMoveCancel}
+                  onNodeMoveEnd={(key, x, z) => void commitNodeMove(key, x, z)}
+                  onNodeNudge={(key, dx, dz) => nudgeSelected(key, dx, dz)}
+                  onSelect={(key) => {
+                    setLayoutError(null);
+                    select(key);
+                  }}
                   quality={quality}
                   reducedMotion={reducedMotion}
                   regionLabels={{
@@ -496,6 +881,39 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   resetSignal={resetSignal}
                   selectedKey={selectedKey}
                 />
+                {layoutStatus !== "idle" || layoutError ? (
+                  <div
+                    className={`absolute start-3 top-14 z-30 flex max-w-[260px] items-center gap-2 rounded-md border px-2.5 py-1.5 text-[10px] shadow-overlay backdrop-blur ${
+                      layoutStatus === "error"
+                        ? "border-danger-border bg-danger-surface/90 text-danger"
+                        : "border-accent/35 bg-[#08111e]/88 text-accent"
+                    }`}
+                    data-testid="layout-status"
+                    role="status"
+                  >
+                    <span>
+                      {layoutStatus === "saving"
+                        ? t("layoutSaving")
+                        : layoutStatus === "saved"
+                          ? t("layoutSaved")
+                          : layoutStatus === "error"
+                            ? (layoutError ?? t("layoutSaveError"))
+                            : ""}
+                    </span>
+                    {layoutStatus === "error" ? (
+                      <button
+                        className="underline"
+                        onClick={() => {
+                          setLayoutStatus("idle");
+                          setLayoutError(null);
+                        }}
+                        type="button"
+                      >
+                        {t("close")}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_44%,rgba(4,12,26,0.22)_100%)]" />
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-[#08162b]/65 to-transparent" />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-[#08162b]/70 to-transparent" />
@@ -519,17 +937,123 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                     onSelect={issueCamera}
                   />
                 </div>
-                <div className="pointer-events-none absolute bottom-3 start-3 z-10 max-w-[280px] rounded-md border border-border/60 bg-[#08111e]/78 px-2.5 py-2 text-[10px] leading-relaxed text-muted backdrop-blur">
-                  <p>{t("atlasNote")}</p>
-                  <p className="mt-1 text-muted/80">{t("interactionHint")}</p>
-                  {focusedPathId ? (
-                    <p className="mt-1 text-accent/90">{t("selectorFocusedHint")}</p>
-                  ) : null}
-                  {reducedMotion ? (
-                    <p className="mt-1 text-accent/85">{t("reducedMotion")}</p>
-                  ) : null}
-                </div>
+                {snapshot.journey ? (
+                  <div
+                    aria-label={t("positionHeading")}
+                    className="absolute bottom-3 start-3 z-20 flex items-center gap-1 rounded-lg border border-border/60 bg-[#08111e]/85 p-1 shadow-overlay backdrop-blur"
+                    data-testid="layout-toolbar"
+                    role="group"
+                  >
+                    <label className="flex items-center gap-1 rounded-md border border-border/60 px-1.5 py-1 text-[10px] text-muted">
+                      <span className="sr-only">{t("layoutScopeLabel")}</span>
+                      <select
+                        aria-label={t("layoutScopeLabel")}
+                        className="h-6 bg-transparent text-[10px] text-muted outline-none"
+                        data-testid="layout-scope"
+                        onChange={(event) =>
+                          void changeLayoutScope(
+                            event.target.value === "personal" ? "personal" : "shared"
+                          )
+                        }
+                        value={layoutScope}
+                      >
+                        <option value="shared">{t("layoutShared")}</option>
+                        <option value="personal">{t("layoutPersonal")}</option>
+                      </select>
+                    </label>
+                    <button
+                      aria-label={t("layoutUndo")}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
+                      data-testid="layout-undo"
+                      disabled={layoutHistory.length === 0 || layoutStatus === "saving"}
+                      onClick={() => void undoLayout()}
+                      title={t("layoutUndo")}
+                      type="button"
+                    >
+                      ↶
+                    </button>
+                    <button
+                      aria-label={t("layoutRedo")}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
+                      data-testid="layout-redo"
+                      disabled={layoutFuture.length === 0 || layoutStatus === "saving"}
+                      onClick={() => void redoLayout()}
+                      title={t("layoutRedo")}
+                      type="button"
+                    >
+                      ↷
+                    </button>
+                    <span className="h-4 w-px bg-border/70" />
+                    <button
+                      className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[10px] text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
+                      data-testid="layout-reset"
+                      disabled={
+                        !snapshot.workspaceWritable ||
+                        snapshot.layout.positions.length === 0 ||
+                        layoutStatus === "saving"
+                      }
+                      onClick={() => void resetLayout()}
+                      title={t("layoutResetHint")}
+                      type="button"
+                    >
+                      {t("layoutReset")}
+                    </button>
+                  </div>
+                ) : null}
+                {layoutStatus === "idle" && !layoutError ? (
+                  <div className="pointer-events-none absolute start-3 top-14 z-10 hidden max-w-[260px] rounded-md border border-border/60 bg-[#08111e]/78 px-2.5 py-2 text-[10px] leading-relaxed text-muted backdrop-blur xl:block">
+                    <p>{t("atlasNote")}</p>
+                    <p className="mt-1 text-muted/80">{t("interactionHint")}</p>
+                    {snapshot.workspaceWritable ? (
+                      <p className="mt-1 text-muted/80">{t("layoutHint")}</p>
+                    ) : null}
+                    {focusedPathId ? (
+                      <p className="mt-1 text-accent/90">{t("selectorFocusedHint")}</p>
+                    ) : null}
+                    {reducedMotion ? (
+                      <p className="mt-1 text-accent/85">{t("reducedMotion")}</p>
+                    ) : null}
+                  </div>
+                ) : null}
                 <Legend />
+                {model.nodes.length === 0 ? (
+                  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+                    <div className="pointer-events-auto max-w-sm rounded-xl border border-border/70 bg-[#08111e]/92 p-4 text-center shadow-overlay backdrop-blur">
+                      <p className="text-sm font-semibold text-ink">
+                        {snapshot.paths.length === 0 ? t("noPaths") : t("emptyJourney")}
+                      </p>
+                      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                        {snapshot.workspaceWritable ? (
+                          <button
+                            className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-[#04121a] hover:opacity-90"
+                            data-testid="journey-empty-manage"
+                            onClick={() => switchView("manage")}
+                            type="button"
+                          >
+                            {t("manage")}
+                          </button>
+                        ) : null}
+                        {snapshot.paths.length > 0 && visiblePaths.size === 0 ? (
+                          <button
+                            className="rounded-md border border-border/70 px-3 py-1.5 text-xs text-muted hover:text-ink"
+                            onClick={() =>
+                              setVisiblePaths(
+                                new Set(
+                                  snapshot.paths
+                                    .filter((path) => path.archivedAt === null)
+                                    .map((path) => path.id)
+                                )
+                              )
+                            }
+                            type="button"
+                          >
+                            {t("allPaths")}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
                 <PathScopePill
                   focusedPathId={focusedPathId}
                   hoveredPathId={hoveredPathId}
@@ -577,11 +1101,24 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
           </section>
 
           <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-s border-border/60 bg-[#0a182d]/78 xl:block">
-            <NodeDetails
+            <NodePanel
+              canEditLayout={snapshot.workspaceWritable}
+              currentUserId={snapshot.viewer.id}
+              detailTab={detailTab}
               node={selectedNode}
               onInspect={openSelection}
-              tType={tType}
+              onNudge={(dx, dz) => {
+                if (selectedNode) nudgeSelected(selectedNode.key, dx, dz);
+              }}
+              onOpenReport={() => setDetailTab("report")}
+              onResetPosition={() => {
+                if (selectedNode) void resetNodePosition(selectedNode.key);
+              }}
+              onTabChange={setDetailTab}
+              role={snapshot.viewer.role}
               tStatus={tStatus}
+              tType={tType}
+              workspaceId={snapshot.workspaceId}
             />
           </aside>
 
@@ -600,12 +1137,21 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   <ShellIcon name="close" size={15} />
                 </button>
               </div>
-              <NodeDetails
+              <NodePanel
+                canEditLayout={snapshot.workspaceWritable}
                 compact
+                currentUserId={snapshot.viewer.id}
+                detailTab={detailTab}
                 node={selectedNode}
                 onInspect={openSelection}
-                tType={tType}
+                onNudge={(dx, dz) => nudgeSelected(selectedNode.key, dx, dz)}
+                onOpenReport={() => setDetailTab("report")}
+                onResetPosition={() => void resetNodePosition(selectedNode.key)}
+                onTabChange={setDetailTab}
+                role={snapshot.viewer.role}
                 tStatus={tStatus}
+                tType={tType}
+                workspaceId={snapshot.workspaceId}
               />
             </div>
           ) : null}
@@ -877,27 +1423,41 @@ function CameraPresetButton({
 }
 
 function JourneyScopeSelector({
+  journeys,
+  currentJourneyId,
   paths,
   focusedPathId,
   open,
   onToggle,
   onClose,
   onFocus,
+  onSwitchJourney,
+  onCreateJourney,
   onManage,
   canManage
 }: {
+  journeys: JourneyDto[];
+  currentJourneyId: string | null;
   paths: JourneySnapshotDto["paths"];
   focusedPathId: string | null;
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
   onFocus: (pathId: string | null) => void;
+  onSwitchJourney: (journeyId: string) => void;
+  onCreateJourney: (name: string, description: string) => Promise<JourneyDto>;
   onManage: () => void;
   canManage: boolean;
 }) {
   const t = useTranslations("journeyAtlas");
   const [query, setQuery] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const focused = paths.find((path) => path.id === focusedPathId) ?? null;
+  const currentJourney = journeys.find((journey) => journey.id === currentJourneyId) ?? null;
   const activePaths = paths.filter((path) => path.archivedAt === null);
   const collaborators = Array.from(
     new Set(
@@ -919,8 +1479,35 @@ function JourneyScopeSelector({
     : paths;
 
   useEffect(() => {
-    if (!open) setQuery("");
+    if (!open) {
+      setQuery("");
+      setCreateOpen(false);
+      setCreateError(null);
+      setNewName("");
+      setNewDescription("");
+    }
   }, [open]);
+
+  async function submitJourney(event: React.FormEvent) {
+    event.preventDefault();
+    if (newName.trim().length === 0) {
+      setCreateError(t("journeyNameRequired"));
+      return;
+    }
+    setCreating(true);
+    setCreateError(null);
+    try {
+      await onCreateJourney(newName.trim(), newDescription);
+      setCreateOpen(false);
+      setNewName("");
+      setNewDescription("");
+      onClose();
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : t("journeyCreateError"));
+    } finally {
+      setCreating(false);
+    }
+  }
 
   return (
     <div className="relative" data-testid="journey-selector">
@@ -932,6 +1519,7 @@ function JourneyScopeSelector({
             ? "border-accent/45 bg-accent/[0.08] text-ink"
             : "border-border/70 bg-surface/55 text-ink hover:border-accent/35"
         }`}
+        data-testid="journey-selector-trigger"
         onClick={onToggle}
         title={t("selectorHint")}
         type="button"
@@ -940,8 +1528,10 @@ function JourneyScopeSelector({
         <span className="hidden text-[9px] font-semibold uppercase tracking-[0.14em] text-muted sm:inline">
           {t("journeySelector")}
         </span>
-        <span className="max-w-[150px] truncate text-[11px] font-medium">
-          {focused ? focused.name : t("selectorAll")}
+        <span className="max-w-[170px] truncate text-[11px] font-medium">
+          {focused
+            ? `${currentJourney?.name ?? t("journeySelector")} · ${focused.name}`
+            : (currentJourney?.name ?? t("selectorAll"))}
         </span>
         <ShellIcon
           className={`text-muted transition-transform ${open ? "rotate-180" : ""}`}
@@ -961,7 +1551,7 @@ function JourneyScopeSelector({
           />
           <div
             aria-label={t("journeySelector")}
-            className="absolute start-0 top-full z-50 mt-1.5 w-[330px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border/80 bg-[#0a172b] p-2 shadow-overlay"
+            className="absolute start-0 top-full z-50 mt-1.5 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border/80 bg-[#0a172b] p-2 shadow-overlay"
             role="menu"
           >
             <div className="px-2 pb-2 pt-1">
@@ -969,6 +1559,145 @@ function JourneyScopeSelector({
                 {t("journeySelector")}
               </p>
               <p className="mt-1 text-[10px] leading-relaxed text-muted">{t("selectorHint")}</p>
+            </div>
+
+            <div className="flex items-center gap-2 px-2 pb-1">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
+                {t("journeys")}
+              </p>
+              <span className="rf-tabular text-[9px] text-muted/70">{journeys.length}</span>
+              {canManage ? (
+                <button
+                  className="ms-auto inline-flex items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 text-[9px] text-muted hover:border-accent/40 hover:text-accent"
+                  data-testid="journey-new-trigger"
+                  onClick={() => {
+                    setCreateOpen((value) => !value);
+                    setCreateError(null);
+                  }}
+                  type="button"
+                >
+                  <ShellIcon name="plus" size={11} />
+                  {t("journeyNew")}
+                </button>
+              ) : null}
+            </div>
+
+            {createOpen ? (
+              <form
+                className="mx-2 mb-2 space-y-2 rounded-md border border-accent/30 bg-surface/60 p-2"
+                data-testid="journey-create-form"
+                onSubmit={submitJourney}
+              >
+                <label className="block text-[10px] text-muted">
+                  {t("journeyNameLabel")}
+                  <input
+                    autoFocus
+                    className="mt-1 h-8 w-full rounded-md border border-control/60 bg-canvas/60 px-2 text-xs text-ink"
+                    data-testid="journey-name-input"
+                    maxLength={120}
+                    onChange={(event) => setNewName(event.target.value)}
+                    placeholder={t("journeyNamePlaceholder")}
+                    value={newName}
+                  />
+                </label>
+                <label className="block text-[10px] text-muted">
+                  {t("journeyDescriptionLabel")}
+                  <textarea
+                    className="mt-1 min-h-[54px] w-full resize-y rounded-md border border-border/70 bg-canvas/60 px-2 py-1.5 text-xs text-ink"
+                    data-testid="journey-description-input"
+                    maxLength={2000}
+                    onChange={(event) => setNewDescription(event.target.value)}
+                    placeholder={t("journeyDescriptionPlaceholder")}
+                    value={newDescription}
+                  />
+                </label>
+                {createError ? (
+                  <p className="text-[10px] text-danger" role="alert">
+                    {createError}
+                  </p>
+                ) : null}
+                <div className="flex items-center gap-2">
+                  <button
+                    className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-semibold text-[#04121a] disabled:opacity-50"
+                    data-testid="journey-create-submit"
+                    disabled={creating}
+                    type="submit"
+                  >
+                    {creating ? t("journeyCreating") : t("journeyCreateAction")}
+                  </button>
+                  <button
+                    className="rounded-md px-2 py-1 text-[10px] text-muted hover:text-ink"
+                    onClick={() => setCreateOpen(false)}
+                    type="button"
+                  >
+                    {t("cancel")}
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
+            <div className="max-h-[170px] space-y-0.5 overflow-y-auto">
+              {journeys.length === 0 ? (
+                <p className="px-2 py-2 text-[10px] text-muted">{t("journeysEmpty")}</p>
+              ) : null}
+              {journeys.map((journey) => {
+                const active = journey.id === currentJourneyId;
+                return (
+                  <button
+                    aria-checked={active}
+                    className={`flex w-full items-start gap-2 rounded-md border px-2.5 py-1.5 text-start transition-colors ${
+                      active
+                        ? "border-accent/45 bg-accent/[0.09]"
+                        : "border-transparent hover:bg-raised/70"
+                    }`}
+                    data-journey-id={journey.id}
+                    key={journey.id}
+                    onClick={() => onSwitchJourney(journey.id)}
+                    role="menuitemradio"
+                    type="button"
+                  >
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-accent/10 text-accent">
+                      <ShellIcon name="journey" size={11} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-medium text-ink">{journey.name}</span>
+                        {journey.archivedAt ? (
+                          <span className="rounded bg-surface px-1 text-[9px] text-muted">
+                            {t("archived")}
+                          </span>
+                        ) : null}
+                        {active ? (
+                          <span className="ms-auto shrink-0 rounded bg-accent/15 px-1 text-[9px] font-medium text-accent">
+                            {t("journeyCurrent")}
+                          </span>
+                        ) : null}
+                      </span>
+                      {journey.description ? (
+                        <span className="mt-0.5 line-clamp-1 block text-[10px] text-muted">
+                          {journey.description}
+                        </span>
+                      ) : null}
+                      <span className="mt-0.5 block truncate text-[9px] text-muted/75">
+                        {t("journeyCreatedBy", {
+                          name: journey.isCreator ? t("ownerYou") : journey.createdBy.name
+                        })}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="my-2 border-t border-border/60" />
+
+            <div className="px-2 pb-1">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
+                {t("selectorPaths")}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-muted/80">
+                {t("selectorPathsHint")}
+              </p>
             </div>
             <button
               aria-checked={focusedPathId === null}
@@ -1002,13 +1731,7 @@ function JourneyScopeSelector({
                 </span>
               </span>
             </button>
-            <div className="mt-2 flex items-center gap-2 px-2 pb-1">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
-                {t("selectorPaths")}
-              </p>
-              <span className="rf-tabular text-[9px] text-muted/70">{paths.length}</span>
-            </div>
-            <div className="relative mx-2 mb-1.5">
+            <div className="relative mx-2 mb-1.5 mt-2">
               <ShellIcon
                 className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-muted"
                 name="search"
@@ -1022,7 +1745,7 @@ function JourneyScopeSelector({
                 value={query}
               />
             </div>
-            <div className="max-h-[240px] space-y-0.5 overflow-y-auto">
+            <div className="max-h-[200px] space-y-0.5 overflow-y-auto">
               {visiblePaths.length === 0 ? (
                 <p className="px-2 py-3 text-[10px] text-muted">{t("selectorNoMatches")}</p>
               ) : null}
@@ -1194,15 +1917,117 @@ function Legend() {
   );
 }
 
+function NodePanel({
+  workspaceId,
+  currentUserId,
+  role,
+  node,
+  detailTab,
+  onTabChange,
+  onInspect,
+  onOpenReport,
+  onNudge,
+  onResetPosition,
+  canEditLayout,
+  tType,
+  tStatus,
+  compact = false
+}: {
+  workspaceId: string;
+  currentUserId: string;
+  role: JourneySnapshotDto["viewer"]["role"];
+  node: AtlasNode | null;
+  detailTab: "details" | "report";
+  onTabChange: (tab: "details" | "report") => void;
+  onInspect: () => void;
+  onOpenReport: () => void;
+  onNudge: (dx: number, dz: number) => void;
+  onResetPosition: () => void;
+  canEditLayout: boolean;
+  tType: ReturnType<typeof useTranslations>;
+  tStatus: ReturnType<typeof useTranslations>;
+  compact?: boolean;
+}) {
+  const t = useTranslations("journeyAtlas");
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div
+        aria-label={t("nodeDetails")}
+        className="sticky top-0 z-10 flex gap-1 border-b border-border/60 bg-[#0a182d]/95 px-3 py-2 backdrop-blur"
+        role="tablist"
+      >
+        <button
+          aria-selected={detailTab === "details"}
+          className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            detailTab === "details"
+              ? "bg-accent/10 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.25)]"
+              : "text-muted hover:bg-raised hover:text-ink"
+          }`}
+          data-testid="node-tab-details"
+          onClick={() => onTabChange("details")}
+          role="tab"
+          type="button"
+        >
+          {t("tabDetails")}
+        </button>
+        <button
+          aria-selected={detailTab === "report"}
+          className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-40 ${
+            detailTab === "report"
+              ? "bg-accent/10 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.25)]"
+              : "text-muted hover:bg-raised hover:text-ink"
+          }`}
+          data-testid="node-tab-report"
+          disabled={!node}
+          onClick={() => onTabChange("report")}
+          role="tab"
+          type="button"
+        >
+          {t("tabReport")}
+        </button>
+      </div>
+      {detailTab === "report" && node ? (
+        <NodeReportPanel
+          currentUserId={currentUserId}
+          key={node.key}
+          node={node}
+          role={role}
+          workspaceId={workspaceId}
+        />
+      ) : (
+        <NodeDetails
+          canEditLayout={canEditLayout}
+          compact={compact}
+          node={node}
+          onInspect={onInspect}
+          onNudge={onNudge}
+          onOpenReport={onOpenReport}
+          onResetPosition={onResetPosition}
+          tStatus={tStatus}
+          tType={tType}
+        />
+      )}
+    </div>
+  );
+}
+
 function NodeDetails({
   node,
   onInspect,
+  onOpenReport,
+  onNudge,
+  onResetPosition,
+  canEditLayout,
   tType,
   tStatus,
   compact = false
 }: {
   node: AtlasNode | null;
   onInspect: () => void;
+  onOpenReport: () => void;
+  onNudge: (dx: number, dz: number) => void;
+  onResetPosition: () => void;
+  canEditLayout: boolean;
   tType: ReturnType<typeof useTranslations>;
   tStatus: ReturnType<typeof useTranslations>;
   compact?: boolean;
@@ -1217,7 +2042,7 @@ function NodeDetails({
     );
   }
   return (
-    <div className={`${compact ? "px-4 pb-4" : "p-4"}`}>
+    <div className={`${compact ? "px-4 pb-4" : "p-4"}`} data-testid="node-details">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
@@ -1269,10 +2094,99 @@ function NodeDetails({
         </ul>
       </section>
 
+      <section className="mt-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+            {t("positionHeading")}
+          </h3>
+          {node.manualPosition ? (
+            <span className="rounded bg-lapis/15 px-1.5 py-0.5 text-[9px] text-lapis">
+              {t("positionManualBadge")}
+            </span>
+          ) : (
+            <span className="rounded bg-surface px-1.5 py-0.5 text-[9px] text-muted">
+              {t("positionAutoBadge")}
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-[10px] leading-relaxed text-muted/80">
+          {node.manualPosition
+            ? t("positionManual", { name: node.positionUpdatedBy ?? t("ownerYou") })
+            : t("positionAuto")}
+        </p>
+        {canEditLayout ? (
+          <div className="mt-2 flex items-start gap-3">
+            <div className="grid shrink-0 grid-cols-3 gap-1" data-testid="node-position-pad">
+              <span aria-hidden="true" />
+              <button
+                aria-label={t("moveUp")}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/70 text-xs text-muted hover:border-accent/40 hover:text-accent"
+                data-testid="node-nudge-up"
+                onClick={() => onNudge(0, -LAYOUT_NUDGE_STEP)}
+                type="button"
+              >
+                ↑
+              </button>
+              <span aria-hidden="true" />
+              <button
+                aria-label={t("moveLeft")}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/70 text-xs text-muted hover:border-accent/40 hover:text-accent"
+                data-testid="node-nudge-left"
+                onClick={() => onNudge(-LAYOUT_NUDGE_STEP, 0)}
+                type="button"
+              >
+                ←
+              </button>
+              <button
+                aria-label={t("resetPosition")}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/70 text-[11px] text-muted hover:border-accent/40 hover:text-accent"
+                data-testid="node-reset-position"
+                disabled={!node.manualPosition}
+                onClick={onResetPosition}
+                title={t("resetPosition")}
+                type="button"
+              >
+                ⌂
+              </button>
+              <button
+                aria-label={t("moveRight")}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/70 text-xs text-muted hover:border-accent/40 hover:text-accent"
+                data-testid="node-nudge-right"
+                onClick={() => onNudge(LAYOUT_NUDGE_STEP, 0)}
+                type="button"
+              >
+                →
+              </button>
+              <span aria-hidden="true" />
+              <button
+                aria-label={t("moveDown")}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/70 text-xs text-muted hover:border-accent/40 hover:text-accent"
+                data-testid="node-nudge-down"
+                onClick={() => onNudge(0, LAYOUT_NUDGE_STEP)}
+                type="button"
+              >
+                ↓
+              </button>
+              <span aria-hidden="true" />
+            </div>
+            <p className="text-[10px] leading-relaxed text-muted/80">{t("positionPadHint")}</p>
+          </div>
+        ) : null}
+      </section>
+
       <div className="mt-4 flex flex-wrap gap-2 border-t border-border/60 pt-3">
+        <button
+          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-[#04121a] hover:opacity-90"
+          data-testid="open-node-report"
+          onClick={onOpenReport}
+          type="button"
+        >
+          <ShellIcon name="reports" size={13} />
+          {t("openReport")}
+        </button>
         {node.entityType !== "TOPIC" ? (
           <button
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-[#04121a] hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/70 px-2.5 py-1.5 text-[11px] text-muted hover:border-accent/40 hover:text-accent"
             onClick={onInspect}
             type="button"
           >

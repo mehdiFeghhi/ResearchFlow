@@ -157,7 +157,7 @@ export function ShellFrame({
 
         <div className="lg:ms-[272px]">
           <header className="sticky top-0 z-30 border-b border-border/60 bg-[#08101c]/82 backdrop-blur-xl">
-            <div className="flex h-16 items-center gap-2 px-3 sm:gap-4 sm:px-6">
+            <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6">
               <button
                 aria-expanded={mobileOpen}
                 aria-label={t("mobileNav")}
@@ -193,9 +193,11 @@ export function ShellFrame({
                 </kbd>
               </button>
 
-              <div className="hidden items-center gap-1 md:flex">
+              <div className="flex items-center gap-1">
                 <ActivityTimerBar />
-                <InspectorToggle />
+                <div className="hidden md:flex">
+                  <InspectorToggle />
+                </div>
               </div>
               <div className="md:hidden">
                 <InspectorToggle />
@@ -292,7 +294,7 @@ function Rail({
 
       <div className="rf-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
         <Link
-          className={`group relative block overflow-hidden rounded-lg border p-3 transition-colors ${
+          className={`group relative block overflow-hidden rounded-lg border p-2.5 transition-colors ${
             journeyActive
               ? "border-accent/45 bg-accent/[0.08]"
               : "border-border/70 bg-surface/60 hover:border-accent/35 hover:bg-accent/[0.05]"
@@ -324,7 +326,7 @@ function Rail({
           </span>
         </Link>
 
-        <nav aria-label={t("navigation")} className="mt-5 space-y-5">
+        <nav aria-label={t("navigation")} className="mt-4 space-y-4">
           {groups.map((group) => (
             <div key={group.label}>
               <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted/70">
@@ -337,7 +339,7 @@ function Rail({
                     <li key={item.href}>
                       <Link
                         aria-current={active ? "page" : undefined}
-                        className={`group flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${
+                        className={`group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
                           active
                             ? "bg-raised text-ink shadow-[inset_2px_0_0_0_rgba(94,234,212,0.9)]"
                             : "text-muted hover:bg-raised/60 hover:text-ink"
@@ -368,7 +370,7 @@ function Rail({
         </nav>
       </div>
 
-      <div className="shrink-0 border-t border-border/60 px-4 py-3">
+      <div className="shrink-0 border-t border-border/60 px-4 py-2.5">
         <p className="text-[10px] uppercase tracking-[0.18em] text-muted/70">
           {t("workspace")}
         </p>

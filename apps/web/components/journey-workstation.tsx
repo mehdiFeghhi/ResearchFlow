@@ -256,15 +256,19 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
   const refresh = useCallback(
     async (options: { includeArchived?: boolean; preferredPathId?: string | null } = {}) => {
       const includeArchived = options.includeArchived ?? showArchived;
+      const params = new URLSearchParams({
+        includeArchived: includeArchived ? "true" : "false"
+      });
+      if (snapshot.journey?.id) params.set("journeyId", snapshot.journey.id);
       const response = await fetch(
-        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey?includeArchived=${includeArchived ? "true" : "false"}`
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey?${params.toString()}`
       );
       if (!response.ok) throw new Error("journey refresh failed");
       const next = (await response.json()) as JourneySnapshotDto;
       applySnapshot(next, options.preferredPathId);
       return next;
     },
-    [applySnapshot, showArchived, snapshot.workspaceId]
+    [applySnapshot, showArchived, snapshot.journey?.id, snapshot.workspaceId]
   );
 
   const applyPathPage = useCallback((page: JourneyPathDto, append: boolean) => {
@@ -486,7 +490,10 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name })
+          body: JSON.stringify({
+            name,
+            ...(snapshot.journey?.id ? { journeyId: snapshot.journey.id } : {})
+          })
         }
       );
       if (!response.ok) throw new Error("create path failed");

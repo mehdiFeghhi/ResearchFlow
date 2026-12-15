@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { JourneySnapshotDto, JourneyPathDto, JourneyNodeDto } from "@/lib/journey";
-import { buildJourneyModel, filterModel, nodeKey } from "./journey-model";
+import {
+  LAYOUT_NUDGE_STEP,
+  buildJourneyModel,
+  filterModel,
+  nodeKey,
+  nudgeNodePosition,
+  resolveNodeCollision
+} from "./journey-model";
 
 function node(overrides: Partial<JourneyNodeDto> & Pick<JourneyNodeDto, "id" | "pathId" | "entityType" | "entityId" | "position">): JourneyNodeDto {
   return {
@@ -30,6 +37,7 @@ function node(overrides: Partial<JourneyNodeDto> & Pick<JourneyNodeDto, "id" | "
 
 function path(overrides: Partial<JourneyPathDto> & Pick<JourneyPathDto, "id" | "name" | "colorKey">): JourneyPathDto {
   return {
+    journeyId: "journey-1",
     owner: { id: "owner-1", name: "Ava", formerMember: false },
     archivedAt: null,
     isOwner: true,
@@ -49,6 +57,19 @@ function snapshot(paths: JourneyPathDto[]): JourneySnapshotDto {
     workspaceId: "ws-1",
     workspaceWritable: true,
     viewer: { id: "user-1", role: "owner" },
+    journey: {
+      id: "journey-1",
+      name: "Research Journey",
+      description: null,
+      createdBy: { id: "user-1", name: "Ava", formerMember: false },
+      archivedAt: null,
+      isCreator: true,
+      canManage: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-02T00:00:00.000Z"
+    },
+    journeys: [],
+    layout: { scope: "shared", positions: [] },
     paths,
     generatedAt: "2026-01-02T00:00:00.000Z"
   };
@@ -196,5 +217,81 @@ describe("filterModel", () => {
     expect(filterModel(model, { status: "COMPLETED" }).nodes).toHaveLength(1);
     expect(filterModel(model, { query: "resource a" }).nodes).toHaveLength(1);
     expect(filterModel(model, { query: "missing" }).nodes).toHaveLength(0);
+  });
+});
+
+describe("persisted layout and collision handling", () => {
+  it("applies a saved layout override and marks the node manual", () => {
+    const paper = node({
+      id: "n1",
+      pathId: "p1",
+      entityType: "PAPER",
+      entityId: "paper-1",
+      position: 1
+    });
+    const base = buildJourneyModel(snapshot([path({ id: "p1", name: "Ava", colorKey: "teal", nodes: [paper], nodeCount: 1 })]));
+    const basePos = base.nodes[0]!.position;
+    const withLayout = buildJourneyModel(
+      {
+        ...snapshot([path({ id: "p1", name: "Ava", colorKey: "teal", nodes: [paper], nodeCount: 1 })]),
+        layout: {
+          scope: "shared",
+          positions: [
+            {
+              entityType: "PAPER",
+              entityId: "paper-1",
+              x: 12,
+              z: -7,
+              version: 3,
+              updatedBy: { id: "user-1", name: "Ava" },
+              updatedAt: "2026-01-03T00:00:00.000Z"
+            }
+          ]
+        }
+      }
+    );
+    const placed = withLayout.nodes[0]!;
+    expect(placed.position.x).toBe(12);
+    expect(placed.position.z).toBe(-7);
+    expect(placed.position.y).toBe(basePos.y);
+    expect(placed.manualPosition).toBe(true);
+    expect(placed.layoutVersion).toBe(3);
+    expect(placed.positionUpdatedBy).toBe("Ava");
+  });
+
+  it("resolves overlapping drop positions deterministically", () => {
+    const points = [
+      { key: "a", x: 0, z: 0 },
+      { key: "b", x: 1, z: 0 },
+      { key: "c", x: 20, z: 20 }
+    ];
+    const first = resolveNodeCollision(points, "a");
+    const second = resolveNodeCollision(points, "a");
+    expect(first).toEqual(second);
+    expect(Math.hypot(first.x - 1, first.z - 0)).toBeGreaterThanOrEqual(5.4);
+  });
+
+  it("nudges a selected node and keeps it separated from its neighbours", () => {
+    const model = buildJourneyModel(
+      snapshot([
+        path({
+          id: "p1",
+          name: "Ava",
+          colorKey: "teal",
+          nodes: [
+            node({ id: "n1", pathId: "p1", entityType: "PAPER", entityId: "paper-1", position: 1 }),
+            node({ id: "n2", pathId: "p1", entityType: "TASK", entityId: "task-1", position: 2 })
+          ],
+          nodeCount: 2
+        })
+      ])
+    );
+    const target = model.nodes[0]!;
+    const next = nudgeNodePosition(model.nodes, target.key, LAYOUT_NUDGE_STEP, 0);
+    expect(next.x).toBeGreaterThan(target.position.x);
+    for (const other of model.nodes) {
+      if (other.key === target.key) continue;
+      expect(Math.hypot(next.x - other.position.x, next.z - other.position.z)).toBeGreaterThanOrEqual(5.3);
+    }
   });
 });
