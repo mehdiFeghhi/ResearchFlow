@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getAuthenticatedUser, getSessionPayload, setSessionDefaultWorkspace, createWorkspaceForUser, listWorkspacesForUser } =
+const { getAuthenticatedUser, getSessionPayload, setSessionDefaultWorkspace, createWorkspaceForUser, listWorkspacesForUser, countOwnedWorkspacesForUser } =
   vi.hoisted(() => ({
     getAuthenticatedUser: vi.fn(),
     getSessionPayload: vi.fn(),
     setSessionDefaultWorkspace: vi.fn(),
     createWorkspaceForUser: vi.fn(),
-    listWorkspacesForUser: vi.fn()
+    listWorkspacesForUser: vi.fn(),
+    countOwnedWorkspacesForUser: vi.fn()
   }));
 
 vi.mock("@/lib/workspace-context", () => ({ getAuthenticatedUser }));
@@ -14,18 +15,20 @@ vi.mock("@/lib/session", () => ({ getSessionPayload, setSessionDefaultWorkspace 
 vi.mock("@/lib/workspace-management", () => ({
   createWorkspaceForUser,
   listWorkspacesForUser,
+  countOwnedWorkspacesForUser,
   WorkspaceRuleError: class WorkspaceRuleError extends Error {}
 }));
 
 const { GET, POST } = await import("./route");
 
-const USER = { id: "u1", email: "u@example.com", name: "User" };
+const USER = { id: "u1", email: "u@example.com", name: "User", emailVerifiedAt: new Date(), platformRole: "USER" };
 
 beforeEach(() => {
   vi.clearAllMocks();
   getAuthenticatedUser.mockResolvedValue(USER);
   getSessionPayload.mockResolvedValue({ userId: "u1" });
   listWorkspacesForUser.mockResolvedValue([]);
+  countOwnedWorkspacesForUser.mockResolvedValue(0);
 });
 
 describe("GET /api/workspaces", () => {

@@ -1,5 +1,3 @@
-"use client";
-
 import {
   isAppLocale,
   LOCALE_COOKIE_NAME,

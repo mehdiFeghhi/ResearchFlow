@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -73,6 +73,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test("setting a display name replaces the email in the header and members list", async ({ page }) => {
@@ -98,7 +99,7 @@ test("setting a display name replaces the email in the header and members list",
 
 test("the top nav highlights the tab a paper was opened from", async ({ page }) => {
   await signIn(page);
-  const nav = page.locator("header nav");
+  const nav = page.getByRole("navigation", { name: "主导航" });
 
   // Opened from Today: the Today tab is current, Library is not.
   await page.goto(`/papers/${paperId}?from=today`);

@@ -4,10 +4,10 @@ import { getTranslations } from "next-intl/server";
 export default async function LoginPage({
   searchParams
 }: {
-  searchParams: Promise<{ error?: string; reset?: string }>;
+  searchParams: Promise<{ error?: string; reset?: string; verified?: string }>;
 }) {
   const t = await getTranslations("auth");
-  const { error, reset } = await searchParams;
+  const { error, reset, verified } = await searchParams;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6">
@@ -18,6 +18,14 @@ export default async function LoginPage({
           className="mt-4 rounded border border-border bg-surface px-3 py-2 text-sm text-muted"
         >
           {t("resetDone")}
+        </p>
+      ) : null}
+      {verified === "1" ? (
+        <p
+          role="status"
+          className="mt-4 rounded border border-border bg-surface px-3 py-2 text-sm text-muted"
+        >
+          {t("verifySuccessTitle")}
         </p>
       ) : null}
       {error ? (
@@ -33,9 +41,14 @@ export default async function LoginPage({
         <input className="rounded border border-control px-3 py-2" name="password" placeholder={t("passwordPlaceholder")} aria-label={t("passwordPlaceholder")} type="password" required />
         <button className="rounded bg-accent px-3 py-2 font-medium text-white" type="submit">{t("signInSubmit")}</button>
       </form>
-      <Link className="mt-4 text-sm text-accent hover:underline" href="/forgot-password">
-        {t("forgotLink")}
-      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <Link className="text-accent hover:underline" href="/forgot-password">
+          {t("forgotLink")}
+        </Link>
+        <Link className="text-accent hover:underline" href="/signup">
+          {t("signupLink")}
+        </Link>
+      </div>
     </main>
   );
 }

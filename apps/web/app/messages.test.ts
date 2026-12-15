@@ -83,34 +83,51 @@ describe("message catalogs", () => {
     expect(isRtlLocale("zh")).toBe(false);
   });
 
-  it("supports Arabic, French and German Agent locales with valid fallback keys", () => {
-    const namespaces = ["agent", "settingsNav", "settingsAgent"];
-    // These locales intentionally translate only the Agent surface; every
-    // other key falls back to English. The Agent namespaces must be complete,
-    // while settingsNav may translate only a subset (currently `agent`).
-    const completeNamespaces = ["agent", "settingsAgent"];
+  it("keeps Arabic, French and German catalogs valid against the English source", () => {
+    // These locales are intentionally partial: untranslated namespaces fall
+    // back to English (see i18n/request.ts). Every key they do translate must
+    // exist in English and preserve the same ICU placeholders; a namespace may
+    // never introduce a key the source does not have.
     for (const [locale, catalog] of [
       ["ar", ar],
       ["fr", fr],
       ["de", de]
     ] as const) {
-      expect(Object.keys(catalog), locale).toEqual(namespaces);
-      for (const namespace of namespaces) {
-        const translatedKeys = Object.keys((catalog as Messages)[namespace]!).sort();
-        const englishKeys = Object.keys((en as Messages)[namespace]!).sort();
-        if (completeNamespaces.includes(namespace)) {
-          expect(translatedKeys, `${locale} ${namespace}`).toEqual(englishKeys);
-        } else {
-          expect(
-            translatedKeys.filter((key) => !englishKeys.includes(key)),
-            `${locale} ${namespace} unknown keys`
-          ).toEqual([]);
-          expect(translatedKeys.length, `${locale} ${namespace}`).toBeGreaterThan(0);
-        }
-        for (const [key, message] of Object.entries((catalog as Messages)[namespace]!)) {
-          expect(englishKeys, `${locale} ${namespace}.${key} has no English source key`).toContain(key);
+      for (const [namespace, group] of Object.entries(catalog as Messages)) {
+        const englishGroup = (en as Messages)[namespace];
+        expect(englishGroup, `${locale} ${namespace} has no English namespace`).toBeDefined();
+        for (const [key, message] of Object.entries(group)) {
+          expect(Object.keys(englishGroup!), `${locale} ${namespace}.${key}`).toContain(key);
           expect(placeholders(message), `${locale} ${namespace}.${key}`).toEqual(
-            placeholders((en as Messages)[namespace]![key]!)
+            placeholders(englishGroup![key]!)
+          );
+        }
+      }
+      // The Agent surface remains fully translated, not silently English.
+      expect(Object.keys((catalog as Messages).agent!).sort()).toEqual(
+        Object.keys((en as Messages).agent!).sort()
+      );
+      expect(Object.keys((catalog as Messages).shell!).sort()).toEqual(
+        Object.keys((en as Messages).shell!).sort()
+      );
+    }
+  });
+
+  it("keeps all six locale catalogs complete with matching keys and placeholders", () => {
+    const english = flatten(en as Messages).sort();
+    for (const [locale, catalog] of [
+      ["fa", fa],
+      ["ar", ar],
+      ["fr", fr],
+      ["de", de]
+    ] as const) {
+      expect(flatten(catalog as Messages).sort(), locale).toEqual(english);
+      for (const [namespace, group] of Object.entries(en as Messages)) {
+        for (const [key, message] of Object.entries(group)) {
+          const translated = (catalog as Messages)[namespace]?.[key];
+          expect(translated, `${locale} ${namespace}.${key}`).toBeDefined();
+          expect(placeholders(translated!), `${locale} ${namespace}.${key}`).toEqual(
+            placeholders(message)
           );
         }
       }

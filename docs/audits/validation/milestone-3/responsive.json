@@ -1,0 +1,973 @@
+{
+  "generatedAt": "2026-12-15T12:56:54.812Z",
+  "viewports": [
+    "1920x1080",
+    "1600x900",
+    "1440x900",
+    "1366x768",
+    "1280x800",
+    "1024x768",
+    "768x1024",
+    "390x844",
+    "360x800"
+  ],
+  "routes": [
+    "profile",
+    "providers",
+    "usage",
+    "create-workspace",
+    "admin-overview",
+    "admin-users",
+    "admin-invitations",
+    "admin-monitor",
+    "admin-logs",
+    "admin-health",
+    "admin-providers",
+    "websites",
+    "website-browser"
+  ],
+  "summary": {
+    "checks": 117,
+    "pass": 117,
+    "pageOverflow": 0,
+    "errors": 0
+  },
+  "results": [
+    {
+      "viewport": "1920x1080",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Debug Article"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Debug Article"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Debug Article"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Debug Article"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Debug Article"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Debug Article"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "profile",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "providers",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "usage",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "websites",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Debug Article"
+    },
+    {
+      "viewport": "390x844",
+      "route": "profile",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "390x844",
+      "route": "providers",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "390x844",
+      "route": "usage",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "390x844",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "websites",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "390x844",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Debug Article"
+    },
+    {
+      "viewport": "360x800",
+      "route": "profile",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "360x800",
+      "route": "providers",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "360x800",
+      "route": "usage",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "360x800",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "websites",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "360x800",
+      "route": "website-browser",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Debug Article"
+    }
+  ]
+}

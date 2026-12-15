@@ -20,6 +20,7 @@ export const ACTIVITY_PRESETS = [
   "this_week",
   "last_week",
   "this_month",
+  "all_time",
   "custom"
 ] as const;
 

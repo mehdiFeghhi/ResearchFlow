@@ -43,26 +43,26 @@ export function ProfileSettingsForm({
   }
 
   return (
-    <section className="mt-6 grid gap-4">
+    <section className="mt-6 grid min-w-0 gap-4">
       <div>
         <h2 className="text-lg font-medium">{t("profileHeading")}</h2>
         <p className="mt-1 text-sm text-muted">{t("profileDescription")}</p>
       </div>
-      <div className="grid gap-1 text-sm">
+      <div className="grid min-w-0 gap-1 text-sm">
         <span className="font-medium">{t("accountEmailLabel")}</span>
-        <span className="rounded border border-border bg-surface px-3 py-2 text-muted">{email}</span>
+        <span className="break-all rounded border border-border bg-surface px-3 py-2 text-muted">{email}</span>
       </div>
       <form
-        className="flex items-end gap-2"
+        className="grid min-w-0 gap-2 sm:flex sm:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <label className="grid flex-1 gap-1 text-sm">
+        <label className="grid min-w-0 flex-1 gap-1 text-sm">
           <span className="font-medium">{t("displayNameLabel")}</span>
           <input
-            className="rounded border border-border px-3 py-2 text-sm"
+            className="w-full min-w-0 rounded border border-border px-3 py-2 text-sm"
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
             type="text"

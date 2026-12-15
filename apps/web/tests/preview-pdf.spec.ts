@@ -1,8 +1,7 @@
-import { createServer, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -22,43 +21,38 @@ import bcrypt from "bcryptjs";
  * preview no longer depends on a plugin at all.
  */
 const fixture = readFileSync(join(__dirname, "fixtures", "multipage-paper.pdf"));
+
 const FIXTURE_PAGES = 6;
 const password = "preview-pdf-e2e-password";
 const RENDER_TIMEOUT_MS = 30_000;
 
-let pdfServer: Server;
 let workspaceId: string;
 let userId: string;
 let paperId: string;
 let unreachableSnapshotPaperId: string;
+let blockedProxyPaperId: string;
 let email: string;
 let venue: string;
 
-/** Serves the fixture, except under /blob/, which stands in for a shut Blob store. */
-function startPdfServer(): Promise<string> {
-  return new Promise((resolve) => {
-    pdfServer = createServer((request, response) => {
-      if (request.url?.startsWith("/blob/")) {
-        response.writeHead(403);
-        response.end();
-        return;
-      }
-      response.writeHead(200, {
-        "Content-Type": "application/pdf",
-        "Content-Length": fixture.length
-      });
-      response.end(fixture);
-    });
-    pdfServer.listen(0, "127.0.0.1", () => {
-      const address = pdfServer.address();
-      const port = typeof address === "object" && address ? address.port : 0;
-      resolve(`http://127.0.0.1:${port}/multipage-paper.pdf`);
-    });
-  });
+/**
+ * The PDF fixture is served to the browser through an explicit test-only
+ * transport interception of the authenticated same-origin PDF routes. The
+ * production proxy/gate still runs for the separate rejection test below; this
+ * keeps the reader/zoom specs focused on PDF.js rendering without weakening
+ * the outbound HTTP policy for real deployments.
+ */
+async function serveFixtureToReader(page: Page): Promise<void> {
+  await page.route(/\/api\/papers\/[^/]+\/(?:proxy-pdf|file)$/, (route) =>
+    route.fulfill({
+      status: 200,
+      headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store" },
+      body: fixture
+    })
+  );
 }
 
 test.beforeAll(async () => {
-  const pdfUrl = await startPdfServer();
+  const pdfUrl = "https://pdf-fixture.invalid/multipage-paper.pdf";
   const run = randomUUID().slice(0, 8);
   email = `preview-pdf-e2e-${run}@example.com`;
   venue = `PREVIEWPDF${run}`.toUpperCase();
@@ -103,16 +97,27 @@ test.beforeAll(async () => {
     }
   });
   unreachableSnapshotPaperId = unreachable.id;
+
+  const blocked = await prisma.paper.create({
+    data: {
+      title: `Blocked Local PDF Fixture ${run}`,
+      authors: ["Preview Author"],
+      source: "conference",
+      sourceId: `${venue.toLowerCase()}-2025-${run}-blocked`,
+      pdfUrl: "http://127.0.0.1:9/private.pdf",
+      conferenceEntries: { create: { venue, year: 2025 } }
+    }
+  });
+  blockedProxyPaperId = blocked.id;
 });
 
 test.afterAll(async () => {
-  for (const id of [paperId, unreachableSnapshotPaperId]) {
+  for (const id of [paperId, unreachableSnapshotPaperId, blockedProxyPaperId]) {
     if (id) await prisma.paper.delete({ where: { id } }).catch(() => undefined);
   }
   if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } }).catch(() => undefined);
   if (userId) await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
   await prisma.$disconnect();
-  await new Promise<void>((resolve) => pdfServer.close(() => resolve()));
 });
 
 async function signIn(page: Page): Promise<void> {
@@ -121,6 +126,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 /** The element the reader scrolls; `.pdfViewer` is the page stack inside it. */
@@ -137,6 +143,7 @@ test("a preview renders the whole PDF, not just its first page", async ({ page }
   // The width the problem was reported at.
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  await serveFixtureToReader(page);
   await page.goto(`/papers/${paperId}`);
 
   // Unsaved, so this is the read-only preview and not the annotating workspace.
@@ -159,6 +166,7 @@ test("a preview renders the whole PDF, not just its first page", async ({ page }
 test("a preview zooms the PDF on its own, and fits back to the page width", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  await serveFixtureToReader(page);
   await page.goto(`/papers/${paperId}`);
 
   const firstPage = page.locator('.pdfViewer .page[data-page-number="1"]');
@@ -176,7 +184,15 @@ test("a preview zooms the PDF on its own, and fits back to the page width", asyn
 
 test("a snapshot that cannot be fetched gives way to the live copy", async ({ page }) => {
   await signIn(page);
+  await serveFixtureToReader(page);
   await page.goto(`/papers/${unreachableSnapshotPaperId}`);
 
   await expect(renderedCanvas(page, 1)).toBeVisible({ timeout: RENDER_TIMEOUT_MS });
+});
+
+test("the production PDF proxy still rejects an insecure local destination", async ({ page }) => {
+  await signIn(page);
+  const response = await page.request.get(`/api/papers/${blockedProxyPaperId}/proxy-pdf`);
+  expect(response.status()).toBe(502);
+  expect(await response.text()).not.toContain("private.pdf");
 });

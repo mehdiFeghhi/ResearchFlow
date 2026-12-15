@@ -1,0 +1,173 @@
+{
+  "generatedAt": "2026-12-15T19:34:24.299Z",
+  "summary": {
+    "routes": 27,
+    "errors": 0,
+    "violations": 0,
+    "byRule": {}
+  },
+  "results": [
+    {
+      "name": "today",
+      "url": "/today",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "library",
+      "url": "/library",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "profile",
+      "url": "/profile",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "settings-general",
+      "url": "/settings/general",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "providers",
+      "url": "/settings/providers",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "usage",
+      "url": "/settings/usage",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "create-workspace",
+      "url": "/workspaces/new",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-overview",
+      "url": "/admin",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-users",
+      "url": "/admin/users",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-invitations",
+      "url": "/admin/invitations",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-workspaces",
+      "url": "/admin/workspaces",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-workspace-detail",
+      "url": "/admin/workspaces/cmxnzssis0005i013fk976ydp",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-monitor",
+      "url": "/admin/monitor",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-logs",
+      "url": "/admin/logs",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-health",
+      "url": "/admin/health",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "admin-providers",
+      "url": "/admin/providers",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "journey",
+      "url": "/w/cmxnzssis0005i013fk976ydp/journey",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "websites",
+      "url": "/w/cmxnzssis0005i013fk976ydp/websites",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "workspace-settings",
+      "url": "/w/cmxnzssis0005i013fk976ydp/settings",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "tasks",
+      "url": "/w/cmxnzssis0005i013fk976ydp/work/tasks",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "reports",
+      "url": "/reports",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "settings-members",
+      "url": "/settings/members",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "fa-profile",
+      "url": "/profile",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "fa-admin",
+      "url": "/admin",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "fa-websites",
+      "url": "/w/cmxnzssis0005i013fk976ydp/websites",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "fa-providers",
+      "url": "/settings/providers",
+      "status": "ok",
+      "violations": []
+    },
+    {
+      "name": "fa-workspace-settings",
+      "url": "/w/cmxnzssis0005i013fk976ydp/settings",
+      "status": "ok",
+      "violations": []
+    }
+  ]
+}

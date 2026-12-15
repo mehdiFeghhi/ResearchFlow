@@ -77,6 +77,9 @@ vi.mock("@/components/more-topics", () => ({
 vi.mock("@/components/library-remove-button", () => ({
   LibraryRemoveButton: () => <div data-testid="library-remove-button" />
 }));
+vi.mock("@/components/shell/inspector", () => ({
+  InspectButton: () => <div data-testid="inspect-button" />
+}));
 
 vi.mock("@/lib/library-catalog", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/library-catalog")>();

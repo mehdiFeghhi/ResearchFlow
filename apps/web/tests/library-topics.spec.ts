@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -64,6 +64,17 @@ test.describe.serial("P2-T05 library topic filtering", () => {
       await prisma.workspacePaper.create({
         data: { workspaceId, paperId: row.id, importedById: userId, tags }
       });
+      await prisma.libraryResource.create({
+        data: {
+          workspaceId,
+          paperId: row.id,
+          category: "PAPER",
+          title,
+          ownerId: userId,
+          ownerNameSnapshot: email,
+          accessScope: "WORKSPACE"
+        }
+      });
       if (topicId) {
         await prisma.workspacePaperTopic.create({
           data: { workspaceId, paperId: row.id, topicId, createdById: userId }
@@ -89,6 +100,7 @@ test.describe.serial("P2-T05 library topic filtering", () => {
     await page.getByPlaceholder("密码").fill(password);
     await page.getByRole("button", { name: "登录" }).click();
     await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
   }
 
   test("filters by a Topic and all descendants, with breadcrumb and chips", async ({ page }) => {

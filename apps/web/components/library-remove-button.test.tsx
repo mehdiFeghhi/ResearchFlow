@@ -70,7 +70,7 @@ describe("LibraryRemoveButton", () => {
     const button = screen.getByTestId("library-remove-button");
     expect(button.textContent).toBe("Remove from Library");
     expect(button.getAttribute("aria-label")).toBe(
-      "Remove Attention Is All You Need from this Library"
+      "Remove from Library: Attention Is All You Need"
     );
   });
 

@@ -1,0 +1,587 @@
+{
+  "generatedAt": "2026-12-15T19:33:50.245Z",
+  "locales": [
+    "en",
+    "zh",
+    "fa",
+    "ar",
+    "fr",
+    "de"
+  ],
+  "routes": [
+    "profile",
+    "providers",
+    "usage",
+    "create-workspace",
+    "general",
+    "websites",
+    "workspace-settings",
+    "members",
+    "admin",
+    "admin-users",
+    "admin-workspaces",
+    "admin-monitor",
+    "login"
+  ],
+  "results": {
+    "en": {
+      "profile": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Your profile",
+        "rawKeys": []
+      },
+      "providers": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "AI Providers & Connections",
+        "rawKeys": []
+      },
+      "usage": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "AI Usage & Cost",
+        "rawKeys": []
+      },
+      "create-workspace": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Create a research workspace",
+        "rawKeys": []
+      },
+      "general": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "General",
+        "rawKeys": []
+      },
+      "websites": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Websites",
+        "rawKeys": []
+      },
+      "workspace-settings": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Workspace settings",
+        "rawKeys": []
+      },
+      "members": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Members",
+        "rawKeys": []
+      },
+      "admin": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Platform overview",
+        "rawKeys": []
+      },
+      "admin-users": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Users",
+        "rawKeys": []
+      },
+      "admin-workspaces": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Workspaces",
+        "rawKeys": []
+      },
+      "admin-monitor": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Live system monitor",
+        "rawKeys": []
+      },
+      "login": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Sign in",
+        "rawKeys": []
+      }
+    },
+    "zh": {
+      "profile": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "你的个人资料",
+        "rawKeys": []
+      },
+      "providers": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "AI 提供商与连接",
+        "rawKeys": []
+      },
+      "usage": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "AI 用量与成本",
+        "rawKeys": []
+      },
+      "create-workspace": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "创建研究工作区",
+        "rawKeys": []
+      },
+      "general": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "通用",
+        "rawKeys": []
+      },
+      "websites": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "网站",
+        "rawKeys": []
+      },
+      "workspace-settings": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "工作区设置",
+        "rawKeys": []
+      },
+      "members": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "成员",
+        "rawKeys": []
+      },
+      "admin": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "平台概览",
+        "rawKeys": []
+      },
+      "admin-users": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "用户",
+        "rawKeys": []
+      },
+      "admin-workspaces": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "工作区",
+        "rawKeys": []
+      },
+      "admin-monitor": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "实时系统监控",
+        "rawKeys": []
+      },
+      "login": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "登录",
+        "rawKeys": []
+      }
+    },
+    "fa": {
+      "profile": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "نمایه شما",
+        "rawKeys": []
+      },
+      "providers": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "ارائه‌دهندگان هوش مصنوعی و اتصال‌ها",
+        "rawKeys": []
+      },
+      "usage": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "مصرف و هزینه هوش مصنوعی",
+        "rawKeys": []
+      },
+      "create-workspace": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "ساخت فضای کاری پژوهشی",
+        "rawKeys": []
+      },
+      "general": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "عمومی",
+        "rawKeys": []
+      },
+      "websites": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "وبگاه‌ها",
+        "rawKeys": []
+      },
+      "workspace-settings": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "تنظیمات فضای کاری",
+        "rawKeys": []
+      },
+      "members": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "اعضای تیم",
+        "rawKeys": []
+      },
+      "admin": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "نمای کلی سکوی کار",
+        "rawKeys": []
+      },
+      "admin-users": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "کاربران",
+        "rawKeys": []
+      },
+      "admin-workspaces": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "فضاهای کاری",
+        "rawKeys": []
+      },
+      "admin-monitor": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "پایشگر زنده سامانه",
+        "rawKeys": []
+      },
+      "login": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "ورود به حساب",
+        "rawKeys": []
+      }
+    },
+    "ar": {
+      "profile": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "ملفك الشخصي",
+        "rawKeys": []
+      },
+      "providers": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "مزودو الذكاء الاصطناعي والاتصالات",
+        "rawKeys": []
+      },
+      "usage": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "استخدام الذكاء الاصطناعي والتكلفة",
+        "rawKeys": []
+      },
+      "create-workspace": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "إنشاء مساحة عمل بحثية",
+        "rawKeys": []
+      },
+      "general": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "عام",
+        "rawKeys": []
+      },
+      "websites": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "المواقع",
+        "rawKeys": []
+      },
+      "workspace-settings": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "إعدادات مساحة العمل",
+        "rawKeys": []
+      },
+      "members": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "الأعضاء",
+        "rawKeys": []
+      },
+      "admin": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "نظرة عامة على المنصة",
+        "rawKeys": []
+      },
+      "admin-users": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "المستخدمون",
+        "rawKeys": []
+      },
+      "admin-workspaces": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "مساحات العمل",
+        "rawKeys": []
+      },
+      "admin-monitor": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "مراقب النظام المباشر",
+        "rawKeys": []
+      },
+      "login": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false,
+        "h1": "تسجيل الدخول",
+        "rawKeys": []
+      }
+    },
+    "fr": {
+      "profile": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Votre profil",
+        "rawKeys": []
+      },
+      "providers": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Fournisseurs d’IA et connexions",
+        "rawKeys": []
+      },
+      "usage": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Utilisation et coût de l’IA",
+        "rawKeys": []
+      },
+      "create-workspace": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Créer un espace de travail de recherche",
+        "rawKeys": []
+      },
+      "general": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Général",
+        "rawKeys": []
+      },
+      "websites": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Sites web",
+        "rawKeys": []
+      },
+      "workspace-settings": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Paramètres de l’espace de travail",
+        "rawKeys": []
+      },
+      "members": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Membres",
+        "rawKeys": []
+      },
+      "admin": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Vue d’ensemble de la plateforme",
+        "rawKeys": []
+      },
+      "admin-users": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Utilisateurs",
+        "rawKeys": []
+      },
+      "admin-workspaces": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Espaces de travail",
+        "rawKeys": []
+      },
+      "admin-monitor": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Moniteur système en direct",
+        "rawKeys": []
+      },
+      "login": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Se connecter",
+        "rawKeys": []
+      }
+    },
+    "de": {
+      "profile": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Ihr Profil",
+        "rawKeys": []
+      },
+      "providers": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "KI-Anbieter und Verbindungen",
+        "rawKeys": []
+      },
+      "usage": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "KI-Nutzung und Kosten",
+        "rawKeys": []
+      },
+      "create-workspace": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Forschungsarbeitsbereich erstellen",
+        "rawKeys": []
+      },
+      "general": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Allgemein",
+        "rawKeys": []
+      },
+      "websites": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Webseiten",
+        "rawKeys": []
+      },
+      "workspace-settings": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Workspace-Einstellungen",
+        "rawKeys": []
+      },
+      "members": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Mitglieder",
+        "rawKeys": []
+      },
+      "admin": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Plattformübersicht",
+        "rawKeys": []
+      },
+      "admin-users": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Benutzer",
+        "rawKeys": []
+      },
+      "admin-workspaces": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Arbeitsbereiche",
+        "rawKeys": []
+      },
+      "admin-monitor": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Live-Systemmonitor",
+        "rawKeys": []
+      },
+      "login": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false,
+        "h1": "Anmelden",
+        "rawKeys": []
+      }
+    }
+  },
+  "issues": []
+}

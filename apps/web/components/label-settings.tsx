@@ -43,7 +43,7 @@ function SwatchPicker({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="flex shrink-0 flex-wrap items-center gap-1"
+      className="flex min-w-0 flex-wrap items-center gap-1"
       onKeyDown={(event) => moveRovingFocus(event, swatchRefs, palette.length, selectedIndex)}
     >
       {palette.map((swatch, index) => (
@@ -171,7 +171,7 @@ export function LabelSettings() {
         </p>
       ) : null}
       {SCOPE_SECTIONS.map((section) => (
-        <section key={section.scope} data-testid={`label-section-${section.scope}`}>
+        <section className="min-w-0" key={section.scope} data-testid={`label-section-${section.scope}`}>
           <h2 className="text-sm font-medium">{t(section.headingKey)}</h2>
           <p className="text-xs text-muted">{t(section.hintKey)}</p>
           <div className="mt-2 divide-y divide-border rounded border border-border">
@@ -231,7 +231,7 @@ function LabelRow({
   }
 
   return (
-    <div className="flex items-center gap-2 px-3 py-2" data-testid="label-row">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2" data-testid="label-row">
       {editing ? (
         <>
           <SwatchPicker value={color} onChange={setColor} ariaLabel={t("colorLabel")} />
@@ -340,7 +340,7 @@ function AddLabelRow({
 
   return (
     <form
-      className="flex items-center gap-2 bg-surface px-3 py-2"
+      className="flex min-w-0 flex-wrap items-center gap-2 bg-surface px-3 py-2"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -349,7 +349,7 @@ function AddLabelRow({
       <SwatchPicker value={color} onChange={setColor} ariaLabel={t("colorLabel")} />
       <input
         aria-label={t("namePlaceholder")}
-        className="min-w-0 flex-1 rounded border border-control px-2 py-1 text-sm"
+        className="min-w-0 flex-1 basis-36 rounded border border-control px-2 py-1 text-sm"
         data-testid={`label-add-name-${scope}`}
         maxLength={50}
         placeholder={t("namePlaceholder")}

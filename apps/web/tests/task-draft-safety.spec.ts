@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -131,6 +131,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 async function openTask(page: Page, taskId: string, expectedTitle: string): Promise<void> {
@@ -189,6 +190,7 @@ test.describe.serial("WF-3A draft safety", () => {
     const detail = page.getByTestId("task-detail");
     await detail.getByLabel("文本").fill(sourceDraftText);
     await (await dependencyLink(page, targetTitle)).click();
+    await expect(page).toHaveURL(new RegExp(`task=${targetId}`));
     const targetDetail = page.getByTestId("task-detail");
     await expect(targetDetail).toContainText(targetTitle);
     await expect(targetDetail.getByLabel("文本")).toHaveValue("");

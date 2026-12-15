@@ -6,6 +6,7 @@ import { AgentActivityTimeline, type AgentActivityItem } from "./agent-activity-
 import { AgentResearchMessage, type AgentMessageView } from "./agent-research-message";
 import { AgentApprovalPanel, type AgentApprovalItem } from "./agent-approval-panel";
 import { AgentArtifactsPanel, type AgentArtifactItem } from "./agent-artifacts-panel";
+import { InspectButton } from "@/components/shell/inspector";
 
 type Conversation = {
   id: string;
@@ -82,7 +83,13 @@ const TOOL_LABEL_KEYS: Record<string, string> = {
   propose_task_assignment: "toolProposeTaskAssignment",
   propose_task_completion: "toolProposeTaskCompletion",
   external_search: "toolExternalSearch",
-  external_fetch: "toolExternalFetch"
+  external_fetch: "toolExternalFetch",
+  list_websites: "toolListWebsites",
+  read_website: "toolReadWebsite",
+  search_website: "toolSearchWebsite",
+  compare_website_versions: "toolCompareWebsiteVersions",
+  refresh_website_snapshot: "toolRefreshWebsite",
+  annotate_website: "toolAnnotateWebsite"
 };
 
 function eventData(event: Event): Record<string, unknown> {
@@ -466,8 +473,38 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
 
   if (!enabled) {
     return (
-      <div className="rounded-lg border border-border bg-surface p-4 text-start text-sm text-muted">
-        {t("disabled")}
+      <div
+        className="space-y-3 rounded-lg border border-border bg-surface/60 p-5 text-start"
+        data-testid="agent-disabled"
+      >
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/70 bg-raised text-muted"
+          >
+            ✦
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-ink">{t("disabled")}</p>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+              {t("disabledHint")}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <a
+            className="rounded-md border border-border/70 px-2.5 py-1.5 text-muted hover:border-accent/40 hover:text-accent"
+            href={`/settings/agent`}
+          >
+            {t("disabledConfigure")}
+          </a>
+          <a
+            className="rounded-md border border-border/70 px-2.5 py-1.5 text-muted hover:border-accent/40 hover:text-accent"
+            href={`/w/${workspaceId}/work/tasks`}
+          >
+            {t("disabledBrowseTasks")}
+          </a>
+        </div>
       </div>
     );
   }
@@ -598,6 +635,7 @@ export function AgentConsole({ workspaceId, enabled }: { workspaceId: string; en
                   <span className="rounded bg-muted/10 px-1.5 py-0.5" dir="ltr">{run.status}</span>
                   {run.errorCode ? <span className="text-red-600" dir="ltr">{run.errorCode}</span> : null}
                   <span className="text-muted">{new Date(run.createdAt).toLocaleString(dateLocale)}</span>
+                  <InspectButton id={run.id} type="AGENT_RUN" />
                 </li>
               ))}
             </ul>

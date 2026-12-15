@@ -1,0 +1,27 @@
+{
+  "checkedAt": "2026-12-15T09:18:35.168Z",
+  "scenario": "Two active Workspace members save a shared Journey layout with optimistic versions and keep private arrangements separate.",
+  "sharedSave": {
+    "status": 200,
+    "version": 1
+  },
+  "staleSharedSave": {
+    "status": 409,
+    "code": "LAYOUT_CONFLICT"
+  },
+  "personalSave": {
+    "status": 200,
+    "version": 1
+  },
+  "avaSharedAfter": {
+    "count": 1,
+    "x": 5
+  },
+  "linaPersonalAfter": {
+    "count": 1,
+    "x": 7
+  },
+  "avaPersonalAfter": {
+    "count": 0
+  }
+}

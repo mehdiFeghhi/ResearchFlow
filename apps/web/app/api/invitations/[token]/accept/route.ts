@@ -81,7 +81,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   let user;
   try {
     user = await prisma.user.create({
-      data: { email: invitation.email.toLowerCase(), name, passwordHash }
+      data: {
+        email: invitation.email.toLowerCase(),
+        name,
+        passwordHash,
+        // Accepting a link delivered to this mailbox proves ownership.
+        emailVerifiedAt: new Date()
+      }
     });
   } catch (error) {
     if (isUniqueViolation(error)) {

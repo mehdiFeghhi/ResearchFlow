@@ -33,12 +33,17 @@ export async function GET(request: Request, { params }: Params) {
     );
   }
 
+  const journeyIdParam = url.searchParams.get("journeyId")?.trim() || undefined;
+  const layoutScope = url.searchParams.get("layout") === "personal" ? "personal" : "shared";
+
   try {
     const snapshot = await listJourneySnapshot({
       workspaceId,
       viewer: { id: resolved.context.user.id, role: resolved.context.role },
       workspaceWritable: resolved.context.writable,
       includeArchived,
+      ...(journeyIdParam ? { journeyId: journeyIdParam } : {}),
+      layoutScope,
       ...(nodeLimit === undefined ? {} : { nodeLimit })
     });
     return Response.json(snapshot);

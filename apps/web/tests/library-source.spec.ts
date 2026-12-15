@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -55,6 +55,17 @@ test.beforeAll(async () => {
       }
     });
     paperIds.push(paper.id);
+    await prisma.libraryResource.create({
+      data: {
+        workspaceId,
+        paperId: paper.id,
+        category: "PAPER",
+        title: paper.title,
+        ownerId: userId,
+        ownerNameSnapshot: `Library Source E2E ${run}`,
+        accessScope: "WORKSPACE"
+      }
+    });
     return paper.id;
   }
 
@@ -96,6 +107,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test("a conference row names its venue and year instead of the word 'conference'", async ({ page }) => {

@@ -399,7 +399,16 @@ export class ProcessSandboxDriver implements SandboxDriver {
     });
     await writeFile(
       join(home, "config.yaml"),
-      renderHermesConfig({ maxTurns: this.config.maxTurns, llmProxyBaseUrl: this.config.llmProxyBaseUrl }),
+      renderHermesConfig({
+        maxTurns: this.config.maxTurns,
+        llmProxyBaseUrl: this.config.llmProxyBaseUrl,
+        memoryEnabled: this.config.memoryEnabled,
+        userProfileEnabled: this.config.memoryEnabled,
+        memoryWriteApproval: this.config.memoryWriteApproval,
+        skillsEnabled: this.config.skillsEnabled,
+        skillsWriteApproval: this.config.skillsWriteApproval,
+        bundledSkillsDir: this.config.skillsEnabled ? this.config.bundledSkillsPath : undefined
+      }),
       { mode: 0o600 }
     );
     await writeFile(join(home, "plugins", "model-providers", "researchflow", "__init__.py"), renderProviderPlugin(), {

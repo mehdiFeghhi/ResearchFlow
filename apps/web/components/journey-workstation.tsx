@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  JOURNEY_COLOR_KEYS,
   JOURNEY_ENTITY_TYPES,
   JOURNEY_NODE_PAGE_DEFAULT,
   JOURNEY_NODE_STATUSES,
@@ -35,7 +36,8 @@ const TYPE_GLYPHS: Record<JourneyEntityTypeValue, string> = {
   TASK: "✓",
   TOPIC: "#",
   REPORT: "▤",
-  FINDING: "◆"
+  FINDING: "◆",
+  WEBSITE: "◈"
 };
 
 /** Must match the server default; the API clamps to its own maximum. */
@@ -140,6 +142,10 @@ function targetMetadata(
       rows.push({ label: labels.visibility, value: visibility(target.visibility) });
       if (target.paperTitle) rows.push({ label: labels.paper, value: target.paperTitle });
       break;
+    case "WEBSITE":
+      rows.push({ label: labels.source, value: target.domain });
+      rows.push({ label: labels.status, value: target.resourceType });
+      break;
     case "TOPIC":
       break;
   }
@@ -148,6 +154,7 @@ function targetMetadata(
 
 export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: JourneySnapshotDto }) {
   const t = useTranslations("journey");
+  const tColor = useTranslations("journeyColor");
   const tType = useTranslations("journeyEntityType");
   const tStatus = useTranslations("journeyNodeStatus");
   const tTaskStatus = useTranslations("researchTaskStatus");
@@ -173,6 +180,10 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
   const [candidateStatus, setCandidateStatus] = useState<"loading" | "ready" | "error">("loading");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editingPath, setEditingPath] = useState(false);
+  const [pathName, setPathName] = useState("");
+  const [pathColorKey, setPathColorKey] = useState<JourneyColorKeyValue>("teal");
+  const [pathEditError, setPathEditError] = useState<string | null>(null);
   const initialSelectionRef = useRef(false);
   const [urlSyncReady, setUrlSyncReady] = useState(false);
 
@@ -256,15 +267,19 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
   const refresh = useCallback(
     async (options: { includeArchived?: boolean; preferredPathId?: string | null } = {}) => {
       const includeArchived = options.includeArchived ?? showArchived;
+      const params = new URLSearchParams({
+        includeArchived: includeArchived ? "true" : "false"
+      });
+      if (snapshot.journey?.id) params.set("journeyId", snapshot.journey.id);
       const response = await fetch(
-        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey?includeArchived=${includeArchived ? "true" : "false"}`
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey?${params.toString()}`
       );
       if (!response.ok) throw new Error("journey refresh failed");
       const next = (await response.json()) as JourneySnapshotDto;
       applySnapshot(next, options.preferredPathId);
       return next;
     },
-    [applySnapshot, showArchived, snapshot.workspaceId]
+    [applySnapshot, showArchived, snapshot.journey?.id, snapshot.workspaceId]
   );
 
   const applyPathPage = useCallback((page: JourneyPathDto, append: boolean) => {
@@ -486,7 +501,10 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name })
+          body: JSON.stringify({
+            name,
+            ...(snapshot.journey?.id ? { journeyId: snapshot.journey.id } : {})
+          })
         }
       );
       if (!response.ok) throw new Error("create path failed");
@@ -580,6 +598,31 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
       );
       if (!response.ok) throw new Error("archive failed");
       await refresh({ preferredPathId: archived ? null : pathId });
+    });
+  }
+
+  async function handleUpdatePath(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedPath) return;
+    const name = pathName.trim();
+    if (!name) return;
+    setPathEditError(null);
+    await runAction(`edit-path:${selectedPath.id}`, async () => {
+      const response = await fetch(
+        `/api/w/${encodeURIComponent(snapshot.workspaceId)}/journey/paths/${encodeURIComponent(selectedPath.id)}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name, colorKey: pathColorKey })
+        }
+      );
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        setPathEditError(body?.error ?? t("pathUpdateError"));
+        throw new Error("update path failed");
+      }
+      setEditingPath(false);
+      await refresh({ preferredPathId: selectedPath.id });
     });
   }
 
@@ -741,10 +784,27 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
                     {selectedPath.hasMoreNodes ? "+" : ""}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2" aria-label={t("pathActionsLabel")}>
+                  {selectedPath.canEdit && !selectedPath.archivedAt ? (
+                    <button
+                      className="rounded-md border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface"
+                      data-testid="journey-path-edit-trigger"
+                      disabled={busy !== null}
+                      onClick={() => {
+                        setEditingPath((value) => !value);
+                        setPathName(selectedPath.name);
+                        setPathColorKey(selectedPath.colorKey);
+                        setPathEditError(null);
+                      }}
+                      type="button"
+                    >
+                      {t("editPath")}
+                    </button>
+                  ) : null}
                   {selectedPath.canEdit ? (
                     <button
                       className="rounded-md border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface"
+                      data-testid="journey-path-archive-toggle"
                       disabled={busy !== null}
                       onClick={() =>
                         void handleArchive(selectedPath.id, selectedPath.archivedAt === null)
@@ -756,6 +816,58 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
                   ) : null}
                 </div>
               </div>
+
+              {editingPath && selectedPath.canEdit && !selectedPath.archivedAt ? (
+                <form
+                  className="grid gap-2 rounded border border-accent/30 bg-surface p-2.5 sm:grid-cols-[minmax(0,1fr)_170px_auto]"
+                  data-testid="journey-path-edit-form"
+                  onSubmit={(event) => void handleUpdatePath(event)}
+                >
+                  <label className="grid gap-1 text-[11px] text-muted">
+                    <span className="font-medium">{t("pathNameLabel")}</span>
+                    <input
+                      className="w-full min-w-0 rounded-md border border-control bg-white px-2 py-1.5 text-sm text-ink"
+                      data-testid="journey-path-edit-name"
+                      maxLength={120}
+                      onChange={(event) => setPathName(event.target.value)}
+                      value={pathName}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-[11px] text-muted">
+                    <span className="font-medium">{t("pathColorLabel")}</span>
+                    <select
+                      className="w-full min-w-0 rounded-md border border-control bg-white px-2 py-1.5 text-sm text-ink"
+                      data-testid="journey-path-edit-color"
+                      onChange={(event) => setPathColorKey(event.target.value as JourneyColorKeyValue)}
+                      value={pathColorKey}
+                    >
+                      {JOURNEY_COLOR_KEYS.map((key) => (
+                        <option key={key} value={key}>{tColor(key)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <button
+                      className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                      data-testid="journey-path-edit-submit"
+                      disabled={busy !== null || pathName.trim().length === 0}
+                      type="submit"
+                    >
+                      {busy === `edit-path:${selectedPath.id}` ? t("savingPath") : t("savePath")}
+                    </button>
+                    <button
+                      className="rounded-md border border-border px-2.5 py-1.5 text-sm text-muted hover:bg-white/5"
+                      onClick={() => setEditingPath(false)}
+                      type="button"
+                    >
+                      {t("cancel")}
+                    </button>
+                  </div>
+                  {pathEditError ? (
+                    <p className="text-xs text-danger sm:col-span-3" role="alert">{pathEditError}</p>
+                  ) : null}
+                </form>
+              ) : null}
 
               {selectedPath.canEdit && !selectedPath.archivedAt ? (
                 <form className="space-y-2 rounded border border-border bg-surface p-2.5" onSubmit={handleAddNode}>

@@ -1,0 +1,2506 @@
+{
+  "generatedAt": "2026-12-15T15:39:31.995Z",
+  "viewports": [
+    "1920x1080",
+    "1600x900",
+    "1440x900",
+    "1366x768",
+    "1280x800",
+    "1024x768",
+    "768x1024",
+    "390x844",
+    "360x800"
+  ],
+  "routes": [
+    "today",
+    "library",
+    "profile",
+    "settings-general",
+    "settings-labels",
+    "settings-members",
+    "settings-preferences",
+    "settings-llm",
+    "settings-embedding",
+    "settings-agent",
+    "settings-notifications",
+    "providers",
+    "usage",
+    "create-workspace",
+    "admin-overview",
+    "admin-users",
+    "admin-invitations",
+    "admin-workspaces",
+    "admin-monitor",
+    "admin-logs",
+    "admin-audit",
+    "admin-health",
+    "admin-providers",
+    "websites",
+    "journey",
+    "tasks",
+    "agent",
+    "projects",
+    "activity",
+    "reports",
+    "contributions",
+    "conferences",
+    "researchers",
+    "search"
+  ],
+  "summary": {
+    "checks": 306,
+    "pass": 306,
+    "pageOverflow": 0,
+    "errors": 0
+  },
+  "results": [
+    {
+      "viewport": "1920x1080",
+      "route": "today",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "library",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "General"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Members"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "agent",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "projects",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "activity",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "reports",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "search",
+      "status": "pass",
+      "sw": 1920,
+      "cw": 1920,
+      "h1": "Search"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "today",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "library",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "General"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Members"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "agent",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "projects",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "activity",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "reports",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "search",
+      "status": "pass",
+      "sw": 1600,
+      "cw": 1600,
+      "h1": "Search"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "today",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "library",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "General"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Members"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "agent",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "projects",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "activity",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "reports",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "search",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Search"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "today",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "library",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "General"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Members"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "agent",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "projects",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "activity",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "reports",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "search",
+      "status": "pass",
+      "sw": 1366,
+      "cw": 1366,
+      "h1": "Search"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "today",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "library",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "General"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Members"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "agent",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "projects",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "activity",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "reports",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "search",
+      "status": "pass",
+      "sw": 1280,
+      "cw": 1280,
+      "h1": "Search"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "today",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "library",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "General"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Members"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "agent",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "projects",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "activity",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "reports",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "search",
+      "status": "pass",
+      "sw": 1024,
+      "cw": 1024,
+      "h1": "Search"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "today",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "library",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Library"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "profile",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "General"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Members"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "providers",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "usage",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "websites",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "journey",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "agent",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "projects",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "activity",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "reports",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "search",
+      "status": "pass",
+      "sw": 768,
+      "cw": 768,
+      "h1": "Search"
+    },
+    {
+      "viewport": "390x844",
+      "route": "today",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "390x844",
+      "route": "library",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Library"
+    },
+    {
+      "viewport": "390x844",
+      "route": "profile",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "390x844",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "General"
+    },
+    {
+      "viewport": "390x844",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "390x844",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Members"
+    },
+    {
+      "viewport": "390x844",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "390x844",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "390x844",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "390x844",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "390x844",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "390x844",
+      "route": "providers",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "390x844",
+      "route": "usage",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "390x844",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "390x844",
+      "route": "websites",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "390x844",
+      "route": "journey",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "390x844",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "390x844",
+      "route": "agent",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "390x844",
+      "route": "projects",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "390x844",
+      "route": "activity",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "390x844",
+      "route": "reports",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "390x844",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "390x844",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "390x844",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "390x844",
+      "route": "search",
+      "status": "pass",
+      "sw": 390,
+      "cw": 390,
+      "h1": "Search"
+    },
+    {
+      "viewport": "360x800",
+      "route": "today",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "360x800",
+      "route": "library",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Library"
+    },
+    {
+      "viewport": "360x800",
+      "route": "profile",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Your profile"
+    },
+    {
+      "viewport": "360x800",
+      "route": "settings-general",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "General"
+    },
+    {
+      "viewport": "360x800",
+      "route": "settings-labels",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Labels"
+    },
+    {
+      "viewport": "360x800",
+      "route": "settings-members",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Members"
+    },
+    {
+      "viewport": "360x800",
+      "route": "settings-preferences",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Research Preferences"
+    },
+    {
+      "viewport": "360x800",
+      "route": "settings-llm",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "LLM settings"
+    },
+    {
+      "viewport": "360x800",
+      "route": "settings-embedding",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Embedding provider"
+    },
+    {
+      "viewport": "360x800",
+      "route": "settings-agent",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Agent & External Research"
+    },
+    {
+      "viewport": "360x800",
+      "route": "settings-notifications",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Notifications"
+    },
+    {
+      "viewport": "360x800",
+      "route": "providers",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "viewport": "360x800",
+      "route": "usage",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "viewport": "360x800",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Create a research workspace"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-overview",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-users",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-invitations",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-logs",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-audit",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-health",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "admin-providers",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Platform Administration"
+    },
+    {
+      "viewport": "360x800",
+      "route": "websites",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Websites"
+    },
+    {
+      "viewport": "360x800",
+      "route": "journey",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "360x800",
+      "route": "tasks",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "360x800",
+      "route": "agent",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "360x800",
+      "route": "projects",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "360x800",
+      "route": "activity",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "360x800",
+      "route": "reports",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "360x800",
+      "route": "contributions",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Contributions"
+    },
+    {
+      "viewport": "360x800",
+      "route": "conferences",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Conferences"
+    },
+    {
+      "viewport": "360x800",
+      "route": "researchers",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Selected researchers"
+    },
+    {
+      "viewport": "360x800",
+      "route": "search",
+      "status": "pass",
+      "sw": 360,
+      "cw": 360,
+      "h1": "Search"
+    }
+  ]
+}

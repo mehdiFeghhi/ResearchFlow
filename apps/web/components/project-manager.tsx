@@ -213,27 +213,27 @@ export function ProjectManager({
         >
           <h2 className="text-sm font-semibold">{t("createHeading")}</h2>
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted">
+            <label className="flex min-w-0 flex-1 basis-full flex-col gap-1 text-xs text-muted sm:min-w-48 sm:basis-auto">
               {t("nameLabel")}
               <input
-                className="rounded border border-border px-2 py-1.5 text-sm text-ink"
+                className="w-full rounded border border-border px-2 py-1.5 text-sm text-ink"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 maxLength={1_000}
                 required
               />
             </label>
-            <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-muted">
+            <label className="flex min-w-0 flex-1 basis-full flex-col gap-1 text-xs text-muted sm:min-w-48 sm:basis-auto">
               {t("descriptionLabel")}
               <input
-                className="rounded border border-border px-2 py-1.5 text-sm text-ink"
+                className="w-full rounded border border-border px-2 py-1.5 text-sm text-ink"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={2_000}
               />
             </label>
             <button
-              className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+              className="shrink-0 rounded bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
               type="submit"
               disabled={busy || name.trim() === ""}
             >
@@ -245,23 +245,23 @@ export function ProjectManager({
 
       <div className="flex flex-wrap items-end gap-2 rounded border border-border bg-white p-3 shadow-card">
         <form
-          className="flex min-w-48 flex-1 items-end gap-2"
+          className="flex min-w-0 flex-1 basis-full items-end gap-2 sm:basis-auto"
           onSubmit={(event) => {
             event.preventDefault();
             setQuery(searchDraft.trim());
             void load(true, undefined, { q: searchDraft.trim() });
           }}
         >
-          <label className="flex flex-1 flex-col gap-1 text-xs text-muted">
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted">
             {t("searchLabel")}
             <input
-              className="rounded border border-border px-2 py-1.5 text-sm text-ink"
+              className="w-full rounded border border-border px-2 py-1.5 text-sm text-ink"
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
               maxLength={200}
             />
           </label>
-          <button className="rounded border border-border px-3 py-1.5 text-sm" type="submit">
+          <button className="shrink-0 rounded border border-border px-3 py-1.5 text-sm" type="submit">
             {t("searchAction")}
           </button>
         </form>

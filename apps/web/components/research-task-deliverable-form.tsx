@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   TASK_DELIVERABLE_KINDS,
@@ -50,7 +50,7 @@ export function ResearchTaskDeliverableForm({
 
   // The draft belongs to the task it started on. A selection change aborts
   // pending work and clears the form instead of retargeting it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (draftTaskIdRef.current === taskId) return;
     draftTaskIdRef.current = taskId;
     operationIdRef.current += 1;

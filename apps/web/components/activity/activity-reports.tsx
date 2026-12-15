@@ -65,6 +65,11 @@ export function ActivityReports({
 }) {
   const t = useTranslations("activity");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const [overview, setOverview] = useState<{
+    today: number;
+    week: number;
+    total: number;
+  } | null>(null);
   const [filters, setFilters] = useState<ReportFilters>({
     scope: "personal",
     preset: "this_week",
@@ -100,6 +105,42 @@ export function ActivityReports({
     void load();
   }, [load]);
 
+  const scopeKey = filters.scope;
+  useEffect(() => {
+    let cancelled = false;
+    if (scopeKey !== "personal") {
+      setOverview(null);
+      return;
+    }
+    void Promise.all(
+      (["today", "this_week", "all_time"] as const).map(async (preset) => {
+        const response = await fetch(
+          `${wsPath(workspaceId, "/reports")}?${new URLSearchParams({
+            scope: "personal",
+            preset,
+            timezone
+          }).toString()}`,
+          { headers: { accept: "application/json" } }
+        );
+        if (!response.ok) throw new Error("overview failed");
+        return (await response.json()) as ActivityReportDto;
+      })
+    )
+      .then((results) => {
+        const [today, week, total] = results;
+        if (cancelled || !today || !week || !total) return;
+        setOverview({
+          today: today.totals.recordedSeconds,
+          week: week.totals.recordedSeconds,
+          total: total.totals.recordedSeconds
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [scopeKey, timezone, workspaceId]);
+
   const journalHref = (() => {
     const params = new URLSearchParams();
     if (filters.projectId) params.set("project", filters.projectId);
@@ -133,8 +174,38 @@ export function ActivityReports({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2" data-testid="report-quick-presets">
+        <span className="text-[10px] uppercase tracking-[0.14em] text-muted">{t("presetLabel")}</span>
+        {(["today", "this_week", "this_month", "all_time"] as const).map((preset) => (
+          <button
+            className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+              filters.preset === preset
+                ? "border-accent/45 bg-accent/10 text-accent"
+                : "border-border/70 text-muted hover:border-accent/35 hover:text-ink"
+            }`}
+            key={preset}
+            onClick={() => setFilters({ ...filters, preset })}
+            type="button"
+          >
+            {t(`preset_${preset}`)}
+          </button>
+        ))}
+      </div>
+
+      {overview ? (
+        <section
+          aria-label={t("overviewHeading")}
+          className="grid gap-2 sm:grid-cols-3"
+          data-testid="report-overview"
+        >
+          <Metric label={t("overviewToday")} value={formatDuration(overview.today)} />
+          <Metric label={t("overviewWeek")} value={formatDuration(overview.week)} />
+          <Metric label={t("overviewTotal")} value={formatDuration(overview.total)} />
+        </section>
+      ) : null}
+
       <form
-        className="grid gap-2 rounded border border-border bg-white p-3 text-xs shadow-card sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-2 rounded-lg border border-border bg-white p-3 text-xs shadow-card sm:grid-cols-2 lg:grid-cols-4"
         onSubmit={(event) => {
           event.preventDefault();
           void load();
@@ -170,6 +241,7 @@ export function ActivityReports({
             <option value="this_week">{t("preset_this_week")}</option>
             <option value="last_week">{t("preset_last_week")}</option>
             <option value="this_month">{t("preset_this_month")}</option>
+            <option value="all_time">{t("preset_all_time")}</option>
             <option value="custom">{t("preset_custom")}</option>
           </select>
         </label>
@@ -327,8 +399,52 @@ export function ActivityReports({
             <GroupTable title={t("byTask")} rows={report.byTask} />
             <GroupTable title={t("byMember")} rows={report.byMember} />
             <GroupTable title={t("byCategory")} rows={report.byCategory} />
-            <GroupTable title={t("bySource")} rows={report.bySource} />
-            <div className="rounded border border-border bg-white p-3 shadow-card">
+            <div className="min-w-0 rounded-lg border border-border bg-white p-3 shadow-card">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-ink">{t("bySource")}</h2>
+                <span className="text-[10px] text-muted">{t("sourceSplitHint")}</span>
+              </div>
+              {report.bySource.length === 0 ? (
+                <p className="mt-2 text-xs text-muted">{t("noData")}</p>
+              ) : (
+                <ul className="mt-2 space-y-2">
+                  {report.bySource.map((row) => {
+                    const max = Math.max(...report.bySource.map((item) => item.recordedSeconds), 1);
+                    const automatic = row.key !== "MANUAL";
+                    return (
+                      <li key={row.key ?? "none"}>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="flex items-center gap-1.5 text-ink">
+                            <span
+                              aria-hidden="true"
+                              className={`h-2 w-2 rounded-full ${
+                                automatic ? "bg-lapis" : "bg-accent"
+                              }`}
+                            />
+                            {t(`source_${row.key ?? "TIMER"}`)}
+                            <span className="rounded bg-surface px-1.5 py-0.5 text-[9px] text-muted">
+                              {automatic ? t("sourceAutomatic") : t("sourceManualFlag")}
+                            </span>
+                          </span>
+                          <span className="font-mono tabular-nums text-muted">
+                            {formatDuration(row.recordedSeconds)}
+                          </span>
+                        </div>
+                        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface">
+                          <div
+                            className={`h-full rounded-full ${automatic ? "bg-lapis/80" : "bg-accent/80"}`}
+                            style={{
+                              width: `${Math.max(6, Math.round((row.recordedSeconds / max) * 100))}%`
+                            }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            <div className="min-w-0 rounded-lg border border-border bg-white p-3 shadow-card">
               <h2 className="text-sm font-semibold text-ink">{t("byDay")}</h2>
               {report.byDay.length === 0 ? (
                 <p className="mt-2 text-xs text-muted">{t("noData")}</p>
@@ -371,9 +487,9 @@ export function ActivityReports({
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded border border-border bg-white p-2 shadow-card">
-      <p className="text-[11px] text-muted">{label}</p>
-      <p className="text-lg font-semibold text-ink">{value}</p>
+    <div className="min-w-0 rounded-lg border border-border bg-white p-2.5 shadow-card">
+      <p className="text-[10px] uppercase tracking-[0.12em] text-muted">{label}</p>
+      <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">{value}</p>
     </div>
   );
 }
@@ -393,32 +509,45 @@ function GroupTable({
   }>;
 }) {
   const t = useTranslations("activity");
+  const max = Math.max(...rows.map((row) => row.recordedSeconds), 1);
   return (
-    <div className="rounded border border-border bg-white p-3 shadow-card">
+    <div className="min-w-0 rounded-lg border border-border bg-white p-3 shadow-card">
       <h2 className="text-sm font-semibold text-ink">{title}</h2>
       {rows.length === 0 ? (
         <p className="mt-2 text-xs text-muted">{t("noData")}</p>
       ) : (
-        <table className="mt-2 min-w-full text-left text-xs">
-          <thead className="border-b border-border text-muted">
-            <tr>
-              <th className="py-1 pr-2 font-medium" scope="col">{t("columnName")}</th>
-              <th className="py-1 pr-2 font-medium" scope="col">{t("recorded")}</th>
-              <th className="py-1 pr-2 font-medium" scope="col">{t("confirmed")}</th>
-              <th className="py-1 pr-2 font-medium" scope="col">{t("awaitingReview")}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((row) => (
-              <tr key={`${row.key ?? "none"}`}>
-                <td className="py-1 pr-2 text-ink">{row.label}</td>
-                <td className="py-1 pr-2">{formatDuration(row.recordedSeconds)}</td>
-                <td className="py-1 pr-2">{formatDuration(row.confirmedSeconds)}</td>
-                <td className="py-1 pr-2">{formatDuration(row.pendingSeconds)}</td>
+        <div className="mt-2 overflow-x-auto">
+          <table className="min-w-full text-start text-xs">
+            <thead className="border-b border-border text-muted">
+              <tr>
+                <th className="py-1 pe-2 text-start font-medium" scope="col">{t("columnName")}</th>
+                <th className="py-1 pe-2 text-start font-medium" scope="col">{t("recorded")}</th>
+                <th className="py-1 pe-2 text-start font-medium" scope="col">{t("confirmed")}</th>
+                <th className="py-1 pe-2 text-start font-medium" scope="col">{t("awaitingReview")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((row) => (
+                <tr key={`${row.key ?? "none"}`}>
+                  <td className="max-w-[14rem] py-1.5 pe-2 text-ink">
+                    <span className="block truncate" title={row.label}>{row.label}</span>
+                    <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-surface">
+                      <span
+                        className="block h-1 rounded-full bg-accent/75"
+                        style={{
+                          width: `${Math.max(4, Math.round((row.recordedSeconds / max) * 100))}%`
+                        }}
+                      />
+                    </span>
+                  </td>
+                  <td className="py-1.5 pe-2 font-mono tabular-nums text-ink">{formatDuration(row.recordedSeconds)}</td>
+                  <td className="py-1.5 pe-2 font-mono tabular-nums text-muted">{formatDuration(row.confirmedSeconds)}</td>
+                  <td className="py-1.5 pe-2 font-mono tabular-nums text-warning">{formatDuration(row.pendingSeconds)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

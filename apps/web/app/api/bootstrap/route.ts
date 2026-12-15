@@ -79,7 +79,9 @@ export async function POST(request: Request) {
         data: {
           name: input.name,
           email: input.email.toLowerCase(),
-          passwordHash
+          passwordHash,
+          emailVerifiedAt: new Date(),
+          platformRole: "PLATFORM_ADMIN"
         }
       });
       const workspace = await tx.workspace.create({

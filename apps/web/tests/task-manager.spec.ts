@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -126,6 +126,7 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 async function openTasks(page: Page, query = ""): Promise<void> {
@@ -142,7 +143,7 @@ test.describe.serial("WF-3A Workspace Task surface", () => {
     await expect(rows).toHaveCount(2);
 
     await page.getByLabel("搜索任务").fill(memberTaskTitle);
-    await page.getByRole("button", { name: "搜索" }).click();
+    await page.getByRole("button", { name: "搜索", exact: true }).click();
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(memberTaskTitle);
 
@@ -162,7 +163,7 @@ test.describe.serial("WF-3A Workspace Task surface", () => {
     await openTasks(page, `?task=${ownerTaskId}`);
     const detail = page.getByTestId("task-detail");
 
-    await detail.getByRole("button", { name: "开始" }).click();
+    await detail.getByTestId("task-detail-actions").getByRole("button", { name: "开始", exact: true }).click();
     await expect(detail).toContainText("进行中");
 
     await detail.getByLabel("负责人").selectOption({ label: memberName });

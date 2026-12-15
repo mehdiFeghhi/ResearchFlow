@@ -12,9 +12,12 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   // labels), then the ones administrators manage.
   const items: SettingsNavItem[] = [
     { href: "/settings/general", label: t("general") },
+    { href: "/settings/providers", label: t("providers") },
+    { href: "/settings/usage", label: t("usage") },
     { href: "/settings/labels", label: t("labels") },
     { href: "/settings/preferences", label: t("preferences") },
-    { href: "/settings/llm", label: t("llm") }
+    { href: "/settings/llm", label: t("llm") },
+    { href: "/settings/embedding", label: t("embedding") }
   ];
 
   if (canManageWorkspaceSettings(user.role)) {
@@ -24,9 +27,9 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
+    <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
       <SettingsNav items={items} />
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

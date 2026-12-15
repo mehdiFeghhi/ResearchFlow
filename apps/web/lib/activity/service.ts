@@ -24,7 +24,7 @@ import {
   type ActivitySourceValue
 } from "@paper-viewer/core/activity-tracking";
 import type { WorkspaceRole } from "@paper-viewer/core/permissions";
-import type { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { recordAuditSafe } from "@/lib/audit";
 import { resolveContextLabel, type ContextInput } from "./context";
 import { recordActivityFeed } from "./feed";
@@ -2502,17 +2502,28 @@ export async function getDashboard(params: {
   now?: Date;
 }): Promise<ActivityDashboardDto> {
   const now = params.now ?? new Date();
-  const report: ActivityReportDto = await getActivityReport({
-    workspaceId: params.workspaceId,
-    viewer: params.viewer,
-    role: params.role,
-    scope: "personal",
-    preset: "today",
-    timezone: params.timezone,
-    now
-  });
+  const [report, weekReport] = await Promise.all([
+    getActivityReport({
+      workspaceId: params.workspaceId,
+      viewer: params.viewer,
+      role: params.role,
+      scope: "personal",
+      preset: "today",
+      timezone: params.timezone,
+      now
+    }),
+    getActivityReport({
+      workspaceId: params.workspaceId,
+      viewer: params.viewer,
+      role: params.role,
+      scope: "personal",
+      preset: "this_week",
+      timezone: params.timezone,
+      now
+    })
+  ]);
   const canSeeAll = canViewAllActivity(params.role);
-  const [activeRows, pendingCount, recentRows] = await Promise.all([
+  const [activeRows, pendingCount, recentRows, totalRows] = await Promise.all([
     prisma.activitySession.findMany({
       where: {
         workspaceId: params.workspaceId,
@@ -2541,8 +2552,21 @@ export async function getDashboard(params: {
       include: sessionInclude,
       orderBy: [{ startedAt: "desc" }, { id: "desc" }],
       take: 8
-    })
+    }),
+    prisma.$queryRaw<Array<{ total: bigint | number }>>(Prisma.sql`
+      SELECT COALESCE(SUM(CASE
+        WHEN e."endedAt" IS NOT NULL THEN e."accumulatedSeconds"
+        WHEN e."pausedAt" IS NULL AND e."resumedAt" IS NOT NULL
+          THEN e."accumulatedSeconds" + GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (${now}::timestamptz - e."resumedAt"))))::int
+        ELSE e."accumulatedSeconds"
+      END), 0)::bigint AS total
+      FROM "ActivitySession" e
+      WHERE e."workspaceId" = ${params.workspaceId}
+        AND e."userId" = ${params.viewer.id}
+        AND e."deletedAt" IS NULL
+    `)
   ]);
+  const totalRaw = totalRows[0]?.total ?? 0;
 
   return {
     serverNow: now.toISOString(),
@@ -2551,8 +2575,12 @@ export async function getDashboard(params: {
     todaySeconds: report.totals.recordedSeconds,
     todayConfirmedSeconds: report.totals.confirmedSeconds,
     todayPendingSeconds: report.totals.pendingSeconds,
+    weekSeconds: weekReport.totals.recordedSeconds,
+    weekConfirmedSeconds: weekReport.totals.confirmedSeconds,
+    totalSeconds: typeof totalRaw === "bigint" ? Number(totalRaw) : Number(totalRaw),
     unassignedSeconds: report.totals.unassignedSeconds,
     byProject: report.byProject,
+    weekByProject: weekReport.byProject,
     byCategory: report.byCategory,
     recent: recentRows.map((row) => toActivitySessionDto(row, params.viewer, params.role, now))
   };

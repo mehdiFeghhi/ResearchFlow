@@ -12,6 +12,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     if (context.reason === "UNAUTHENTICATED") {
       redirect("/login");
     }
+    if (context.reason === "EMAIL_UNVERIFIED") {
+      redirect("/verify-email");
+    }
     if (context.reason === "NO_WORKSPACE") {
       redirect("/onboarding");
     }

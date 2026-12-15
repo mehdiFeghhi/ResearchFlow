@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -106,6 +106,7 @@ test.describe.serial("P2-T04 Topic hierarchy and semantic graph", () => {
     await page.getByPlaceholder("密码").fill(password);
     await page.getByRole("button", { name: "登录" }).click();
     await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
   }
 
   test("browses, expands, creates, edits, moves, archives and restores a topic", async ({ page }) => {

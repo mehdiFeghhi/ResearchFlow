@@ -538,6 +538,15 @@ export function PaperWorkspace({
             {!paper.hasPdf && paper.arxivId ? (
               <DownloadPdfButton paperId={paper.id} arxivId={paper.arxivId} />
             ) : null}
+            {pdfUrl ? (
+              <a
+                className="rounded border border-border px-3 py-1.5 text-sm text-muted transition-colors hover:bg-surface hover:text-ink"
+                download
+                href={pdfUrl}
+              >
+                {t("downloadFile")}
+              </a>
+            ) : null}
             {/* Destructive and workspace-wide, so it sits apart from the
                 per-paper controls, at the far end of the row. */}
             {paper.canArchive ? (
@@ -568,6 +577,8 @@ export function PaperWorkspace({
             registerScrollTo={registerScrollTo}
             onOutline={setOutline}
             registerScrollToPage={registerScrollToPage}
+            persistenceKey={paper.id}
+            initialPage={initialPage}
           />
           </>
         ) : (

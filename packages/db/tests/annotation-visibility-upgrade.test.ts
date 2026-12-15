@@ -110,14 +110,18 @@ describeDb("P3-T01 upgrade backfill", () => {
     // Simulate the pre-T01 shape.
     await prisma.$executeRawUnsafe('ALTER TABLE "Annotation" DROP COLUMN IF EXISTS "visibility"');
     await prisma.$executeRawUnsafe('ALTER TABLE "Annotation" DROP COLUMN IF EXISTS "sharedAt"');
-    // Later phases reuse Visibility on these tables. Remove those dependents so
-    // this rehearsal can run against the full, current migration history.
-    // ALTER TABLE IF EXISTS keeps the statement a no-op on an older pre-T01 DB.
+    // Later phases reuse Visibility on these tables, including the website
+    // annotation lane. Remove those dependents so this rehearsal can run
+    // against the full, current migration history. ALTER TABLE IF EXISTS keeps
+    // each statement a no-op on an older pre-T01 DB.
     await prisma.$executeRawUnsafe(
       'ALTER TABLE IF EXISTS "ReadingReport" DROP COLUMN IF EXISTS "visibility"'
     );
     await prisma.$executeRawUnsafe(
       'ALTER TABLE IF EXISTS "ResearchFinding" DROP COLUMN IF EXISTS "visibility"'
+    );
+    await prisma.$executeRawUnsafe(
+      'ALTER TABLE IF EXISTS "WebsiteAnnotation" DROP COLUMN IF EXISTS "visibility"'
     );
     await prisma.$executeRawUnsafe('DROP TYPE IF EXISTS "Visibility"');
 

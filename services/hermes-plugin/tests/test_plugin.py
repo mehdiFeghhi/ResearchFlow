@@ -63,6 +63,8 @@ class PluginContractTests(unittest.TestCase):
     def test_registers_only_researchflow_toolset(self) -> None:
         expected = [
             "research_add_task_progress_note",
+            "research_annotate_website",
+            "research_compare_website_versions",
             "research_create_finding",
             "research_create_note",
             "research_create_report_draft",
@@ -75,6 +77,7 @@ class PluginContractTests(unittest.TestCase):
             "research_list_allowed_tools",
             "research_list_library",
             "research_list_projects",
+            "research_list_websites",
             "research_list_research_tasks",
             "research_list_topics",
             "research_propose_finding_publication",
@@ -82,9 +85,12 @@ class PluginContractTests(unittest.TestCase):
             "research_propose_task_assignment",
             "research_propose_task_completion",
             "research_read_evidence",
+            "research_read_website",
             "research_record_task_work",
+            "research_refresh_website_snapshot",
             "research_search_evidence",
             "research_search_papers",
+            "research_search_website",
             "research_update_finding",
             "research_update_note",
             "research_update_report_draft",
@@ -152,6 +158,28 @@ class PluginContractTests(unittest.TestCase):
         # Arbitrary upstream/provider options are never model inputs.
         for forbidden in ("maxBytes", "timeoutMs", "category", "language", "candidateId"):
             self.assertNotIn(forbidden, fetch["properties"])
+
+    def test_website_tool_schemas_are_bounded_and_bind_reports(self) -> None:
+        read = self.ctx.tools["research_read_website"]["schema"]["parameters"]
+        self.assertFalse(read["additionalProperties"])
+        self.assertNotIn("workspaceId", read["properties"])
+        self.assertIn("websiteId", read["properties"])
+        self.assertIn("url", read["properties"])
+
+        annotate = self.ctx.tools["research_annotate_website"]["schema"]["parameters"]
+        self.assertEqual(annotate["required"], ["websiteId", "quote"])
+        self.assertEqual(annotate["properties"]["quote"]["maxLength"], 2000)
+
+        refresh = self.ctx.tools["research_refresh_website_snapshot"]["schema"]["parameters"]
+        self.assertEqual(refresh["required"], ["websiteId"])
+        self.assertFalse(refresh["additionalProperties"])
+
+        report = self.ctx.tools["research_create_report_draft"]["schema"]["parameters"]
+        self.assertIn("websiteId", report["properties"])
+        self.assertIn("websiteSnapshotVersion", report["properties"])
+        self.assertEqual(report["properties"]["websiteSnapshotVersion"]["maximum"], 1000000)
+        note = self.ctx.tools["research_create_note"]["schema"]["parameters"]
+        self.assertIn("websiteId", note["properties"])
 
     def test_registers_no_external_memory_provider(self) -> None:
         # M9-C enables Hermes' native memory; an external provider stub would

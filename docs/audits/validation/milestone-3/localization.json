@@ -1,0 +1,235 @@
+{
+  "generatedAt": "2026-12-15T12:55:29.808Z",
+  "locales": [
+    "en",
+    "zh",
+    "fa",
+    "ar",
+    "fr",
+    "de"
+  ],
+  "results": {
+    "en": {
+      "profile": {
+        "lang": "en",
+        "dir": "ltr",
+        "overflow": false
+      },
+      "pages": {
+        "profile": {
+          "lang": "en",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Your profile",
+          "rawKeys": []
+        },
+        "providers": {
+          "lang": "en",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "AI Providers & Connections",
+          "rawKeys": []
+        },
+        "websites": {
+          "lang": "en",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Websites",
+          "rawKeys": []
+        },
+        "admin": {
+          "lang": "en",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Platform Administration",
+          "rawKeys": []
+        }
+      }
+    },
+    "zh": {
+      "profile": {
+        "lang": "zh",
+        "dir": "ltr",
+        "overflow": false
+      },
+      "pages": {
+        "profile": {
+          "lang": "zh",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "你的个人资料",
+          "rawKeys": []
+        },
+        "providers": {
+          "lang": "zh",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "AI 提供商与连接",
+          "rawKeys": []
+        },
+        "websites": {
+          "lang": "zh",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "网站",
+          "rawKeys": []
+        },
+        "admin": {
+          "lang": "zh",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "平台管理",
+          "rawKeys": []
+        }
+      }
+    },
+    "fa": {
+      "profile": {
+        "lang": "fa",
+        "dir": "rtl",
+        "overflow": false
+      },
+      "pages": {
+        "profile": {
+          "lang": "fa",
+          "dir": "rtl",
+          "overflow": false,
+          "h1": "نمایه شما",
+          "rawKeys": []
+        },
+        "providers": {
+          "lang": "fa",
+          "dir": "rtl",
+          "overflow": false,
+          "h1": "ارائه‌دهندگان هوش مصنوعی و اتصال‌ها",
+          "rawKeys": []
+        },
+        "websites": {
+          "lang": "fa",
+          "dir": "rtl",
+          "overflow": false,
+          "h1": "وبگاه‌ها",
+          "rawKeys": []
+        },
+        "admin": {
+          "lang": "fa",
+          "dir": "rtl",
+          "overflow": false,
+          "h1": "مدیریت سکوی کار",
+          "rawKeys": []
+        }
+      }
+    },
+    "ar": {
+      "profile": {
+        "lang": "ar",
+        "dir": "rtl",
+        "overflow": false
+      },
+      "pages": {
+        "profile": {
+          "lang": "ar",
+          "dir": "rtl",
+          "overflow": false,
+          "h1": "ملفك الشخصي",
+          "rawKeys": []
+        },
+        "providers": {
+          "lang": "ar",
+          "dir": "rtl",
+          "overflow": false,
+          "h1": "مزودو الذكاء الاصطناعي والاتصالات",
+          "rawKeys": []
+        },
+        "websites": {
+          "lang": "ar",
+          "dir": "rtl",
+          "overflow": false,
+          "h1": "المواقع",
+          "rawKeys": []
+        },
+        "admin": {
+          "lang": "ar",
+          "dir": "rtl",
+          "overflow": false,
+          "h1": "إدارة المنصة",
+          "rawKeys": []
+        }
+      }
+    },
+    "fr": {
+      "profile": {
+        "lang": "fr",
+        "dir": "ltr",
+        "overflow": false
+      },
+      "pages": {
+        "profile": {
+          "lang": "fr",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Votre profil",
+          "rawKeys": []
+        },
+        "providers": {
+          "lang": "fr",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Fournisseurs d’IA et connexions",
+          "rawKeys": []
+        },
+        "websites": {
+          "lang": "fr",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Sites web",
+          "rawKeys": []
+        },
+        "admin": {
+          "lang": "fr",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Administration de la plateforme",
+          "rawKeys": []
+        }
+      }
+    },
+    "de": {
+      "profile": {
+        "lang": "de",
+        "dir": "ltr",
+        "overflow": false
+      },
+      "pages": {
+        "profile": {
+          "lang": "de",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Ihr Profil",
+          "rawKeys": []
+        },
+        "providers": {
+          "lang": "de",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "KI-Anbieter und Verbindungen",
+          "rawKeys": []
+        },
+        "websites": {
+          "lang": "de",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Websites",
+          "rawKeys": []
+        },
+        "admin": {
+          "lang": "de",
+          "dir": "ltr",
+          "overflow": false,
+          "h1": "Plattformverwaltung",
+          "rawKeys": []
+        }
+      }
+    }
+  }
+}

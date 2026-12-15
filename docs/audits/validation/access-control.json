@@ -1,0 +1,16 @@
+{
+  "privateReportOwner": 200,
+  "privateReportOther": 404,
+  "privateReportVisibleToOther": false,
+  "agentRunOwner": 200,
+  "agentRunOther": 404,
+  "embeddingAdmin": 200,
+  "embeddingNonAdmin": 403,
+  "embeddingLeaksPlaintextKey": false,
+  "commandLeaksPersonal": false,
+  "reducedMotion": {
+    "ok": true,
+    "canvas": 1,
+    "errors": []
+  }
+}

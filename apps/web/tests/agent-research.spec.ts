@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./stable-test";
 
 /**
  * M9-B live research-copilot browser E2E.

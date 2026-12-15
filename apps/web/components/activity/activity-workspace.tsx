@@ -18,6 +18,7 @@ import type {
 } from "@/lib/activity/types";
 import { activityFetch, dateInputValue, localInputValue, toIso, wsPath } from "./activity-client";
 import { useActivity } from "./activity-provider";
+import { ActivityStartDialog } from "./activity-timer-bar";
 
 type ProjectOption = { id: string; name: string; archived: boolean };
 
@@ -58,8 +59,8 @@ function filtersToQuery(filters: Filters, cursor?: string): string {
 }
 
 function stateBadgeClass(state: ActivitySessionDto["state"]): string {
-  if (state === "RUNNING") return "bg-emerald-50 text-emerald-700";
-  if (state === "PAUSED") return "bg-amber-50 text-amber-700";
+  if (state === "RUNNING") return "bg-accent/10 text-accent";
+  if (state === "PAUSED") return "bg-warning-surface text-warning";
   return "bg-surface text-muted";
 }
 
@@ -110,6 +111,7 @@ export function ActivityWorkspace({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [startDialogOpen, setStartDialogOpen] = useState(false);
 
   // Timer card edits
   const [timerDescription, setTimerDescription] = useState("");
@@ -397,16 +399,37 @@ export function ActivityWorkspace({
     (item) => item.reviewStatus === "PENDING_REVIEW" && item.state === "COMPLETED"
   );
 
+  const weekMax = Math.max(...dashboard.weekByProject.map((row) => row.recordedSeconds), 1);
+
   return (
     <div className="space-y-4" data-testid="activity-workspace">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{t("title")}</h1>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
+            {t("eyebrow")}
+          </p>
+          <h1 className="mt-0.5 text-2xl font-semibold">{t("title")}</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted">{t("description")}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {session ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/[0.06] px-2.5 py-1.5 text-[11px] text-accent">
+              <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+              {t("timerActivePill")} {formatClock(elapsedSeconds)}
+            </span>
+          ) : (
+            <button
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-[#04121a] hover:opacity-90"
+              data-testid="activity-open-start"
+              onClick={() => setStartDialogOpen(true)}
+              type="button"
+            >
+              <span aria-hidden="true">▶</span>
+              {t("startTimer")}
+            </button>
+          )}
           <Link
-            className="rounded border border-border bg-white px-3 py-1.5 text-sm text-muted hover:text-ink"
+            className="rounded-md border border-border bg-white px-3 py-1.5 text-sm text-muted hover:text-ink"
             href={`/w/${workspaceId}/activity/reports`}
           >
             {t("reports")}
@@ -415,7 +438,7 @@ export function ActivityWorkspace({
       </div>
 
       {!writable ? (
-        <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
+        <p className="rounded border border-warning-border bg-warning-surface p-3 text-xs text-warning">
           {t("readOnlyWorkspace")}
         </p>
       ) : null}
@@ -427,26 +450,37 @@ export function ActivityWorkspace({
 
       <section
         aria-label={t("dashboardHeading")}
-        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6"
         data-testid="activity-dashboard"
       >
-        <Metric label={t("todayRecorded")} value={formatDuration(dashboard.todaySeconds)} />
+        <Metric label={t("todayRecorded")} value={formatDuration(dashboard.todaySeconds)} tone="accent" />
         <Metric label={t("todayConfirmed")} value={formatDuration(dashboard.todayConfirmedSeconds)} />
-        <Metric label={t("todayPending")} value={formatDuration(dashboard.todayPendingSeconds)} />
+        <Metric label={t("thisWeek")} value={formatDuration(dashboard.weekSeconds)} />
+        <Metric label={t("totalTracked")} value={formatDuration(dashboard.totalSeconds)} />
         <Metric label={t("pendingReview")} value={String(dashboard.pendingReviewCount)} />
         <Metric label={t("unassigned")} value={formatDuration(dashboard.unassignedSeconds)} />
       </section>
 
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.45fr)_minmax(280px,1fr)]">
+      <div className="space-y-3">
+
       <section
         aria-label={t("timerHeading")}
-        className="rounded border border-border bg-white p-3 shadow-card"
+        className="rounded-lg border border-border bg-white p-3.5 shadow-card"
         data-testid="activity-timer-card"
       >
-        <h2 className="text-sm font-semibold text-ink">{t("timerHeading")}</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-ink">{t("timerHeading")}</h2>
+          {session ? (
+            <span className="text-[10px] uppercase tracking-[0.14em] text-muted">
+              {session.project?.name ?? t("noProject")}
+            </span>
+          ) : null}
+        </div>
         {session ? (
-          <div className="mt-2 space-y-2">
+          <div className="mt-2 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-mono text-2xl tabular-nums text-ink">
+              <span className="font-mono text-3xl tabular-nums text-ink" data-testid="activity-workspace-elapsed">
                 {formatClock(elapsedSeconds)}
               </span>
               <span className={`rounded px-1.5 py-0.5 text-[11px] ${stateBadgeClass(session.state)}`}>
@@ -516,9 +550,9 @@ export function ActivityWorkspace({
                 </select>
               </label>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                className="rounded border border-border px-2.5 py-1 text-xs hover:bg-surface"
+                className="rounded-md border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface hover:text-ink"
                 disabled={busy}
                 onClick={() => void run(saveTimer)}
                 type="button"
@@ -527,8 +561,9 @@ export function ActivityWorkspace({
               </button>
               {session.state === "RUNNING" ? (
                 <button
-                  className="rounded border border-border px-2.5 py-1 text-xs hover:bg-surface"
+                  className="rounded-md border border-border px-2.5 py-1.5 text-xs text-ink hover:bg-surface"
                   disabled={busy}
+                  data-testid="activity-workspace-pause"
                   onClick={() => void run(pause)}
                   type="button"
                 >
@@ -536,8 +571,9 @@ export function ActivityWorkspace({
                 </button>
               ) : (
                 <button
-                  className="rounded border border-border px-2.5 py-1 text-xs hover:bg-surface"
+                  className="rounded-md border border-border px-2.5 py-1.5 text-xs text-ink hover:bg-surface"
                   disabled={busy}
+                  data-testid="activity-workspace-resume"
                   onClick={() => void run(resume)}
                   type="button"
                 >
@@ -545,8 +581,9 @@ export function ActivityWorkspace({
                 </button>
               )}
               <button
-                className="rounded bg-accent px-2.5 py-1 text-xs text-white"
+                className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-[#04121a] disabled:opacity-60"
                 disabled={busy}
+                data-testid="activity-workspace-stop"
                 onClick={() => void run(() => stop())}
                 type="button"
               >
@@ -567,13 +604,25 @@ export function ActivityWorkspace({
             ) : null}
           </div>
         ) : (
-          <p className="mt-2 text-xs text-muted">{t("noActiveTimer")}</p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed border-border/70 bg-surface/40 px-3 py-3">
+            <div>
+              <p className="text-xs text-ink">{t("noActiveTimer")}</p>
+              <p className="mt-0.5 text-[11px] text-muted">{t("timerEmptyHint")}</p>
+            </div>
+            <button
+              className="rounded-md border border-accent/40 bg-accent/[0.06] px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/10"
+              onClick={() => setStartDialogOpen(true)}
+              type="button"
+            >
+              {t("startTimer")}
+            </button>
+          </div>
         )}
       </section>
 
       <section
         aria-label={t("manualHeading")}
-        className="rounded border border-border bg-white p-3 shadow-card"
+        className="rounded-lg border border-border bg-white p-3.5 shadow-card"
       >
         <h2 className="text-sm font-semibold text-ink">{t("manualHeading")}</h2>
         <form className="mt-2 space-y-2" data-testid="manual-entry-form" onSubmit={createManual}>
@@ -718,16 +767,99 @@ export function ActivityWorkspace({
         </form>
       </section>
 
+      </div>
+
+      <aside className="space-y-3" aria-label={t("insightsHeading")}>
+        <section className="rounded-lg border border-border bg-white p-3.5 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink">{t("weekByProject")}</h2>
+            <Link className="text-[11px] text-accent hover:underline" href={`/w/${workspaceId}/activity/reports`}>
+              {t("reports")}
+            </Link>
+          </div>
+          {dashboard.weekByProject.length === 0 ? (
+            <p className="mt-2 text-xs text-muted">{t("noWeekActivity")}</p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {dashboard.weekByProject.slice(0, 5).map((row) => (
+                <li key={row.key ?? "none"}>
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="min-w-0 truncate text-ink">{row.label}</span>
+                    <span className="shrink-0 font-mono tabular-nums text-muted">
+                      {formatDuration(row.recordedSeconds)}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface">
+                    <div
+                      className="h-full rounded-full bg-accent/80"
+                      style={{ width: `${Math.max(6, Math.round((row.recordedSeconds / weekMax) * 100))}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-lg border border-border bg-white p-3.5 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink">{t("recentSessionsHeading")}</h2>
+            <span className="text-[10px] text-muted">{t("recentSessionsHint")}</span>
+          </div>
+          {dashboard.recent.length === 0 ? (
+            <p className="mt-2 text-xs text-muted">{t("journalEmpty")}</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-border/60">
+              {dashboard.recent.slice(0, 6).map((item) => (
+                <li className="flex items-start gap-2 py-2 text-[11px]" key={item.id}>
+                  <span
+                    aria-hidden="true"
+                    className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${
+                      item.state === "RUNNING"
+                        ? "bg-accent"
+                        : item.state === "PAUSED"
+                          ? "bg-warning"
+                          : "bg-muted/60"
+                    }`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-ink">
+                      {item.task?.title ?? (item.description || t("untitled"))}
+                    </span>
+                    <span className="mt-0.5 block text-[10px] text-muted">
+                      {item.project?.name ?? t("noProject")} · {t(`source_${item.source}`)} ·{" "}
+                      {item.state === "COMPLETED"
+                        ? formatDuration(item.durationSeconds)
+                        : formatClock(item.durationSeconds)}
+                    </span>
+                  </span>
+                  <span
+                    className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] ${
+                      item.reviewStatus === "CONFIRMED"
+                        ? "bg-success-surface text-success"
+                        : "bg-warning-surface text-warning"
+                    }`}
+                  >
+                    {item.reviewStatus === "CONFIRMED" ? t("confirmed") : t("awaitingReview")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </aside>
+      </div>
+
       {pendingItems.length > 0 ? (
         <section
           aria-label={t("reviewHeading")}
-          className="rounded border border-amber-300 bg-amber-50 p-3"
+          className="rounded-lg border border-warning-border bg-warning-surface p-3"
           data-testid="activity-pending-review"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-amber-900">{t("reviewHeading")}</h2>
+            <h2 className="text-sm font-semibold text-warning">{t("reviewHeading")}</h2>
             <button
-              className="rounded bg-amber-600 px-2.5 py-1 text-xs text-white"
+              className="rounded-md bg-warning px-2.5 py-1 text-xs font-semibold text-[#1a1204]"
               disabled={busy}
               onClick={() => void confirmAllPending()}
               type="button"
@@ -735,15 +867,15 @@ export function ActivityWorkspace({
               {t("confirmAll")}
             </button>
           </div>
-          <p className="mt-1 text-[11px] text-amber-800">{t("reviewHint")}</p>
+          <p className="mt-1 text-[11px] text-warning/90">{t("reviewHint")}</p>
           <ul className="mt-2 space-y-1">
             {pendingItems.slice(0, 5).map((item) => (
               <li className="flex flex-wrap items-center justify-between gap-2 text-xs" key={item.id}>
-                <span className="text-amber-900">
+                <span className="text-ink">
                   {item.description || t("untitled")} · {formatDuration(item.durationSeconds)}
                 </span>
                 <button
-                  className="rounded border border-amber-300 px-2 py-0.5"
+                  className="rounded-md border border-warning-border px-2 py-0.5 text-warning hover:bg-warning/10"
                   disabled={busy}
                   onClick={() => void confirmSession(item)}
                   type="button"
@@ -758,7 +890,7 @@ export function ActivityWorkspace({
 
       <section
         aria-label={t("journalHeading")}
-        className="rounded border border-border bg-white p-3 shadow-card"
+        className="rounded-lg border border-border bg-white p-3.5 shadow-card"
         data-testid="activity-journal"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -887,7 +1019,7 @@ export function ActivityWorkspace({
           <p className="mt-3 text-xs text-muted">{t("journalEmpty")}</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-left text-sm">
+            <table className="min-w-[960px] text-left text-sm">
               <thead className="border-b border-border text-xs text-muted">
                 <tr>
                   <th className="py-1.5 pr-3 font-medium" scope="col">{t("columnDate")}</th>
@@ -904,7 +1036,7 @@ export function ActivityWorkspace({
               <tbody className="divide-y divide-border">
                 {page.items.map((item) => (
                   <tr data-testid="activity-row" key={item.id}>
-                    <td className="py-1.5 pr-3 text-xs text-muted">
+                    <td className="whitespace-nowrap py-1.5 pe-3 text-xs text-muted">
                       {item.startedAt.slice(0, 10)}
                       <br />
                       {item.startedAt.slice(11, 16)}
@@ -929,8 +1061,8 @@ export function ActivityWorkspace({
                       <span
                         className={`rounded px-1.5 py-0.5 ${
                           item.reviewStatus === "CONFIRMED"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-700"
+                            ? "bg-success-surface text-success"
+                            : "bg-warning-surface text-warning"
                         }`}
                       >
                         {item.reviewStatus === "CONFIRMED" ? t("confirmed") : t("awaitingReview")}
@@ -1239,15 +1371,33 @@ export function ActivityWorkspace({
           </form>
         </div>
       ) : null}
+
+      <ActivityStartDialog
+        onClose={() => setStartDialogOpen(false)}
+        open={startDialogOpen}
+        workspaceId={workspaceId}
+      />
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({
+  label,
+  value,
+  tone
+}: {
+  label: string;
+  value: string;
+  tone?: "accent";
+}) {
   return (
-    <div className="rounded border border-border bg-white p-2 shadow-card">
-      <p className="text-[11px] text-muted">{label}</p>
-      <p className="text-lg font-semibold text-ink">{value}</p>
+    <div
+      className={`rounded-lg border p-2.5 shadow-card ${
+        tone === "accent" ? "border-accent/30 bg-accent/[0.04]" : "border-border bg-white"
+      }`}
+    >
+      <p className="text-[10px] uppercase tracking-[0.12em] text-muted">{label}</p>
+      <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">{value}</p>
     </div>
   );
 }

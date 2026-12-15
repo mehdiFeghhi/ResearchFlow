@@ -14,6 +14,7 @@ import { TopicChip } from "@/components/topic-chip";
 import { getWorkspaceContext } from "@/lib/workspace-context";
 import { readViewMode, VIEW_MODE_COOKIE } from "@/lib/view-mode";
 import { ViewModeToggle } from "@/components/view-mode-toggle";
+import { InspectButton } from "@/components/shell/inspector";
 import {
   buildLibraryHref,
   listLibraryCatalog,
@@ -610,6 +611,7 @@ export default async function LibraryPage({
                   title={row.title}
                 />
               ) : null}
+              <InspectButton id={row.paperId} type="PAPER" />
               <Link
                 href={`/library/${row.resourceId}`}
                 aria-label={t("openResourceLabel", { title: row.title })}

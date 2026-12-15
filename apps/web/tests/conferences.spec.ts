@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -66,6 +66,17 @@ test.beforeAll(async () => {
   await prisma.workspacePaper.create({
     data: { workspaceId, paperId: twin.id, importedById: userId }
   });
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId: twin.id,
+      category: "PAPER",
+      title: twin.title,
+      ownerId: userId,
+      ownerNameSnapshot: "Conference Fixture",
+      accessScope: "WORKSPACE"
+    }
+  });
   const paperDup = await prisma.paper.create({
     data: {
       // Case/punctuation differ on purpose: the check normalizes titles.
@@ -95,6 +106,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test("catalog lists entries by venue, previews before save, saves into the library", async ({ page }) => {
@@ -178,6 +190,7 @@ test("sync endpoint is admin-gated", async ({ page }) => {
     await page.getByPlaceholder("密码").fill(password);
     await page.getByRole("button", { name: "登录" }).click();
     await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 
     const response = await page.request.post("/api/conferences/sync");
     expect(response.status()).toBe(403);
