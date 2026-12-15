@@ -17,7 +17,8 @@ const updateSchema = z
   .object({
     title: z.string().trim().min(1).max(READING_REPORT_TITLE_MAX).optional(),
     body: z.string().max(READING_REPORT_BODY_MAX).optional(),
-    paperId: z.string().min(1).max(200).nullable().optional()
+    paperId: z.string().min(1).max(200).nullable().optional(),
+    sections: z.unknown().optional()
   })
   .strict();
 
@@ -54,7 +55,17 @@ export async function PATCH(request: Request, { params }: Params) {
       workspaceId,
       reportId,
       actor: { ...resolved.context.user, role: resolved.context.role },
-      ...parsed.data
+      ...(parsed.data.title === undefined ? {} : { title: parsed.data.title }),
+      ...(parsed.data.body === undefined ? {} : { body: parsed.data.body }),
+      ...(parsed.data.paperId === undefined ? {} : { paperId: parsed.data.paperId }),
+      ...(parsed.data.sections === undefined
+        ? {}
+        : {
+            sections:
+              parsed.data.sections === null
+                ? null
+                : (parsed.data.sections as Record<string, unknown>)
+          })
     });
     return Response.json({ report });
   } catch (error) {

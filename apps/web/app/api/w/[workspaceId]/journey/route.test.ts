@@ -114,7 +114,8 @@ describe("Journey API routes", () => {
       workspaceId: "ws-1",
       viewer: { id: "user-a", role: "member" },
       workspaceWritable: true,
-      includeArchived: true
+      includeArchived: true,
+      layoutScope: "shared"
     });
   });
 

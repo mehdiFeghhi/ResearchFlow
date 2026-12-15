@@ -63,6 +63,44 @@ export async function GET(
   if (!result) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
+  if (
+    result.type === "PAPER" ||
+    result.type === "TASK" ||
+    result.type === "REPORT" ||
+    result.type === "FINDING"
+  ) {
+    const pathNode = await prisma.journeyPathNode.findFirst({
+      where: {
+        workspaceId,
+        entityType: result.type,
+        entityId: result.id,
+        path: { archivedAt: null }
+      },
+      orderBy: { updatedAt: "desc" },
+      select: { path: { select: { journeyId: true, name: true } } }
+    });
+    if (pathNode) {
+      result = {
+        ...result,
+        relations: [
+          ...result.relations,
+          {
+            key: "journey",
+            total: 1,
+            items: [
+              {
+                type: "TOPIC",
+                id: `${pathNode.path.journeyId}:${result.id}`,
+                title: pathNode.path.name,
+                meta: "Journey",
+                href: `/w/${encodeURIComponent(workspaceId)}/journey?journeyId=${encodeURIComponent(pathNode.path.journeyId)}&entityType=${result.type}&entityId=${encodeURIComponent(result.id)}`
+              }
+            ]
+          }
+        ]
+      };
+    }
+  }
   return Response.json(result, { headers: { "cache-control": "no-store" } });
 }
 

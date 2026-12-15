@@ -1,11 +1,17 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { prisma } from "@paper-viewer/db";
 import {
+  JOURNEY_DESCRIPTION_MAX,
+  JOURNEY_LAYOUT_MAX_RADIUS,
+  JOURNEY_NAME_MAX,
   JOURNEY_NODE_PAGE_DEFAULT,
   JOURNEY_NODE_PAGE_MAX,
   JOURNEY_PATH_NAME_MAX,
+  canEditJourneyLayout,
   canEditJourneyPath,
+  canManageJourney,
   nextJourneyColorKey,
+  normalizeJourneyName,
   normalizeJourneyPathName,
   type JourneyColorKeyValue,
   type JourneyEntityTypeValue,
@@ -52,6 +58,7 @@ export type JourneyViewer = {
 type JourneyPathRow = {
   id: string;
   workspaceId: string;
+  journeyId: string;
   ownerId: string | null;
   ownerNameSnapshot: string;
   name: string;
@@ -161,8 +168,36 @@ export type JourneyNodeDto = {
   participants: JourneyParticipantDto[];
 };
 
+export type JourneyDto = {
+  id: string;
+  name: string;
+  description: string | null;
+  createdBy: { id: string | null; name: string; formerMember: boolean };
+  archivedAt: string | null;
+  isCreator: boolean;
+  canManage: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type JourneyLayoutPositionDto = {
+  entityType: JourneyEntityTypeValue;
+  entityId: string;
+  x: number;
+  z: number;
+  version: number;
+  updatedBy: { id: string | null; name: string } | null;
+  updatedAt: string;
+};
+
+export type JourneyLayoutDto = {
+  scope: "shared" | "personal";
+  positions: JourneyLayoutPositionDto[];
+};
+
 export type JourneyPathDto = {
   id: string;
+  journeyId: string;
   name: string;
   colorKey: JourneyColorKeyValue;
   owner: { id: string | null; name: string; formerMember: boolean };
@@ -189,6 +224,9 @@ export type JourneySnapshotDto = {
   workspaceId: string;
   workspaceWritable: boolean;
   viewer: { id: string; role: WorkspaceRole };
+  journey: JourneyDto | null;
+  journeys: JourneyDto[];
+  layout: JourneyLayoutDto;
   paths: JourneyPathDto[];
   generatedAt: string;
 };
@@ -206,6 +244,9 @@ export type JourneyErrorCode =
   | "NODE_NOT_FOUND"
   | "ENTITY_NOT_FOUND"
   | "PATH_ARCHIVED"
+  | "JOURNEY_NOT_FOUND"
+  | "JOURNEY_ARCHIVED"
+  | "LAYOUT_CONFLICT"
   | "FORBIDDEN";
 
 export class JourneyError extends Error {
@@ -670,11 +711,13 @@ async function loadVisiblePaths(
   db: JourneyDb,
   workspaceId: string,
   viewerId: string,
-  includeArchived: boolean
+  includeArchived: boolean,
+  journeyId?: string
 ): Promise<JourneyPathRow[]> {
   const rows = await db.journeyPath.findMany({
     where: {
       workspaceId,
+      ...(journeyId ? { journeyId } : {}),
       ...(includeArchived
         ? { OR: [{ archivedAt: null }, { ownerId: viewerId }] }
         : { archivedAt: null })
@@ -683,6 +726,7 @@ async function loadVisiblePaths(
     select: {
       id: true,
       workspaceId: true,
+      journeyId: true,
       ownerId: true,
       ownerNameSnapshot: true,
       name: true,
@@ -977,28 +1021,519 @@ export async function filterVisibleJourneyActivities<T>(
   }) as T[];
 }
 
+
+export type JourneyLayoutScope = "shared" | "personal";
+
+type JourneyRow = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string | null;
+  createdById: string | null;
+  createdByNameSnapshot: string;
+  archivedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type JourneyLayoutRow = {
+  id: string;
+  entityType: JourneyEntityType;
+  entityId: string;
+  x: number;
+  z: number;
+  version: number;
+  updatedById: string | null;
+  updatedByNameSnapshot: string | null;
+  updatedAt: Date;
+};
+
+function layoutOwnerKey(viewerId: string, scope: JourneyLayoutScope): string {
+  return scope === "personal" ? `user:${viewerId}` : "shared";
+}
+
+function layoutOwnerId(viewerId: string, scope: JourneyLayoutScope): string | null {
+  return scope === "personal" ? viewerId : null;
+}
+
+function journeyRowDto(
+  row: JourneyRow,
+  viewer: JourneyViewer,
+  workspaceWritable: boolean
+): JourneyDto {
+  const isCreator = row.createdById === viewer.id;
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    createdBy: {
+      id: row.createdById,
+      name: row.createdByNameSnapshot,
+      formerMember: row.createdById === null
+    },
+    archivedAt: toIso(row.archivedAt),
+    isCreator,
+    canManage: canManageJourney(viewer.role, isCreator, workspaceWritable),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString()
+  };
+}
+
+async function loadJourneyRows(db: JourneyDb, workspaceId: string): Promise<JourneyRow[]> {
+  return (await db.journey.findMany({
+    where: { workspaceId },
+    orderBy: [{ archivedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      workspaceId: true,
+      name: true,
+      description: true,
+      createdById: true,
+      createdByNameSnapshot: true,
+      archivedAt: true,
+      createdAt: true,
+      updatedAt: true
+    }
+  })) as JourneyRow[];
+}
+
+async function loadJourneyLayout(
+  db: JourneyDb,
+  workspaceId: string,
+  journeyId: string,
+  viewerId: string,
+  scope: JourneyLayoutScope
+): Promise<JourneyLayoutDto> {
+  const rows = (await db.journeyNodeLayout.findMany({
+    where: {
+      workspaceId,
+      journeyId,
+      ownerKey: layoutOwnerKey(viewerId, scope)
+    },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    select: {
+      id: true,
+      entityType: true,
+      entityId: true,
+      x: true,
+      z: true,
+      version: true,
+      updatedById: true,
+      updatedByNameSnapshot: true,
+      updatedAt: true
+    }
+  })) as JourneyLayoutRow[];
+  return {
+    scope,
+    positions: rows.map((row) => ({
+      entityType: row.entityType as JourneyEntityTypeValue,
+      entityId: row.entityId,
+      x: row.x,
+      z: row.z,
+      version: row.version,
+      updatedBy:
+        row.updatedById || row.updatedByNameSnapshot
+          ? { id: row.updatedById, name: row.updatedByNameSnapshot ?? "" }
+          : null,
+      updatedAt: row.updatedAt.toISOString()
+    }))
+  };
+}
+
+function normalizeJourneyDescription(value: string | null | undefined): string | null {
+  if (value === undefined || value === null) return null;
+  const text = value.trim();
+  if (text.length > JOURNEY_DESCRIPTION_MAX) {
+    throw new JourneyError(
+      `Journey description must be at most ${JOURNEY_DESCRIPTION_MAX} characters`,
+      400,
+      "INVALID_INPUT"
+    );
+  }
+  return text.length === 0 ? null : text;
+}
+
+function normalizeJourneyTitle(value: string): string {
+  const name = normalizeJourneyName(value);
+  if (name.length === 0 || name.length > JOURNEY_NAME_MAX) {
+    throw new JourneyError(
+      `Journey name must be between 1 and ${JOURNEY_NAME_MAX} characters`,
+      400,
+      "INVALID_INPUT"
+    );
+  }
+  return name;
+}
+
+async function ensureDefaultJourney(
+  tx: Prisma.TransactionClient,
+  workspaceId: string,
+  actor: JourneyActor
+): Promise<JourneyRow> {
+  const existing = await tx.journey.findFirst({
+    where: { workspaceId, archivedAt: null },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }]
+  });
+  if (existing) return existing as JourneyRow;
+  const created = await tx.journey.create({
+    data: {
+      workspaceId,
+      name: "Research Journey",
+      description: "Collaborative research journey over canonical Workspace resources.",
+      createdById: actor.id,
+      createdByNameSnapshot: actorName(actor)
+    }
+  });
+  return created as JourneyRow;
+}
+
+export async function listJourneys(input: {
+  workspaceId: string;
+  viewer: JourneyViewer;
+  workspaceWritable: boolean;
+}, db: JourneyDb = prisma): Promise<JourneyDto[]> {
+  const rows = await loadJourneyRows(db, input.workspaceId);
+  return rows.map((row) => journeyRowDto(row, input.viewer, input.workspaceWritable));
+}
+
+export async function createJourney(input: {
+  workspaceId: string;
+  actor: JourneyActor;
+  name: string;
+  description?: string | null;
+}, db: PrismaClient = prisma): Promise<JourneyDto> {
+  const name = normalizeJourneyTitle(input.name);
+  const description = normalizeJourneyDescription(input.description);
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`workspace-journeys:${input.workspaceId}`}))::text AS "lock"`;
+    const created = await tx.journey.create({
+      data: {
+        workspaceId: input.workspaceId,
+        name,
+        description,
+        createdById: input.actor.id,
+        createdByNameSnapshot: actorName(input.actor)
+      }
+    });
+    await recordActivity(tx, {
+      workspaceId: input.workspaceId,
+      actorId: input.actor.id,
+      actorName: actorName(input.actor),
+      type: "JOURNEY_CREATED",
+      resourceType: "journey",
+      resourceId: created.id,
+      metadata: { name: created.name }
+    });
+    return journeyRowDto(
+      created as JourneyRow,
+      { id: input.actor.id, role: "member" },
+      true
+    );
+  });
+}
+
+export async function updateJourney(input: {
+  workspaceId: string;
+  actor: JourneyActor;
+  viewer: JourneyViewer;
+  workspaceWritable: boolean;
+  journeyId: string;
+  name?: string;
+  description?: string | null;
+  archived?: boolean;
+}, db: PrismaClient = prisma): Promise<JourneyDto> {
+  return db.$transaction(async (tx) => {
+    const row = await tx.journey.findFirst({
+      where: { id: input.journeyId, workspaceId: input.workspaceId }
+    });
+    if (!row) {
+      throw new JourneyError("Journey not found", 404, "JOURNEY_NOT_FOUND");
+    }
+    if (
+      !canManageJourney(
+        input.viewer.role,
+        row.createdById === input.actor.id,
+        input.workspaceWritable
+      )
+    ) {
+      throw new JourneyError("You cannot manage this Journey", 403, "FORBIDDEN");
+    }
+    const data: Prisma.JourneyUncheckedUpdateInput = {};
+    if (input.name !== undefined) data.name = normalizeJourneyTitle(input.name);
+    if (input.description !== undefined) data.description = normalizeJourneyDescription(input.description);
+    if (input.archived !== undefined) {
+      data.archivedAt = input.archived ? (row.archivedAt ?? new Date()) : null;
+    }
+    if (Object.keys(data).length === 0) {
+      return journeyRowDto(
+        row as JourneyRow,
+        input.viewer,
+        input.workspaceWritable
+      );
+    }
+    const updated = await tx.journey.update({ where: { id: row.id }, data });
+    await writeActivity(tx, {
+      workspaceId: input.workspaceId,
+      actor: input.actor,
+      type: input.archived ? "JOURNEY_ARCHIVED" : "JOURNEY_UPDATED",
+      resourceType: "journey",
+      resourceId: updated.id,
+      metadata: { name: updated.name }
+    });
+    return journeyRowDto(
+      updated as JourneyRow,
+      input.viewer,
+      input.workspaceWritable
+    );
+  });
+}
+
+export async function saveJourneyLayout(input: {
+  workspaceId: string;
+  actor: JourneyActor;
+  viewer: JourneyViewer;
+  workspaceWritable: boolean;
+  journeyId: string;
+  scope: JourneyLayoutScope;
+  positions: Array<{
+    entityType: string;
+    entityId: string;
+    x: number;
+    z: number;
+    expectedVersion?: number | null | undefined;
+  }>;
+}, db: PrismaClient = prisma): Promise<JourneyLayoutDto> {
+  if (!canEditJourneyLayout(input.viewer.role, input.workspaceWritable)) {
+    throw new JourneyError("Workspace is not writable", 403, "FORBIDDEN");
+  }
+  if (input.positions.length === 0 || input.positions.length > 500) {
+    throw new JourneyError("Invalid layout payload", 400, "INVALID_INPUT");
+  }
+  return db.$transaction(async (tx) => {
+    const journey = await tx.journey.findFirst({
+      where: { id: input.journeyId, workspaceId: input.workspaceId },
+      select: { id: true, archivedAt: true }
+    });
+    if (!journey) {
+      throw new JourneyError("Journey not found", 404, "JOURNEY_NOT_FOUND");
+    }
+    if (journey.archivedAt !== null) {
+      throw new JourneyError("Journey is archived", 409, "JOURNEY_ARCHIVED");
+    }
+    const ownerKey = layoutOwnerKey(input.actor.id, input.scope);
+    const ownerId = layoutOwnerId(input.actor.id, input.scope);
+    for (const position of input.positions) {
+      const entityType = assertEntityType(position.entityType);
+      const entityId = validateEntityId(position.entityId);
+      if (
+        !Number.isFinite(position.x) ||
+        !Number.isFinite(position.z) ||
+        Math.abs(position.x) > JOURNEY_LAYOUT_MAX_RADIUS ||
+        Math.abs(position.z) > JOURNEY_LAYOUT_MAX_RADIUS
+      ) {
+        throw new JourneyError("Node position is out of bounds", 400, "INVALID_INPUT");
+      }
+      await authorizeEntity(tx, {
+        workspaceId: input.workspaceId,
+        viewerId: input.actor.id,
+        entityType,
+        entityId
+      });
+      const existing = await tx.journeyNodeLayout.findUnique({
+        where: {
+          journeyId_ownerKey_entityType_entityId: {
+            journeyId: journey.id,
+            ownerKey,
+            entityType: entityType as JourneyEntityType,
+            entityId
+          }
+        }
+      });
+      if (
+        position.expectedVersion !== undefined &&
+        position.expectedVersion !== null &&
+        position.expectedVersion !== 0 &&
+        existing &&
+        existing.version !== position.expectedVersion
+      ) {
+        throw new JourneyError(
+          "Layout changed by another collaborator. Refresh and try again.",
+          409,
+          "LAYOUT_CONFLICT"
+        );
+      }
+      if (
+        position.expectedVersion !== undefined &&
+        position.expectedVersion !== null &&
+        position.expectedVersion === 0 &&
+        existing
+      ) {
+        throw new JourneyError(
+          "Layout changed by another collaborator. Refresh and try again.",
+          409,
+          "LAYOUT_CONFLICT"
+        );
+      }
+      await tx.journeyNodeLayout.upsert({
+        where: {
+          journeyId_ownerKey_entityType_entityId: {
+            journeyId: journey.id,
+            ownerKey,
+            entityType: entityType as JourneyEntityType,
+            entityId
+          }
+        },
+        create: {
+          workspaceId: input.workspaceId,
+          journeyId: journey.id,
+          ownerKey,
+          ownerId,
+          entityType: entityType as JourneyEntityType,
+          entityId,
+          x: Number(position.x.toFixed(3)),
+          z: Number(position.z.toFixed(3)),
+          version: 1,
+          updatedById: input.actor.id,
+          updatedByNameSnapshot: actorName(input.actor)
+        },
+        update: {
+          x: Number(position.x.toFixed(3)),
+          z: Number(position.z.toFixed(3)),
+          version: { increment: 1 },
+          updatedById: input.actor.id,
+          updatedByNameSnapshot: actorName(input.actor)
+        }
+      });
+    }
+    await writeActivity(tx, {
+      workspaceId: input.workspaceId,
+      actor: input.actor,
+      type: "JOURNEY_NODE_LAYOUT_UPDATED",
+      resourceType: "journey",
+      resourceId: journey.id,
+      metadata: {
+        scope: input.scope,
+        positions: input.positions.length
+      }
+    });
+    return loadJourneyLayout(
+      tx,
+      input.workspaceId,
+      journey.id,
+      input.actor.id,
+      input.scope
+    );
+  });
+}
+
+export async function resetJourneyLayout(input: {
+  workspaceId: string;
+  actor: JourneyActor;
+  viewer: JourneyViewer;
+  workspaceWritable: boolean;
+  journeyId: string;
+  scope: JourneyLayoutScope;
+  entityType?: string;
+  entityId?: string;
+}, db: PrismaClient = prisma): Promise<JourneyLayoutDto> {
+  if (!canEditJourneyLayout(input.viewer.role, input.workspaceWritable)) {
+    throw new JourneyError("Workspace is not writable", 403, "FORBIDDEN");
+  }
+  return db.$transaction(async (tx) => {
+    const journey = await tx.journey.findFirst({
+      where: { id: input.journeyId, workspaceId: input.workspaceId },
+      select: { id: true }
+    });
+    if (!journey) {
+      throw new JourneyError("Journey not found", 404, "JOURNEY_NOT_FOUND");
+    }
+    await tx.journeyNodeLayout.deleteMany({
+      where: {
+        workspaceId: input.workspaceId,
+        journeyId: journey.id,
+        ownerKey: layoutOwnerKey(input.actor.id, input.scope),
+        ...(input.entityType && input.entityId
+          ? {
+              entityType: assertEntityType(input.entityType) as JourneyEntityType,
+              entityId: validateEntityId(input.entityId)
+            }
+          : {})
+      }
+    });
+    await writeActivity(tx, {
+      workspaceId: input.workspaceId,
+      actor: input.actor,
+      type: "JOURNEY_NODE_LAYOUT_UPDATED",
+      resourceType: "journey",
+      resourceId: journey.id,
+      metadata: { scope: input.scope, reset: true }
+    });
+    return loadJourneyLayout(
+      tx,
+      input.workspaceId,
+      journey.id,
+      input.actor.id,
+      input.scope
+    );
+  });
+}
+
 export async function listJourneySnapshot(input: {
   workspaceId: string;
   viewer: JourneyViewer;
   workspaceWritable: boolean;
   includeArchived?: boolean;
   nodeLimit?: number;
+  journeyId?: string;
+  layoutScope?: JourneyLayoutScope;
 }, db: JourneyDb = prisma): Promise<JourneySnapshotDto> {
   const includeArchived = input.includeArchived === true;
   const nodeLimit = clampNodeLimit(input.nodeLimit);
-
-  const paths = await loadVisiblePaths(
-    db,
-    input.workspaceId,
-    input.viewer.id,
-    includeArchived
+  const scope: JourneyLayoutScope = input.layoutScope === "personal" ? "personal" : "shared";
+  const journeyRows = await loadJourneyRows(db, input.workspaceId);
+  const journeyDtos = journeyRows.map((row) =>
+    journeyRowDto(row, input.viewer, input.workspaceWritable)
   );
+
+  let activeRow: JourneyRow | null = null;
+  if (input.journeyId) {
+    activeRow = journeyRows.find((row) => row.id === input.journeyId) ?? null;
+    if (!activeRow) {
+      throw new JourneyError("Journey not found", 404, "JOURNEY_NOT_FOUND");
+    }
+  } else {
+    activeRow =
+      journeyRows.find((row) => row.archivedAt === null) ?? journeyRows[0] ?? null;
+  }
+
+  if (!activeRow) {
+    return {
+      workspaceId: input.workspaceId,
+      workspaceWritable: input.workspaceWritable,
+      viewer: input.viewer,
+      journey: null,
+      journeys: journeyDtos,
+      layout: { scope, positions: [] },
+      paths: [],
+      generatedAt: new Date().toISOString()
+    };
+  }
+
+  const [layout, paths] = await Promise.all([
+    loadJourneyLayout(db, input.workspaceId, activeRow.id, input.viewer.id, scope),
+    loadVisiblePaths(db, input.workspaceId, input.viewer.id, includeArchived, activeRow.id)
+  ]);
+
+  const journeyDto = journeyRowDto(activeRow, input.viewer, input.workspaceWritable);
 
   if (paths.length === 0) {
     return {
       workspaceId: input.workspaceId,
       workspaceWritable: input.workspaceWritable,
       viewer: input.viewer,
+      journey: journeyDto,
+      journeys: journeyDtos,
+      layout,
       paths: [],
       generatedAt: new Date().toISOString()
     };
@@ -1046,6 +1581,7 @@ export async function listJourneySnapshot(input: {
     });
     return {
       id: path.id,
+      journeyId: path.journeyId,
       name: path.name,
       colorKey: path.colorKey as JourneyColorKeyValue,
       owner: {
@@ -1069,6 +1605,9 @@ export async function listJourneySnapshot(input: {
     workspaceId: input.workspaceId,
     workspaceWritable: input.workspaceWritable,
     viewer: input.viewer,
+    journey: journeyDto,
+    journeys: journeyDtos,
+    layout,
     paths: pathDtos,
     generatedAt: new Date().toISOString()
   };
@@ -1151,11 +1690,12 @@ export async function listJourneyPathNodes(input: {
   const visibleRows = page.pageRows.filter((row) =>
     targets.has(entityKey(row.entityType, row.entityId))
   );
+  const journeyPaths = paths.filter((candidate) => candidate.journeyId === path.journeyId);
   const participantsByKey = await loadParticipantsForPage(
     db,
     input.workspaceId,
     visibleRows,
-    paths
+    journeyPaths
   );
   const nodes = visibleRows.map((row) => {
     const key = entityKey(row.entityType, row.entityId);
@@ -1166,6 +1706,7 @@ export async function listJourneyPathNodes(input: {
   return {
     path: {
       id: path.id,
+      journeyId: path.journeyId,
       name: path.name,
       colorKey: path.colorKey as JourneyColorKeyValue,
       owner: {
@@ -1320,8 +1861,12 @@ async function writeActivity(
       | "JOURNEY_NODE_ADDED"
       | "JOURNEY_NODE_REMOVED"
       | "JOURNEY_NODE_STATUS_CHANGED"
-      | "JOURNEY_NODE_MOVED";
-    resourceType: "journey_path" | "journey_path_node";
+      | "JOURNEY_NODE_MOVED"
+      | "JOURNEY_CREATED"
+      | "JOURNEY_UPDATED"
+      | "JOURNEY_ARCHIVED"
+      | "JOURNEY_NODE_LAYOUT_UPDATED";
+    resourceType: "journey" | "journey_path" | "journey_path_node";
     resourceId: string;
     metadata?: Prisma.InputJsonValue;
   }
@@ -1356,6 +1901,7 @@ async function loadOwnedPath(
     select: {
       id: true,
       workspaceId: true,
+      journeyId: true,
       ownerId: true,
       ownerNameSnapshot: true,
       name: true,
@@ -1378,13 +1924,29 @@ export async function createJourneyPath(input: {
   workspaceId: string;
   actor: JourneyActor;
   name: string;
+  journeyId?: string;
 }, db: PrismaClient = prisma): Promise<JourneyPathRow> {
   const name = normalizeName(input.name);
 
   return db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`journey-owner:${input.workspaceId}:${input.actor.id}`}))::text AS "lock"`;
+    let journey: JourneyRow;
+    if (input.journeyId) {
+      const explicit = await tx.journey.findFirst({
+        where: { id: input.journeyId, workspaceId: input.workspaceId }
+      });
+      if (!explicit) {
+        throw new JourneyError("Journey not found", 404, "JOURNEY_NOT_FOUND");
+      }
+      if (explicit.archivedAt !== null) {
+        throw new JourneyError("Journey is archived", 409, "JOURNEY_ARCHIVED");
+      }
+      journey = explicit as JourneyRow;
+    } else {
+      journey = await ensureDefaultJourney(tx, input.workspaceId, input.actor);
+    }
     const existing = await tx.journeyPath.findMany({
-      where: { workspaceId: input.workspaceId, ownerId: input.actor.id },
+      where: { workspaceId: input.workspaceId, journeyId: journey.id },
       select: { colorKey: true },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }]
     });
@@ -1393,6 +1955,7 @@ export async function createJourneyPath(input: {
     const path = await tx.journeyPath.create({
       data: {
         workspaceId: input.workspaceId,
+        journeyId: journey.id,
         ownerId: input.actor.id,
         ownerNameSnapshot: actorName(input.actor),
         name,
