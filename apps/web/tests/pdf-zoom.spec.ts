@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -90,6 +90,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 async function serveFixtureToReader(page: Page): Promise<void> {

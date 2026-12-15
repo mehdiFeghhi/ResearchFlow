@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -91,6 +91,28 @@ test.beforeAll(async () => {
     }
   });
   bulkPaperId = bulkPaper.id;
+  await prisma.libraryResource.createMany({
+    data: [
+      {
+        workspaceId,
+        paperId,
+        category: "PAPER",
+        title: paper.title,
+        ownerId,
+        ownerNameSnapshot: `T07 Owner ${run}`,
+        accessScope: "WORKSPACE"
+      },
+      {
+        workspaceId,
+        paperId: bulkPaperId,
+        category: "PAPER",
+        title: bulkPaper.title,
+        ownerId,
+        ownerNameSnapshot: `T07 Owner ${run}`,
+        accessScope: "WORKSPACE"
+      }
+    ]
+  });
 
   const topic = await prisma.topic.create({
     data: { workspaceId, name: `T07 Topic ${run}`, slug: `t07-topic-${run}`, depth: 0 }
@@ -241,6 +263,7 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test.describe.serial("P3-T07 contribution UI", () => {

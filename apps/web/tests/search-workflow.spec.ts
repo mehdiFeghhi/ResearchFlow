@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./stable-test";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { seedM5Document } from "../lib/test-support/m5-embedding-fixtures";
@@ -78,7 +78,7 @@ test("search finds canonical evidence and opens its source page", async ({ page 
 
   await page.goto("/search");
   await page.getByLabel("Query").fill("graph retrieval");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
 
   const results = page.getByTestId("search-results");
   await expect(results).toBeVisible();
@@ -97,7 +97,7 @@ test("saves a retrieval result as an evidence note in the paper discussion", asy
 
   await page.goto("/search");
   await page.getByLabel("Query").fill("graph retrieval");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByTestId("search-results")).toBeVisible();
 
   const first = page.getByTestId("search-result").first();

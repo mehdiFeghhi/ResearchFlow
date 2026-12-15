@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -141,6 +141,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByRole("button", { name: "登录" }).click();
   // Sign-in lands on Today; the whole suite works the library listing.
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
   await page.goto("/library");
 }
 

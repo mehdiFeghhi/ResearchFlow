@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -62,6 +62,17 @@ test.beforeAll(async () => {
     }
   });
   paperId = paper.id;
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId,
+      category: "PAPER",
+      title: paper.title,
+      ownerId: userId,
+      ownerNameSnapshot: "Markdown Copy Owner",
+      accessScope: "WORKSPACE"
+    }
+  });
 
   await prisma.paperChatMessage.createMany({
     data: [
@@ -87,6 +98,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 async function readClipboard(page: Page): Promise<string> {
@@ -160,6 +172,7 @@ test.describe("in English", () => {
     await page.getByPlaceholder("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 
     await page.goto(`/papers/${paperId}`);
     await page.getByRole("button", { name: "AI Chat" }).click();

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -37,6 +37,7 @@ async function signIn(page: Page) {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 const selectedText = (page: Page) => page.locator('article[data-selected="true"]').allTextContents();
@@ -61,6 +62,17 @@ test.beforeAll(async () => {
     }
   });
   paperId = paper.id;
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId,
+      category: "PAPER",
+      title: paper.title,
+      ownerId: user.id,
+      ownerNameSnapshot: `T07 SPA ${run}`,
+      accessScope: "WORKSPACE"
+    }
+  });
   annA = `t07-spa-a-${run}`;
   annB = `t07-spa-b-${run}`;
   await prisma.annotation.createMany({
