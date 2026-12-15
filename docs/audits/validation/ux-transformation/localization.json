@@ -1,0 +1,74 @@
+{
+  "en": {
+    "journalTitle": "Research Work Journal",
+    "dir": "ltr",
+    "lang": "en",
+    "journeyOverflow": false,
+    "activityOverflow": false,
+    "handleLabel": "✥ Drag",
+    "reportTitleLoaded": true,
+    "reportReadOnlyMention": false,
+    "rawKeys": [],
+    "errors": []
+  },
+  "zh": {
+    "journalTitle": "科研工作日志",
+    "dir": "ltr",
+    "lang": "zh",
+    "journeyOverflow": false,
+    "activityOverflow": false,
+    "handleLabel": "✥ 拖动",
+    "reportTitleLoaded": true,
+    "reportReadOnlyMention": false,
+    "rawKeys": [],
+    "errors": []
+  },
+  "fa": {
+    "journalTitle": "دفتر کار پژوهشی",
+    "dir": "rtl",
+    "lang": "fa",
+    "journeyOverflow": false,
+    "activityOverflow": false,
+    "handleLabel": "✥ کشیدن",
+    "reportTitleLoaded": true,
+    "reportReadOnlyMention": false,
+    "rawKeys": [],
+    "errors": []
+  },
+  "ar": {
+    "journalTitle": "سجل العمل البحثي",
+    "dir": "rtl",
+    "lang": "ar",
+    "journeyOverflow": false,
+    "activityOverflow": false,
+    "handleLabel": "✥ سحب",
+    "reportTitleLoaded": true,
+    "reportReadOnlyMention": false,
+    "rawKeys": [],
+    "errors": []
+  },
+  "fr": {
+    "journalTitle": "Journal de travail de recherche",
+    "dir": "ltr",
+    "lang": "fr",
+    "journeyOverflow": false,
+    "activityOverflow": false,
+    "handleLabel": "✥ Glisser",
+    "reportTitleLoaded": true,
+    "reportReadOnlyMention": false,
+    "rawKeys": [],
+    "errors": []
+  },
+  "de": {
+    "journalTitle": "Forschungstagebuch",
+    "dir": "ltr",
+    "lang": "de",
+    "journeyOverflow": false,
+    "activityOverflow": false,
+    "handleLabel": "✥ Ziehen",
+    "reportTitleLoaded": true,
+    "reportReadOnlyMention": false,
+    "rawKeys": [],
+    "errors": []
+  }
+}

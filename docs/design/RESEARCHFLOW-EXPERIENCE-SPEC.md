@@ -508,15 +508,35 @@ authorization, Inspector, 2D views, and Workstation shell remain unchanged.
   Checkbox still controls visibility. A bottom-end scope pill shows hover/focus
   context and a focus clear control.
 
-### 17.4 Journey selector updates
+### 17.4 Journey containers, selector, and collaboration semantics
 
-- Selector lists all canonical paths (including archived with badge), supports
-  search across path name, owner/You, and node titles, shows collaborator count
-  and names, path Active/Inactive state, and a permission-gated “Create or manage
-  research paths” action that opens the existing Manage paths workstation.
-- Canonical schema remains one workspace-scoped Journey with `JourneyPath` rows.
-  Selecting among independent Journey containers requires a new canonical model
-  and is not implemented or simulated.
+The canonical hierarchy is now:
+
+```
+Workspace → Journey[] → JourneyPath[] → JourneyPathNode[] → canonical resource
+```
+
+- `Journey` is a first-class Workspace-scoped container with a name, description,
+  creator snapshot, archive state, and timestamps. `JourneyPath.journeyId` is
+  required and composite-FKs to `Journey(workspaceId, id)`. A Workspace may hold
+  many independent Journeys; each Journey has its own paths and its own spatial
+  layout over the same canonical resources.
+- Participation remains active Workspace membership. Path ownership is the
+  researcher's independent trajectory inside one Journey; there is no parallel
+  Journey membership table. A researcher can own one path in each of several
+  Journeys with different collaborators, or multiple paths in a Journey.
+- The selector lists Journeys first, with the current Journey, creator, archived
+  state, search, and a permission-gated New Journey form. It then lists the
+  current Journey's researcher paths, including collaborator names, resource
+  counts, focus, and Active/Inactive state. Switching Journey changes the path
+  rail, canvas, layouts, and deep links without duplicating canonical resources.
+- `GET /api/w/:workspaceId/journeys` and `POST /api/w/:workspaceId/journeys`
+  list/create; `PATCH /api/w/:workspaceId/journeys/:journeyId` renames,
+  describes, archives, or restores. Only the creator or a Workspace OWNER/ADMIN
+  may manage a Journey.
+- The legacy single-Journey fetch contract remains compatible: a request without
+  `journeyId` selects the oldest active Journey; `?path=` still resolves that
+  path's actual Journey server-side.
 
 ### 17.5 Smooth adaptive LOD
 
@@ -538,3 +558,133 @@ Software SwiftShader numbers for this refinement are recorded in
 `docs/audits/RESEARCHFLOW-CARPET-SPATIAL-EVOLUTION-REPORT.md`. Low/auto still
 skip the weave shader, use 0.82 software pixel ratio and no MSAA on software
 WebGL; hardware GPU performance remains unverified.
+
+
+## 18. Persistent node positioning
+
+Positions are a first-class Journey capability, not a browser-only preference.
+
+### 18.1 Canonical model
+
+- `JourneyNodeLayout` stores `workspaceId`, `journeyId`, `ownerKey`, `ownerId`,
+  `entityType`, `entityId`, `x`, `z`, `version`, and updater id/name snapshots.
+  `(journeyId, ownerKey, entityType, entityId)` is unique; `Y` remains derived
+  from status elevation so the carpet's relief language stays canonical.
+- `ownerKey = "shared"` is the collaborative arrangement visible to every
+  participant of that Journey. `ownerKey = "user:<id>"` is a researcher's private
+  arrangement. Both scopes coexist; switching scope never rewrites the other.
+- Rows are created only by deliberate placement. Removing rows restores the
+  deterministic automatic layout. `x/z` are bounded to the carpet field and
+  rounded to three decimals.
+- Every save increments `version`; the client sends the version it last saw and
+  a mismatch returns `409 LAYOUT_CONFLICT` rather than overwriting another
+  collaborator's arrangement. The client surfaces the conflict and can refresh.
+- Layout edits are recorded in the Workspace activity feed (`JOURNEY_NODE_LAYOUT_UPDATED`
+  / `JOURNEY_CREATED` / `JOURNEY_UPDATED` / `JOURNEY_ARCHIVED`) with ids and scope
+  only; they never copy report content.
+
+### 18.2 Interaction and rendering
+
+- Automatic layout is deterministic: canonical family regions, golden-angle
+  distribution, status elevation, key-hash variation, and a bounded separation
+  relaxation pass. The same Journey always starts from the same composition.
+- A selected node shows a visible drag handle; canvas drag and handle drag both
+  map pointer movement to the horizontal plane at the node's elevation, preserve
+  the grab offset, disable orbit while dragging, and never trigger navigation or
+  path focus. Touch uses the same Pointer Events path.
+- Drop positions resolve overlaps deterministically against every visible node
+  before saving. Neighbours, ports, and woven threads are rebuilt from the moved
+  position, so connections update immediately.
+- The layout toolbar exposes Shared/My layout, Undo, Redo, and Reset. Undo/redo
+  operate on full layout snapshots, including returning a node to automatic
+  placement. Reset clears the selected scope only.
+- The node detail panel offers a directional nudge pad and per-node reset. The
+  drag handle supports Arrow keys (Shift = larger step).
+- Save state is visible (`Saving position…`, `Position saved`, or an error with
+  retry/close). Positions survive refresh and a new session.
+
+### 18.3 API
+
+- `PUT /api/w/:workspaceId/journeys/:journeyId/layout` saves one or more
+  `{entityType, entityId, x, z, expectedVersion}` positions in a scope.
+- `DELETE /api/w/:workspaceId/journeys/:journeyId/layout?scope=shared|personal`
+  clears a scope; adding `entityType&entityId` clears one node.
+- `GET /api/w/:workspaceId/journey?journeyId=…&layout=shared|personal` returns the
+  snapshot with `journey`, `journeys`, and `layout.positions`.
+
+## 19. Per-node research reports
+
+### 19.1 Canonical data
+
+`ReadingReport` remains the single report model. It gains:
+
+- `subjectType` (`JourneyEntityType`) + `subjectId` for a validated canonical
+  node anchor (TASK, TOPIC, PAPER, FINDING, REPORT);
+- `sections` JSON for structured report content;
+- the existing `paperId` remains the Library-paper anchor and is mirrored for
+  PAPER subject reports. Legacy paper-linked reports without mirrored subject
+  fields remain readable and are merged into the PAPER node's report list.
+- REPORT nodes are edited as the canonical `ReadingReport` row itself rather than
+  creating a second report about a report.
+
+### 19.2 Templates and UX
+
+- PAPER: Summary, Objectives, Methodology, Findings, Evidence, Limitations,
+  Conclusions, Next steps.
+- TASK: Summary, Objectives, Methodology, Findings, Limitations, Next steps.
+- TOPIC: Summary, Objectives, Evidence, Limitations, Next steps.
+- FINDING: Summary, Evidence, Findings, Limitations, Conclusions, Next steps.
+- REPORT: Summary, Findings, Evidence, Limitations, Conclusions, Next steps, plus
+  the legacy narrative body field.
+- The right Journey rail has Details and Report tabs. A node keeps its selection
+  while switching tabs; the report editor shows author, status, scope, last
+  updated time, computed completion, section-level filled state, save state, and
+  an explicit Publish action when allowed.
+- `GET /api/w/:workspaceId/node-reports?entityType=…&entityId=…` returns the
+  visible reports plus permission flags. Create/update use the canonical
+  `/reports` endpoints with `subjectType`/`subjectId`/`sections`.
+
+### 19.3 Permissions
+
+Existing ResearchOutput rules remain authoritative: any active member may create
+a report; authors edit their own reports; OWNER/ADMIN may moderate WORKSPACE-
+visible reports; PERSONAL reports stay author-only (D-02). Path ownership does not
+create a parallel ACL. The responsible researcher is the member author, and a
+moderator may review shared findings without accessing personal drafts. REPORT
+nodes expose only the canonical report's own D-02 permissions.
+
+## 20. Time tracking UX
+
+- A compact timer is present in the shell at every breakpoint. When idle it opens
+  the Start activity dialog; when running it shows elapsed time, task/project or
+  description, Pause/Resume, Stop, and a Journal link. It never offers a second
+  Start control while a timer is running; the canonical API also rejects duplicate
+  active timers.
+- The Start dialog is rendered in a body portal (so it is viewport-relative),
+  focuses the description, closes on Escape, pre-fills route context, and shows
+  duplicate/invalid errors inline.
+- Task detail gains a Track time section: start a timer for the task, see elapsed
+  time, edit the session description, pause/resume/stop, see who is tracking, and
+  open the filtered journal. The existing project/task summaries and recorded time
+  remain canonical.
+- The Journal shows Today, This week, Total tracked, Awaiting review, and
+  Unassigned; an active-timer card; a This-week-by-project breakdown with
+  meaningful bars; recent sessions with source/review status; manual entry; and
+  the filterable canonical journal. Manual vs automatic entries are explicit.
+- Reports expose Today/This week/Total overview plus Today/This week/This
+  month/All time presets, totals, by project/task/member/category, manual vs
+  automatic sources, and a day chart. `all_time` is a canonical report preset.
+- Automatic tracking semantics are unchanged: manual entries start CONFIRMED,
+  timer/context-assisted sessions start PENDING_REVIEW, and only explicit user
+  actions confirm or reopen a record.
+
+## 21. Validation summary
+
+Production build, repository-wide TypeScript, unit tests, the existing Journey /
+Journal E2E suites, and new positioning/report/time-tracking E2E suites pass in
+this environment. The responsive matrix (9 viewports × 9 routes) passes with no
+document-level horizontal overflow. All six locales render without raw message
+keys; Persian and Arabic render RTL. Browser console/page errors were zero in the
+captured workflows. Hardware GPU FPS remains unverified; SwiftShader software
+measurements are recorded in `docs/audits/validation/ux-transformation/performance.json`.
+

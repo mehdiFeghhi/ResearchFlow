@@ -1,0 +1,763 @@
+{
+  "generatedAt": "2026-12-15T09:00:18.867Z",
+  "environment": "Chromium + SwiftShader software renderer; production build",
+  "viewports": [
+    "1920x1080",
+    "1600x900",
+    "1440x900",
+    "1366x768",
+    "1280x800",
+    "1024x768",
+    "768x1024",
+    "390x844",
+    "360x800"
+  ],
+  "routes": [
+    "today",
+    "library",
+    "projects",
+    "tasks",
+    "reading-reports",
+    "activity",
+    "activity-reports",
+    "journey",
+    "agent"
+  ],
+  "summary": {
+    "checks": 81,
+    "pass": 81,
+    "pageOverflow": 0,
+    "errors": 0
+  },
+  "results": [
+    {
+      "viewport": "1920x1080",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1920x1080",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 1920,
+      "clientWidth": 1920,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1600x900",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 1600,
+      "clientWidth": 1600,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1440x900",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1366x768",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1280x800",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "1024x768",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 1024,
+      "clientWidth": 1024,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "768x1024",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "390x844",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "390x844",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "390x844",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "390x844",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "390x844",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "390x844",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "390x844",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "390x844",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "390x844",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    },
+    {
+      "viewport": "360x800",
+      "route": "today",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "viewport": "360x800",
+      "route": "library",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Library"
+    },
+    {
+      "viewport": "360x800",
+      "route": "projects",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Projects"
+    },
+    {
+      "viewport": "360x800",
+      "route": "tasks",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Tasks"
+    },
+    {
+      "viewport": "360x800",
+      "route": "reading-reports",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Reading reports & findings"
+    },
+    {
+      "viewport": "360x800",
+      "route": "activity",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Research Work Journal"
+    },
+    {
+      "viewport": "360x800",
+      "route": "activity-reports",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Research activity reports"
+    },
+    {
+      "viewport": "360x800",
+      "route": "journey",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Research Journey"
+    },
+    {
+      "viewport": "360x800",
+      "route": "agent",
+      "status": "pass",
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "docOverflow": false,
+      "h1": "Research Agent"
+    }
+  ]
+}
