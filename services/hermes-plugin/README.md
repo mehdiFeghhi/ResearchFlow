@@ -1,13 +1,13 @@
 # researchflow_hermes — ResearchFlow plugin for Hermes Agent
 
-M9-C plugin package (version 1.3.0). It uses only the published Hermes plugin
+M9-C/M10 plugin package (version 1.4.0). It uses only the published Hermes plugin
 API and never imports ResearchFlow application code.
 
 ## What it registers
 
 | Surface | M9-C / M9-D / M10-C |
 |---|---|
-| Toolset `researchflow` | 30 tools: 15 read-only, 11 automatic low-risk writes, 4 approval-gated sensitive writes (below) |
+| Toolset `researchflow` | 36 tools: 19 read-only, 13 automatic low-risk writes, 4 approval-gated sensitive writes (below) |
 | Manifest | `kind: standalone` and explicit `provides_tools` (so Hermes does not auto-detect it as an exclusive memory provider) |
 | Memory provider | None. M9-C enables Hermes' native `MEMORY.md`/`USER.md` in the sandbox config; the plugin does not register a second provider. |
 | Provider profile | Written by the supervisor into `$HERMES_HOME/plugins/model-providers/researchflow/` |
@@ -65,7 +65,7 @@ The image entrypoint performs this copy after the per-user home volume mounts.
 python3.12 -m unittest discover -s services/hermes-plugin/tests -v
 ```
 
-The suite covers registration of all 30 tools and their manifest, toolset isolation, strict
+The suite covers registration of all 36 tools and their manifest, toolset isolation, strict
 schemas, identity-field rejection, required arguments, missing-session
 rejection, real HTTP posting to a fake gateway, and the absence of an external
 memory provider. When the pinned Hermes runtime is installed, it also verifies

@@ -975,6 +975,97 @@ describeDb("M9-D authorized actions and approvals", () => {
     expect(approval.status).toBe("APPROVED");
   });
 
+  it("binds Agent website reports and notes to the canonical website and immutable snapshot", async () => {
+    const seeded = await seedWorkspace();
+    const website = await prisma.websiteResource.create({
+      data: {
+        workspaceId: seeded.workspaceId,
+        url: "https://example.org/article",
+        normalizedUrl: "https://example.org/article",
+        title: "Agent Website Article",
+        domain: "example.org",
+        resourceType: "ARTICLE",
+        currentVersion: 2,
+        extractionStatus: "READY",
+        accessStatus: "PUBLIC",
+        lastChangeStatus: "CONTENT_CHANGED",
+        createdById: seeded.userId,
+        createdByNameSnapshot: "User"
+      }
+    });
+    const snapshotV1 = await prisma.websiteSnapshot.create({
+      data: {
+        websiteId: website.id,
+        workspaceId: seeded.workspaceId,
+        version: 1,
+        requestedUrl: website.url,
+        finalUrl: website.url,
+        textContent: "Version one website text.",
+        extractionStatus: "READY",
+        accessStatus: "PUBLIC",
+        fetchedAt: new Date(Date.now() - 86_400_000)
+      }
+    });
+    await prisma.websiteSnapshot.create({
+      data: {
+        websiteId: website.id,
+        workspaceId: seeded.workspaceId,
+        version: 2,
+        requestedUrl: website.url,
+        finalUrl: website.url,
+        textContent: "Version two website text.",
+        extractionStatus: "READY",
+        accessStatus: "PUBLIC",
+        changeStatus: "CONTENT_CHANGED",
+        comparedToVersion: 1
+      }
+    });
+
+    const report = await callTool(context(seeded), "research.create_report_draft", {
+      title: `${run} website report`,
+      body: "Website report body bound to snapshot v1.",
+      websiteId: website.id,
+      websiteSnapshotVersion: 1
+    });
+    expect(report.executed).toBe(true);
+    expect(report.subjectType).toBe("WEBSITE");
+    expect(report.subjectId).toBe(website.id);
+    expect(report.subjectSnapshotId).toBe(snapshotV1.id);
+    const stored = await prisma.readingReport.findUniqueOrThrow({
+      where: { id: report.reportId as string }
+    });
+    expect(stored.subjectType).toBe("WEBSITE");
+    expect(stored.subjectId).toBe(website.id);
+    expect(stored.subjectSnapshotId).toBe(snapshotV1.id);
+
+    const note = await callTool(context(seeded), "research.create_note", {
+      title: `${run} website note`,
+      body: "Website note body.",
+      websiteId: website.id,
+      websiteSnapshotVersion: 2
+    });
+    const storedNote = await prisma.readingReport.findUniqueOrThrow({
+      where: { id: note.noteId as string }
+    });
+    expect(storedNote.subjectType).toBe("WEBSITE");
+    expect(storedNote.subjectSnapshotId).not.toBe(snapshotV1.id);
+
+    const foreign = await seedWorkspace();
+    await expect(
+      callTool(context(seeded), "research.create_report_draft", {
+        title: "Foreign website report",
+        websiteId: website.id,
+        websiteSnapshotVersion: 99
+      })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      callTool(context(foreign), "research.create_report_draft", {
+        title: "Cross-workspace website report",
+        websiteId: website.id
+      })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
   it("denies a non-admin member from staging a task assignment", async () => {
     const seeded = await seedWorkspace("member");
     const task = await prisma.researchTask.create({

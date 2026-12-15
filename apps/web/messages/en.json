@@ -2847,5 +2847,9 @@
     "title": "Page not found",
     "body": "The page you requested does not exist or is no longer available.",
     "action": "Back to Today"
+  },
+  "meta": {
+    "title": "ResearchFlow — Collaborative Research Workstation",
+    "description": "A collaborative research workstation for discovering, studying, organizing and delivering research."
   }
 }

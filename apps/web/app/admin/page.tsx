@@ -45,7 +45,7 @@ export default async function AdminOverviewPage() {
               <tbody className="divide-y divide-border">
                 {overview.recentWorkspaces.map((workspace) => (
                   <tr key={workspace.id}>
-                    <td className="py-1.5 pe-2"><span className="font-medium">{workspace.name}</span><span className="block text-[11px] text-muted">{workspace.createdBy ?? "—"}</span></td>
+                    <td className="py-1.5 pe-2"><Link className="font-medium text-accent hover:underline" href={`/admin/workspaces/${workspace.id}`}>{workspace.name}</Link><span className="block text-[11px] text-muted">{workspace.createdBy ?? "—"}</span></td>
                     <td className="py-1.5 pe-2">{workspace.status}</td>
                     <td className="whitespace-nowrap py-1.5">{new Date(workspace.createdAt).toLocaleString()}</td>
                   </tr>

@@ -2847,5 +2847,9 @@
     "title": "Page introuvable",
     "body": "La page demandée n’existe pas ou n’est plus disponible.",
     "action": "Retour à Aujourd’hui"
+  },
+  "meta": {
+    "title": "ResearchFlow — Poste de travail de recherche collaboratif",
+    "description": "Un poste de travail de recherche collaboratif pour découvrir, étudier, organiser et livrer la recherche."
   }
 }

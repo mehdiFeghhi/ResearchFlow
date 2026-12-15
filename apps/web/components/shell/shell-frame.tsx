@@ -102,6 +102,7 @@ export function ShellFrame({
       }
     }
     if (isActiveHref(pathname, journeyHref)) return tNav("journey");
+    if (/^\/w\/[^/]+\/settings(?:\/|$)/.test(pathname)) return tNav("settings");
     for (const group of groups) {
       for (const item of group.items) {
         if (isActiveHref(pathname, item.href)) return item.label;

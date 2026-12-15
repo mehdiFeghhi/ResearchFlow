@@ -2847,5 +2847,9 @@
     "title": "Seite nicht gefunden",
     "body": "Die angeforderte Seite existiert nicht oder ist nicht mehr verfügbar.",
     "action": "Zurück zu Heute"
+  },
+  "meta": {
+    "title": "ResearchFlow — Kollaborativer Forschungsarbeitsplatz",
+    "description": "Ein kollaborativer Forschungsarbeitsplatz zum Entdecken, Studieren, Organisieren und Vermitteln von Forschung."
   }
 }
