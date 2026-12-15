@@ -289,8 +289,41 @@ export async function fetchWebsiteSnapshot(
         url: normalizedUrl,
         sessionHeader: options.sessionHeader,
         executablePath: renderConfig.executablePath,
-        timeoutMs: renderConfig.timeoutMs
+        timeoutMs: renderConfig.timeoutMs,
+        etag: options.etag,
+        lastModified: options.lastModified
       });
+      if (rendered.notModified || rendered.httpStatus === 304) {
+        return {
+          requestedUrl: normalizedUrl,
+          finalUrl: rendered.finalUrl,
+          httpStatus: 304,
+          contentType: rendered.contentType ?? "text/html",
+          title: domain,
+          description: null,
+          author: null,
+          publishedAt: null,
+          language: null,
+          siteName: domain,
+          textContent: null,
+          contentHash: null,
+          byteLength: 0,
+          truncated: false,
+          extractor: WEBSITE_BROWSER_EXTRACTOR,
+          extractorVersion: WEBSITE_EXTRACTOR_VERSION,
+          links: [],
+          embedBlocked: rendered.embedBlocked,
+          extractionStatus: "READY",
+          accessStatus: rendered.embedBlocked ? "EMBED_BLOCKED" : "PUBLIC",
+          errorCode: null,
+          resourceType: classifyWebsiteResourceType(normalizedUrl),
+          domain,
+          etag: rendered.etag ?? options.etag ?? null,
+          lastModified: rendered.lastModified ?? options.lastModified ?? null,
+          notModified: true,
+          fetchedAt: new Date()
+        };
+      }
       if (rendered.httpStatus >= 400) {
         return failedSnapshot({
           requestedUrl: normalizedUrl,
@@ -298,8 +331,10 @@ export async function fetchWebsiteSnapshot(
           domain,
           errorCode: `http_${rendered.httpStatus}`,
           httpStatus: rendered.httpStatus,
-          contentType: "text/html",
-          embedBlocked: false
+          contentType: rendered.contentType ?? "text/html",
+          embedBlocked: rendered.embedBlocked,
+          etag: rendered.etag,
+          lastModified: rendered.lastModified
         });
       }
       return snapshotFromHtml({
@@ -309,11 +344,11 @@ export async function fetchWebsiteSnapshot(
         normalizedUrl,
         domain,
         httpStatus: rendered.httpStatus,
-        contentType: "text/html; charset=utf-8",
-        contentLanguageHeader: null,
-        etag: null,
-        lastModified: null,
-        embedBlocked: false,
+        contentType: rendered.contentType ?? "text/html; charset=utf-8",
+        contentLanguageHeader: rendered.contentLanguage,
+        etag: rendered.etag,
+        lastModified: rendered.lastModified,
+        embedBlocked: rendered.embedBlocked,
         extractor: WEBSITE_BROWSER_EXTRACTOR,
         extractorVersion: WEBSITE_EXTRACTOR_VERSION,
         fetchedAt: new Date()

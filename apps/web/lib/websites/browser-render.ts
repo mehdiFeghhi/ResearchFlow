@@ -22,13 +22,27 @@ export type BrowserRenderInput = {
   sessionHeader?: BrowserRenderSessionHeader | null | undefined;
   executablePath: string;
   timeoutMs?: number | undefined;
+  etag?: string | null | undefined;
+  lastModified?: string | null | undefined;
 };
 
 export type BrowserRenderResult = {
   html: string;
   finalUrl: string;
   httpStatus: number;
+  contentType: string | null;
+  contentLanguage: string | null;
+  etag: string | null;
+  lastModified: string | null;
+  embedBlocked: boolean;
+  notModified: boolean;
 };
+
+function headersBlockEmbedding(headers: Headers): boolean {
+  if (headers.get("x-frame-options")) return true;
+  const csp = headers.get("content-security-policy");
+  return Boolean(csp && /frame-ancestors\s+('none'|'self')/i.test(csp));
+}
 
 const ALLOWED_RESPONSE_HEADERS = new Set([
   "content-type",
@@ -76,6 +90,18 @@ export async function renderWebsiteInBrowser(input: BrowserRenderInput): Promise
       extraHTTPHeaders: {}
     });
     let finalUrl = input.url;
+    const state: {
+      main: {
+        status: number;
+        contentType: string | null;
+        contentLanguage: string | null;
+        etag: string | null;
+        lastModified: string | null;
+        embedBlocked: boolean;
+        notModified: boolean;
+        finalUrl: string;
+      } | null;
+    } = { main: null };
     await context.route("**/*", async (route) => {
       const request = route.request();
       try {
@@ -100,12 +126,15 @@ export async function renderWebsiteInBrowser(input: BrowserRenderInput): Promise
           return;
         }
         const incoming = request.headers();
+        const isMainDocument = rawUrl === input.url;
         const headers: Record<string, string> = {
           Accept: typeof incoming.accept === "string" ? incoming.accept : "*/*",
           "Accept-Encoding": "identity",
           "User-Agent": "Mozilla/5.0 (compatible; ResearchFlow-ResearchBrowser/1.0)"
         };
         if (typeof incoming["accept-language"] === "string") headers["Accept-Language"] = incoming["accept-language"];
+        if (isMainDocument && input.etag) headers["If-None-Match"] = input.etag;
+        if (isMainDocument && input.lastModified) headers["If-Modified-Since"] = input.lastModified;
         if (input.sessionHeader && requestUrl.host === target.host) {
           headers[input.sessionHeader.name === "cookie" ? "Cookie" : "Authorization"] = input.sessionHeader.value;
         }
@@ -126,7 +155,19 @@ export async function renderWebsiteInBrowser(input: BrowserRenderInput): Promise
             }
           }
         );
-        if (rawUrl === input.url) finalUrl = redirectTarget ?? rawUrl;
+        if (isMainDocument) {
+          finalUrl = redirectTarget ?? rawUrl;
+          state.main = {
+            status: response.status,
+            contentType: response.headers.get("content-type"),
+            contentLanguage: response.headers.get("content-language"),
+            etag: response.headers.get("etag")?.slice(0, 500) ?? null,
+            lastModified: response.headers.get("last-modified")?.slice(0, 200) ?? null,
+            embedBlocked: headersBlockEmbedding(response.headers),
+            notModified: response.status === 304,
+            finalUrl
+          };
+        }
         const nullBody = response.status === 204 || response.status === 205 || response.status === 304;
         const body = nullBody ? undefined : Buffer.from(await response.arrayBuffer());
         const responseHeaders: Record<string, string> = {};
@@ -151,15 +192,43 @@ export async function renderWebsiteInBrowser(input: BrowserRenderInput): Promise
     }
     const page = await context.newPage();
     page.on("dialog", (dialog) => void dialog.dismiss().catch(() => undefined));
-    const response = await page.goto(input.url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
-    if (!response) throw new Error("browser navigation returned no response");
-    const httpStatus = response.status();
+    let response = null;
+    try {
+      response = await page.goto(input.url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    } catch (error) {
+      if (!state.main?.notModified) throw error;
+    }
+    if (state.main?.notModified) {
+      return {
+        html: "",
+        finalUrl: state.main.finalUrl,
+        httpStatus: 304,
+        contentType: state.main.contentType,
+        contentLanguage: state.main.contentLanguage,
+        etag: state.main.etag,
+        lastModified: state.main.lastModified,
+        embedBlocked: state.main.embedBlocked,
+        notModified: true
+      };
+    }
+    if (!response && !state.main) throw new Error("browser navigation returned no response");
+    const httpStatus = state.main?.status ?? response?.status() ?? 0;
     if (httpStatus < 400) {
       await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
       await page.waitForTimeout(250);
     }
     const html = await page.content();
-    return { html, finalUrl, httpStatus };
+    return {
+      html,
+      finalUrl: state.main?.finalUrl ?? finalUrl,
+      httpStatus,
+      contentType: state.main?.contentType ?? null,
+      contentLanguage: state.main?.contentLanguage ?? null,
+      etag: state.main?.etag ?? null,
+      lastModified: state.main?.lastModified ?? null,
+      embedBlocked: state.main?.embedBlocked ?? false,
+      notModified: false
+    };
   } finally {
     await browser.close().catch(() => undefined);
   }

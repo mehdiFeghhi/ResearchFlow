@@ -56,7 +56,7 @@ export default async function MembersPage({
   ]);
 
   return (
-    <div>
+    <div className="min-w-0">
       {/* Page title first; the invite form is one card under it, not the page's own h1. */}
       <h1 className="text-2xl font-semibold">{t("title")}</h1>
       <AdminOnlyNote />
@@ -65,15 +65,15 @@ export default async function MembersPage({
           its four rows over whatever the member list happened to be, so every
           member added grew the empty space inside it and stretched the email
           field into a box. */}
-      <div className="mt-4 grid grid-cols-1 items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-      <form className="grid gap-3 rounded border border-border bg-white shadow-card p-4" action="/api/members/invitations" method="post">
+      <div className="mt-4 grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+      <form className="grid min-w-0 gap-3 rounded border border-border bg-white shadow-card p-4" action="/api/members/invitations" method="post">
         <h2 className="text-lg font-semibold">{t("inviteTitle")}</h2>
-        <input className="rounded border border-control px-3 py-2" name="email" placeholder={t("emailPlaceholder")} aria-label={t("emailPlaceholder")} type="email" required />
-        <select aria-label={t("roleSelectLabel")} className="rounded border border-control px-3 py-2" name="role" defaultValue="member">
+        <input className="w-full min-w-0 rounded border border-control px-3 py-2" name="email" placeholder={t("emailPlaceholder")} aria-label={t("emailPlaceholder")} type="email" required />
+        <select aria-label={t("roleSelectLabel")} className="w-full min-w-0 rounded border border-control px-3 py-2" name="role" defaultValue="member">
           <option value="member">{t("roleMember")}</option>
           <option value="admin">{t("roleAdmin")}</option>
         </select>
-        <button className="rounded bg-accent px-3 py-2 font-medium text-white" type="submit">{t("createInvitation")}</button>
+        <button className="w-full rounded bg-accent px-3 py-2 font-medium text-white sm:w-auto" type="submit">{t("createInvitation")}</button>
         {inviteUrl ? (
           <div className="rounded bg-surface p-3">
             <div className="text-xs font-medium text-accent">{t("invitationCreated")}</div>
@@ -83,24 +83,24 @@ export default async function MembersPage({
         ) : null}
       </form>
 
-      <section className="grid gap-4">
+      <section className="grid min-w-0 gap-4">
         <div className="rounded border border-border bg-white shadow-card">
           <div className="border-b border-border px-4 py-3">
             <h2 className="font-semibold">{t("membersHeading")}</h2>
           </div>
           <div className="divide-y divide-border">
             {memberships.map((membership) => (
-              <div className="flex items-center justify-between px-4 py-3" key={membership.id}>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-4 py-3" key={membership.id}>
                 {/* A display name is required at sign-up, and some people type
                     their own address into it — printing both then rendered the
                     same email twice on one row. */}
                 {membership.user.name && membership.user.name !== membership.user.email ? (
-                  <span>
+                  <span className="min-w-0 break-words">
                     {membership.user.name}
-                    <span className="ml-2 text-sm text-muted">{membership.user.email}</span>
+                    <span className="ms-2 break-all text-sm text-muted">{membership.user.email}</span>
                   </span>
                 ) : (
-                  <span>{membership.user.email}</span>
+                  <span className="min-w-0 break-all">{membership.user.email}</span>
                 )}
                 <span className="text-sm text-muted">{roleLabel(membership.role)}</span>
               </div>

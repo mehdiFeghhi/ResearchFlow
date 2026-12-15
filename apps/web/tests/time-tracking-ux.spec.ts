@@ -168,7 +168,7 @@ test("manual entries validate input and appear in the journal and reports", asyn
   await expect(manualRow).toContainText("Manual");
   await page.reload();
   await expect(
-    page.getByTestId("activity-row").filter({ hasText: "Manual UX entry" })
+    page.getByTestId("activity-row").filter({ hasText: "Manual UX entry" }).first()
   ).toBeVisible({ timeout: 15_000 });
 
   // Reports overview exposes today, this week and total tracked time.

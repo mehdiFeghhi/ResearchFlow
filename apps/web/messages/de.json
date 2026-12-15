@@ -6,7 +6,7 @@
     "conferences": "Konferenzen",
     "researchers": "Forschende",
     "library": "Bibliothek",
-    "websites": "Websites",
+    "websites": "Webseiten",
     "projects": "Projekte",
     "topics": "Themen",
     "contributions": "Beiträge",
@@ -2347,7 +2347,7 @@
   },
   "websites": {
     "eyebrow": "Forschungsressourcen",
-    "title": "Websites",
+    "title": "Webseiten",
     "subtitle": "Fügen Sie öffentliche Artikel, Dokumentationen, Repositories und Portale als kanonische Forschungsressourcen hinzu. Jede URL wird einmal pro Arbeitsbereich gespeichert und kann zu einem Website-Knoten in einer Forschungs-Journey werden.",
     "addTitle": "Website hinzufügen",
     "addSubtitle": "ResearchFlow ruft über seine SSRF-sichere Netzwerkschicht einen begrenzten, bereinigten Text-Snapshot ab. Seiten, die nur JavaScript benötigen oder Authentifizierung verlangen, stellen möglicherweise keinen lesbaren Text bereit.",

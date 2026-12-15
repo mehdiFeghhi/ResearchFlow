@@ -1,0 +1,109 @@
+{
+  "generatedAt": "2026-12-15T15:04:20.396Z",
+  "results": [
+    {
+      "browser": "firefox",
+      "route": "today",
+      "status": "ok",
+      "h1": "Welcome back, Dr. Ava Kian",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "route": "profile",
+      "status": "ok",
+      "h1": "Your profile",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "route": "providers",
+      "status": "ok",
+      "h1": "AI Providers & Connections",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "route": "usage",
+      "status": "ok",
+      "h1": "AI Usage & Cost",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "route": "websites",
+      "status": "ok",
+      "h1": "Websites",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "route": "journey",
+      "status": "ok",
+      "h1": "Research Journey",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "route": "admin",
+      "status": "ok",
+      "h1": "Platform Administration",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "route": "admin-monitor",
+      "status": "ok",
+      "h1": "Platform Administration",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "route": "workspace-new",
+      "status": "ok",
+      "h1": "Create a research workspace",
+      "sw": 1440,
+      "cw": 1440,
+      "lang": "en",
+      "dir": "ltr"
+    },
+    {
+      "browser": "firefox",
+      "consoleErrors": [
+        {
+          "url": "http://127.0.0.1:3000/admin/monitor",
+          "text": "[JavaScript Error: \"The connection to http://127.0.0.1:3000/api/admin/monitor/stream was interrupted while the page was loading.\" {file: \"http://127.0.0.1:3000/"
+        }
+      ]
+    },
+    {
+      "browser": "webkit",
+      "status": "launch-failed",
+      "error": "browserType.launch: \n╔══════════════════════════════════════════════════════╗\n║ Host system is missing dependencies to run browsers. ║\n║ Please install them with the following command:      ║\n║                                                      ║\n║     sudo npx playwright install-deps                 ║\n║                                                      ║\n║ Alternatively, use apt:            "
+    }
+  ]
+}
