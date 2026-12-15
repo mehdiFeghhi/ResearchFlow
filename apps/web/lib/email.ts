@@ -5,6 +5,7 @@ import { Resend } from "resend";
 import { prisma } from "@paper-viewer/db";
 import type { EmailDeliveryKind, EmailDeliveryStatus } from "@prisma/client";
 import { getEnv } from "@/lib/env";
+import { sendSmtpMessage, SmtpError } from "@/lib/smtp-client";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 
@@ -115,13 +116,15 @@ async function sendViaResend(
   }
 }
 
-type EmailProviderName = "resend" | "file" | "none";
+type EmailProviderName = "resend" | "smtp" | "file" | "none";
 
 export function configuredEmailProvider(env: Record<string, string | undefined> = process.env): EmailProviderName {
   const requested = (env.EMAIL_PROVIDER ?? "").trim().toLowerCase();
   if (requested === "file") return "file";
+  if (requested === "smtp") return env.SMTP_HOST ? "smtp" : "none";
   if (requested === "resend") return env.RESEND_API_KEY ? "resend" : "none";
   if (env.RESEND_API_KEY) return "resend";
+  if (env.SMTP_HOST) return "smtp";
   if (env.EMAIL_OUTBOX_DIR && env.NODE_ENV !== "production") return "file";
   return "none";
 }
@@ -164,6 +167,49 @@ function createConfiguredAdapter(): EmailAdapter {
       send: async (message) => {
         const resend = new Resend(env.RESEND_API_KEY);
         return sendViaResend((payload) => resend.emails.send(payload), message);
+      }
+    };
+  }
+  if (provider === "smtp" && env.SMTP_HOST) {
+    const secureEnv = env.SMTP_SECURE;
+    const port = env.SMTP_PORT ?? (secureEnv === "false" ? 587 : 465);
+    const secure = secureEnv === undefined ? port === 465 : secureEnv === "true";
+    return {
+      name: "smtp",
+      send: async (message) => {
+        try {
+          const result = await sendSmtpMessage(
+            {
+              host: env.SMTP_HOST!,
+              port,
+              secure,
+              ...(env.SMTP_USER ? { user: env.SMTP_USER } : {}),
+              ...(env.SMTP_PASSWORD ? { password: env.SMTP_PASSWORD } : {}),
+              allowInsecure: env.SMTP_ALLOW_INSECURE === "true"
+            },
+            {
+              from: message.from,
+              to: message.to,
+              subject: message.subject,
+              html: message.html,
+              ...(message.text ? { text: message.text } : {})
+            }
+          );
+          return {
+            status: "SENT" as const,
+            provider: "smtp",
+            providerMessageId: result.messageId.slice(0, 200),
+            errorCode: null
+          };
+        } catch (error) {
+          const errorCode = error instanceof SmtpError ? error.code : "smtp_failed";
+          log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+            message: "SMTP submission failed",
+            error,
+            metadata: { integration: "smtp", subject: message.subject, errorCode }
+          });
+          return { status: "FAILED", provider: "smtp", providerMessageId: null, errorCode };
+        }
       }
     };
   }
@@ -237,13 +283,31 @@ export async function sendTrackedEmail(input: SendTrackedEmailInput): Promise<Tr
     });
   }
 
-  const outcome = await adapter.send({
-    to: input.to,
-    subject: input.subject,
-    html: input.html,
-    ...(input.text ? { text: input.text } : {}),
-    from: env.EMAIL_FROM
-  });
+  const retryableCodes = new Set([
+    "provider_unreachable",
+    "provider_error",
+    "rate_limited",
+    "smtp_connect_failed",
+    "smtp_timeout"
+  ]);
+  let outcome: EmailDeliveryOutcome = {
+    status: "FAILED",
+    provider: adapter.name,
+    providerMessageId: null,
+    errorCode: "not_attempted"
+  };
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    outcome = await adapter.send({
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+      ...(input.text ? { text: input.text } : {}),
+      from: env.EMAIL_FROM
+    });
+    const transient = outcome.status === "FAILED" && outcome.errorCode !== null && retryableCodes.has(outcome.errorCode);
+    if (!transient || attempt === 2) break;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
 
   if (deliveryId) {
     await prisma.emailDelivery

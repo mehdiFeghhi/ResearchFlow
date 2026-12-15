@@ -42,8 +42,18 @@ const envSchema = z.object({
   EMAIL_FROM: blankAsUndefined(z.string().min(1).default("ResearchFlow <onboarding@resend.dev>")),
   // Transactional email adapter: resend (production), file (local capture into
   // EMAIL_OUTBOX_DIR outside production), or inferred when unset.
-  EMAIL_PROVIDER: blankAsUndefined(z.enum(["resend", "file"]).optional()),
+  EMAIL_PROVIDER: blankAsUndefined(z.enum(["resend", "smtp", "file"]).optional()),
   EMAIL_OUTBOX_DIR: blankAsUndefined(z.string().min(1).optional()),
+  // Generic SMTP submission adapter (STARTTLS on 587 or implicit TLS on 465).
+  SMTP_HOST: blankAsUndefined(z.string().min(1).optional()),
+  SMTP_PORT: blankAsUndefined(z.coerce.number().int().min(1).max(65535).optional()),
+  SMTP_SECURE: blankAsUndefined(z.enum(["true", "false"]).optional()),
+  SMTP_USER: blankAsUndefined(z.string().min(1).optional()),
+  SMTP_PASSWORD: blankAsUndefined(z.string().min(1).optional()),
+  // Only for an isolated loopback test SMTP server; production validation rejects it.
+  SMTP_ALLOW_INSECURE: blankAsUndefined(z.enum(["true", "false"]).default("false")),
+  // Svix-signed Resend delivery/bounce webhook verification secret.
+  RESEND_WEBHOOK_SECRET: blankAsUndefined(z.string().min(1).optional()),
   LLM_API_KEY: blankAsUndefined(z.string().min(1).optional()),
   LLM_BASE_URL: blankAsUndefined(z.string().url().default("https://api.deepseek.com")),
   LLM_MODEL: blankAsUndefined(z.string().default("deepseek-v4-pro")),
@@ -209,6 +219,12 @@ export function validateDeploymentSecrets(env: Env): DeploymentSecretProblem[] {
   }
   if (env.AGENT_INTERNAL_SECRET && looksLikePlaceholder(env.AGENT_INTERNAL_SECRET)) {
     problems.push({ variable: "AGENT_INTERNAL_SECRET", reason: "is a known placeholder value" });
+  }
+  if (env.SMTP_ALLOW_INSECURE === "true" && isProductionDeployment()) {
+    problems.push({
+      variable: "SMTP_ALLOW_INSECURE",
+      reason: "must not be enabled in a production deployment; use SMTP over TLS"
+    });
   }
   if (env.LLM_KEY_ENCRYPTION_SECRET) {
     if (!hasEnoughEntropy(env.LLM_KEY_ENCRYPTION_SECRET, 32)) {
