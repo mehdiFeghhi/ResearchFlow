@@ -3,6 +3,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
+async function gotoStable(
+  page: import("@playwright/test").Page,
+  url: string
+): Promise<void> {
+  await page.goto(url);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+}
+
+
 /**
  * Time tracking UX acceptance: Task-integrated timer, shell persistence,
  * duplicate prevention, pause/resume/stop, manual entry validation and
@@ -68,16 +77,17 @@ test.afterAll(async () => {
 });
 
 async function signIn(page: Page) {
-  await page.goto("/login");
+  await gotoStable(page, "/login");
   await page.getByPlaceholder(/email/i).fill(email);
   await page.getByPlaceholder(/password/i).fill(password);
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test("starts from a task, keeps one timer, and records canonical time", async ({ page }) => {
   await signIn(page);
-  await page.goto(`/w/${workspaceId}/work/tasks?task=${taskId}`);
+  await gotoStable(page, `/w/${workspaceId}/work/tasks?task=${taskId}`);
   await expect(page.getByTestId("task-timer-control")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("task-start-timer").click();
 
@@ -127,7 +137,7 @@ test("manual entries validate input and appear in the journal and reports", asyn
   page
 }) => {
   await signIn(page);
-  await page.goto(`/w/${workspaceId}/activity`);
+  await gotoStable(page, `/w/${workspaceId}/activity`);
   await expect(page.getByTestId("activity-workspace")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("activity-journal")).toBeVisible();
 
@@ -162,7 +172,7 @@ test("manual entries validate input and appear in the journal and reports", asyn
   ).toBeVisible({ timeout: 15_000 });
 
   // Reports overview exposes today, this week and total tracked time.
-  await page.goto(`/w/${workspaceId}/activity/reports`);
+  await gotoStable(page, `/w/${workspaceId}/activity/reports`);
   const overview = page.getByTestId("report-overview");
   await expect(overview).toBeVisible({ timeout: 20_000 });
   await expect(overview).toContainText("Today");
@@ -175,7 +185,7 @@ test("manual entries validate input and appear in the journal and reports", asyn
 test("mobile shell keeps the active timer visible without overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await page.goto(`/w/${workspaceId}/activity`);
+  await gotoStable(page, `/w/${workspaceId}/activity`);
   await page.getByTestId("activity-open-start").click();
   const dialog = page.getByTestId("activity-start-dialog");
   await expect(dialog).toBeVisible();

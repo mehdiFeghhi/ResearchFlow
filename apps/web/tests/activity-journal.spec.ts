@@ -3,6 +3,15 @@ import { expect, test } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 
+async function gotoStable(
+  page: import("@playwright/test").Page,
+  url: string
+): Promise<void> {
+  await page.goto(url);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+}
+
+
 /**
  * M8 — real browser acceptance for the context-aware Research Work Journal.
  *
@@ -120,18 +129,19 @@ test.afterAll(async () => {
 });
 
 async function signIn(page: import("@playwright/test").Page, address: string) {
-  await page.goto("/login");
+  await gotoStable(page, "/login");
   await page.getByPlaceholder("Email").fill(address);
   await page.getByPlaceholder("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).not.toHaveURL(/\/login/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test("context-aware timer, journal, review, summaries and reports", async ({ page }) => {
   await signIn(page, email);
 
   // Context-aware start from a Project.
-  await page.goto(`/w/${workspaceId}/projects/${projectId}`);
+  await gotoStable(page, `/w/${workspaceId}/projects/${projectId}`);
   await page.getByRole("button", { name: "Start activity" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByTestId("activity-start-description").fill("Reading methodology");
@@ -144,7 +154,7 @@ test("context-aware timer, journal, review, summaries and reports", async ({ pag
 
   // Opening the assigned Task produces a context suggestion; accepting it
   // switches the current activity (never silently).
-  await page.goto(`/w/${workspaceId}/work/tasks?task=${taskId}`);
+  await gotoStable(page, `/w/${workspaceId}/work/tasks?task=${taskId}`);
   const suggestion = page.getByTestId("activity-context-suggestion");
   await expect(suggestion).toBeVisible({ timeout: 15_000 });
   await suggestion.getByRole("button", { name: "Switch activity" }).click();
@@ -153,7 +163,7 @@ test("context-aware timer, journal, review, summaries and reports", async ({ pag
   });
 
   // Opening a Paper attaches it as related context instead of replacing the Task.
-  await page.goto(`/papers/${paperId}`);
+  await gotoStable(page, `/papers/${paperId}`);
   const paperSuggestion = page.getByTestId("activity-context-suggestion");
   await expect(paperSuggestion).toBeVisible({ timeout: 15_000 });
   await paperSuggestion.getByRole("button", { name: "Attach as context" }).click();
@@ -187,7 +197,7 @@ test("context-aware timer, journal, review, summaries and reports", async ({ pag
   sessionId = stopped!.id;
 
   // Activity journal: the session is visible and can be confirmed.
-  await page.goto(`/w/${workspaceId}/activity`);
+  await gotoStable(page, `/w/${workspaceId}/activity`);
   await expect(page.getByTestId("activity-journal")).toBeVisible();
   const row = page.getByTestId("activity-row").filter({ hasText: "Reading methodology" });
   await expect(row).toBeVisible();
@@ -222,19 +232,19 @@ test("context-aware timer, journal, review, summaries and reports", async ({ pag
   ).toHaveCount(0, { timeout: 15_000 });
 
   // Project and Task summaries derive from canonical sessions.
-  await page.goto(`/w/${workspaceId}/projects/${projectId}`);
+  await gotoStable(page, `/w/${workspaceId}/projects/${projectId}`);
   const projectSummary = page.getByTestId("project-activity-summary");
   await expect(projectSummary).toBeVisible();
   await expect(projectSummary).toContainText("Recorded");
   await expect(projectSummary).toContainText(`M8 Task ${run}`);
 
-  await page.goto(`/w/${workspaceId}/work/tasks?task=${taskId}`);
+  await gotoStable(page, `/w/${workspaceId}/work/tasks?task=${taskId}`);
   const taskSummary = page.getByTestId("task-activity-summary");
   await expect(taskSummary).toBeVisible();
   await expect(taskSummary).toContainText("Recorded");
 
   // Reports: project scope, totals, and CSV export link.
-  await page.goto(`/w/${workspaceId}/activity/reports`);
+  await gotoStable(page, `/w/${workspaceId}/activity/reports`);
   await page.getByTestId("report-scope").selectOption("project");
   await page.getByTestId("report-project").selectOption(projectId);
   await expect(page.getByTestId("report-apply")).toBeEnabled({ timeout: 15_000 });

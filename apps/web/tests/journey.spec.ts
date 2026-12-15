@@ -4,6 +4,15 @@ import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { addJourneyNode, createJourneyPath } from "../lib/journey";
 
+async function gotoStable(
+  page: import("@playwright/test").Page,
+  url: string
+): Promise<void> {
+  await page.goto(url);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+}
+
+
 /**
  * WF-2.1 — Journey bounded reads and stable selection.
  *
@@ -188,15 +197,16 @@ test.afterAll(async () => {
 });
 
 async function signIn(page: Page, email: string): Promise<void> {
-  await page.goto("/login");
+  await gotoStable(page, "/login");
   await page.getByPlaceholder("邮箱").fill(email);
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 async function openJourney(page: Page, query = ""): Promise<void> {
-  await page.goto(`/w/${workspaceId}/journey${query}`);
+  await gotoStable(page, `/w/${workspaceId}/journey${query}`);
   // The Journey opens in the immersive Atlas. The bounded-read and deep-link
   // contract is exercised through the canonical path editor, which remains the
   // management surface and keeps the same server routes.

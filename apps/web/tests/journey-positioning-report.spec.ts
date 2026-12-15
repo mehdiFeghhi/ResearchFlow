@@ -8,6 +8,15 @@ import {
   createJourneyPath
 } from "../lib/journey";
 
+async function gotoStable(
+  page: import("@playwright/test").Page,
+  url: string
+): Promise<void> {
+  await page.goto(url);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+}
+
+
 /**
  * UX transformation acceptance: canonical multi-Journey containers, persisted
  * spatial layout (shared + personal), collision handling and per-Node reports
@@ -176,11 +185,12 @@ test.afterAll(async () => {
 });
 
 async function signIn(page: Page, email: string) {
-  await page.goto("/login");
+  await gotoStable(page, "/login");
   await page.getByPlaceholder(/email/i).fill(email);
   await page.getByPlaceholder(/password/i).fill(password);
   await page.getByRole("button", { name: /sign in/i }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 async function sharedLayout(page: Page, scope: "shared" | "personal" = "shared", journeyId?: string) {
@@ -203,7 +213,7 @@ async function sharedLayout(page: Page, scope: "shared" | "personal" = "shared",
 
 test("switches and creates independent Journeys without mixing paths", async ({ page }) => {
   await signIn(page, ownerEmail);
-  await page.goto(`/w/${workspaceId}/journey`);
+  await gotoStable(page, `/w/${workspaceId}/journey`);
   await expect(page.getByTestId("journey-selector-trigger")).toContainText("Research Journey");
   await expect(page.locator("[data-path-id]")).toHaveCount(2);
 
@@ -240,7 +250,7 @@ test("drags, nudges, persists, undoes and resets shared and personal layouts", a
   page
 }) => {
   await signIn(page, ownerEmail);
-  await page.goto(
+  await gotoStable(page, 
     `/w/${workspaceId}/journey?journeyId=${encodeURIComponent(secondJourneyId)}`
   );
   // Switch back to the default Journey where the paper node lives.
@@ -248,7 +258,7 @@ test("drags, nudges, persists, undoes and resets shared and personal layouts", a
   await page.locator("[data-journey-id]").filter({ hasText: "Research Journey" }).click();
   await expect(page.locator("[data-path-id]")).toHaveCount(2, { timeout: 15_000 });
 
-  await page.goto(
+  await gotoStable(page, 
     `/w/${workspaceId}/journey?entityType=PAPER&entityId=${paperId}`
   );
   await page.waitForTimeout(2500);
@@ -334,7 +344,7 @@ test("creates, persists and publishes a per-node report with author-only editing
   page
 }) => {
   await signIn(page, ownerEmail);
-  await page.goto(
+  await gotoStable(page, 
     `/w/${workspaceId}/journey?entityType=PAPER&entityId=${paperId}`
   );
   await page.waitForTimeout(2000);
@@ -387,7 +397,7 @@ test("creates, persists and publishes a per-node report with author-only editing
   const memberPage = await memberContext.newPage();
   try {
     await signIn(memberPage, memberEmail);
-    await memberPage.goto(
+    await gotoStable(memberPage, 
       `/w/${workspaceId}/journey?entityType=PAPER&entityId=${paperId}`
     );
     await memberPage.waitForTimeout(2000);
