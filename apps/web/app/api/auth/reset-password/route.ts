@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth/rate-limit";
 import { formBodyTooLarge } from "@/lib/http/request-body";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
+import { recordAuditSafe } from "@/lib/audit";
 import { consumePasswordReset, resolvePasswordReset } from "@/lib/password-reset";
 import { revokeAllSessions } from "@/lib/session";
 
@@ -51,10 +52,26 @@ export async function POST(request: Request) {
     redirect(`/reset-password/${encodeURIComponent(token)}?error=invalid`);
   }
 
-  await prisma.user.update({
+  const passwordHash = await bcrypt.hash(parsed.data.password, BCRYPT_COST);
+  const user = await prisma.user.update({
     where: { id: reset.userId },
-    data: { passwordHash: await bcrypt.hash(parsed.data.password, BCRYPT_COST) }
+    data: { passwordHash },
+    select: { id: true, email: true, name: true, emailVerifiedAt: true }
   });
+  if (!user.emailVerifiedAt) {
+    // Redeeming a reset link proves control of the mailbox.
+    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+    await recordAuditSafe({
+      workspaceId: null,
+      workspaceName: "ResearchFlow Platform",
+      actor: { id: user.id, name: user.name },
+      action: "EMAIL_VERIFIED",
+      targetType: "User",
+      targetId: user.id,
+      metadata: { via: "password_reset" },
+      subsystem: "AUTHENTICATION"
+    });
+  }
   // A reset is the recovery path for a suspected compromise. Every session
   // issued with the old password must die, not just the browser that reset it.
   await revokeAllSessions(reset.userId, "password-reset");

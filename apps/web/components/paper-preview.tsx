@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { BackButton } from "./back-button";
-import { PdfReader } from "./pdf-reader";
+import { PdfReaderClient } from "./pdf-reader-client";
 import { SaveToLibraryButton } from "./save-to-library-button";
 import { ScholarIcon } from "./scholar-icon";
 import { TopicChip } from "./topic-chip";
@@ -136,7 +136,7 @@ export async function PaperPreview({
         </div>
 
         {pdfUrl ? (
-          <PdfReader url={pdfUrl} title={paper.title} />
+          <PdfReaderClient url={pdfUrl} title={paper.title} />
         ) : paper.abstract ? (
           <div className="rounded border border-border bg-white shadow-card p-6 text-sm text-muted">
             <div className="max-w-2xl">

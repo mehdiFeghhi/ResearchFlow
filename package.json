@@ -17,7 +17,8 @@
     "tasks:worker": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/db exec tsx --tsconfig ../../apps/web/tsconfig.json ../../apps/web/scripts/task-worker.ts",
     "external-search:serve": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/db exec tsx --tsconfig ../../apps/web/tsconfig.json ../../apps/web/scripts/external-search-server.ts",
     "audit:spool:drain": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/db exec tsx ../../apps/web/scripts/drain-audit-spool.ts",
-    "deploy": "vercel deploy --prod"
+    "deploy": "vercel deploy --prod",
+    "platform:admin": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/db exec tsx --tsconfig ../../apps/web/tsconfig.json ../../apps/web/scripts/platform-admin.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

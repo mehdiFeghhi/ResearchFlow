@@ -12,6 +12,7 @@ export const INSPECTOR_TYPES = [
   "PROJECT",
   "REPORT",
   "FINDING",
+  "WEBSITE",
   "AGENT_RUN"
 ] as const;
 

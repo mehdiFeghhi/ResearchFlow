@@ -45,7 +45,10 @@ async function main() {
       data: {
         email: "ava@aurora.example",
         name: "Dr. Ava Kian",
-        passwordHash
+        passwordHash,
+        emailVerifiedAt: new Date(),
+        platformRole: "PLATFORM_ADMIN",
+        preferredLocale: "en"
       }
     }),
     prisma.user.create({

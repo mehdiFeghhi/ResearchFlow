@@ -126,7 +126,7 @@ export function WorkspaceSwitcher({ current }: { current: { id: string; name: st
             ))}
           <div className="my-1 border-t border-border" />
           <Link
-            href="/onboarding"
+            href="/workspaces/new"
             role="menuitem"
             className="block rounded px-2 py-2 text-sm transition-colors duration-150 hover:bg-surface"
             onClick={() => setOpen(false)}

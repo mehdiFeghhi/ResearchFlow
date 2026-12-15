@@ -55,6 +55,9 @@ export async function GET(
     case "FINDING":
       result = await inspectFinding(workspaceId, id, viewerId);
       break;
+    case "WEBSITE":
+      result = await inspectWebsite(workspaceId, id);
+      break;
     case "AGENT_RUN":
       result = await inspectAgentRun(workspaceId, id, viewerId);
       break;
@@ -67,7 +70,8 @@ export async function GET(
     result.type === "PAPER" ||
     result.type === "TASK" ||
     result.type === "REPORT" ||
-    result.type === "FINDING"
+    result.type === "FINDING" ||
+    result.type === "WEBSITE"
   ) {
     const pathNode = await prisma.journeyPathNode.findFirst({
       where: {
@@ -699,6 +703,54 @@ async function inspectFinding(
         }))
       }
     ].filter((group) => group.items.length > 0) as InspectorRelationGroup[]
+  };
+}
+
+async function inspectWebsite(workspaceId: string, websiteId: string): Promise<InspectorResult | null> {
+  const row = await prisma.websiteResource.findFirst({
+    where: { id: websiteId, workspaceId },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      domain: true,
+      normalizedUrl: true,
+      resourceType: true,
+      extractionStatus: true,
+      accessStatus: true,
+      currentVersion: true,
+      author: true,
+      publishedAt: true,
+      language: true,
+      lastFetchedAt: true,
+      createdByNameSnapshot: true,
+      updatedAt: true,
+      _count: { select: { snapshots: true, annotations: true } }
+    }
+  });
+  if (!row) return null;
+  return {
+    type: "WEBSITE",
+    id: row.id,
+    eyebrow: "WEBSITE",
+    title: row.title,
+    subtitle: `${row.domain} · ${row.resourceType}`,
+    description: row.description,
+    href: `/w/${encodeURIComponent(workspaceId)}/websites/${encodeURIComponent(row.id)}`,
+    updatedAt: row.updatedAt.toISOString(),
+    fields: [
+      textField("source", row.domain),
+      textField("authors", row.author),
+      dateField("published", row.publishedAt),
+      textField("language", row.language),
+      textField("access", row.accessStatus),
+      textField("version", String(row.currentVersion)),
+      dateField("fetched", row.lastFetchedAt),
+      textField("createdBy", row.createdByNameSnapshot),
+      numberField("snapshots", row._count.snapshots),
+      numberField("annotations", row._count.annotations)
+    ],
+    relations: []
   };
 }
 

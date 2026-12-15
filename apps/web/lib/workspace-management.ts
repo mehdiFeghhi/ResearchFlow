@@ -80,7 +80,7 @@ async function writeActivity(
 
 export async function listWorkspacesForUser(userId: string) {
   const memberships = await prisma.workspaceMembership.findMany({
-    where: { userId, status: "ACTIVE", workspace: { deletedAt: null } },
+    where: { userId, status: "ACTIVE", workspace: { deletedAt: null, status: "ACTIVE" } },
     include: { workspace: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }]
   });
@@ -92,6 +92,12 @@ export async function listWorkspacesForUser(userId: string) {
     role: membership.role,
     isDefault: false
   }));
+}
+
+export async function countOwnedWorkspacesForUser(userId: string): Promise<number> {
+  return prisma.workspaceMembership.count({
+    where: { userId, role: "owner", status: "ACTIVE", workspace: { deletedAt: null } }
+  });
 }
 
 /** Any authenticated user may create a workspace; no pre-existing membership is required. */

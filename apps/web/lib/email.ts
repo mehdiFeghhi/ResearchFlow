@@ -1,4 +1,9 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { Resend } from "resend";
+import { prisma } from "@paper-viewer/db";
+import type { EmailDeliveryKind, EmailDeliveryStatus } from "@prisma/client";
 import { getEnv } from "@/lib/env";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
@@ -6,37 +11,51 @@ import { LOG_EVENTS } from "@/lib/logging/types";
 const log = createLogger({ category: "EXTERNAL_INTEGRATIONS", subsystem: "INTEGRATIONS" });
 
 /**
- * Outgoing mail: invitation links and password-reset links.
+ * Transactional email boundary.
  *
- * Mail is a convenience here, never the thing itself. An invitation's real
- * delivery channel is the link shown on the members page for the inviter to
- * pass on, and a reset token is stored before anything is sent. So sending
- * reports a failure rather than raising one — see `deliver`.
+ * A provider adapter returns an honest outcome: SENT only when the provider
+ * accepted the message (or an explicit local capture adapter wrote it), never
+ * DELIVERED without a trustworthy delivery confirmation. The database row is
+ * the auditable delivery record; message bodies and action tokens are never
+ * written to it or to logs.
  */
 export type EmailMessage = {
   to: string;
   subject: string;
   html: string;
+  text?: string;
 };
 
-/** What a provider hands back. Resend answers a refused send this way rather than by rejecting. */
-type EmailSendResult = { error?: unknown };
+export type EmailSendResult = {
+  data?: { id?: string } | null;
+  error?: unknown;
+};
 
 export type EmailSender = (message: EmailMessage & { from: string }) => Promise<EmailSendResult>;
 
-/**
- * Sends a message and says whether it left the building.
- *
- * Two failure shapes have to fold into one answer. The Resend SDK rejects only
- * when the request never completed — DNS, timeout, a dead socket — and for
- * everything the API itself refused (bad key, unverified sender, rate limit)
- * it resolves with an `error` field instead. Watching for only one of the two
- * is how a send that never happened comes back looking like a success.
- *
- * The recipient stays out of the log line. This runs on a path anyone can
- * reach without logging in, and a log of addresses that asked for a reset is a
- * list of addresses that have accounts.
- */
+export type EmailDeliveryOutcome = {
+  status: EmailDeliveryStatus;
+  provider: string;
+  providerMessageId: string | null;
+  errorCode: string | null;
+};
+
+export type EmailAdapter = {
+  name: string;
+  send(message: EmailMessage & { from: string }): Promise<EmailDeliveryOutcome>;
+};
+
+function safeErrorCode(error: unknown): string {
+  if (error && typeof error === "object" && "name" in error) {
+    const name = String((error as { name: unknown }).name).toLowerCase();
+    if (/rate|limit/.test(name)) return "rate_limited";
+    if (/validation|invalid/.test(name)) return "validation_error";
+    if (/auth|key/.test(name)) return "authentication_error";
+  }
+  return "provider_error";
+}
+
+/** Sends a message and says whether it left the building (legacy boolean seam). */
 export async function deliver(
   send: EmailSender,
   message: EmailMessage & { from: string }
@@ -49,7 +68,7 @@ export async function deliver(
     log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
       message: "Email send failed to complete",
       error,
-      metadata: { integration: "resend", subject: message.subject }
+      metadata: { integration: "email", subject: message.subject }
     });
     return false;
   }
@@ -58,7 +77,7 @@ export async function deliver(
     log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
       message: "Email provider refused the send",
       error: result.error,
-      metadata: { integration: "resend", subject: message.subject }
+      metadata: { integration: "email", subject: message.subject }
     });
     return false;
   }
@@ -66,27 +85,186 @@ export async function deliver(
   return true;
 }
 
-/**
- * Whether this deployment can send at all. Callers that need to behave
- * differently with no mail provider ask here rather than reading the
- * provider's own settings, so which provider that is stays inside this file.
- */
-export function isEmailConfigured(): boolean {
-  return Boolean(getEnv().RESEND_API_KEY);
+async function sendViaResend(
+  send: EmailSender,
+  message: EmailMessage & { from: string }
+): Promise<EmailDeliveryOutcome> {
+  try {
+    const result = await send(message);
+    if (result.error) {
+      log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+        message: "Email provider refused the send",
+        error: result.error,
+        metadata: { integration: "resend", subject: message.subject }
+      });
+      return { status: "FAILED", provider: "resend", providerMessageId: null, errorCode: safeErrorCode(result.error) };
+    }
+    return {
+      status: "SENT",
+      provider: "resend",
+      providerMessageId: typeof result.data?.id === "string" ? result.data.id.slice(0, 200) : null,
+      errorCode: null
+    };
+  } catch (error) {
+    log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+      message: "Email send failed to complete",
+      error,
+      metadata: { integration: "resend", subject: message.subject }
+    });
+    return { status: "FAILED", provider: "resend", providerMessageId: null, errorCode: "provider_unreachable" };
+  }
+}
+
+type EmailProviderName = "resend" | "file" | "none";
+
+export function configuredEmailProvider(env: Record<string, string | undefined> = process.env): EmailProviderName {
+  const requested = (env.EMAIL_PROVIDER ?? "").trim().toLowerCase();
+  if (requested === "file") return "file";
+  if (requested === "resend") return env.RESEND_API_KEY ? "resend" : "none";
+  if (env.RESEND_API_KEY) return "resend";
+  if (env.EMAIL_OUTBOX_DIR && env.NODE_ENV !== "production") return "file";
+  return "none";
 }
 
 /**
- * Sends through the configured provider, or reports failure when there is
- * none. A deployment with no mail provider is a supported configuration, not
- * an error: every flow that sends mail also works without it.
+ * Local capture adapter for development/E2E. It writes the full message to a
+ * mode-0600 JSON file under EMAIL_OUTBOX_DIR so a developer can open the link
+ * without a mail provider; it never claims external delivery.
  */
+async function sendViaFile(
+  message: EmailMessage & { from: string },
+  directory: string
+): Promise<EmailDeliveryOutcome> {
+  try {
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    const id = randomUUID();
+    const file = join(directory, `${Date.now()}-${id}.json`);
+    await writeFile(
+      file,
+      JSON.stringify({ id, from: message.from, to: message.to, subject: message.subject, html: message.html, text: message.text ?? null, createdAt: new Date().toISOString() }, null, 2),
+      { encoding: "utf8", mode: 0o600 }
+    );
+    return { status: "SENT", provider: "file", providerMessageId: id, errorCode: null };
+  } catch (error) {
+    log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+      message: "Local email capture failed",
+      error,
+      metadata: { integration: "file", subject: message.subject }
+    });
+    return { status: "FAILED", provider: "file", providerMessageId: null, errorCode: "capture_failed" };
+  }
+}
+
+function createConfiguredAdapter(): EmailAdapter {
+  const env = getEnv();
+  const provider = configuredEmailProvider();
+  if (provider === "resend" && env.RESEND_API_KEY) {
+    return {
+      name: "resend",
+      send: async (message) => {
+        const resend = new Resend(env.RESEND_API_KEY);
+        return sendViaResend((payload) => resend.emails.send(payload), message);
+      }
+    };
+  }
+  if (provider === "file" && process.env.EMAIL_OUTBOX_DIR) {
+    const directory = process.env.EMAIL_OUTBOX_DIR;
+    return { name: "file", send: async (message) => sendViaFile(message, directory) };
+  }
+  return {
+    name: "none",
+    send: async () => ({ status: "NOT_CONFIGURED", provider: "none", providerMessageId: null, errorCode: "email_not_configured" })
+  };
+}
+
+/** Whether this deployment can actually send email through an adapter. */
+export function isEmailConfigured(): boolean {
+  return configuredEmailProvider() !== "none";
+}
+
+/** Legacy boolean send used by simple callers. */
 export async function sendEmail(message: EmailMessage): Promise<boolean> {
   const env = getEnv();
+  const adapter = createConfiguredAdapter();
+  if (adapter.name === "none") return false;
+  const outcome = await adapter.send({ ...message, from: env.EMAIL_FROM });
+  return outcome.status === "SENT";
+}
 
-  if (!env.RESEND_API_KEY) {
-    return false;
+export type SendTrackedEmailInput = EmailMessage & {
+  kind: EmailDeliveryKind;
+  locale?: string;
+  recipientUserId?: string | null;
+  workspaceId?: string | null;
+  invitationId?: string | null;
+  /** Test seam; production uses the configured adapter. */
+  adapter?: EmailAdapter;
+};
+
+export type TrackedEmailResult = EmailDeliveryOutcome & { deliveryId: string };
+
+/**
+ * Send through the configured adapter and persist the real outcome. Never
+ * throws: account flows must still show the same generic result if mail is
+ * misconfigured, while the delivery row records NOT_CONFIGURED/FAILED.
+ */
+export async function sendTrackedEmail(input: SendTrackedEmailInput): Promise<TrackedEmailResult> {
+  const env = getEnv();
+  const adapter = input.adapter ?? createConfiguredAdapter();
+  const locale = input.locale ?? "en";
+  let deliveryId = "";
+  try {
+    const row = await prisma.emailDelivery.create({
+      data: {
+        kind: input.kind,
+        recipientEmail: input.to.toLowerCase(),
+        recipientUserId: input.recipientUserId ?? null,
+        workspaceId: input.workspaceId ?? null,
+        invitationId: input.invitationId ?? null,
+        provider: adapter.name,
+        status: "PENDING",
+        subject: input.subject.slice(0, 300),
+        locale
+      },
+      select: { id: true }
+    });
+    deliveryId = row.id;
+  } catch (error) {
+    log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+      message: "Email delivery record could not be created",
+      error,
+      metadata: { integration: adapter.name, kind: input.kind }
+    });
   }
 
-  const resend = new Resend(env.RESEND_API_KEY);
-  return deliver((payload) => resend.emails.send(payload), { ...message, from: env.EMAIL_FROM });
+  const outcome = await adapter.send({
+    to: input.to,
+    subject: input.subject,
+    html: input.html,
+    ...(input.text ? { text: input.text } : {}),
+    from: env.EMAIL_FROM
+  });
+
+  if (deliveryId) {
+    await prisma.emailDelivery
+      .update({
+        where: { id: deliveryId },
+        data: {
+          provider: outcome.provider,
+          providerMessageId: outcome.providerMessageId,
+          status: outcome.status,
+          errorCode: outcome.errorCode,
+          sentAt: outcome.status === "SENT" ? new Date() : null
+        }
+      })
+      .catch((error) => {
+        log.error(LOG_EVENTS.INTEGRATION_REQUEST_FAILED, {
+          message: "Email delivery outcome could not be persisted",
+          error,
+          metadata: { integration: outcome.provider, status: outcome.status }
+        });
+      });
+  }
+
+  return { ...outcome, deliveryId };
 }

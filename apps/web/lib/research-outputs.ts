@@ -682,6 +682,14 @@ async function assertReportSubjectAccessible(
     if (!row) throw new ResearchOutputError("Canonical resource not found", 404, "SUBJECT_NOT_FOUND");
     return;
   }
+  if (subjectType === "WEBSITE") {
+    const row = await db.websiteResource.findFirst({
+      where: { workspaceId, id: subjectId },
+      select: { id: true }
+    });
+    if (!row) throw new ResearchOutputError("Canonical resource not found", 404, "SUBJECT_NOT_FOUND");
+    return;
+  }
   const row = await db.readingReport.findFirst({
     where: {
       workspaceId,

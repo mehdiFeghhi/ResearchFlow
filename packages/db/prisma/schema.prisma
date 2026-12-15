@@ -14,6 +14,22 @@ enum WorkspaceRole {
   member
 }
 
+/// Platform-wide role. Deliberately separate from WorkspaceRole: a Workspace
+/// OWNER/ADMIN is never implicitly a platform administrator.
+enum PlatformRole {
+  USER
+  PLATFORM_ADMIN
+}
+
+/// Preferred inference funding source for an Agent run. Only EXPLICIT_FALLBACK
+/// may move from a personal connection to shared Workspace inference.
+enum InferencePolicy {
+  SHARED_ONLY
+  PERSONAL_ONLY
+  LOCAL_ONLY
+  EXPLICIT_FALLBACK
+}
+
 /// P1 workspace lifecycle. Only ACTIVE workspaces grant write access.
 enum WorkspaceStatus {
   ACTIVE
@@ -92,6 +108,22 @@ enum AuditAction {
   AGENT_SANDBOX_PROVISIONED
   /// M10-C — an OWNER/ADMIN enabled or revoked Workspace external research.
   AGENT_EXTERNAL_RESEARCH_CONSENT_UPDATED
+  /// Product milestone — open registration, email verification and platform
+  /// administration. Workspace content remains out of these platform events.
+  USER_REGISTERED
+  EMAIL_VERIFICATION_REQUESTED
+  EMAIL_VERIFIED
+  USER_SUSPENDED
+  USER_REACTIVATED
+  PLATFORM_ADMIN_GRANTED
+  PLATFORM_ADMIN_REVOKED
+  PLATFORM_INVITATION_CREATED
+  PLATFORM_INVITATION_REVOKED
+  PROVIDER_CONNECTION_CREATED
+  PROVIDER_CONNECTION_UPDATED
+  PROVIDER_CONNECTION_REVOKED
+  WEBSITE_ADDED
+  WEBSITE_REFRESHED
 }
 
 /// Observability v1 — outcome of an audited action. Audit rows remain
@@ -357,6 +389,72 @@ enum JourneyEntityType {
   TOPIC
   REPORT
   FINDING
+  WEBSITE
+}
+
+/// Canonical workspace-scoped website resource types.
+enum WebsiteResourceType {
+  ARTICLE
+  DOCUMENTATION
+  REPOSITORY
+  BLOG
+  PORTAL
+  DYNAMIC_APP
+  OTHER
+}
+
+enum WebsiteExtractionStatus {
+  READY
+  FAILED
+}
+
+enum WebsiteAccessStatus {
+  PUBLIC
+  EMBED_BLOCKED
+  ACCESS_RESTRICTED
+  UNAVAILABLE
+}
+
+/// Provider catalogue and ownership. A connection is either personal (owned by
+/// one user) or workspace-shared (managed by OWNER/ADMIN).
+enum ProviderKind {
+  OPENCODE_GO
+  OPENCODE_ZEN
+  OPENROUTER
+  OPENAI
+  ANTHROPIC
+  GEMINI
+  DEEPSEEK
+  OPENAI_COMPATIBLE
+  VLLM
+  OLLAMA
+}
+
+enum ProviderConnectionOwnerType {
+  USER
+  WORKSPACE
+}
+
+enum ProviderConnectionStatus {
+  UNTESTED
+  HEALTHY
+  FAILED
+  REVOKED
+}
+
+enum EmailDeliveryKind {
+  VERIFICATION
+  PASSWORD_RESET
+  INVITATION
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+  BOUNCED
+  NOT_CONFIGURED
 }
 
 /// WF-1 — a researcher's stated position on one canonical resource.
@@ -514,6 +612,18 @@ model User {
   passwordHash  String
   /// M12 — set by an operator to disable sign-in and invalidate every session.
   disabledAt    DateTime?
+  /// Null explicitly marks an open-signup account that must verify its email.
+  /// Accounts created by bootstrap/seed/test fixtures inherit the default so
+  /// existing self-hosted installations remain usable after the additive migration.
+  emailVerifiedAt DateTime?           @default(now())
+  /// Platform-wide administration is independent from WorkspaceRole.
+  platformRole  PlatformRole          @default(USER)
+  /// Optional account profile fields. Locale is a persisted preference; the
+  /// existing browser cookie remains the immediate UI override.
+  preferredLocale String?
+  bio           String?
+  avatarUrl     String?
+  inferencePolicy InferencePolicy     @default(SHARED_ONLY)
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
   sessions      Session[]
@@ -569,6 +679,10 @@ model User {
   agentApprovalsRequested   AgentApproval[]        @relation("AgentApprovalRequestedBy")
   agentApprovalsDecided     AgentApproval[]        @relation("AgentApprovalDecidedBy")
   externalResearchConsents  WorkspaceAgentSettings[] @relation("WorkspaceExternalResearchConsentBy")
+  emailVerificationTokens   EmailVerificationToken[]
+  providerConnections       ProviderConnection[]
+  websiteAnnotations        WebsiteAnnotation[]
+  websiteReadingStates      WebsiteReadingState[]
 }
 
 /**
@@ -648,6 +762,8 @@ model Workspace {
   agentRuns          AgentRun[]
   /// M10-C — Workspace-level consent for Agent external research.
   agentSettings      WorkspaceAgentSettings?
+  websites           WebsiteResource[]
+  providerConnections ProviderConnection[]
 
   @@index([status, deletedAt])
 }
@@ -3239,4 +3355,237 @@ model WorkspaceAgentSettings {
   externalResearchEnabledBy User?     @relation("WorkspaceExternalResearchConsentBy", fields: [externalResearchEnabledById], references: [id], onDelete: SetNull)
 
   @@index([externalResearchEnabledById])
+}
+
+
+/// One-time email verification token. Only the SHA-256 hash is stored; raw
+/// tokens exist only in the delivered email link and never in logs or admin APIs.
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  locale    String    @default("en")
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+/// Durable delivery record for transactional email. It is not an outbox: the
+/// adapter sends inline, and this row preserves the honest provider outcome
+/// (SENT vs NOT_CONFIGURED/FAILED) without storing the body or any token.
+model EmailDelivery {
+  id                String              @id @default(cuid())
+  kind              EmailDeliveryKind
+  recipientEmail    String
+  recipientUserId   String?
+  workspaceId       String?
+  invitationId      String?
+  provider          String
+  providerMessageId String?
+  status            EmailDeliveryStatus @default(PENDING)
+  subject           String
+  locale            String              @default("en")
+  errorCode         String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  sentAt            DateTime?
+
+  @@index([recipientUserId, createdAt])
+  @@index([recipientEmail, createdAt])
+  @@index([invitationId])
+  @@index([kind, status, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+/// Canonical AI provider connection. Personal connections are visible only to
+/// their owner; workspace connections require OWNER/ADMIN to manage. Credentials
+/// are stored as an encrypted envelope bound to the exact base URL destination.
+model ProviderConnection {
+  id                    String                    @id @default(cuid())
+  ownerType             ProviderConnectionOwnerType
+  userId                String?
+  workspaceId           String?
+  provider              ProviderKind
+  name                  String
+  authMethod            String                    @default("api_key")
+  baseUrl               String
+  defaultModel          String?
+  models                Json?
+  isDefault             Boolean                   @default(false)
+  status                ProviderConnectionStatus  @default(UNTESTED)
+  lastTestedAt          DateTime?
+  lastTestError         String?
+  credentialEnvelope    String?
+  credentialDestination String?
+  metadata              Json?
+  createdById           String?
+  createdByNameSnapshot String
+  revokedAt             DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+
+  user      User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([ownerType, userId, revokedAt])
+  @@index([workspaceId, revokedAt])
+  @@index([status])
+}
+
+/// Actual provider-reported usage for one Agent model request. Rows are
+/// append-only accounting facts; cost fields are estimates when pricing is
+/// known and explicitly distinguished from provider-reported cost.
+model LlmUsageRecord {
+  id                       String   @id @default(cuid())
+  workspaceId              String
+  userId                   String
+  agentId                  String?
+  runId                    String?
+  conversationId           String?
+  connectionId             String?
+  provider                 String
+  model                    String
+  providerRequestId        String?
+  source                   String   @default("agent")
+  streaming                Boolean  @default(false)
+  inputTokens              Int?
+  normalInputTokens        Int?
+  cachedInputTokens        Int?
+  cacheCreationInputTokens Int?
+  outputTokens             Int?
+  reasoningTokens          Int?
+  totalTokens              Int?
+  durationMs               Int?
+  actualCostUsd            Decimal? @db.Decimal(18, 8)
+  baselineCostUsd          Decimal? @db.Decimal(18, 8)
+  savingsUsd               Decimal? @db.Decimal(18, 8)
+  costSource               String   @default("UNAVAILABLE")
+  pricingVersion           String?
+  cacheAvailable           Boolean  @default(false)
+  rawUsage                 Json?
+  createdAt                DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([userId, createdAt])
+  @@index([provider, model, createdAt])
+  @@index([conversationId])
+  @@index([runId])
+}
+
+/// Canonical workspace-scoped Website resource. One row per normalized URL in
+/// a Workspace; Journey paths reference it by WEBSITE + id and never copy it.
+model WebsiteResource {
+  id                  String                  @id @default(cuid())
+  workspaceId         String
+  url                 String
+  normalizedUrl       String
+  title               String
+  domain              String
+  resourceType        WebsiteResourceType     @default(ARTICLE)
+  description         String?
+  author              String?
+  publishedAt         DateTime?
+  language            String?
+  siteName            String?
+  currentVersion      Int                     @default(1)
+  extractionStatus    WebsiteExtractionStatus @default(FAILED)
+  accessStatus        WebsiteAccessStatus     @default(UNAVAILABLE)
+  lastFetchedAt       DateTime?
+  createdById         String?
+  createdByNameSnapshot String
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  workspace   Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  snapshots   WebsiteSnapshot[]
+  annotations WebsiteAnnotation[]
+  readingStates WebsiteReadingState[]
+
+  @@unique([workspaceId, normalizedUrl])
+  @@unique([workspaceId, id])
+  @@index([workspaceId, updatedAt])
+  @@index([workspaceId, domain])
+}
+
+/// Immutable extracted snapshot of a Website resource. Each refresh appends a
+/// new version; annotations and reading states remain user-owned and separate.
+model WebsiteSnapshot {
+  id                String                  @id @default(cuid())
+  websiteId         String
+  workspaceId       String
+  version           Int
+  requestedUrl      String
+  finalUrl          String
+  httpStatus        Int?
+  contentType       String?
+  title             String?
+  description       String?
+  author            String?
+  publishedAt       DateTime?
+  language          String?
+  siteName          String?
+  textContent       String?
+  contentHash       String?
+  byteLength        Int?
+  truncated         Boolean                 @default(false)
+  extractor         String?
+  extractorVersion  String?
+  links             Json?
+  embedBlocked      Boolean                 @default(false)
+  extractionStatus  WebsiteExtractionStatus @default(FAILED)
+  errorCode         String?
+  fetchedAt         DateTime                @default(now())
+  createdAt         DateTime                @default(now())
+
+  website WebsiteResource @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, version])
+  @@unique([websiteId, id])
+  @@index([websiteId, fetchedAt])
+  @@index([workspaceId, fetchedAt])
+}
+
+/// User-owned annotation on a canonical Website resource. Ownership is explicit;
+/// PERSONAL annotations never leak to other Workspace members.
+model WebsiteAnnotation {
+  id                String     @id @default(cuid())
+  workspaceId       String
+  websiteId         String
+  snapshotId        String?
+  userId            String?
+  userNameSnapshot  String
+  quote             String
+  note              String     @default("")
+  position          Json?
+  visibility        Visibility @default(PERSONAL)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  website WebsiteResource @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  user    User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([websiteId, createdAt])
+  @@index([workspaceId, userId])
+  @@index([websiteId, visibility])
+}
+
+/// Per-user reading progress for a Website resource. Never shared implicitly.
+model WebsiteReadingState {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  websiteId    String
+  userId       String
+  progress     Float    @default(0)
+  scrollOffset Float    @default(0)
+  lastSnapshotId String?
+  updatedAt    DateTime @updatedAt
+
+  website WebsiteResource @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, userId])
+  @@index([workspaceId, userId])
 }

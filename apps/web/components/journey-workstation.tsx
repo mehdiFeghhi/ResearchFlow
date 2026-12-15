@@ -35,7 +35,8 @@ const TYPE_GLYPHS: Record<JourneyEntityTypeValue, string> = {
   TASK: "✓",
   TOPIC: "#",
   REPORT: "▤",
-  FINDING: "◆"
+  FINDING: "◆",
+  WEBSITE: "◈"
 };
 
 /** Must match the server default; the API clamps to its own maximum. */
@@ -139,6 +140,10 @@ function targetMetadata(
       rows.push({ label: labels.author, value: target.authorName });
       rows.push({ label: labels.visibility, value: visibility(target.visibility) });
       if (target.paperTitle) rows.push({ label: labels.paper, value: target.paperTitle });
+      break;
+    case "WEBSITE":
+      rows.push({ label: labels.source, value: target.domain });
+      rows.push({ label: labels.status, value: target.resourceType });
       break;
     case "TOPIC":
       break;

@@ -26,6 +26,11 @@ export type LogSinkStatus = {
 };
 
 type TestWriter = (record: LogRecord, line: string) => void;
+type LogListener = (record: LogRecord) => void;
+
+const RECENT_LIMIT = 2_000;
+const recentRecords: LogRecord[] = [];
+const logListeners = new Set<LogListener>();
 
 let testWriter: TestWriter | undefined;
 let lastSinkError: string | undefined;
@@ -165,8 +170,44 @@ function writeToFile(record: LogRecord, line: string): void {
   }
 }
 
+function rememberRecord(record: LogRecord): void {
+  recentRecords.push(record);
+  if (recentRecords.length > RECENT_LIMIT) recentRecords.splice(0, recentRecords.length - RECENT_LIMIT);
+  for (const listener of logListeners) {
+    try {
+      listener(record);
+    } catch {
+      // A monitor subscriber must never break logging.
+    }
+  }
+}
+
+/** Bounded in-process recent records for the live Admin Monitor. */
+export function getRecentLogRecords(options: { limit?: number; after?: Date } = {}): LogRecord[] {
+  const limit = Math.min(Math.max(options.limit ?? 100, 1), RECENT_LIMIT);
+  const afterMs = options.after?.getTime();
+  const filtered =
+    afterMs === undefined
+      ? recentRecords
+      : recentRecords.filter((record) => Date.parse(record.timestamp) > afterMs);
+  return filtered.slice(-limit);
+}
+
+export function subscribeToLogRecords(listener: LogListener): () => void {
+  logListeners.add(listener);
+  return () => {
+    logListeners.delete(listener);
+  };
+}
+
+/** Test seam to clear the bounded in-process ring between suites. */
+export function clearRecentLogRecordsForTests(): void {
+  recentRecords.length = 0;
+}
+
 export function writeLogRecord(record: LogRecord): void {
   const line = JSON.stringify(record);
+  rememberRecord(record);
   if (testWriter) {
     try {
       testWriter(record, line);

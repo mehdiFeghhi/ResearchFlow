@@ -2271,7 +2271,8 @@ const GEM_SPEC: Record<
   PAPER: { lift: 0.82, scale: 0.62 },
   FINDING: { lift: 0.62, scale: 0.94 },
   REPORT: { lift: 0.88, scale: 1.04 },
-  TASK: { lift: 0.46, scale: 0.56 }
+  TASK: { lift: 0.46, scale: 0.56 },
+  WEBSITE: { lift: 0.72, scale: 0.82 }
 };
 
 function sharedPortAngle(node: AtlasNode, pathId: string): number {

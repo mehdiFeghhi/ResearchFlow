@@ -29,7 +29,8 @@ const TYPE_ICON: Record<CommandResult["type"], ShellIconName> = {
   REPORT: "reports",
   FINDING: "spark",
   TOPIC: "topics",
-  AGENT_RUN: "agent"
+  AGENT_RUN: "agent",
+  WEBSITE: "external"
 };
 
 /**

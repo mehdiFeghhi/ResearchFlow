@@ -201,7 +201,8 @@ export function JourneyConceptStudio({
               PAPER: tType("PAPER"),
               FINDING: tType("FINDING"),
               REPORT: tType("REPORT"),
-              TASK: tType("TASK")
+              TASK: tType("TASK"),
+              WEBSITE: tType("WEBSITE")
             }}
             resetSignal={resetSignal}
             selectedKey={selectedKey}

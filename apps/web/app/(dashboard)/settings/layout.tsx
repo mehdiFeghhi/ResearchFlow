@@ -12,6 +12,8 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   // labels), then the ones administrators manage.
   const items: SettingsNavItem[] = [
     { href: "/settings/general", label: t("general") },
+    { href: "/settings/providers", label: t("providers") },
+    { href: "/settings/usage", label: t("usage") },
     { href: "/settings/labels", label: t("labels") },
     { href: "/settings/preferences", label: t("preferences") },
     { href: "/settings/llm", label: t("llm") },

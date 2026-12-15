@@ -14,7 +14,8 @@ export const JOURNEY_ENTITY_TYPES = [
   "TASK",
   "TOPIC",
   "REPORT",
-  "FINDING"
+  "FINDING",
+  "WEBSITE"
 ] as const;
 
 export type JourneyEntityTypeValue = (typeof JOURNEY_ENTITY_TYPES)[number];

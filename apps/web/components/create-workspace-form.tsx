@@ -24,11 +24,14 @@ export function CreateWorkspaceForm() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: name.trim() })
       });
-      if (!response.ok) {
-        const data = (await response.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "failed");
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        workspace?: { id: string };
+      };
+      if (!response.ok || !data.workspace?.id) {
+        throw new Error(data.error ?? t("failed"));
       }
-      router.push("/today");
+      router.push(`/w/${data.workspace.id}/journey`);
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("failed"));

@@ -39,7 +39,11 @@ const envSchema = z.object({
   // onboarding@resend.dev needs no verified domain but will only deliver to
   // the Resend account's own address, so a deployment that invites anyone
   // else has to verify a domain and set this to an address under it.
-  EMAIL_FROM: blankAsUndefined(z.string().min(1).default("Paper Viewer <onboarding@resend.dev>")),
+  EMAIL_FROM: blankAsUndefined(z.string().min(1).default("ResearchFlow <onboarding@resend.dev>")),
+  // Transactional email adapter: resend (production), file (local capture into
+  // EMAIL_OUTBOX_DIR outside production), or inferred when unset.
+  EMAIL_PROVIDER: blankAsUndefined(z.enum(["resend", "file"]).optional()),
+  EMAIL_OUTBOX_DIR: blankAsUndefined(z.string().min(1).optional()),
   LLM_API_KEY: blankAsUndefined(z.string().min(1).optional()),
   LLM_BASE_URL: blankAsUndefined(z.string().url().default("https://api.deepseek.com")),
   LLM_MODEL: blankAsUndefined(z.string().default("deepseek-v4-pro")),

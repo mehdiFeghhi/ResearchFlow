@@ -1,0 +1,66 @@
+import { getTranslations } from "next-intl/server";
+import { AdminPagination } from "@/components/admin/admin-pagination";
+import { listAdminWorkspaces } from "@/lib/admin/service";
+
+export default async function AdminWorkspacesPage({
+  searchParams
+}: {
+  searchParams: Promise<{ query?: string; status?: string; page?: string }>;
+}) {
+  const params = await searchParams;
+  const page = Number(params.page ?? "1");
+  const data = await listAdminWorkspaces({
+    ...(params.query ? { query: params.query } : {}),
+    ...(params.status ? { status: params.status } : {}),
+    page: Number.isFinite(page) ? page : 1
+  });
+  const t = await getTranslations("admin");
+  return (
+    <div className="space-y-4">
+      <header>
+        <h1 className="text-2xl font-semibold">{t("workspacesTitle")}</h1>
+        <p className="mt-1 text-sm text-muted">{t("workspacesSubtitle")}</p>
+      </header>
+      <section className="min-w-0 rounded-lg border border-border bg-white p-4 shadow-card">
+        <form className="grid min-w-0 gap-2 sm:flex sm:flex-wrap sm:items-end" method="get">
+          <label className="grid min-w-0 gap-1 text-xs">
+            <span className="font-medium">{t("search")}</span>
+            <input className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm" defaultValue={params.query ?? ""} name="query" placeholder={t("searchWorkspacesPlaceholder")} />
+          </label>
+          <label className="grid min-w-0 gap-1 text-xs">
+            <span className="font-medium">{t("status")}</span>
+            <select className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm" defaultValue={params.status ?? ""} name="status">
+              <option value="">{t("all")}</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="ARCHIVED">ARCHIVED</option>
+            </select>
+          </label>
+          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a]" type="submit">{t("filter")}</button>
+        </form>
+        {data.workspaces.length === 0 ? <p className="mt-3 text-sm text-muted">{t("empty")}</p> : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="min-w-full text-start text-xs">
+              <thead className="border-b border-border text-muted"><tr><th className="py-2 pe-3 text-start font-medium">{t("workspace")}</th><th className="py-2 pe-3 text-start font-medium">{t("status")}</th><th className="py-2 pe-3 text-start font-medium">{t("createdBy")}</th><th className="py-2 pe-3 text-end font-medium">{t("members")}</th><th className="py-2 pe-3 text-end font-medium">{t("journeys")}</th><th className="py-2 pe-3 text-end font-medium">{t("projects")}</th><th className="py-2 pe-3 text-end font-medium">{t("tasks")}</th><th className="py-2 text-start font-medium">{t("created")}</th></tr></thead>
+              <tbody className="divide-y divide-border">
+                {data.workspaces.map((workspace) => (
+                  <tr key={workspace.id}>
+                    <td className="py-2 pe-3 font-medium">{workspace.name}<span className="block font-mono text-[10px] text-muted">{workspace.id}</span></td>
+                    <td className="py-2 pe-3">{workspace.status}</td>
+                    <td className="py-2 pe-3">{workspace.createdBy ?? "—"}</td>
+                    <td className="py-2 pe-3 text-end tabular-nums">{workspace.members}</td>
+                    <td className="py-2 pe-3 text-end tabular-nums">{workspace.journeys}</td>
+                    <td className="py-2 pe-3 text-end tabular-nums">{workspace.projects}</td>
+                    <td className="py-2 pe-3 text-end tabular-nums">{workspace.tasks}</td>
+                    <td className="whitespace-nowrap py-2">{new Date(workspace.createdAt).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted">{t("resultCount", { count: data.total })}</p>
+        <AdminPagination baseHref="/admin/workspaces" page={data.page} params={{ query: params.query, status: params.status }} totalPages={data.totalPages} />
+      </section>
+    </div>
+  );
+}

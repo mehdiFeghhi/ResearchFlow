@@ -27,6 +27,13 @@ export function LanguageSettingsForm({ current }: { current: LanguagePreference 
     if (next === preference) return;
     setPreference(next);
     writeLocaleCookie(next);
+    // Persist the account preference alongside the browser cookie so a new
+    // session or device inherits the selected language.
+    void fetch("/api/profile", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ preferredLocale: next === "system" ? null : next })
+    }).catch(() => undefined);
     router.refresh();
   }
 

@@ -19,7 +19,8 @@ export function initials(name: string): string {
 
 const SIZES = {
   sm: "h-6 w-6 text-[10px]",
-  md: "h-7 w-7 text-[11px]"
+  md: "h-7 w-7 text-[11px]",
+  lg: "h-16 w-16 text-xl"
 } as const;
 
 /**

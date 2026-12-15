@@ -139,12 +139,26 @@ export type JourneyFindingTarget = {
   paperTitle: string | null;
 };
 
+export type JourneyWebsiteTarget = {
+  entityType: "WEBSITE";
+  entityId: string;
+  title: string;
+  href: string;
+  archived: boolean;
+  domain: string;
+  resourceType: string;
+  extractionStatus: string;
+  accessStatus: string;
+  version: number;
+};
+
 export type JourneyTargetDto =
   | JourneyPaperTarget
   | JourneyTaskTarget
   | JourneyTopicTarget
   | JourneyReportTarget
-  | JourneyFindingTarget;
+  | JourneyFindingTarget
+  | JourneyWebsiteTarget;
 
 export type JourneyParticipantDto = {
   pathId: string;
@@ -265,7 +279,8 @@ const JOURNEY_ENTITY_TYPES = new Set<JourneyEntityTypeValue>([
   "TASK",
   "TOPIC",
   "REPORT",
-  "FINDING"
+  "FINDING",
+  "WEBSITE"
 ]);
 
 const JOURNEY_NODE_STATUSES = new Set<JourneyNodeStatusValue>([
@@ -651,6 +666,42 @@ async function loadFindingTargets(
   return out;
 }
 
+async function loadWebsiteTargets(
+  db: JourneyDb,
+  workspaceId: string,
+  ids: string[]
+): Promise<Map<string, JourneyTargetDto>> {
+  const out = new Map<string, JourneyTargetDto>();
+  if (ids.length === 0) return out;
+  const rows = await db.websiteResource.findMany({
+    where: { workspaceId, id: { in: ids } },
+    select: {
+      id: true,
+      title: true,
+      domain: true,
+      resourceType: true,
+      extractionStatus: true,
+      accessStatus: true,
+      currentVersion: true
+    }
+  });
+  for (const row of rows) {
+    out.set(entityKey("WEBSITE", row.id), {
+      entityType: "WEBSITE",
+      entityId: row.id,
+      title: row.title,
+      href: `/w/${encodeURIComponent(workspaceId)}/websites/${encodeURIComponent(row.id)}`,
+      archived: false,
+      domain: row.domain,
+      resourceType: row.resourceType,
+      extractionStatus: row.extractionStatus,
+      accessStatus: row.accessStatus,
+      version: row.currentVersion
+    });
+  }
+  return out;
+}
+
 /**
  * Load only the canonical targets the viewer may read. Missing, foreign, and
  * inaccessible ids are all absent from the returned map.
@@ -686,7 +737,7 @@ async function loadVisibleTargets(
     return out;
   };
 
-  const [papers, tasks, topics, reports, findings] = await Promise.all([
+  const [papers, tasks, topics, reports, findings, websites] = await Promise.all([
     loadChunked(byType("PAPER"), (ids) =>
       loadPaperTargets(db, workspaceId, viewerId, ids)
     ),
@@ -697,11 +748,12 @@ async function loadVisibleTargets(
     ),
     loadChunked(byType("FINDING"), (ids) =>
       loadFindingTargets(db, workspaceId, viewerId, ids)
-    )
+    ),
+    loadChunked(byType("WEBSITE"), (ids) => loadWebsiteTargets(db, workspaceId, ids))
   ]);
 
   const out = new Map<string, JourneyTargetDto>();
-  for (const map of [papers, tasks, topics, reports, findings]) {
+  for (const map of [papers, tasks, topics, reports, findings, websites]) {
     for (const [key, value] of map) out.set(key, value);
   }
   return out;
@@ -1840,6 +1892,31 @@ export async function listJourneyCandidates(input: {
         subtitle: row.status
       }));
     }
+    case "WEBSITE": {
+      const rows = await db.websiteResource.findMany({
+        where: {
+          workspaceId: input.workspaceId,
+          ...(query
+            ? {
+                OR: [
+                  { title: { contains: query, mode: "insensitive" } },
+                  { domain: { contains: query, mode: "insensitive" } },
+                  { normalizedUrl: { contains: query, mode: "insensitive" } }
+                ]
+              }
+            : {})
+        },
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+        take: limit,
+        select: { id: true, title: true, domain: true, resourceType: true }
+      });
+      return rows.map((row) => ({
+        entityType: "WEBSITE",
+        entityId: row.id,
+        title: row.title,
+        subtitle: `${row.domain} · ${row.resourceType}`
+      }));
+    }
   }
 }
 
@@ -2098,6 +2175,16 @@ async function authorizeEntity(
           id: input.entityId,
           ...buildResearchOutputVisibilityWhere(input.viewerId)
         },
+        select: { id: true }
+      });
+      if (!row) {
+        throw new JourneyError("Canonical resource not found", 404, "ENTITY_NOT_FOUND");
+      }
+      return;
+    }
+    case "WEBSITE": {
+      const row = await db.websiteResource.findFirst({
+        where: { workspaceId: input.workspaceId, id: input.entityId },
         select: { id: true }
       });
       if (!row) {

@@ -20,20 +20,20 @@ export async function createInvitation(params: {
   actor: { id: string; name: string | null };
   email: string;
   role: Extract<WorkspaceRole, "admin" | "member">;
-}): Promise<{ token: string; email: string }> {
+}): Promise<{ id: string; token: string; email: string }> {
   const email = params.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new WorkspaceRuleError("INVALID_EMAIL", "Invalid email address", 400);
   }
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashInvitationToken(token);
-  await prisma.$transaction(async (tx) => {
+  const invitationId = await prisma.$transaction(async (tx) => {
     // Re-inviting the same address invalidates outstanding tokens.
     await tx.invitation.updateMany({
       where: { workspaceId: params.workspace.id, email, acceptedAt: null, revokedAt: null },
       data: { revokedAt: new Date() }
     });
-    await tx.invitation.create({
+    const invitation = await tx.invitation.create({
       data: {
         workspaceId: params.workspace.id,
         email,
@@ -64,8 +64,9 @@ export async function createInvitation(params: {
         resourceId: email
       }
     });
+    return invitation.id;
   });
-  return { token, email };
+  return { id: invitationId, token, email };
 }
 
 export type InvitationAcceptResult =

@@ -1,5 +1,6 @@
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
@@ -14,6 +15,7 @@ import { bindLogContext } from "@/lib/logging/context";
 import { withRequestLogging } from "@/lib/logging/http";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
+import { isAppLocale, LOCALE_COOKIE_NAME } from "@/i18n/config";
 import { setSession } from "@/lib/session";
 
 const log = createLogger({ category: "AUTHENTICATION", subsystem: "AUTH" });
@@ -94,6 +96,15 @@ async function loginHandler(request: Request) {
     outcome: "SUCCESS"
   });
   await setSession(user.id);
+  if (isAppLocale(user.preferredLocale ?? undefined)) {
+    const store = await cookies();
+    store.set(LOCALE_COOKIE_NAME, user.preferredLocale!, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+      httpOnly: false
+    });
+  }
   log.info(LOG_EVENTS.AUTH_SESSION_CREATED, {
     message: "Signed session created",
     userId: user.id,

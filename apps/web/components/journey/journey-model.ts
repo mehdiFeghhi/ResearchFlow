@@ -84,7 +84,8 @@ export const ENTITY_ORDER: JourneyEntityTypeValue[] = [
   "PAPER",
   "FINDING",
   "REPORT",
-  "TASK"
+  "TASK",
+  "WEBSITE"
 ];
 
 export const STATUS_ORDER: JourneyNodeStatusValue[] = [
@@ -100,7 +101,8 @@ const REGION_RADIUS: Record<JourneyEntityTypeValue, number> = {
   PAPER: 12,
   FINDING: 21,
   REPORT: 30,
-  TASK: 40
+  TASK: 40,
+  WEBSITE: 26.5
 };
 
 const STATUS_ELEVATION: Record<JourneyNodeStatusValue, number> = {
@@ -367,6 +369,8 @@ function targetSubtitle(node: JourneyNodeDto): string | null {
     case "REPORT":
     case "FINDING":
       return target.paperTitle ?? null;
+    case "WEBSITE":
+      return target.domain;
     case "TOPIC":
       return target.description?.slice(0, 120) ?? null;
   }

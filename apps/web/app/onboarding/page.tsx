@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { prisma } from "@paper-viewer/db";
 import { CreateWorkspaceForm } from "@/components/create-workspace-form";
 import { getSessionPayload } from "@/lib/session";
 import { listWorkspacesForUser } from "@/lib/workspace-management";
@@ -9,6 +10,14 @@ export default async function OnboardingPage() {
   const session = await getSessionPayload();
   if (!session?.userId) {
     redirect("/login");
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { emailVerifiedAt: true }
+  });
+  if (!user) redirect("/login");
+  if (!user.emailVerifiedAt) {
+    redirect("/verify-email");
   }
   const workspaces = await listWorkspacesForUser(session.userId);
   if (workspaces.length > 0) {

@@ -41,7 +41,8 @@ const TEMPLATES: Record<JourneyEntityTypeValue, NodeReportSectionKey[]> = {
   TOPIC: ["summary", "objectives", "evidence", "limitations", "nextSteps"],
   FINDING: ["summary", "evidence", "findings", "limitations", "conclusions", "nextSteps"],
   REPORT: ["summary", "findings", "evidence", "limitations", "conclusions", "nextSteps"],
-  TASK: ["summary", "objectives", "methodology", "findings", "limitations", "nextSteps"]
+  TASK: ["summary", "objectives", "methodology", "findings", "limitations", "nextSteps"],
+  WEBSITE: ["summary", "objectives", "findings", "evidence", "limitations", "conclusions", "nextSteps"]
 };
 
 export function nodeReportTemplate(entityType: JourneyEntityTypeValue): NodeReportSectionKey[] {
