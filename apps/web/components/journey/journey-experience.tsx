@@ -1273,11 +1273,6 @@ function PathRail({
                     type="checkbox"
                   />
                   <button
-                    aria-label={
-                      isFocused
-                        ? t("clearPathFocusFor", { name: path.name })
-                        : t("focusPathFor", { name: path.name })
-                    }
                     aria-pressed={isFocused}
                     className="min-w-0 flex-1 rounded text-start outline-none transition-colors hover:text-accent focus-visible:ring-1 focus-visible:ring-accent/60"
                     onClick={() => onFocusPath(isFocused ? null : path.id)}
@@ -1382,7 +1377,7 @@ function PathRail({
             {t("legendElevation")}
           </li>
         </ul>
-        <p className="mt-2 text-[9px] text-muted/70">
+        <p className="mt-2 text-[9px] text-muted">
           {t("generated", {
             time: new Intl.DateTimeFormat(locale, {
               dateStyle: "medium",
@@ -1566,7 +1561,7 @@ function JourneyScopeSelector({
               <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">
                 {t("journeys")}
               </p>
-              <span className="rf-tabular text-[9px] text-muted/70">{journeys.length}</span>
+              <span className="rf-tabular text-[9px] text-muted">{journeys.length}</span>
               {canManage ? (
                 <button
                   className="ms-auto inline-flex items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 text-[9px] text-muted hover:border-accent/40 hover:text-accent"

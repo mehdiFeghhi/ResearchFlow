@@ -113,6 +113,27 @@ describe("message catalogs", () => {
     }
   });
 
+  it("keeps all six locale catalogs complete with matching keys and placeholders", () => {
+    const english = flatten(en as Messages).sort();
+    for (const [locale, catalog] of [
+      ["fa", fa],
+      ["ar", ar],
+      ["fr", fr],
+      ["de", de]
+    ] as const) {
+      expect(flatten(catalog as Messages).sort(), locale).toEqual(english);
+      for (const [namespace, group] of Object.entries(en as Messages)) {
+        for (const [key, message] of Object.entries(group)) {
+          const translated = (catalog as Messages)[namespace]?.[key];
+          expect(translated, `${locale} ${namespace}.${key}`).toBeDefined();
+          expect(placeholders(translated!), `${locale} ${namespace}.${key}`).toEqual(
+            placeholders(message)
+          );
+        }
+      }
+    }
+  });
+
   it("keeps Arabic and Persian right-to-left", async () => {
     const { isRtlLocale, matchAcceptLanguage } = await import("@/i18n/config");
     expect(isRtlLocale("ar")).toBe(true);
