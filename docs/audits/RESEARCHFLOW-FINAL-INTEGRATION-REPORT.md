@@ -20,11 +20,13 @@ The canonical architecture was preserved: one identity/workspace/project/journey
 | UI/test fixes: dropdown Enter/Space, task draft reset, stable navigation fixture | `f75e07d9a44316e50571a560cf48236f06de0954` |
 | Final completion reports + milestone-5 evidence/screenshots | `dfacaaf41707e9a02589faa3593a9ddcbdb59598` |
 | Track ignored Admin logs page/API + narrow `.gitignore` exceptions | `96767dad9493d7baf2d163d55eea81de342b4ce8` |
-| Product branch HEAD (`origin/feat/platform-product-milestone`) | `96767dad9493d7baf2d163d55eea81de342b4ce8` |
+| CI fix: strict website host matching + WebsiteAnnotation upgrade fixture | `b07807b7c05e3d8457dae6c24b3a91a1aa8c5f88` |
+| Product branch HEAD (`origin/feat/platform-product-milestone`) | `b07807b7c05e3d8457dae6c24b3a91a1aa8c5f88` |
 | Integration branch base merge | `663d5a891773be8c5f6857c48d7d9e9ffee5fdfc` |
 | Integration branch after logs packaging fix | `5cfca47b92264374950268d0a01668ebbfe0f6ce` |
-| Validated integration tree (before docs/evidence refresh) | `5cfca47b92264374950268d0a01668ebbfe0f6ce` |
-| Release merge into `main` | Recorded in the post-merge documentation update and final delivery (`origin/main` after normal merge and push) |
+| Integration branch docs/evidence refresh | `391f99ca5b11cc2e569c98425730272fef26d45c` |
+| Integration branch final validated head (with CI fixes) | `0bb37963f46cee3532a5600203532f72a2c9cce1` |
+| Release merge into `main` (PR #23, normal merge commit) | `7e86b8e1cee1441194c16a41a23466f54efc6b1a` |
 
 No cherry-pick, rebase, force-push, `git reset --hard`, `git clean`, worktree deletion, or broad staging was used. Existing unrelated worktrees and the primary checkout's pre-existing untracked consolidation report were preserved.
 
@@ -91,6 +93,12 @@ Stored under `docs/audits/validation/milestone-5/`, screenshots under `docs/audi
 - `cross-browser.json`: Firefox **11/11 route checks** passed at 1440×900; a separate recorded console entry is the expected navigation interruption of the `/admin/monitor` SSE stream when leaving the page. WebKit launch failed due to missing host dependency `libavif13` and is explicitly unverified.
 - Screenshots cover admin overview/users/monitor/providers, workspace detail/invitations, members, workspace settings, providers, usage, website sync/compare, websites library, PDF reader completion, six locale profiles, fa/ar RTL admin, zh admin, Journey edit/selector, and mobile/tablet routes.
 
+### 4.4.1 CI validation and fixes
+
+- First PR run (`391f99c`): CodeQL failed on three website hostname substring checks (`medium.com`, `substack.com`, `arxiv.org`); DB-gated packages/db suite failed in `annotation-visibility-upgrade.test.ts` because the newer `WebsiteAnnotation` table also depends on the shared `Visibility` enum. Both findings were real repository issues, not dismissed as flakes.
+- Fix `b07807b`: `classifyWebsiteResourceType` now matches exact hosts/real subdomains (medium/substack/arxiv) and host labels (portal/readthedocs) with lookalike-host regression tests; the upgrade rehearsal drops `WebsiteAnnotation.visibility` before dropping the enum, matching its documented throwaway-database setup. Local website unit test 3/3 and P3-T01 upgrade test 1/1 passed against a fresh fully-migrated disposable DB.
+- Final PR head `0bb3796`: all required GitHub Actions checks passed as listed in §5.
+
 ### 4.5 Security/admin checks confirmed
 
 - Unverified-email gate, canonical DB session verification, workspace isolation and cross-workspace IDOR denial, platform-admin-only APIs/redirects, workspace admin not leaking platform access, last-admin/self-suspension protections, self session-revoke disabled.
@@ -110,7 +118,8 @@ Stored under `docs/audits/validation/milestone-5/`, screenshots under `docs/audi
 2. Created dedicated integration worktree/branch `integrate/platform-product-milestone` from `origin/main` (no changes to primary worktree).
 3. Performed normal no-fast-forward merges of the pushed product branch; resolved the integration-time admin logs packaging gap by a forward product commit (`96767da`) and re-merge.
 4. Ran the complete post-merge validation sequence above and refreshed QA evidence on the final merged tree.
-5. Normal merge into `main` and push to `origin/main` completed only after the gate passed; verification used `git merge-base --is-ancestor`, remote hash comparison, and clean status checks. The exact release merge hash is recorded after the merge in the final delivery/post-merge documentation update.
+5. The repository ruleset blocked direct pushes to `main` (requires pull requests plus 8 required status checks). The compliant path was used: PR #23 (`https://github.com/mehdiFeghhi/ResearchFlow/pull/23`) was opened from the validated `integrate/platform-product-milestone` branch to `main`. Its first CI run surfaced two pre-existing/forward-compatibility issues: the destructive P3-T01 upgrade fixture needed to drop `WebsiteAnnotation.visibility` before dropping the shared `Visibility` enum, and CodeQL flagged hostname substring checks in `classifyWebsiteResourceType`. Both were fixed forward in `b07807b`, re-merged into integration head `0bb3796`, and all 8 required checks plus CodeQL passed on the final PR head. PR #23 was merged normally with a merge commit (`7e86b8e`), and `origin/main` was fetched and verified equal to local `main`.
+   - GitHub Actions checks on final head `0bb3796`: Static checks and standard tests, PostgreSQL migrations and DB-gated tests, Python service contract tests, Production build, Build/SBOM/image scan, Compose first-use smoke, Analyze (javascript-typescript), Analyze (python), and CodeQL all passed; GitGuardian skipped as configured.
 6. Unrelated worktrees and local files were preserved: `feat-cinematic-universe`, `feat-experience-transformation`, dirty `feat-m10c1` (`context.ts`, `worker.ts`, `context.test.ts` + untracked scripts), dirty `wip-m2`, `workstation-ux`, and primary checkout untracked `docs/audits/LOCAL-REPOSITORY-CONSOLIDATION-REPORT.md` remain untouched and unmerged.
 
 ## 6. Honest limitations and external blockers
