@@ -69,3 +69,8 @@ No duplicate canonical user/workspace/document/report/provider models were intro
 ## 5. Commits
 
 See `RESEARCHFLOW-INTEGRATION-READINESS.md` §Git for the complete commit list and final HEAD; all completion commits are pushed normally to `origin/feat/platform-product-milestone`; `main` remains untouched at `d4f2578`.
+
+
+## 6. Final completion pass addendum (2026-12-15)
+
+This gap audit is superseded for final status by `RESEARCHFLOW-PRODUCT-COMPLETION-AUDIT.md`, which records the additional in-repository gaps found and fixed in the completion pass (workspace settings UI, duplicate/unlocalized members UI, Journey edit/archive and path edit/recolor UI, admin invitation resend, session revocation, workspace detail, website snapshot-bound report creation/export, Hermes website tool registration and gateway report binding, process sandbox memory/skills flags, dropdown Enter/Space selection, task draft reset, localized metadata/errors/not-found/no-access/tool labels, CI website-tool DB test env) plus the final validation and honest remaining limitations. Prior milestone rows remain accurate for their recorded date.

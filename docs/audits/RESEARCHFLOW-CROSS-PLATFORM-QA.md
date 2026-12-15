@@ -71,3 +71,24 @@ Installed Playwright browsers (download only; machine reported missing WebKit ho
 - Accessibility: 23 routes, 0 axe violations.
 - Firefox: 9/9 routes pass; WebKit launch blocked by host libs.
 - Screenshots: `docs/audits/screenshots/milestone-4/` — admin overview/users/monitor/providers, providers, usage, website sync compare, websites library, PDF reader completion, six locale profile images, fa/ar RTL admin, zh admin, mobile (profile/providers/websites/admin), tablet (admin/websites). Earlier milestone-3 screenshots remain in `docs/audits/screenshots/milestone-3/`.
+
+
+## 8. Milestone-5 final validation (product completion + integration candidate)
+
+- Production build, lint, unit/integration, DB-gated tests, fresh migration deploy and canonical Chromium E2E re-run on the final product branch; exact counts are recorded in `RESEARCHFLOW-PRODUCT-COMPLETION-AUDIT.md` and `RESEARCHFLOW-FINAL-INTEGRATION-REPORT.md`.
+- Milestone-5 evidence (`docs/audits/validation/milestone-5/`):
+  - `responsive.json`: **37 routes × 9 viewports = 324/324 pass**, 0 overflow, 0 errors.
+  - `zoom.json`: **12 routes × 4 zoom levels = 48/48 pass**.
+  - `localization.json`: **13 routes × 6 locales = 78/78 checks**, 0 issues (correct lang/dir, no overflow/raw keys, localized headings).
+  - `axe.json`: **27 routes** (22 English + 5 Persian RTL), **0 violations, 0 errors**.
+  - `console-errors.json`: **0** browser console/response errors.
+  - `cross-browser.json`: Firefox **11/11 routes** passed at 1440×900; one expected SSE navigation-abort console message when leaving `/admin/monitor`; WebKit launch still blocked by missing host `libavif13` (unverified).
+- Screenshots: **31 PNGs** in `docs/audits/screenshots/milestone-5/`, adding members, workspace settings, admin workspace detail/invitations, Journey edit selector and mobile/tablet settings/members views while retaining admin/provider/usage/website/PDF/locale/RTL coverage.
+- Live local Agent/Hermes validation evidence stored in `docs/audits/validation/agent-hermes-website-report.json` and `agent-hermes-cancellation.json`.
+
+### Cross-platform limitations carried forward
+
+- WebKit/Safari unverified (host missing `libavif13`).
+- Firefox only smoke-tested across 11 routes (not full workflow E2E).
+- Headless Chromium uses software WebGL (SwiftShader); hardware-GPU animation performance unmeasured.
+- Physical iOS/Android/tablet devices, touch hardware and manual screen-reader certification (NVDA/VoiceOver/TalkBack) unavailable.

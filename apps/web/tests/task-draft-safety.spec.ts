@@ -190,6 +190,7 @@ test.describe.serial("WF-3A draft safety", () => {
     const detail = page.getByTestId("task-detail");
     await detail.getByLabel("文本").fill(sourceDraftText);
     await (await dependencyLink(page, targetTitle)).click();
+    await expect(page).toHaveURL(new RegExp(`task=${targetId}`));
     const targetDetail = page.getByTestId("task-detail");
     await expect(targetDetail).toContainText(targetTitle);
     await expect(targetDetail.getByLabel("文本")).toHaveValue("");
