@@ -1,5 +1,5 @@
-import { createHmac, randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { createHash, createHmac, randomUUID } from "node:crypto";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -256,16 +256,31 @@ async function signIn(page: Page, email = emailA, landing: RegExp = /\/(today)?$
   await expect(page).toHaveURL(landing);
 }
 
-/** A signed session whose default-workspace hint the server must re-verify. */
-function sessionToken(userId: string, defaultWorkspaceId: string): string {
+/** A signed canonical session whose default-workspace hint the server must re-verify. */
+async function sessionToken(userId: string, defaultWorkspaceId: string): Promise<string> {
   const secret = process.env.AUTH_SECRET;
   if (!secret) throw new Error("AUTH_SECRET must be set for the browser suite");
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const session = await prisma.session.create({
+    data: {
+      userId,
+      defaultWorkspaceId,
+      tokenHash: `pending-${randomUUID()}`,
+      expiresAt: new Date(exp * 1000)
+    },
+    select: { id: true }
+  });
   const body = Buffer.from(
-    JSON.stringify({ userId, defaultWorkspaceId }),
+    JSON.stringify({ userId, sessionId: session.id, defaultWorkspaceId, exp }),
     "utf8"
   ).toString("base64url");
   const signature = createHmac("sha256", secret).update(body).digest("base64url");
-  return `${body}.${signature}`;
+  const token = `${body}.${signature}`;
+  await prisma.session.update({
+    where: { id: session.id },
+    data: { tokenHash: createHash("sha256").update(token).digest("hex") }
+  });
+  return token;
 }
 
 function listedTitles(page: Page) {
@@ -325,7 +340,7 @@ test.describe("Library navigation", () => {
     await page.context().addCookies([
       {
         name: "paper_viewer_session",
-        value: sessionToken(userCId, wsMainId),
+        value: await sessionToken(userCId, wsMainId),
         url: "http://127.0.0.1:3000"
       }
     ]);
@@ -539,7 +554,7 @@ test.describe("Resource detail and authorization", () => {
       // Next streams the dashboard shell before the page-level `notFound()`
       // resolves, so the HTTP status is a soft 200. The response body is still
       // the not-found page, and no resource metadata is rendered.
-      await expect(page.getByText("This page could not be found.")).toBeVisible({
+      await expect(page.getByRole("heading", { name: "页面未找到" })).toBeVisible({
         timeout: 10_000
       });
       await expect(page.getByText(title)).toHaveCount(0);
@@ -594,16 +609,16 @@ test.describe("Responsive behaviour", () => {
       await page.goto("/library");
       await expect(page.getByRole("heading", { name: "文库", level: 1 })).toBeVisible();
 
-      // Navigation: below `sm` the tab row folds into the hamburger; at and
-      // above `sm` the desktop tabs are visible.
-      if (width < 640) {
-        await expect(page.getByRole("button", { name: "菜单" })).toBeVisible();
-        await page.getByRole("button", { name: "菜单" }).click();
+      // Navigation: below `lg` the structural rail folds into the slide-over
+      // opened from the header button; at and above `lg` the rail is visible.
+      if (width < 1024) {
+        await expect(page.getByRole("button", { name: "导航" })).toBeVisible();
+        await page.getByRole("button", { name: "导航" }).click();
         await expect(page.getByRole("link", { name: "文库" })).toBeVisible();
         await page.keyboard.press("Escape");
       } else {
         await expect(page.getByRole("link", { name: "文库" })).toBeVisible();
-        await expect(page.getByRole("button", { name: "菜单" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "导航" })).toHaveCount(0);
       }
 
       // Filters, rows, title and actions are all reachable.

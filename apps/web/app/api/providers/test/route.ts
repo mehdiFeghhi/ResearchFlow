@@ -1,0 +1,48 @@
+import { prisma } from "@paper-viewer/db";
+import { PROVIDER_CATALOG, isExecutableProvider, isProviderKind } from "@paper-viewer/core/providers";
+import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
+import { clientIp } from "@/lib/auth/rate-limit";
+import {
+  assertUrlPolicyForDraft,
+  discoverProviderModels,
+  logProviderFailure,
+  ProviderConnectionError
+} from "@/lib/providers/connections";
+import { providerErrorResponse } from "@/lib/providers/auth";
+import { getSessionPayload } from "@/lib/session";
+
+/** Draft connection test before saving: validates destination policy and performs a real models check. */
+export async function POST(request: Request) {
+  const session = await getSessionPayload();
+  if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
+  const limit = accountFlowLimiter.consume("provider:test:ip", clientIp(request), 60, 15 * 60 * 1000);
+  if (!limit.allowed) {
+    return Response.json({ error: "Too many provider requests" }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    provider?: unknown;
+    baseUrl?: unknown;
+    apiKey?: unknown;
+    model?: unknown;
+  } | null;
+  try {
+    if (!body || !isProviderKind(body.provider)) {
+      throw new ProviderConnectionError(400, "INVALID_PROVIDER", "Unsupported provider");
+    }
+    if (!isExecutableProvider(body.provider)) {
+      throw new ProviderConnectionError(400, "PROVIDER_NOT_EXECUTABLE", `${PROVIDER_CATALOG[body.provider].label} is cataloged but not enabled in this gateway build`);
+    }
+    const rawUrl = typeof body.baseUrl === "string" && body.baseUrl.trim() ? body.baseUrl.trim() : PROVIDER_CATALOG[body.provider].defaultBaseUrl;
+    const baseUrl = assertUrlPolicyForDraft(body.provider, rawUrl);
+    const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+    if (PROVIDER_CATALOG[body.provider].requiresApiKey && !apiKey) {
+      throw new ProviderConnectionError(400, "API_KEY_REQUIRED", "Enter the API key to test this provider");
+    }
+    const model = typeof body.model === "string" ? body.model.trim() : "";
+    const result = await discoverProviderModels({ provider: body.provider, baseUrl, apiKey, model: model || null });
+    if (!result.ok) logProviderFailure(new Error(result.message), { provider: body.provider, status: result.status });
+    return Response.json(result, { status: 200, headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    return providerErrorResponse(error);
+  }
+}

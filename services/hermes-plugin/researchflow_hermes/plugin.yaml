@@ -1,5 +1,5 @@
 name: researchflow_hermes
-version: 1.3.0
+version: 1.4.0
 kind: standalone
 description: >-
   ResearchFlow research-copilot plugin. Registers the `researchflow` toolset,
@@ -13,6 +13,8 @@ description: >-
 author: ResearchFlow
 provides_tools:
   - research_add_task_progress_note
+  - research_annotate_website
+  - research_compare_website_versions
   - research_create_finding
   - research_create_note
   - research_create_report_draft
@@ -27,6 +29,7 @@ provides_tools:
   - research_list_allowed_tools
   - research_list_library
   - research_list_projects
+  - research_list_websites
   - research_list_research_tasks
   - research_list_topics
   - research_propose_finding_publication
@@ -34,9 +37,12 @@ provides_tools:
   - research_propose_task_assignment
   - research_propose_task_completion
   - research_read_evidence
+  - research_read_website
   - research_record_task_work
+  - research_refresh_website_snapshot
   - research_search_evidence
   - research_search_papers
+  - research_search_website
   - research_update_finding
   - research_update_note
   - research_update_report_draft

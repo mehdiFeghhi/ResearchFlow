@@ -81,39 +81,39 @@ export function PasswordSettingsForm() {
         </p>
       </div>
       <form
-        className="grid max-w-sm gap-3"
+        className="grid w-full min-w-0 max-w-sm gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <label className="grid gap-1 text-sm" htmlFor="currentPassword">
+        <label className="grid min-w-0 gap-1 text-sm" htmlFor="currentPassword">
           <span className="font-medium">{t("currentPasswordLabel")}</span>
           <input
             autoComplete="current-password"
-            className="rounded border border-border px-3 py-2 text-sm"
+            className="w-full min-w-0 rounded border border-border px-3 py-2 text-sm"
             id="currentPassword"
             onChange={(event) => setCurrentPassword(event.target.value)}
             type="password"
             value={currentPassword}
           />
         </label>
-        <label className="grid gap-1 text-sm" htmlFor="newPassword">
+        <label className="grid min-w-0 gap-1 text-sm" htmlFor="newPassword">
           <span className="font-medium">{t("newPasswordLabel")}</span>
           <input
             autoComplete="new-password"
-            className="rounded border border-border px-3 py-2 text-sm"
+            className="w-full min-w-0 rounded border border-border px-3 py-2 text-sm"
             id="newPassword"
             onChange={(event) => setNewPassword(event.target.value)}
             type="password"
             value={newPassword}
           />
         </label>
-        <label className="grid gap-1 text-sm" htmlFor="confirmPassword">
+        <label className="grid min-w-0 gap-1 text-sm" htmlFor="confirmPassword">
           <span className="font-medium">{t("confirmPasswordLabel")}</span>
           <input
             autoComplete="new-password"
-            className="rounded border border-border px-3 py-2 text-sm"
+            className="w-full min-w-0 rounded border border-border px-3 py-2 text-sm"
             id="confirmPassword"
             onChange={(event) => setConfirmation(event.target.value)}
             type="password"

@@ -21,11 +21,12 @@ export type ContextFailure =
   | "WORKSPACE_INACCESSIBLE"
   | "WORKSPACE_DELETED"
   | "WORKSPACE_ARCHIVED"
+  | "EMAIL_UNVERIFIED"
   | "CONTEXT_NOT_PERMITTED";
 
 export type WorkspaceContextSuccess = {
   ok: true;
-  user: { id: string; email: string; name: string | null };
+  user: { id: string; email: string; name: string | null; emailVerifiedAt?: Date | null; platformRole?: string };
   workspaceId: string;
   workspace: { id: string; name: string; status: WorkspaceStatus; deletedAt: Date | null };
   role: WorkspaceRole;
@@ -50,7 +51,7 @@ type MembershipWithWorkspace = WorkspaceMembership & { workspace: Workspace };
 
 function toSuccess(
   membership: MembershipWithWorkspace,
-  user: { id: string; email: string; name: string | null },
+  user: { id: string; email: string; name: string | null; emailVerifiedAt?: Date | null; platformRole?: string },
   source: WorkspaceContextSuccess["source"]
 ): WorkspaceContextSuccess {
   return {
@@ -79,14 +80,14 @@ function toSuccess(
 /** Session-only identity for endpoints that must work before any workspace exists. */
 export async function getAuthenticatedUser(
   session?: SessionPayload | null
-): Promise<{ id: string; email: string; name: string | null } | null> {
+): Promise<{ id: string; email: string; name: string | null; emailVerifiedAt: Date | null; platformRole: string } | null> {
   const payload = session === undefined ? await getSessionPayload() : session;
   if (!payload?.userId) {
     return null;
   }
   return prisma.user.findUnique({
     where: { id: payload.userId },
-    select: { id: true, email: true, name: true }
+    select: { id: true, email: true, name: true, emailVerifiedAt: true, platformRole: true }
   });
 }
 
@@ -98,10 +99,13 @@ export async function getWorkspaceContext(input: WorkspaceContextInput = {}): Pr
 
   const user = await prisma.user.findUnique({
     where: { id: payload.userId },
-    select: { id: true, email: true, name: true }
+    select: { id: true, email: true, name: true, emailVerifiedAt: true, platformRole: true }
   });
   if (!user) {
     return { ok: false, reason: "UNAUTHENTICATED" };
+  }
+  if (user.emailVerifiedAt === null) {
+    return { ok: false, reason: "EMAIL_UNVERIFIED" };
   }
 
   const routeWorkspaceId =
@@ -169,6 +173,7 @@ export function statusForContextFailure(reason: ContextFailure): number {
     case "UNAUTHENTICATED":
       return 401;
     case "WORKSPACE_ARCHIVED":
+    case "EMAIL_UNVERIFIED":
       return 403;
     case "CONTEXT_NOT_PERMITTED":
       return 400;
@@ -190,6 +195,8 @@ export function messageForContextFailure(reason: ContextFailure): string {
       return "Workspace context not permitted";
     case "WORKSPACE_ARCHIVED":
       return "Workspace is archived and read-only";
+    case "EMAIL_UNVERIFIED":
+      return "Email verification is required";
     case "WORKSPACE_DELETED":
     case "WORKSPACE_INACCESSIBLE":
     default:

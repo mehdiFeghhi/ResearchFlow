@@ -80,7 +80,40 @@ const ACTION_POLICIES: readonly AgentActionPolicy[] = Object.freeze([
   // the handler runs. Results never become evidence in this milestone.
   READ_POLICY("research.external_search", "External search service (SearXNG)", "workspace"),
   READ_POLICY("research.external_fetch", "External page retrieval (safeFetchUrl)", "workspace"),
+  // Website research tools operate on canonical Workspace WebsiteResources and
+  // return untrusted page text with immutable snapshot provenance.
+  READ_POLICY("research.list_websites", "Website resource read service", "workspace"),
+  READ_POLICY("research.read_website", "Website snapshot read service", "workspace"),
+  READ_POLICY("research.search_website", "Website snapshot search", "workspace"),
+  READ_POLICY("research.compare_website_versions", "Website snapshot comparison", "workspace"),
 
+  {
+    tool: "research.refresh_website_snapshot",
+    category: "LOW_RISK",
+    canonicalService: "websites.refreshWebsite",
+    permission: "workspace_member",
+    scope: "workspace",
+    approval: "AUTO",
+    reversibility: "SOFT_IRREVERSIBLE",
+    auditAction: "AGENT_TOOL_CALLED",
+    idempotency: "AgentToolCall idempotency key; snapshots are immutable and versioned",
+    consequences: [
+      "Fetches the saved Website URL through the SSRF-safe retrieval path.",
+      "Appends a new immutable WebsiteSnapshot version; previous snapshots, annotations and reports are preserved."
+    ]
+  },
+  {
+    tool: "research.annotate_website",
+    category: "LOW_RISK",
+    canonicalService: "websites.createWebsiteAnnotation",
+    permission: "workspace_member",
+    scope: "workspace",
+    approval: "AUTO",
+    reversibility: "REVERSIBLE",
+    auditAction: "AGENT_TOOL_CALLED",
+    idempotency: "AgentToolCall idempotency key; private annotation row",
+    consequences: ["Creates a PERSONAL annotation attached to the selected immutable snapshot."]
+  },
   {
     tool: "research.create_note",
     category: "LOW_RISK",

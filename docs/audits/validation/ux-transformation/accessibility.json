@@ -1,0 +1,107 @@
+{
+  "today": {
+    "h1": [
+      "Welcome back, Dr. Ava Kian"
+    ],
+    "inputCount": 0,
+    "unlabeledInputs": [],
+    "buttonCount": 5,
+    "unnamedButtons": [],
+    "unnamedLinks": [],
+    "imageCount": 0,
+    "unlabeledImages": 0,
+    "visibleDialogs": 0,
+    "lang": "en",
+    "dir": "ltr",
+    "focusVisibleRule": true
+  },
+  "tasks": {
+    "h1": [
+      "Tasks"
+    ],
+    "inputCount": 12,
+    "unlabeledInputs": [],
+    "buttonCount": 10,
+    "unnamedButtons": [],
+    "unnamedLinks": [],
+    "imageCount": 0,
+    "unlabeledImages": 0,
+    "visibleDialogs": 0,
+    "lang": "en",
+    "dir": "ltr",
+    "focusVisibleRule": true
+  },
+  "activity": {
+    "h1": [
+      "Research Work Journal"
+    ],
+    "inputCount": 20,
+    "unlabeledInputs": [],
+    "buttonCount": 51,
+    "unnamedButtons": [],
+    "unnamedLinks": [],
+    "imageCount": 0,
+    "unlabeledImages": 0,
+    "visibleDialogs": 0,
+    "lang": "en",
+    "dir": "ltr",
+    "focusVisibleRule": true
+  },
+  "activity-reports": {
+    "h1": [
+      "Research activity reports"
+    ],
+    "inputCount": 8,
+    "unlabeledInputs": [],
+    "buttonCount": 10,
+    "unnamedButtons": [],
+    "unnamedLinks": [],
+    "imageCount": 0,
+    "unlabeledImages": 0,
+    "visibleDialogs": 0,
+    "lang": "en",
+    "dir": "ltr",
+    "focusVisibleRule": true
+  },
+  "journey": {
+    "h1": [
+      "Research Journey"
+    ],
+    "inputCount": 6,
+    "unlabeledInputs": [],
+    "buttonCount": 48,
+    "unnamedButtons": [],
+    "unnamedLinks": [],
+    "imageCount": 0,
+    "unlabeledImages": 0,
+    "visibleDialogs": 0,
+    "lang": "en",
+    "dir": "ltr",
+    "focusVisibleRule": true
+  },
+  "agent": {
+    "h1": [
+      "Research Agent"
+    ],
+    "inputCount": 1,
+    "unlabeledInputs": [],
+    "buttonCount": 5,
+    "unnamedButtons": [],
+    "unnamedLinks": [],
+    "imageCount": 0,
+    "unlabeledImages": 0,
+    "visibleDialogs": 0,
+    "lang": "en",
+    "dir": "ltr",
+    "focusVisibleRule": true
+  },
+  "journeyReportKeyboard": {
+    "reportPanelVisible": 1,
+    "activeElement": "node-tab-report"
+  },
+  "startDialog": {
+    "focused": "activity-start-description",
+    "dialog": 1,
+    "closedOnEscape": true
+  }
+}

@@ -13,8 +13,13 @@ import {
   type ResearchFindingStatusValue
 } from "@paper-viewer/core/research-outputs";
 import type { WorkspaceRole } from "@paper-viewer/core/permissions";
+import { isJourneyEntityType, type JourneyEntityTypeValue } from "@paper-viewer/core/journey";
+import {
+  normalizeReportSections as normalizeNodeReportSections,
+  type NodeReportSections
+} from "@paper-viewer/core/node-reports";
 import { visibleResearchOutputWhere } from "@paper-viewer/core/visibility";
-import { Prisma, type PrismaClient } from "@prisma/client";
+import { Prisma, type JourneyEntityType, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { buildAuditEventData } from "./audit";
 import { recordActivity } from "./background/activities";
@@ -43,6 +48,11 @@ export type ReadingReportDto = {
   body: string;
   status: ReadingReportStatusValue;
   visibility: "PERSONAL" | "WORKSPACE";
+  subjectType: JourneyEntityTypeValue | null;
+  subjectId: string | null;
+  /** Immutable WebsiteSnapshot referenced by a WEBSITE node report. */
+  subjectSnapshotId: string | null;
+  sections: NodeReportSections | null;
   /** M9-D — validated canonical source pointers, null for human-authored output. */
   citations: Prisma.JsonValue | null;
   sharedAt: string | null;
@@ -88,6 +98,8 @@ export type ResearchOutputFilters = {
   includeArchived: boolean;
   paperId?: string;
   reportId?: string;
+  subjectType?: string;
+  subjectId?: string;
   cursor?: string;
   limit: number;
 };
@@ -116,6 +128,10 @@ function reportSelect(viewerId: string) {
     body: true,
     status: true,
     visibility: true,
+    subjectType: true,
+    subjectId: true,
+    subjectSnapshotId: true,
+    sections: true,
     citations: true,
     sharedAt: true,
     publishedAt: true,
@@ -222,6 +238,10 @@ export function serializeReadingReport(row: ReportRow): ReadingReportDto {
     body: row.body,
     status: row.status as ReadingReportStatusValue,
     visibility: row.visibility,
+    subjectType: (row.subjectType as JourneyEntityTypeValue | null) ?? null,
+    subjectId: row.subjectId ?? null,
+    subjectSnapshotId: row.subjectSnapshotId ?? null,
+    sections: (row.sections as NodeReportSections | null) ?? null,
     citations: row.citations,
     sharedAt: toIso(row.sharedAt),
     publishedAt: toIso(row.publishedAt),
@@ -315,6 +335,8 @@ const reportQuerySchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
   includeArchived: z.enum(["true", "false", "1", "0"]).optional(),
   paperId: z.string().min(1).max(200).optional(),
+  subjectType: z.string().min(1).max(40).optional(),
+  subjectId: z.string().min(1).max(200).optional(),
   cursor: z.string().min(1).optional()
 });
 
@@ -327,6 +349,8 @@ export function parseReadingReportQuery(url: URL): ResearchOutputFilters {
     status: url.searchParams.get("status") ?? undefined,
     includeArchived: url.searchParams.get("includeArchived") ?? undefined,
     paperId: url.searchParams.get("paperId") ?? undefined,
+    subjectType: url.searchParams.get("subjectType") ?? undefined,
+    subjectId: url.searchParams.get("subjectId") ?? undefined,
     cursor: url.searchParams.get("cursor") ?? undefined
   });
   if (!parsed.success) {
@@ -335,6 +359,8 @@ export function parseReadingReportQuery(url: URL): ResearchOutputFilters {
   return {
     ...(parsed.data.status ? { status: parsed.data.status } : {}),
     ...(parsed.data.paperId ? { paperId: parsed.data.paperId } : {}),
+    ...(parsed.data.subjectType ? { subjectType: parsed.data.subjectType } : {}),
+    ...(parsed.data.subjectId ? { subjectId: parsed.data.subjectId } : {}),
     includeArchived:
       parsed.data.includeArchived === "true" || parsed.data.includeArchived === "1",
     ...(parsed.data.cursor ? { cursor: parsed.data.cursor } : {}),
@@ -394,14 +420,17 @@ export function buildResearchOutputVisibilityWhere(
 function visibleWhere(
   workspaceId: string,
   viewerId: string,
-  filters: Pick<ResearchOutputFilters, "includeArchived" | "paperId">
+  filters: Pick<ResearchOutputFilters, "includeArchived" | "paperId" | "subjectType" | "subjectId">
 ): Prisma.ReadingReportWhereInput & Prisma.ResearchFindingWhereInput {
   return {
     workspaceId,
     AND: [
       buildResearchOutputVisibilityWhere(viewerId),
       ...(filters.includeArchived ? [] : [{ archivedAt: null }]),
-      ...(filters.paperId ? [{ paperId: filters.paperId }] : [])
+      ...(filters.paperId ? [{ paperId: filters.paperId }] : []),
+      ...(filters.subjectType && filters.subjectId
+        ? [{ subjectType: filters.subjectType, subjectId: filters.subjectId }]
+        : [])
     ]
   } as Prisma.ReadingReportWhereInput & Prisma.ResearchFindingWhereInput;
 }
@@ -617,12 +646,89 @@ async function assertReportInWorkspace(
   }
 }
 
+
+async function assertReportSubjectAccessible(
+  db: PrismaClient | Prisma.TransactionClient,
+  workspaceId: string,
+  viewerId: string,
+  subjectType: JourneyEntityTypeValue,
+  subjectId: string
+): Promise<void> {
+  if (subjectType === "PAPER") {
+    await assertPaperInWorkspace(db, workspaceId, subjectId, viewerId);
+    return;
+  }
+  if (subjectType === "TASK") {
+    const row = await db.researchTask.findFirst({
+      where: { workspaceId, id: subjectId },
+      select: { id: true }
+    });
+    if (!row) throw new ResearchOutputError("Canonical resource not found", 404, "SUBJECT_NOT_FOUND");
+    return;
+  }
+  if (subjectType === "TOPIC") {
+    const row = await db.topic.findFirst({
+      where: { workspaceId, id: subjectId },
+      select: { id: true }
+    });
+    if (!row) throw new ResearchOutputError("Canonical resource not found", 404, "SUBJECT_NOT_FOUND");
+    return;
+  }
+  if (subjectType === "FINDING") {
+    const row = await db.researchFinding.findFirst({
+      where: {
+        workspaceId,
+        id: subjectId,
+        ...buildResearchOutputVisibilityWhere(viewerId)
+      },
+      select: { id: true }
+    });
+    if (!row) throw new ResearchOutputError("Canonical resource not found", 404, "SUBJECT_NOT_FOUND");
+    return;
+  }
+  if (subjectType === "WEBSITE") {
+    const row = await db.websiteResource.findFirst({
+      where: { workspaceId, id: subjectId },
+      select: { id: true }
+    });
+    if (!row) throw new ResearchOutputError("Canonical resource not found", 404, "SUBJECT_NOT_FOUND");
+    return;
+  }
+  const row = await db.readingReport.findFirst({
+    where: {
+      workspaceId,
+      id: subjectId,
+      ...buildResearchOutputVisibilityWhere(viewerId)
+    },
+    select: { id: true }
+  });
+  if (!row) throw new ResearchOutputError("Canonical resource not found", 404, "SUBJECT_NOT_FOUND");
+}
+
+export const nodeReportSubjectAccessible = assertReportSubjectAccessible;
+
+function parseReportSections(value: unknown): NodeReportSections {
+  try {
+    return normalizeNodeReportSections(value);
+  } catch (error) {
+    throw new ResearchOutputError(
+      error instanceof Error ? error.message : "Invalid report sections",
+      400,
+      "INVALID_INPUT"
+    );
+  }
+}
+
 export type CreateReadingReportInput = {
   workspaceId: string;
   actor: ResearchOutputActor;
   title: string;
   body?: string | undefined;
   paperId?: string | null | undefined;
+  subjectType?: JourneyEntityTypeValue | null | undefined;
+  subjectId?: string | null | undefined;
+  subjectSnapshotId?: string | null | undefined;
+  sections?: Record<string, unknown> | null | undefined;
   visibility?: "PERSONAL" | "WORKSPACE" | undefined;
   /** M9-D — validated canonical citations (Agent-created output only). */
   citations?: Prisma.InputJsonValue | undefined;
@@ -636,7 +742,91 @@ export async function createReadingReport(
   if (title === "") {
     throw new ResearchOutputError("Title is required", 400, "INVALID_INPUT");
   }
-  await assertPaperInWorkspace(db, input.workspaceId, input.paperId, input.actor.id);
+  let subjectType: JourneyEntityTypeValue | null = input.subjectType ?? null;
+  let subjectId: string | null = input.subjectId?.trim() || null;
+  let paperId: string | null = input.paperId ?? null;
+  if ((subjectType && !subjectId) || (!subjectType && subjectId)) {
+    throw new ResearchOutputError(
+      "Both subjectType and subjectId are required",
+      400,
+      "INVALID_INPUT"
+    );
+  }
+  if (subjectType) {
+    if (!isJourneyEntityType(subjectType)) {
+      throw new ResearchOutputError("Unknown report subject type", 400, "INVALID_INPUT");
+    }
+    if (subjectType === "REPORT") {
+      throw new ResearchOutputError(
+        "A report node is edited directly; create a new report for another resource type",
+        400,
+        "INVALID_INPUT"
+      );
+    }
+    await assertReportSubjectAccessible(
+      db,
+      input.workspaceId,
+      input.actor.id,
+      subjectType,
+      subjectId!
+    );
+    if (subjectType === "PAPER") {
+      if (paperId && paperId !== subjectId) {
+        throw new ResearchOutputError("Paper anchor does not match subject", 400, "INVALID_INPUT");
+      }
+      paperId = subjectId;
+    }
+  } else if (paperId) {
+    subjectType = "PAPER";
+    subjectId = paperId;
+  }
+  await assertPaperInWorkspace(db, input.workspaceId, paperId, input.actor.id);
+  let subjectSnapshotId: string | null = null;
+  if (subjectType === "WEBSITE" && subjectId) {
+    if (input.subjectSnapshotId) {
+      const snapshot = await db.websiteSnapshot.findFirst({
+        where: { id: input.subjectSnapshotId, websiteId: subjectId, workspaceId: input.workspaceId },
+        select: { id: true }
+      });
+      if (!snapshot) {
+        throw new ResearchOutputError(
+          "Snapshot does not belong to this website",
+          400,
+          "INVALID_INPUT"
+        );
+      }
+      subjectSnapshotId = snapshot.id;
+    } else {
+      // Bind new website reports to the latest readable snapshot at creation
+      // time. Later refreshes never rewrite this immutable production reference.
+      const resource = await db.websiteResource.findFirst({
+        where: { id: subjectId, workspaceId: input.workspaceId },
+        select: { currentVersion: true }
+      });
+      const snapshot =
+        (resource
+          ? await db.websiteSnapshot.findFirst({
+              where: {
+                websiteId: subjectId,
+                workspaceId: input.workspaceId,
+                version: resource.currentVersion,
+                extractionStatus: "READY"
+              },
+              select: { id: true }
+            })
+          : null) ??
+        (await db.websiteSnapshot.findFirst({
+          where: { websiteId: subjectId, workspaceId: input.workspaceId, extractionStatus: "READY" },
+          orderBy: { version: "desc" },
+          select: { id: true }
+        }));
+      subjectSnapshotId = snapshot?.id ?? null;
+    }
+  }
+  const sections =
+    input.sections === undefined || input.sections === null
+      ? undefined
+      : parseReportSections(input.sections);
   const visibility = normalizeVisibility(input.visibility);
   const row = await db.$transaction(async (tx) => {
     const created = await tx.readingReport.create({
@@ -644,7 +834,11 @@ export async function createReadingReport(
         workspaceId: input.workspaceId,
         title,
         body: input.body?.trim() ?? "",
-        ...(input.paperId ? { paperId: input.paperId } : {}),
+        ...(paperId ? { paperId } : {}),
+        ...(subjectType ? { subjectType: subjectType as JourneyEntityType } : {}),
+        ...(subjectId ? { subjectId } : {}),
+        ...(subjectSnapshotId ? { subjectSnapshotId } : {}),
+        ...(sections !== undefined ? { sections: sections as Prisma.InputJsonValue } : {}),
         ...(input.citations !== undefined ? { citations: input.citations } : {}),
         visibility,
         authorId: input.actor.id,
@@ -747,6 +941,7 @@ export type UpdateReadingReportInput = {
   title?: string | undefined;
   body?: string | undefined;
   paperId?: string | null | undefined;
+  sections?: Record<string, unknown> | null | undefined;
   citations?: Prisma.InputJsonValue | null | undefined;
 };
 
@@ -778,6 +973,24 @@ export async function updateReadingReport(
   if (input.paperId !== undefined) {
     await assertPaperInWorkspace(db, input.workspaceId, input.paperId, input.actor.id);
     data.paperId = input.paperId;
+    if (input.paperId) {
+      await assertReportSubjectAccessible(
+        db,
+        input.workspaceId,
+        input.actor.id,
+        "PAPER",
+        input.paperId
+      );
+      data.subjectType = "PAPER";
+      data.subjectId = input.paperId;
+    }
+  }
+  if (input.sections !== undefined) {
+    if (input.sections === null) {
+      data.sections = Prisma.DbNull;
+    } else {
+      data.sections = parseReportSections(input.sections) as Prisma.InputJsonValue;
+    }
   }
   if (input.citations !== undefined) {
     data.citations = input.citations === null ? Prisma.DbNull : input.citations;

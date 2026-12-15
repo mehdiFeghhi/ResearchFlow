@@ -213,8 +213,12 @@ export type ActivityDashboardDto = {
   todaySeconds: number;
   todayConfirmedSeconds: number;
   todayPendingSeconds: number;
+  weekSeconds: number;
+  weekConfirmedSeconds: number;
+  totalSeconds: number;
   unassignedSeconds: number;
   byProject: ReportGroupDto[];
+  weekByProject: ReportGroupDto[];
   byCategory: ReportGroupDto[];
   recent: ActivitySessionDto[];
 };

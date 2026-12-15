@@ -1,0 +1,71 @@
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { websiteErrorResponse } from "@/lib/websites/http";
+import { assertWebsiteForSession } from "@/lib/websites/session-http";
+import {
+  getWebsiteSessionInfo,
+  revokeWebsiteSession,
+  saveWebsiteSession
+} from "@/lib/websites/sessions";
+
+type Params = { params: Promise<{ workspaceId: string; websiteId: string }> };
+
+export async function GET(_request: Request, { params }: Params) {
+  const { workspaceId, websiteId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) return resolved.error;
+  try {
+    const resource = await assertWebsiteForSession(workspaceId, websiteId);
+    const session = await getWebsiteSessionInfo({
+      workspaceId,
+      userId: resolved.context.user.id,
+      normalizedUrl: resource.normalizedUrl
+    });
+    return Response.json({ session }, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    return websiteErrorResponse(error);
+  }
+}
+
+export async function PUT(request: Request, { params }: Params) {
+  const { workspaceId, websiteId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) return resolved.error;
+  const body = (await request.json().catch(() => null)) as { headerName?: unknown; value?: unknown } | null;
+  try {
+    const resource = await assertWebsiteForSession(workspaceId, websiteId);
+    const session = await saveWebsiteSession({
+      workspaceId,
+      userId: resolved.context.user.id,
+      normalizedUrl: resource.normalizedUrl,
+      headerNameRaw: body?.headerName,
+      valueRaw: body?.value,
+      actor: resolved.context.user
+    });
+    return Response.json({ session }, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    return websiteErrorResponse(error);
+  }
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const { workspaceId, websiteId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
+  if (resolved.error) return resolved.error;
+  try {
+    const resource = await assertWebsiteForSession(workspaceId, websiteId);
+    await revokeWebsiteSession({
+      workspaceId,
+      userId: resolved.context.user.id,
+      normalizedUrl: resource.normalizedUrl,
+      actor: resolved.context.user
+    });
+    const session = await getWebsiteSessionInfo({
+      workspaceId,
+      userId: resolved.context.user.id,
+      normalizedUrl: resource.normalizedUrl
+    });
+    return Response.json({ session }, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    return websiteErrorResponse(error);
+  }
+}

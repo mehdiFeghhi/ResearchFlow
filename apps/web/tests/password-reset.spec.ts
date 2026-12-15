@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -113,6 +113,7 @@ test("a link sets a new password, once, and the new password signs in", async ({
   await page.getByPlaceholder("密码").fill(newPassword);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 
   // Single use: the same link is dead now.
   await page.goto(`/reset-password/${token}`);

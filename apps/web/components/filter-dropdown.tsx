@@ -131,6 +131,16 @@ export function FilterDropdown({
         event.preventDefault();
         setActiveIndex(options.length - 1);
         break;
+      case "Enter":
+      case " ": {
+        event.preventDefault();
+        const option = options[activeIndex];
+        if (option) {
+          setOpen(false);
+          router.push(option.href);
+        }
+        break;
+      }
       case "Tab":
         // Let focus leave naturally; the panel just gets out of the way.
         setOpen(false);

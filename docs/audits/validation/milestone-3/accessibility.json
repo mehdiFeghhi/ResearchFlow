@@ -1,0 +1,95 @@
+{
+  "generatedAt": "2026-12-15T12:57:10.711Z",
+  "results": {
+    "profile": {
+      "h1": "Your profile",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 6,
+      "unlabeledInputs": [],
+      "buttonCount": 7,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    },
+    "providers": {
+      "h1": "AI Providers & Connections",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 8,
+      "unlabeledInputs": [],
+      "buttonCount": 7,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    },
+    "usage": {
+      "h1": "AI Usage & Cost",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 0,
+      "unlabeledInputs": [],
+      "buttonCount": 5,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    },
+    "websites": {
+      "h1": "Websites",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 2,
+      "unlabeledInputs": [],
+      "buttonCount": 7,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    },
+    "admin": {
+      "h1": "Platform Administration",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 0,
+      "unlabeledInputs": [],
+      "buttonCount": 1,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    },
+    "admin-users": {
+      "h1": "Platform Administration",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 3,
+      "unlabeledInputs": [],
+      "buttonCount": 2,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    },
+    "admin-invitations": {
+      "h1": "Platform Administration",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 5,
+      "unlabeledInputs": [],
+      "buttonCount": 3,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    },
+    "admin-monitor": {
+      "h1": "Platform Administration",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 3,
+      "unlabeledInputs": [],
+      "buttonCount": 27,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    },
+    "create-workspace": {
+      "h1": "Create a research workspace",
+      "lang": "en",
+      "dir": "ltr",
+      "inputCount": 1,
+      "unlabeledInputs": [],
+      "buttonCount": 6,
+      "unnamedButtons": 0,
+      "unnamedLinks": 0
+    }
+  }
+}

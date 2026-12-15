@@ -1,0 +1,13 @@
+{
+  "canvas": {
+    "width": 488,
+    "height": 557
+  },
+  "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "fps": 9,
+  "domContentLoadedMs": 374,
+  "loadMs": 387,
+  "nodes": 21,
+  "devicePixelRatio": 1,
+  "hardwareConcurrency": 12
+}

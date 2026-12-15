@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import { syncConferencePapers } from "@/lib/conference-sync";
 

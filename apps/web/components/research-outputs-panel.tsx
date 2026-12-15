@@ -21,8 +21,10 @@ import {
   type ResearchOutputPage
 } from "@/lib/research-output-ui";
 import { MarkdownBody } from "./markdown-body";
+import { InspectButton } from "@/components/shell/inspector";
 import { MarkdownEditor } from "./markdown-editor";
 import { DiscussionThread } from "./discussion-thread";
+import { toast } from "@/components/toast";
 
 type LoadState = "loading" | "ready" | "error";
 type EditMode = { kind: "report" | "finding"; id: string } | null;
@@ -357,6 +359,72 @@ export function ResearchOutputsPanel({
     return `${author.name}${author.formerMember ? ` (${t("formerMember")})` : ""}`;
   }
 
+  function reportMarkdown(report: ReadingReportItem): string {
+    const lines = [`# ${report.title}`, ""];
+    if (report.body.trim()) {
+      lines.push(report.body.trim(), "");
+    }
+    lines.push("---");
+    lines.push(`${t("authoredBy", { name: authorLabel(report.author) })}`);
+    lines.push(`Status: ${tStatus(report.status)}`);
+    if (report.paper) lines.push(`Paper: ${report.paper.title}`);
+    if (report.subjectType === "WEBSITE" && report.subjectId) {
+      lines.push(`Website: ${report.subjectId}`);
+      if (report.subjectSnapshotId) lines.push(`Snapshot: ${report.subjectSnapshotId}`);
+    }
+    return lines.join("\n");
+  }
+
+  async function copyReportMarkdown(report: ReadingReportItem) {
+    try {
+      await navigator.clipboard.writeText(reportMarkdown(report));
+      toast.success(t("copiedMarkdown"));
+    } catch {
+      toast.error(t("copyMarkdownFailed"));
+    }
+  }
+
+  function downloadReportMarkdown(report: ReadingReportItem) {
+    const blob = new Blob([reportMarkdown(report)], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    const slug = report.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "report";
+    anchor.href = url;
+    anchor.download = `${slug}.md`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    toast.success(t("downloadStarted"));
+  }
+
+  function reportExportActions(report: ReadingReportItem) {
+    return (
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          data-testid="report-copy-markdown"
+          onClick={() => void copyReportMarkdown(report)}
+          className="rounded border border-control bg-white px-2 py-1 text-[11px]"
+        >
+          {t("copyMarkdown")}
+        </button>
+        <button
+          type="button"
+          data-testid="report-download-markdown"
+          onClick={() => downloadReportMarkdown(report)}
+          className="rounded border border-control bg-white px-2 py-1 text-[11px]"
+        >
+          {t("downloadMarkdown")}
+        </button>
+      </div>
+    );
+  }
+
   function paperLink(paper: { id: string; title: string } | null) {
     if (!paper) return null;
     return (
@@ -365,6 +433,18 @@ export function ResearchOutputsPanel({
         className="underline"
       >
         {paper.title}
+      </Link>
+    );
+  }
+
+  function reportSubjectLink(report: ReadingReportItem) {
+    if (report.subjectType !== "WEBSITE" || !report.subjectId) return null;
+    return (
+      <Link
+        href={`/w/${encodeURIComponent(workspaceId)}/websites/${encodeURIComponent(report.subjectId)}`}
+        className="underline"
+      >
+        {t("websiteAnchor")}
       </Link>
     );
   }
@@ -671,7 +751,8 @@ export function ResearchOutputsPanel({
                     <>
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="text-sm font-semibold text-ink">{report.title}</h3>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <InspectButton id={report.id} type="REPORT" />
                           <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] text-ink">
                             {tStatus(report.status)}
                           </span>
@@ -693,10 +774,12 @@ export function ResearchOutputsPanel({
                       <p className="mt-2 text-[11px] text-muted">
                         {t("authoredBy", { name: authorLabel(report.author) })}
                         {report.paper ? <> · {paperLink(report.paper)}</> : null}
+                        {reportSubjectLink(report) ? <> · {reportSubjectLink(report)}</> : null}
                         {" · "}
                         {t("findingCount", { count: report.findingCount })}
                       </p>
                       {reportActions(report)}
+                      {reportExportActions(report)}
                       {report.archivedAt === null ? (
                         <div className="mt-2">
                           <button
@@ -923,7 +1006,8 @@ export function ResearchOutputsPanel({
                     <>
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className="text-sm font-semibold text-ink">{finding.statement}</h3>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <InspectButton id={finding.id} type="FINDING" />
                           <span className="rounded-sm bg-surface px-1.5 py-0.5 text-[10px] text-ink">
                             {tStatus(finding.status)}
                           </span>

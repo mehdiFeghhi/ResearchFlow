@@ -213,7 +213,7 @@ export function TaskDeliverables({
         </button>
       ) : null}
       {canSubmit && !readOnly ? (
-        <TaskDeliverableForm workspaceId={workspaceId} task={task} anchors={anchors} />
+        <TaskDeliverableForm key={task.id} workspaceId={workspaceId} task={task} anchors={anchors} />
       ) : null}
     </div>
   );

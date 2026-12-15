@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -20,6 +20,20 @@ let alphaLabelId: string;
 const paperIds: string[] = [];
 /** Titles carry the run id so the assertions can't collide with other suites' data. */
 let run: string;
+
+async function addResource(paperId: string, ownerId: string, ownerName: string, resourceTitle: string) {
+  await prisma.libraryResource.create({
+    data: {
+      workspaceId,
+      paperId,
+      category: "PAPER",
+      title: resourceTitle,
+      ownerId,
+      ownerNameSnapshot: ownerName,
+      accessScope: "WORKSPACE"
+    }
+  });
+}
 
 function title(name: string): string {
   return `${name} ${run}`;
@@ -82,6 +96,7 @@ test.beforeAll(async () => {
       }
     });
     paperIds.push(paper.id);
+    await addResource(paper.id, userId, `Library Filters E2E ${run}`, title(fixture.name));
     if (fixture.state) {
       await prisma.readingStateRecord.create({
         data: { workspaceId, paperId: paper.id, userId, state: fixture.state }
@@ -100,6 +115,7 @@ test.beforeAll(async () => {
     }
   });
   paperIds.push(theirPaper.id);
+  await addResource(theirPaper.id, otherUserId, "Other member", title("Saved By Them"));
 
   // Only the other member marked this one; for our user it must still read as unread.
   await prisma.readingStateRecord.create({
@@ -125,6 +141,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByRole("button", { name: "登录" }).click();
   // Sign-in lands on Today; the whole suite works the library listing.
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
   await page.goto("/library");
 }
 

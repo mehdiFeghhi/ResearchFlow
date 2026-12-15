@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -122,6 +122,7 @@ test("a good submission creates the member and signs them in", async ({ page }) 
 
   // Signed in, landed inside the app.
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 
   const created = await prisma.user.findUnique({
     where: { email },

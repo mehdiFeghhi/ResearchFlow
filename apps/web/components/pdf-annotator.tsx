@@ -16,7 +16,7 @@ import { LabelChip } from "./label-chip";
 import { PdfControls } from "./pdf-controls";
 import type { AnnotationView, LabelView } from "@/lib/annotation-types";
 import { extractPdfOutline, type OutlineCapableDocument, type PdfOutlineEntry } from "@/lib/pdf-outline";
-import { canvasCropRect, fitViewerToWidth, PDF_WORKER_SRC, zoomViewer } from "@/lib/pdf-viewer";
+import { canvasCropRect, fitViewerToPage, fitViewerToWidth, PDF_WORKER_SRC, zoomViewer } from "@/lib/pdf-viewer";
 
 export type CreateAnnotationInput = {
   type: "highlight" | "area";
@@ -43,6 +43,111 @@ type ViewportHighlight = IHighlight & { position: Position };
 
 
 const noop = () => {};
+
+type ReaderTextItem = { str?: string };
+type ReaderPage = {
+  getViewport(args: { scale: number }): { width: number; height: number };
+  render(args: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<void> };
+  getTextContent(): Promise<{ items: ReaderTextItem[] }>;
+};
+type ReaderDocument = {
+  numPages: number;
+  getPage(pageNumber: number): Promise<ReaderPage>;
+  getPageLabels?: () => Promise<string[] | null>;
+};
+
+function PdfDocumentBridge({
+  pdfDocument,
+  onDocument
+}: {
+  pdfDocument: unknown;
+  onDocument: (document: ReaderDocument) => void;
+}) {
+  useEffect(() => {
+    onDocument(pdfDocument as ReaderDocument);
+  }, [pdfDocument, onDocument]);
+  return null;
+}
+
+function PdfThumbnails({
+  pdfDocument,
+  currentPage,
+  onSelect
+}: {
+  pdfDocument: ReaderDocument | null;
+  currentPage: number;
+  onSelect: (page: number) => void;
+}) {
+  const t = useTranslations("pdf");
+  const [rendered, setRendered] = useState<Record<number, string>>({});
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!pdfDocument) return;
+    let cancelled = false;
+    setRendered({});
+    setFailed(false);
+    void (async () => {
+      for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
+        if (cancelled) return;
+        try {
+          const page = await pdfDocument.getPage(pageNumber);
+          const base = page.getViewport({ scale: 1 });
+          const scale = 112 / Math.max(1, base.width);
+          const viewport = page.getViewport({ scale });
+          const canvas = window.document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(viewport.width));
+          canvas.height = Math.max(1, Math.round(viewport.height));
+          const context = canvas.getContext("2d");
+          if (!context) continue;
+          await page.render({ canvasContext: context, viewport }).promise;
+          if (cancelled) return;
+          setRendered((current) => ({ ...current, [pageNumber]: canvas.toDataURL("image/png") }));
+        } catch {
+          if (!cancelled) setFailed(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [pdfDocument]);
+  if (!pdfDocument) return null;
+  return (
+    <aside
+      aria-label={t("thumbnails")}
+      className="absolute bottom-2 start-14 top-2 z-30 w-32 max-w-[45%] overflow-auto rounded border border-border bg-white p-1.5 shadow-overlay"
+      data-testid="pdf-thumbnails"
+    >
+      <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">{t("thumbnails")}</p>
+      {failed ? <p className="px-1 text-[10px] text-muted">{t("error")}</p> : null}
+      <ul className="space-y-1.5">
+        {Array.from({ length: pdfDocument.numPages }, (_, index) => index + 1).map((pageNumber) => (
+          <li key={pageNumber}>
+            <button
+              aria-current={pageNumber === currentPage ? "page" : undefined}
+              className={`block w-full rounded border p-1 text-start text-[10px] transition-colors ${
+                pageNumber === currentPage
+                  ? "border-accent bg-accent/10 text-accent"
+                  : "border-transparent text-muted hover:border-border hover:text-ink"
+              }`}
+              data-testid={`pdf-thumbnail-${pageNumber}`}
+              onClick={() => onSelect(pageNumber)}
+              type="button"
+            >
+              {rendered[pageNumber] ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img alt={`${t("pageLabel")} ${pageNumber}`} className="mb-1 h-auto w-full rounded-sm border border-border/60" src={rendered[pageNumber]} />
+              ) : (
+                <span className="mb-1 flex h-28 items-center justify-center rounded-sm border border-border/50 bg-surface text-[10px]">{pageNumber}</span>
+              )}
+              <span className="block text-center tabular-nums">{pageNumber}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
 
 /**
  * `scrollRef` is handed to us by `pagesinit`, so a jump requested while the
@@ -112,6 +217,12 @@ class StablePdfHighlighter extends PdfHighlighter<IHighlight> {
   zoomToFitWidth() {
     this.scaleIsManual = false;
     fitViewerToWidth(this.viewer);
+  }
+
+  /** Fit the whole current page inside the pane. */
+  zoomToFitPage() {
+    this.scaleIsManual = true;
+    fitViewerToPage(this.viewer);
   }
 
   componentDidMount() {
@@ -624,7 +735,9 @@ export function PdfAnnotator({
   onCreate,
   registerScrollTo,
   onOutline,
-  registerScrollToPage
+  registerScrollToPage,
+  persistenceKey,
+  initialPage
 }: {
   pdfUrl: string;
   annotations: AnnotationView[];
@@ -636,8 +749,29 @@ export function PdfAnnotator({
   /** Reports the document's embedded bookmark outline (possibly []) once loaded. */
   onOutline?: (outline: PdfOutlineEntry[]) => void;
   registerScrollToPage?: (fn: (page: number) => void) => void;
+  /** Local storage key for restoring the last viewed page in this browser. */
+  persistenceKey?: string | null | undefined;
+  /** Civil citation page from the URL; takes precedence over local persistence. */
+  initialPage?: number | null | undefined;
 }) {
   const tPdf = useTranslations("pdf");
+  const [readerDocument, setReaderDocument] = useState<ReaderDocument | null>(null);
+  const [pageCount, setPageCount] = useState(0);
+  const [currentPage, setCurrentPage] = useState(initialPage && initialPage > 0 ? initialPage : 1);
+  const [pageInput, setPageInput] = useState(String(initialPage && initialPage > 0 ? initialPage : 1));
+  const [pageLabels, setPageLabels] = useState<string[] | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMatches, setSearchMatches] = useState<Array<{ page: number; snippet: string }>>([]);
+  const [searchIndex, setSearchIndex] = useState(0);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [searchTooMany, setSearchTooMany] = useState(false);
+  const [thumbnailsOpen, setThumbnailsOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const pageTextCacheRef = useRef<Map<number, string>>(new Map());
+  const searchRunRef = useRef(0);
+  const pageTrackerRafRef = useRef(0);
+  const restoredPositionRef = useRef(false);
 
   // Everything derived from the server's annotations is built in one pass: the
   // shapes the library renders, and the record plus resolved colour that every
@@ -877,6 +1011,226 @@ export function PdfAnnotator({
     registerScrollToPage?.((page) => highlighterRef.current?.scrollToPage(page));
   }, [registerScrollToPage]);
 
+  const jumpToPage = useCallback((rawPage: number) => {
+    const total = Math.max(1, pageCount || readerDocument?.numPages || 1);
+    const target = Math.min(Math.max(1, Math.floor(rawPage)), total);
+    highlighterRef.current?.scrollToPage(target);
+    setCurrentPage(target);
+    setPageInput(String(target));
+  }, [pageCount, readerDocument]);
+
+  useEffect(() => {
+    if (!readerDocument) return;
+    setPageCount(readerDocument.numPages);
+    pageTextCacheRef.current = new Map();
+    setSearchMatches([]);
+    setSearchIndex(0);
+    setSearchTooMany(false);
+    void (readerDocument.getPageLabels?.() ?? Promise.resolve(null))
+      .then((labels) => setPageLabels(Array.isArray(labels) && labels.length > 0 ? labels : null))
+      .catch(() => setPageLabels(null));
+  }, [readerDocument]);
+
+  // Restore the last page viewed in this browser unless the URL names a page.
+  useEffect(() => {
+    if (!readerDocument || restoredPositionRef.current) return;
+    restoredPositionRef.current = true;
+    if (initialPage && initialPage > 0) return;
+    if (!persistenceKey) return;
+    let saved = 0;
+    try {
+      saved = Number(window.localStorage.getItem(`rf-pdf-page:${persistenceKey}`) ?? "0");
+    } catch {
+      return;
+    }
+    if (!Number.isFinite(saved) || saved <= 0) return;
+    const target = Math.min(Math.max(1, Math.round(saved)), readerDocument.numPages);
+    const timer = window.setTimeout(() => {
+      highlighterRef.current?.scrollToPage(target);
+      setCurrentPage(target);
+      setPageInput(String(target));
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [readerDocument, initialPage, persistenceKey]);
+
+  useEffect(() => {
+    restoredPositionRef.current = false;
+    pageTextCacheRef.current = new Map();
+    setReaderDocument(null);
+    setPageCount(0);
+    setPageLabels(null);
+    setSearchMatches([]);
+    setSearchQuery("");
+    setSearchOpen(false);
+    setThumbnailsOpen(false);
+  }, [pdfUrl]);
+
+  // Persist the current page whenever it changes.
+  useEffect(() => {
+    if (!persistenceKey || !currentPage || !pageCount) return;
+    try {
+      window.localStorage.setItem(`rf-pdf-page:${persistenceKey}`, String(currentPage));
+    } catch {
+      // storage unavailable or full
+    }
+  }, [persistenceKey, currentPage, pageCount]);
+
+  const locateCurrentPage = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const pages = container.querySelectorAll<HTMLElement>(".page[data-page-number]");
+    if (pages.length === 0) return;
+    const box = container.getBoundingClientRect();
+    let bestPage = currentPage;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    pages.forEach((page) => {
+      const rect = page.getBoundingClientRect();
+      if (rect.bottom < box.top || rect.top > box.bottom) return;
+      const distance = Math.abs(rect.top - box.top);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestPage = Number(page.dataset.pageNumber ?? currentPage);
+      }
+    });
+    if (Number.isFinite(bestPage) && bestPage !== currentPage) {
+      setCurrentPage(bestPage);
+      setPageInput(String(bestPage));
+    }
+  }, [currentPage]);
+
+  const handleScrollCapture = useCallback(() => {
+    repositionPreview();
+    if (pageTrackerRafRef.current) return;
+    pageTrackerRafRef.current = window.requestAnimationFrame(() => {
+      pageTrackerRafRef.current = 0;
+      locateCurrentPage();
+    });
+  }, [locateCurrentPage, repositionPreview]);
+
+  useEffect(
+    () => () => {
+      if (pageTrackerRafRef.current) window.cancelAnimationFrame(pageTrackerRafRef.current);
+    },
+    []
+  );
+
+  const pageTextFor = useCallback(async (pageNumber: number): Promise<string> => {
+    const cached = pageTextCacheRef.current.get(pageNumber);
+    if (cached !== undefined) return cached;
+    if (!readerDocument) return "";
+    const page = await readerDocument.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const text = content.items
+      .map((item) => (typeof item.str === "string" ? item.str : ""))
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    pageTextCacheRef.current.set(pageNumber, text);
+    return text;
+  }, [readerDocument]);
+
+  const runSearch = useCallback(async (rawQuery: string) => {
+    const query = rawQuery.trim();
+    const runId = ++searchRunRef.current;
+    setSearchTooMany(false);
+    if (!query || !readerDocument) {
+      setSearchMatches([]);
+      setSearchIndex(0);
+      return;
+    }
+    setSearchBusy(true);
+    try {
+      const needle = query.toLocaleLowerCase();
+      const found: Array<{ page: number; snippet: string }> = [];
+      const maxMatches = 500;
+      let tooMany = false;
+      for (let pageNumber = 1; pageNumber <= readerDocument.numPages && found.length <= maxMatches; pageNumber += 1) {
+        if (searchRunRef.current !== runId) return;
+        const text = await pageTextFor(pageNumber);
+        if (!text) continue;
+        const lower = text.toLocaleLowerCase();
+        let from = 0;
+        while (from <= lower.length) {
+          const index = lower.indexOf(needle, from);
+          if (index < 0) break;
+          if (found.length >= maxMatches) {
+            tooMany = true;
+            break;
+          }
+          const start = Math.max(0, index - 70);
+          const end = Math.min(text.length, index + query.length + 110);
+          found.push({ page: pageNumber, snippet: text.slice(start, end).trim() });
+          from = index + Math.max(1, needle.length);
+        }
+      }
+      if (searchRunRef.current !== runId) return;
+      setSearchMatches(found);
+      setSearchTooMany(tooMany);
+      setSearchIndex(0);
+      if (found[0]) jumpToPage(found[0].page);
+    } catch {
+      if (searchRunRef.current === runId) {
+        setSearchMatches([]);
+        setSearchIndex(0);
+      }
+    } finally {
+      if (searchRunRef.current === runId) setSearchBusy(false);
+    }
+  }, [jumpToPage, pageTextFor, readerDocument]);
+
+  const stepSearch = useCallback((delta: number) => {
+    if (searchMatches.length === 0) return;
+    const next = (searchIndex + delta + searchMatches.length) % searchMatches.length;
+    setSearchIndex(next);
+    const match = searchMatches[next];
+    if (match) jumpToPage(match.page);
+  }, [jumpToPage, searchIndex, searchMatches]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const timer = window.setTimeout(() => searchInputRef.current?.focus(), 30);
+    return () => window.clearTimeout(timer);
+  }, [searchOpen]);
+
+  // Reader keyboard shortcuts; every typing surface is left untouched.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+        if (typing) return;
+        event.preventDefault();
+        setSearchOpen(true);
+        return;
+      }
+      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "Escape" && searchOpen) {
+        setSearchOpen(false);
+        return;
+      }
+      if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        highlighterRef.current?.zoomBy("in");
+      } else if (event.key === "-") {
+        event.preventDefault();
+        highlighterRef.current?.zoomBy("out");
+      } else if (event.key === "0") {
+        event.preventDefault();
+        highlighterRef.current?.zoomToFitPage();
+      } else if (event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        highlighterRef.current?.zoomToFitWidth();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [searchOpen]);
+
   // Selecting from anywhere but the sidebar — creating an annotation, clicking a
   // mark — has to bring the target into view too. The sidebar's own jump has
   // already run by the time this fires and recorded the id, so it is not
@@ -1078,7 +1432,7 @@ export function PdfAnnotator({
       className="relative h-[calc(100vh-3rem)] overflow-hidden rounded border border-border bg-surface"
       // Scroll does not bubble, but the PDF's inner container's does reach here
       // in the capture phase.
-      onScrollCapture={repositionPreview}
+      onScrollCapture={handleScrollCapture}
       onMouseMove={handleContainerMouseMove}
       onClick={handleContainerClick}
       // The pointer leaving the container entirely produces no further
@@ -1093,10 +1447,125 @@ export function PdfAnnotator({
       <PdfControls
         onZoomIn={() => highlighterRef.current?.zoomBy("in")}
         onFitWidth={() => highlighterRef.current?.zoomToFitWidth()}
+        onFitPage={() => highlighterRef.current?.zoomToFitPage()}
         onZoomOut={() => highlighterRef.current?.zoomBy("out")}
         areaMode={areaMode}
         onToggleAreaMode={() => setAreaMode((armed) => !armed)}
       />
+      <div className="absolute end-2 top-2 z-30 flex max-w-[calc(100%-5rem)] flex-wrap items-center gap-1 rounded border border-border bg-white/95 p-1 text-xs shadow-overlay">
+        <form
+          className="flex items-center gap-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const parsed = Number.parseInt(pageInput, 10);
+            if (Number.isFinite(parsed)) jumpToPage(parsed);
+          }}
+        >
+          <label className="sr-only" htmlFor="pdf-annotator-page">{tPdf("pageJump")}</label>
+          <input
+            aria-label={tPdf("pageJump")}
+            className="h-7 w-12 rounded border border-control bg-canvas/60 px-1.5 text-center text-xs"
+            data-testid="pdf-annotator-page"
+            id="pdf-annotator-page"
+            inputMode="numeric"
+            onChange={(event) => setPageInput(event.target.value)}
+            value={pageInput}
+          />
+          <span className="whitespace-nowrap text-muted">
+            {pageLabels?.[currentPage - 1]
+              ? `${pageLabels[currentPage - 1]} · ${tPdf("pageOf", { total: pageCount || "—" })}`
+              : tPdf("pageOf", { total: pageCount || "—" })}
+          </span>
+        </form>
+        <button
+          aria-expanded={searchOpen}
+          aria-label={tPdf("searchInDocument")}
+          className="h-7 rounded border border-border px-2 text-muted hover:bg-surface hover:text-ink"
+          data-testid="pdf-search-toggle"
+          onClick={() => setSearchOpen((open) => !open)}
+          title={tPdf("searchInDocument")}
+          type="button"
+        >
+          {tPdf("searchLabel")}
+        </button>
+        <button
+          aria-expanded={thumbnailsOpen}
+          aria-label={thumbnailsOpen ? tPdf("hideThumbnails") : tPdf("showThumbnails")}
+          className="h-7 rounded border border-border px-2 text-muted hover:bg-surface hover:text-ink"
+          data-testid="pdf-thumbnails-toggle"
+          onClick={() => setThumbnailsOpen((open) => !open)}
+          title={thumbnailsOpen ? tPdf("hideThumbnails") : tPdf("showThumbnails")}
+          type="button"
+        >
+          {tPdf("thumbnails")}
+        </button>
+      </div>
+      {searchOpen ? (
+        <div
+          className="absolute end-2 top-12 z-30 w-80 max-w-[calc(100%-1rem)] rounded border border-border bg-white p-2 shadow-overlay"
+          data-testid="pdf-annotator-search"
+        >
+          <form
+            className="flex items-center gap-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void runSearch(searchQuery);
+            }}
+          >
+            <label className="sr-only" htmlFor="pdf-annotator-search-input">{tPdf("searchInDocument")}</label>
+            <input
+              aria-label={tPdf("searchInDocument")}
+              className="h-8 min-w-0 flex-1 rounded border border-control bg-canvas/60 px-2 text-xs"
+              data-testid="pdf-annotator-search-input"
+              id="pdf-annotator-search-input"
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={tPdf("searchPlaceholder")}
+              ref={searchInputRef}
+              value={searchQuery}
+            />
+            <button className="h-8 rounded border border-border px-2 text-xs text-muted hover:bg-surface hover:text-ink" data-testid="pdf-annotator-search-run" disabled={searchBusy} type="submit">
+              {tPdf("searchLabel")}
+            </button>
+            <button aria-label={tPdf("searchPrevious")} className="h-8 rounded border border-border px-2 text-muted hover:bg-surface" disabled={searchMatches.length === 0} onClick={() => stepSearch(-1)} type="button">↑</button>
+            <button aria-label={tPdf("searchNext")} className="h-8 rounded border border-border px-2 text-muted hover:bg-surface" disabled={searchMatches.length === 0} onClick={() => stepSearch(1)} type="button">↓</button>
+            <button aria-label={tPdf("searchClose")} className="h-8 rounded border border-border px-2 text-muted hover:bg-surface" onClick={() => setSearchOpen(false)} type="button">×</button>
+          </form>
+          <p className="mt-1.5 text-[11px] text-muted" data-testid="pdf-annotator-search-count" role="status">
+            {searchBusy
+              ? tPdf("loading")
+              : searchMatches.length > 0
+                ? `${tPdf("searchMatches", { current: searchIndex + 1, total: searchMatches.length })}${searchTooMany ? ` · ${tPdf("searchTooMany")}` : ""}`
+                : searchQuery.trim().length > 0
+                  ? tPdf("searchNoResults")
+                  : ""}
+          </p>
+          {searchMatches.length > 0 ? (
+            <ul className="mt-1 max-h-56 space-y-1 overflow-auto">
+              {searchMatches.map((match, index) => (
+                <li key={`${match.page}-${index}`}>
+                  <button
+                    aria-current={index === searchIndex ? "true" : undefined}
+                    className={`w-full rounded px-1.5 py-1 text-start text-[11px] ${
+                      index === searchIndex ? "bg-accent/15 text-accent" : "text-muted hover:bg-surface hover:text-ink"
+                    }`}
+                    onClick={() => {
+                      setSearchIndex(index);
+                      jumpToPage(match.page);
+                    }}
+                    type="button"
+                  >
+                    <span className="me-1 font-mono text-[10px]">p.{match.page}</span>
+                    {match.snippet}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      {thumbnailsOpen ? (
+        <PdfThumbnails currentPage={currentPage} onSelect={jumpToPage} pdfDocument={readerDocument} />
+      ) : null}
       {/* Armed area selection: this layer takes the drag that would otherwise
           scroll the document, and paints the rectangle as it is drawn. */}
       {areaMode ? (
@@ -1130,6 +1599,7 @@ export function PdfAnnotator({
       >
         {(pdfDocument) => (
           <>
+            <PdfDocumentBridge onDocument={setReaderDocument} pdfDocument={pdfDocument} />
             {onOutline ? (
               <OutlineExtractor
                 pdfDocument={pdfDocument as unknown as OutlineCapableDocument}

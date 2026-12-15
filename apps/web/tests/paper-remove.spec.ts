@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -74,6 +74,28 @@ test.beforeAll(async () => {
     }
   });
   memberPaperId = memberPaper.id;
+  await prisma.libraryResource.createMany({
+    data: [
+      {
+        workspaceId,
+        paperId,
+        category: "PAPER",
+        title: paper.title,
+        ownerId,
+        ownerNameSnapshot: `Paper Remove Owner ${run}`,
+        accessScope: "WORKSPACE"
+      },
+      {
+        workspaceId,
+        paperId: memberPaperId,
+        category: "PAPER",
+        title: memberPaper.title,
+        ownerId,
+        ownerNameSnapshot: `Paper Remove Owner ${run}`,
+        accessScope: "WORKSPACE"
+      }
+    ]
+  });
 });
 
 test.afterAll(async () => {
@@ -100,6 +122,7 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test("the library row carries no remove action any more", async ({ page }) => {

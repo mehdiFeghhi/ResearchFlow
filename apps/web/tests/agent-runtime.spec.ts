@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./stable-test";
 
 /**
  * M9-A.1 live runtime browser E2E.

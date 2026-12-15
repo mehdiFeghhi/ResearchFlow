@@ -56,7 +56,7 @@ export function LibraryRemoveButton({
       <button
         type="button"
         data-testid="library-remove-button"
-        aria-label={t("removeFromLibraryLabel", { title })}
+        aria-label={`${t("removeFromLibrary")}: ${title}`}
         className="rounded border border-border px-2 py-1 text-xs text-muted transition-colors duration-150 hover:bg-surface hover:text-ink disabled:opacity-60"
         disabled={busy}
         onClick={() => setConfirming(true)}

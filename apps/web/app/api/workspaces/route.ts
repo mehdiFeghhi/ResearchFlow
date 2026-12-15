@@ -1,17 +1,33 @@
 import { z } from "zod";
+import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
+import { clientIp } from "@/lib/auth/rate-limit";
 import { withRequestLogging } from "@/lib/logging/http";
 import { getSessionPayload, setSessionDefaultWorkspace } from "@/lib/session";
 import { getAuthenticatedUser } from "@/lib/workspace-context";
-import { createWorkspaceForUser, listWorkspacesForUser, WorkspaceRuleError } from "@/lib/workspace-management";
+import {
+  countOwnedWorkspacesForUser,
+  createWorkspaceForUser,
+  listWorkspacesForUser,
+  WorkspaceRuleError
+} from "@/lib/workspace-management";
 
 /**
  * P1/D-01 exception: creation and listing authenticate the session but do NOT
  * resolve a workspace context — an authenticated visitor may have zero memberships.
  */
-const createSchema = z.object({
-  name: z.string().min(1).max(200),
-  slug: z.string().min(1).max(80).regex(/^[a-z0-9-]+$/, "slug must be lowercase alphanumeric or '-'").optional()
-});
+const createSchema = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    slug: z
+      .string()
+      .min(1)
+      .max(80)
+      .regex(/^[a-z0-9-]+$/, "slug must be lowercase alphanumeric or '-'")
+      .optional()
+  })
+  .strict();
+
+const MAX_OWNED_WORKSPACES = 25;
 
 export async function GET() {
   const user = await getAuthenticatedUser();
@@ -27,6 +43,26 @@ async function createWorkspaceHandler(request: Request) {
   const user = await getAuthenticatedUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
+  }
+  if (user.emailVerifiedAt === null) {
+    return Response.json(
+      { error: "Verify your email before creating a workspace", code: "EMAIL_UNVERIFIED" },
+      { status: 403 }
+    );
+  }
+  const limit = accountFlowLimiter.consume("workspace:create:ip", clientIp(request), 20, 60 * 60 * 1000);
+  if (!limit.allowed) {
+    return Response.json(
+      { error: "Too many workspace creations. Try again later.", code: "RATE_LIMITED" },
+      { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } }
+    );
+  }
+  const owned = await countOwnedWorkspacesForUser(user.id);
+  if (owned >= MAX_OWNED_WORKSPACES) {
+    return Response.json(
+      { error: "Workspace ownership limit reached", code: "WORKSPACE_LIMIT" },
+      { status: 403 }
+    );
   }
   let body: unknown;
   try {

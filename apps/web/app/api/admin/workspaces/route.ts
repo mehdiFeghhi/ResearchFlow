@@ -1,0 +1,17 @@
+import { listAdminWorkspaces } from "@/lib/admin/service";
+import { requirePlatformAdminApi } from "@/lib/platform-admin";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const auth = await requirePlatformAdminApi();
+  if (!auth.ok) return auth.response;
+  const params = new URL(request.url).searchParams;
+  const result = await listAdminWorkspaces({
+    ...(params.get("query") ? { query: params.get("query")! } : {}),
+    ...(params.get("status") ? { status: params.get("status")! } : {}),
+    page: Number(params.get("page") ?? "1"),
+    pageSize: Number(params.get("pageSize") ?? "25")
+  });
+  return Response.json(result, { headers: { "cache-control": "no-store" } });
+}

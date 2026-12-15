@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./stable-test";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 
@@ -71,6 +71,28 @@ test.beforeAll(async () => {
     }
   });
   minePaperId = minePaper.id;
+  await prisma.libraryResource.createMany({
+    data: [
+      {
+        workspaceId,
+        paperId: teamPaperId,
+        category: "PAPER",
+        title: teamPaper.title,
+        ownerId,
+        ownerNameSnapshot: `Owner ${run}`,
+        accessScope: "WORKSPACE"
+      },
+      {
+        workspaceId,
+        paperId: minePaperId,
+        category: "PAPER",
+        title: minePaper.title,
+        ownerId: memberId,
+        ownerNameSnapshot: `Member ${run}`,
+        accessScope: "WORKSPACE"
+      }
+    ]
+  });
 
   await prisma.annotation.create({
     data: {
@@ -130,6 +152,7 @@ async function signInAsMember(page: Page): Promise<void> {
   await page.getByPlaceholder("密码").fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/(today)?$/);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
 }
 
 test("the personal view narrows the library to my saves, and sticks across reloads", async ({

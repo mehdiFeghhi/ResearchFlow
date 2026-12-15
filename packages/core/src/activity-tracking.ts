@@ -68,6 +68,7 @@ export const TIME_REPORT_PRESETS = [
   "this_week",
   "last_week",
   "this_month",
+  "all_time",
   "custom"
 ] as const;
 export type TimeReportPreset = (typeof TIME_REPORT_PRESETS)[number];
@@ -306,6 +307,9 @@ export function resolveDateRange(
 ): DateRange {
   const todayKey = localDateKey(now, timeZone);
   if (preset === "custom") throw new Error("CUSTOM_RANGE_REQUIRES_DATES");
+  if (preset === "all_time") {
+    return localDateRangeToUtc("2000-01-01", todayKey, timeZone);
+  }
 
   if (preset === "today") return localDateRangeToUtc(todayKey, todayKey, timeZone);
   if (preset === "yesterday") {

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./stable-test";
 
 /**
  * M9-B.4 — live Hermes + Qwen3 browser E2E against the secured OCI runtime.

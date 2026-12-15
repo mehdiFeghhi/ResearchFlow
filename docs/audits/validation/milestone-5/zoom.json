@@ -1,0 +1,444 @@
+{
+  "generatedAt": "2026-12-15T18:47:15.327Z",
+  "method": "Viewport adjusted to 1440x900/zoom to emulate browser zoom CSS-pixel layout; not a browser chrome zoom control test.",
+  "summary": {
+    "checks": 48,
+    "pass": 48,
+    "pageOverflow": 0,
+    "errors": 0
+  },
+  "results": [
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Your profile"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Create a research workspace"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "admin",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Platform overview"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Live system monitor"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Websites"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Research Journey"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "workspace-settings",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Workspace settings"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Workspaces"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "today",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "zoom": "80%",
+      "viewport": "1800x1125",
+      "route": "library",
+      "status": "pass",
+      "sw": 1800,
+      "cw": 1800,
+      "h1": "Library"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Your profile"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Create a research workspace"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "admin",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Platform overview"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Live system monitor"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Websites"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Research Journey"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "workspace-settings",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Workspace settings"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Workspaces"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "today",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "zoom": "100%",
+      "viewport": "1440x900",
+      "route": "library",
+      "status": "pass",
+      "sw": 1440,
+      "cw": 1440,
+      "h1": "Library"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "profile",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Your profile"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "providers",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "usage",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Create a research workspace"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "admin",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Platform overview"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Live system monitor"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "websites",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Websites"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "journey",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Research Journey"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "workspace-settings",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Workspace settings"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Workspaces"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "today",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "zoom": "125%",
+      "viewport": "1152x720",
+      "route": "library",
+      "status": "pass",
+      "sw": 1152,
+      "cw": 1152,
+      "h1": "Library"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "profile",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Your profile"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "providers",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "AI Providers & Connections"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "usage",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "AI Usage & Cost"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "create-workspace",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Create a research workspace"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "admin",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Platform overview"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "admin-monitor",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Live system monitor"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "websites",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Websites"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "journey",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Research Journey"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "workspace-settings",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Workspace settings"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "admin-workspaces",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Workspaces"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "today",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Welcome back, Dr. Ava Kian"
+    },
+    {
+      "zoom": "150%",
+      "viewport": "960x600",
+      "route": "library",
+      "status": "pass",
+      "sw": 960,
+      "cw": 960,
+      "h1": "Library"
+    }
+  ]
+}
