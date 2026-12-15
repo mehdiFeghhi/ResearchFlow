@@ -522,8 +522,10 @@ The drag preview rebuilds the node/edge data group for each position update. Thi
 | `8f8c82408435cfd7dd62bdc97c5afc8a970d8487` | Journey/multi-Journey/layout/report services, APIs, inspector relation |
 | `ca23197271295cef8dc74ff31b16bff72b2e12e5` | Workstation UI, carpet drag/report tabs, timer UX, messages, E2E acceptance suites |
 | `07b9852d001422712a80135a3da4758baa5e92bf` | Product experience spec, screenshots and machine-readable validation |
+| `5160abbceb1eab9889a6c5bf59e06e44e99e73f0` | Comprehensive product-wide audit report |
+| `c94caec03b9d74522d697a4b84a77bf7681508cd` | Deterministic browser-navigation waits so the existing and new E2E suites are stable under concurrent workers |
 
-The final report commit follows the evidence commit and is the last commit on `feat/workstation-ux-audit`; no merge or push was performed.
+A final documentation update accompanies these commits on `feat/workstation-ux-audit`; the branch is not merged or pushed. The final HEAD is reported in the delivery response and in `git log -1` on the branch.
 
 ---
 
@@ -535,4 +537,4 @@ The final report commit follows the evidence commit and is the last commit on `f
 - All implementation, tests, spec, screenshots and validation files are explicitly staged/committed; no broad `git add -A`, reset, clean or force push was used.
 - Existing worktrees and the primary worktree's untracked `docs/audits/LOCAL-REPOSITORY-CONSOLIDATION-REPORT.md` were not modified.
 - The demo database is local test data, not repository state. Evidence screenshots were captured from a clean migration + seed.
-- Final `git status` is clean after the documentation commit(s); `main` was not modified, merged or pushed.
+- Final `git status` is clean after the documentation commit(s); the last code/test commit is `c94caec`. `main` was not modified, merged or pushed.
