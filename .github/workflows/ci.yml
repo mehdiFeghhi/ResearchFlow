@@ -212,7 +212,8 @@ jobs:
               M10C_TEST_DATABASE_URL \
               WEBSITE_TOOLS_TEST_DATABASE_URL \
               JOURNEY_TEST_DATABASE_URL \
-              GALAXY_TEST_DATABASE_URL
+              GALAXY_TEST_DATABASE_URL \
+              BACKGROUND_TEST_DATABASE_URL
             do
               echo "$variable=$SUITE_DATABASE_URL"
             done
