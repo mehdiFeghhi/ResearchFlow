@@ -1,243 +1,149 @@
 # Security Posture
 
-**Status:** Active policy
-**Owner:** Repository maintainers
-**Last audited:** 2026-12-13
-**Baseline:** `main` @ `b085c72df9a044977643726d9e5e498432d80ade`
+**Status:** Active baseline
+**Owner:** Repository maintainers / security reviewer
+**Last reviewed:** 2026-12-17
+**Current evidence:** `docs/security/V0.1.0-SECURITY-REVIEW.md`, `docs/security/M1-CONTAINER-SECURITY-REPORT.md`,
+`docs/security/M1-DEPENDENCY-SECURITY-REPORT.md`, `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md`.
 
-This document records the repository's security controls, the findings from the
-2026-12-13 audit, and the settings that must be enabled by a repository
-administrator. It does not replace a penetration test or a professional security
-audit.
+## 1. Summary
 
-**Audit limitations**
+ResearchFlow's security foundation includes server-side revocable sessions, workspace-authoritative authorization,
+encrypted destination-bound provider/session credentials with KEK rotation, SSRF-safe outbound fetching, private
+workspace-scoped object storage with authenticated range streaming, nonce CSP/HSTS/security headers, Tool Gateway/LLM
+Proxy boundary checks, exact-payload approval execution, fail-closed OCI sandbox posture, append-only audit with durable
+spool fallback, and protected metrics/cron endpoints. This is a code-level and automated-control baseline, **not** a claim
+of completed penetration testing or manual screen-reader/WebKit certification.
 
-- GitHub settings were read through the unauthenticated REST API. Endpoints
-  that require administration returned `401`; absence of a setting could not
-  always be distinguished from lack of permission.
-- No `gitleaks`, `trufflehog`, container scanner, or Python dependency scanner
-  was installed. A manual high-signal scan of every reachable Git object was
-  performed instead.
-- Docker was not installed, so images could not be scanned or run.
+## 2. GitHub and repository controls (verified 2026-12-16/17)
 
----
+- Ruleset `main-protection` (`29466749`, active) protects `main`: deletion/non-fast-forward blocked, PR required,
+  merge/squash allowed, strict up-to-date and 8 required checks (see `CI_CD_POLICY.md`).
+- Secret scanning and push protection enabled; Dependabot security updates enabled; private vulnerability reporting
+  enabled; CodeQL workflow running for JS/TS + Python on push/PR/weekly schedule. No open code-scanning or Dependabot
+  alerts were reported by the API at audit time (Dependabot alert API returned none; local `pnpm audit --prod` is clean
+  after overrides).
+- Optional hardening not enabled: secret scanning non-provider patterns, validity checks, and repository-
+  committed `dependabot.yml` (server-side updates enabled).
+- Actions pinned to immutable commit SHAs; checkouts set `persist-credentials: false`; top-level permissions read-only
+  with minimal job grants. Required-check names must match job names; changes require ruleset update.
 
-## 1. Security-relevant controls already present
+## 3. Application security controls
 
-| Control | Evidence | Assessment |
-|---|---|---|
-| Secrets excluded from Git | `.gitignore`; no `.env`, key, dump, or credential tracked | Effective |
-| Private PDF storage verification | `apps/web/lib/private-storage.ts`; private-object digest and ACL checks | Strong; covered by tests |
-| SSRF-safe outbound fetch | Centralised `safeFetchUrl` policy used by external fetch and Docling/OCR paths | Strong; covered by policy docs and tests |
-| Agent security contract | `docs/architecture/AGENT-SECURITY-CONTRACT.md`, `docs/architecture/M10-EXTERNAL-CONTENT-TRUST-BOUNDARY.md` | Strong design; live runtime validation has documented gaps |
-| Approval-gated agent actions | M9-D/M10-C approval and audit design | Strong design; tests exist |
-| Append-only audit trail | `ActivitySessionEvent` append-only trigger; audit spool | Strong; the trigger itself is implicated in a failing test (see §3) |
-| LLM key encryption | AES-256-GCM envelope with versioned KEK, `docs/DEPLOYMENT.md` | Strong; KEK loss is an operational risk |
-| Non-root container runtime | `Dockerfile` (`USER nextjs`), `services/hermes/Dockerfile` (`USER hermes`), SearXNG UID 977 | Good |
-| Least-privilege CI token | `permissions: contents: read`; `digest-trigger` uses `permissions: {}` | Good |
-| Action pinning | Corrected in this milestone to commit SHAs | Improved |
-| Dependency lockfile | `pnpm-lock.yaml`, `--frozen-lockfile` in CI and Docker | Good for npm tree |
+### Authentication and sessions
+- HMAC-signed session cookie carries only a session id; DB `Session` row checked every request (revocation, expiry,
+  disabled user, token hash). Logout/password change revoke sessions; reset tokens 32-byte random, hashed, single-use, 1h
+  TTL, revoke sessions; verification tokens hashed/single-use. Login constant-cost bcrypt dummy comparison, IP/account
+  rate limits, generic failure. Bcrypt cost 12/min length 8. Cookie `httpOnly`, `SameSite=Lax`, `Secure` default in
+  production, path `/`, 30-day max age. `SESSION_COOKIE_SECURE=false` is explicit direct-HTTP preview only.
 
-The product already contains serious security engineering. The findings below
-are about **governance and release readiness**, not a claim that the product is
-insecure by design.
+### Authorization and workspace isolation
+- `getWorkspaceContext` verifies verified email, ACTIVE membership/workspace, route-workspace authority, no body/query
+  workspace override/caching; failures 401/403/404 (non-members 404). Archived workspaces enforce `writable` on mutations
+  (Galaxy sessions/search, website progress, activity presence; Agent cancel intentionally remains allowed as a safety stop).
+  Legacy `/api/settings/*` resolves session-default workspace (low-risk same-user ambiguity, documented).
+- Platform admin requires `platformRole` + verified + not disabled; `/api/admin` routes use `requirePlatformAdminApi`;
+  last-admin/self-suspend/self-revoke guards exist. Invitation acceptance validates token hash/expiry/revocation/workspace
+  status/email match.
+- Provider draft test (`/api/providers/test`) requires non-disabled user + verified email + active OWNER/ADMIN membership
+  in active workspace before any loopback model discovery. Galaxy workspace rows cannot override operator environment
+  provider master-disable (incl. Semantic Scholar licensing controls).
 
-## 2. Secret scanning
+### Secrets and cryptography
+- AES-256-GCM + HKDF envelopes with AAD metadata, versioned KEK id/keyring rotation, fail-closed decrypt; provider keys
+  destination-bound and re-entry required on destination change; website session headers origin-bound/encrypted; secrets
+  never logged/returned to browser/sandbox. Startup production validation rejects placeholder/short required secrets,
+  validates configured `CRON_SECRET`, and validates optional tokens only when their integration is enabled. Logging
+  redaction + Agent bounded/redacted previews; Svix webhook HMAC verify; constant-time cron secret with 404 when unset.
 
-### Method
+### SSRF and outbound fetch
+- `safeFetchUrl` blocks non-global IPv4/IPv6 (metadata/private/mapped/NAT64), rejects any blocked DNS answer, pins
+  TCP/TLS to validated IP preserving SNI/Host, strips sensitive headers cross-origin and revalidates redirects, rejects
+  redirects for credentialed LLM calls, enforces time/byte/port limits; test overrides throw in production. Applied to LLM,
+  embedding, scholarly providers, email/Feishu, websites, external search, Docling/snapshots. External search service
+  requires bearer token ≥32 chars constant-time, rate/concurrency limits, bound body/content type, no secret logging.
+  Semantic Scholar disabled by default, persistent cache opt-in only, workspace cannot bypass env-off.
 
-Every reachable blob in the repository (`git rev-list --objects --all`) was
-scanned for:
+### Files and browser headers
+- Upload validates extension/MIME/size/`%PDF-` signature; edge/route caps; private workspace/paper scoped object keys;
+  rejects public/wrong-workspace references; post-write SHA-256/length integrity + privacy verification fail closed;
+  downloads authorize before Range parsing and stream authenticated ranges; no persisted signed URLs.
+- Per-request nonce CSP with `strict-dynamic`, `frame-ancestors 'none'`, `object-src 'none'`, no production `unsafe-eval`;
+  `nosniff`, frame deny, referrer/permissions policy, production HSTS; no permissive CORS. `style-src 'unsafe-inline'` and
+  CSP nonce request header are documented design limits.
 
-- AWS access key IDs (`AKIA…`);
-- GitHub tokens (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`);
-- OpenAI-style keys (`sk-…`);
-- PEM private-key headers;
-- Slack tokens (`xox…`).
+### Agent and tool boundary
+- Disabled by default (`AGENT_ENABLED=false`); routes 404 disabled. Production requires explicit `AGENT_INTERNAL_SECRET`,
+  defaults sandbox driver to `oci`; process driver refused in production; external driver explicit operator-trust only.
+- Sandbox token HMAC-SHA256 over sandbox id, constant-time verify; Tool Gateway authenticates sandbox, resolves active run
+  bound to same agent/user, rechecks ACTIVE membership, rejects model identity fields, enforces strict schemas/allowlist/
+  policy/role/budgets/approval staging/idempotency/audit. LLM Proxy rejects provider/base_url/key overrides, revalidates
+  run/workspace/membership, decrypts keys server-side only, uses safe fetch with redirect rejection; accepts
+  `WAITING_APPROVAL` so approval-staged runs can continue. Approvals hash-bound exact payload, atomic `EXECUTING` claim, TTL,
+  owner/run checks, idempotent execution. Final-answer invariant rejects empty/Hermes fallback outputs as `FAILED`.
+- OCI driver fails closed on missing runtime/rootfs/seccomp/image digest/egress allowlist; enforces loopback:3000 proxy
+  origin for egress relay; user/pid/ipc/uts/mount/network namespaces, read-only root, no-new-privs, seccomp, masked/
+  readonly paths, rlimits, Landlock/caps/posture verification via runtime-facts + host `/proc`; egress path-prefix relay;
+  sandbox env excludes DB/session/API secrets. See `docs/agents/M1-HERMES-PRODUCTION-READINESS.md`.
 
-Tracked files were also checked for generic `SECRET`, `PASSWORD`, `API_KEY`, and
-`TOKEN` assignments with high-entropy values.
+### Operations
+- `/api/health` checks env + DB only (optional dependencies never required for health); `/api/metrics` bearer constant-time
+  compare, 404 when token unset/short, no secrets. Structured logs with redaction; audit events append-only with fsynced
+  spool fallback, idempotent/locked drain by worker/CLI. Backup/restore scripts enforce encryption/live-target guards;
+  isolated restore drill verified. Bootstrap claim-before-public-exposure operator responsibility (no setup secret gate).
 
-### Result
+## 4. Findings disposition summary
 
-| Finding | Location | Assessment |
-|---|---|---|
-| AWS-key-shaped fixture | `apps/web/lib/agent/memory-policy.test.ts` | Deliberate test fixture for the secret-redaction policy; not a live credential |
-| Private-key header fixture | `apps/web/lib/agent/memory-policy.test.ts` | Deliberate test fixture |
-| `.env` | Local primary worktree only; ignored by `.gitignore:2` | Not tracked; no value was read or transmitted |
-| Credentials in history | None found | No `history rewrite` required |
+| Finding | Status |
+|---|---|
+| S-01 archived-workspace mutations | Fixed (PR #30); Agent cancel safety exception documented |
+| S-02 unverified-user provider-test loopback probing | Fixed (PR #30); verified active OWNER/ADMIN required |
+| S-03 external sandbox driver implicit production default | Fixed default `oci` (PR #30); external explicit operator-trust; Agent profile host-native only |
+| S-04 unauthenticated first-run bootstrap | **Accepted operator control:** claim before public exposure; documented in install/production guides; future setup-secret gate recommended |
+| S-05 optional Chromium website rendering `--no-sandbox` | **Accepted limitation:** off by default; require host/container isolation if enabled; future sandboxed renderer |
+| S-06 in-process rate limits / XFF trust / forgot-password/verify/proxy map limitations | **Accepted single-node v0.1.0 limitation:** proxy must overwrite `X-Forwarded-For`; multi-replica shared limiter future work |
+| S-07 legacy `/api/settings/*` session-default workspace | **Accepted low-risk same-user ambiguity** for compatibility; route-workspace migration future |
+| S-08 CSRF SameSite=Lax; dependency advisories | CSRF accepted design; Prisma tooling High advisories fixed via overrides (`pnpm audit --prod` clean); no unaccepted critical/high runtime advisory known |
+| S-09 backup/restore blast radius, placeholder CRON_SECRET, host 0.0.0.0 bind | Fixed (PR #29/#31); restore guards/encryption/globals opt-in, CRON validation, loopback unit |
+| RB-05/H-11 container scan / Prisma tooling | Fixed: multi-stage runtime, no npm/corepack/pnpm, OS refresh, purge vulnerable zlib, 0 CRITICAL, 10 individually owned/expiring HIGH exceptions, gating CI policy; overrides clean audit |
+| RB-04/H-03 Hermes image/plugin mismatch and relay config | Fixed: manifest/lock/rebuilt `1.0.0-rf.4` plugin 1.4.0/36 tools, relay origin validation/config, real OCI validation report |
 
-No live secret was found. The fixture values are not usable credentials, but
-they will continue to trigger naive scanners; that is acceptable and should be
-documented in any future allowlist rather than "fixed" by deleting the tests.
+See `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md` for final per-item evidence/PR references.
 
-### Limitations
+## 5. Operator security responsibilities
 
-- Pattern scanning cannot prove the absence of a secret. A dedicated scanner
-  (`gitleaks`/`trufflehog`) with entropy and provider rules should run in CI.
-- The scan covered Git objects reachable from local refs. It did not cover
-  GitHub Issues, PR comments, Actions logs, or release assets. Those require an
-  authenticated audit.
-- If a real credential is ever found: rotate it first, then remove it, then
-  assess exposure. Do not rewrite published history without explicit owner
-  authorisation.
+- Claim `/bootstrap` locally/behind access control before exposing; keep app on loopback behind TLS reverse proxy; overwrite
+  `X-Forwarded-For` if `TRUST_PROXY=true`.
+- Patch host/base images; review container scan/SBOM/exception expiry; do not disable policy gates or suppress findings.
+- Back up `LLM_KEY_ENCRYPTION_SECRET`, backup passphrase, and data separately; run/verify restore drills; restrict backup
+  artifact access (config archive contains KEK material).
+- Keep Agent disabled unless host OCI prerequisites are met; use pinned manifest image/digest, tool-capable model with
+  adequate context, never fall back to process driver in production; isolate optional website Chromium renderer.
+- Review provider terms/licensing (especially Semantic Scholar disabled default), rotate credentials/KEK, report
+  vulnerabilities privately per `SECURITY.md`.
 
-## 3. GitHub security settings
+## 6. Incident response and credential rotation
 
-Observed on 2026-12-13:
+- Suspected secret leak: rotate affected credential/KEK/storage/SMTP/DB/Auth secret; `AUTH_SECRET` rotation invalidates
+  sessions; KEK rotation uses versioned envelopes (`LLM_KEY_ENCRYPTION_VERSION`/historical secret slots); revoke sessions
+  via logout/password change/admin; inspect audit events/metrics/logs; preserve evidence.
+- Report vulnerabilities via private vulnerability reporting/`SECURITY.md`; do not open public issue for unfixed issue.
+- Backup/restore and Agent/Provider security references: `docs/deployment/BACKUP-AND-RESTORE.md`,
+  `docs/agents/M1-HERMES-PRODUCTION-READINESS.md`, `docs/integrations/V0.1.0-PROVIDER-VALIDATION.md`.
 
-| Setting | Observed | Evidence | Required |
-|---|---|---|---|
-| `main` protected | `false` | `GET /repos/.../branches` | **Protect** |
-| Rulesets | 0 | `GET /rulesets` | Add repository ruleset |
-| Required reviews | Not enforced | — | 1 approval |
-| Required status checks | Not enforced | — | CI `static`, `database`, `build` |
-| Force-push restriction | Not enforced | — | Block on `main` |
-| Branch-deletion restriction | Not enforced | — | Block on `main` |
-| Private vulnerability reporting | **Disabled** | `GET /private-vulnerability-reporting` → `{"enabled":false}` | Enable |
-| Secret scanning | Unverifiable | `401` | Enable + push protection |
-| Dependabot alerts | Unverifiable | `401` | Enable |
-| Dependabot security updates | Unverifiable | `401` | Enable |
-| Code scanning | Unverifiable | `401` | Enable CodeQL (JS/TS) |
-| Actions permissions | Unverifiable | `401` | Read-only default token |
-| Environments | 0 | `GET /environments` → `total_count: 0` | Create protected `release` |
-| CODEOWNERS | Absent | `GET /contents/.github/CODEOWNERS` → `404` | Add when >1 maintainer |
-| SECURITY.md | Present | Added in M11 with a private-reporting route | Keep it aligned with the enabled GitHub setting |
-
-### Plan availability
-
-ResearchFlow is a **public** repository. GitHub documents secret scanning, push
-protection, Dependabot, and CodeQL as available for public repositories, but
-entitlement depends on the account plan and organisation policy. The audit could
-not confirm entitlement. Do not assume a feature is active because it is
-recommended; verify it in **Settings → Code security and analysis** and record
-the result.
-
-## 4. Findings
-
-| ID | Severity | Finding | Impact | Recommendation |
-|---|---|---|---|---|
-| SEC-01 | High | No branch protection or ruleset on `main` | Any collaborator or compromised token can push directly, force-push, or delete the default branch | Enable the ruleset in §5 with required checks and no force-push |
-| SEC-02 | ~~High~~ **Mostly resolved in M11** | Production dependency findings: M11 upgraded `next`, `sharp`, `undici`-via-`@vercel/blob`, and the `tar`/`canvas` install chain. `zod < 4.6.6` remains high, plus two `prisma` CLI-only findings. | Remaining `zod` advisory is a bounded-input memory-exhaustion class; no critical advisory remains. | Migrate to Zod 4 in a dedicated change; upgrade Prisma when its config dependencies are patched. See [`DEPENDENCY_GOVERNANCE.md`](./DEPENDENCY_GOVERNANCE.md) §8 |
-| SEC-03 | ~~High~~ **Resolved in PR #6** | Vercel production build ran `prisma migrate deploy` | A merge could have mutated the production database without a release gate | Migration removed from the build; use `pnpm db:migrate:deploy` explicitly |
-| SEC-04 | Medium | Secret scanning / push protection unverified | A future credential could be pushed without blocking | Enable and verify push protection |
-| SEC-05 | Medium | Private vulnerability reporting disabled | No private channel for reporters | Enable it and document it in `SECURITY.md` |
-| SEC-06 | Medium | No code scanning | Regressions are found late | Enable CodeQL default setup for JavaScript/TypeScript |
-| SEC-07 | Medium | No protected `release` environment | Release automation would have no human gate | Create `release` with required reviewers |
-| SEC-08 | Medium | Most container images are not digest-pinned | A mutable tag can change the runtime without a code change | Pin digests for production images (SearXNG is the model) |
-| SEC-09 | Medium | GitHub administration state is unverified | Settings may be weaker than assumed | Owner performs an authenticated settings audit monthly |
-| SEC-10 | Low | Secret fixtures in tests | Naive scanners will alert | Add a documented allowlist; keep the tests |
-| SEC-11 | Low | No `SECURITY.md` / `CODEOWNERS` | Reporters and reviewers lack a clear route | Add both |
-| SEC-12 | Low | Local `.env` exists in the primary worktree | Accidental inclusion in a backup or archive | Keep it ignored; exclude `.env` from backups and screen shares |
-
-No finding in this audit indicates a live credential leak or an active
-compromise.
-
-## 5. Recommended GitHub configuration
-
-Apply in this order. Each item is reversible except history changes; no history
-change is recommended.
-
-1. **Enable a repository ruleset for `main`**
-   - require a pull request before merging;
-   - 1 approving review, dismiss stale approvals;
-   - require conversation resolution;
-   - require branches to be up to date;
-   - required checks: `Static checks and standard tests`,
-     `PostgreSQL migrations and DB-gated tests`, `Production build`;
-   - block force pushes and branch deletion;
-   - include administrators.
-2. **Enable secret scanning and push protection** (public repository).
-3. **Enable Dependabot alerts and security updates**, with the conservative
-   configuration described in [`DEPENDENCY_GOVERNANCE.md`](./DEPENDENCY_GOVERNANCE.md).
-4. **Enable CodeQL default setup** for JavaScript/TypeScript.
-5. **Enable private vulnerability reporting** and add `SECURITY.md` with the
-   reporting route.
-6. **Restrict Actions**: default `GITHUB_TOKEN` read-only; allow only
-   GitHub-owned and verified Marketplace actions; require approval for fork PR
-   workflows; do not expose secrets to fork PRs.
-7. **Create a protected `release` environment** with required reviewers and
-   restrict deployment branches to tags matching `v*.*.*`.
-8. **Add `CODEOWNERS`** for `.github/`, `Dockerfile`, `docker-compose*.yml`,
-   `deploy/`, `packages/db/prisma/`, and security-sensitive application paths.
-9. **Review collaborators and deploy keys**; remove stale access; require 2FA
-   for the owner account (account-level, not verifiable here).
-10. **Disable unused features** (Wiki, Projects) only if the owner confirms they
-    are unused. Do not change visibility.
-
-## 6. CI security checks to add
-
-The current CI does not run:
-
-- secret scanning;
-- dependency audit;
-- CodeQL or another SAST tool;
-- container build/scan;
-- license check;
-- SBOM generation.
-
-Recommended additions, in order:
-
-1. secret scan on every push/PR (gitleaks or GitHub secret scanning);
-2. `pnpm audit --prod` with an explicit allowlist for accepted advisories;
-3. CodeQL for JS/TS;
-4. container build + Trivy/Grype scan on release tags;
-5. SBOM (Syft/SPDX) attached to releases.
-
-A failing security check must block merge for `main`, but a scanner finding must
-still be triaged; do not auto-close or auto-dismiss.
-
-## 7. Incident response and credential rotation
-
-1. **Contain:** revoke the credential or token; disable the affected
-   integration.
-2. **Rotate:** issue a new credential; update the runtime secret store, not the
-   repository.
-3. **Assess:** determine exposure window, access logs, and affected data.
-4. **Remove:** if a secret is in the working tree, remove it in a new commit.
-   Do not rewrite public history without owner approval.
-5. **Notify:** follow the project's disclosure policy and any legal
-   obligations.
-6. **Learn:** add a regression check and update this document.
-
-Rotations that must be rehearsed before a stable release:
-
-- `AUTH_SECRET`;
-- `INGEST_API_KEY`;
-- `LLM_KEY_ENCRYPTION_SECRET` and its versioned predecessors (losing the KEK
-  makes stored LLM keys unrecoverable);
-- PostgreSQL and MinIO credentials;
-- `CRON_SECRET`;
-- `EXTERNAL_SEARCH_INTERNAL_TOKEN` and `SEARXNG_SECRET`;
-- provider API keys stored in the database.
-
-## 8. Verification commands
+## 7. Verification commands
 
 ```bash
-# Secret-shaped strings in tracked files (high signal; not exhaustive)
-git grep -InE 'AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----'
-
-# Confirm local env files are ignored and untracked
-git check-ignore -v .env
-git ls-files | grep -E '(^|/)\.env'
-
-# Repository settings (authenticated)
-gh api repos/mehdiFeghhi/ResearchFlow/branches/main/protection
-gh api repos/mehdiFeghhi/ResearchFlow/rulesets
-gh api repos/mehdiFeghhi/ResearchFlow/private-vulnerability-reporting
-gh api repos/mehdiFeghhi/ResearchFlow/dependabot/alerts
-gh api repos/mehdiFeghhi/ResearchFlow/code-scanning/alerts
+# Secret-shaped values in tracked files (high-signal check; not a replacement for GitHub secret scanning)
+git grep -nEI '(sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY)' -- . ':!docs/**' || true
+# Local env files must be ignored/untracked
+git status --short | grep -E '(^|/)\.env' || true
+# GitHub governance/security state
+gh api repos/mehdiFeghhi/ResearchFlow/rulesets/29466749 --jq '.rules[].type'
+gh api repos/mehdiFeghhi/ResearchFlow --jq '.security_and_analysis'
+gh api 'repos/mehdiFeghhi/ResearchFlow/code-scanning/alerts?state=open'
+# Production dependency audit
+pnpm audit --prod --audit-level high
+# Image vulnerability policy (after CI/artifact or local trivy JSON)
+python3 deploy/scripts/check_image_vulns.py --report trivy-image.json
 ```
-
-## 9. Disclosure policy recommendation
-
-Until a formal policy exists:
-
-- do not disclose a suspected vulnerability in a public issue;
-- use GitHub private vulnerability reporting once enabled;
-- include affected version/commit, reproduction steps, impact, and a safe
-  contact;
-- acknowledge within 3 business days and provide a remediation timeline;
-- credit reporters unless they request anonymity.
-
-This is a recommendation, not a claim that a policy is currently published.

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/m12-private-beta"]
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -79,6 +79,7 @@ jobs:
       APP_DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_app_test"
       SUITE_DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_suite_test"
       UPGRADE_DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_p3t01_upgrade_test"
+      UPGRADE_BASELINE_DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_upgrade_baseline_test"
     steps:
       # Pinned to an immutable commit SHA; the tag is a readability comment.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -103,7 +104,10 @@ jobs:
           test "$APP_DATABASE_URL" != "$SUITE_DATABASE_URL"
           test "$APP_DATABASE_URL" != "$UPGRADE_DATABASE_URL"
           test "$SUITE_DATABASE_URL" != "$UPGRADE_DATABASE_URL"
-          for url in "$APP_DATABASE_URL" "$SUITE_DATABASE_URL" "$UPGRADE_DATABASE_URL"; do
+          test "$APP_DATABASE_URL" != "$UPGRADE_BASELINE_DATABASE_URL"
+          test "$SUITE_DATABASE_URL" != "$UPGRADE_BASELINE_DATABASE_URL"
+          test "$UPGRADE_DATABASE_URL" != "$UPGRADE_BASELINE_DATABASE_URL"
+          for url in "$APP_DATABASE_URL" "$SUITE_DATABASE_URL" "$UPGRADE_DATABASE_URL" "$UPGRADE_BASELINE_DATABASE_URL"; do
             case "$url" in
               postgresql://ci:ci@localhost:5432/*) ;;
               *)
@@ -123,6 +127,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE ci_app_test'
           psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE ci_suite_test'
           psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE ci_p3t01_upgrade_test'
+          psql -v ON_ERROR_STOP=1 -d postgres -c 'CREATE DATABASE ci_upgrade_baseline_test'
 
       - name: Apply all migrations to disposable databases
         run: |
@@ -139,7 +144,7 @@ jobs:
           applied=$(psql "$SUITE_DATABASE_URL" -Atc 'select count(*) from "_prisma_migrations" where finished_at is not null;')
           failed=$(psql "$SUITE_DATABASE_URL" -Atc 'select count(*) from "_prisma_migrations" where finished_at is null;')
           echo "Expected migrations: $expected; applied: $applied; failed: $failed"
-          test "$expected" -ge 55
+          test "$expected" -ge 81
           test "$applied" -eq "$expected"
           test "$failed" -eq 0
           test "$(psql "$SUITE_DATABASE_URL" -Atc "select count(*) from \"_prisma_migrations\" where migration_name = '20261203120000_observability_audit_fields' and finished_at is not null;")" -eq 1
@@ -151,6 +156,11 @@ jobs:
             --from-url "$SUITE_DATABASE_URL" \
             --to-schema-datamodel prisma/schema.prisma \
             --exit-code
+
+      - name: General upgrade rehearsal (supported baseline -> current schema)
+        env:
+          UPGRADE_BASELINE_DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_upgrade_baseline_test"
+        run: bash deploy/scripts/upgrade-rehearsal.sh
 
       - name: Configure DB-gated test environment
         run: |

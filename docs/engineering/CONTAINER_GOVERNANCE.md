@@ -1,215 +1,87 @@
 # Container Governance
 
 **Status:** Active policy
-**Owner:** Repository maintainers
-**Last audited:** 2026-12-13
-**Baseline:** `main` @ `b085c72df9a044977643726d9e5e498432d80ade`
+**Owner:** Repository maintainers / release security reviewer
+**Last reviewed:** 2026-12-17
+**Evidence:** `docs/security/M1-CONTAINER-SECURITY-REPORT.md`, `docs/release/M1-RELEASE-ENGINEERING.md`.
 
-This document inventories every image used by ResearchFlow, distinguishes
-application-owned images from third-party runtimes and development-only images,
-and records hardening gaps. No container was rebuilt, retagged, or deployed in
-this milestone. Docker was not installed in the audit environment, so the
-inventory is based on tracked Dockerfiles, Compose files, and documentation.
+## 1. Image inventory and current posture
 
----
-
-## 1. Image inventory
-
-### 1.1 Application-owned images
-
-| Image | Built from | Version pin | Base image | Runtime user | Assessment |
-|---|---|---|---|---|---|
-| `researchflow-app:1.0.0` | `Dockerfile` | Explicit tag; no registry digest yet | `node:22-bookworm-slim` (tag only) | `nextjs` UID 1001 | Non-root and healthchecked, but single-stage and not digest-pinned |
-| `researchflow-embedding:1.0.0` | `services/embedding-service/Dockerfile` | Explicit tag | `python:3.12-slim-bookworm` (tag only) | `embedding` UID 10001 | Non-root and healthchecked; Python requirements are unpinned; default CUDA torch wheel is large |
-| `researchflow/hermes-agent:1.0.0-rf.3` | `services/hermes/Dockerfile` | `1.0.0-rf.N` line; Hermes upstream commit pinned | `python:3.14-slim` (tag only, overridable) | `hermes` | Strongest image: pinned upstream commit, verified license, SBOM, non-root, OCI sandbox tooling |
-| `ghcr.io/.../researchflow-app:<version>` | Published form of the app image | Not yet published | Same | Same | Release process requires version + digest |
-
-The app image is also used for four Compose roles: `migrate`, `app`, `worker`,
-and `external-search`. They share the same code but run different commands and
-receive different environments.
-
-### 1.2 Third-party runtime images
-
-| Image | Role | Pin | Notes |
+| Image | Location | Version/tag plan | Base/runtime posture |
 |---|---|---|---|
-| `ghcr.io/searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0` | Search backend | Tag **and** index digest | Reference implementation for image pinning |
+| ResearchFlow app | `Dockerfile`, `docker-compose.prod.yml` | RC build tag `researchflow-app:0.1.0-rc.1`; release `ghcr.io/<owner>/researchflow-app:0.1.0` with digest | Multi-stage build: builder (full deps, Next build), prod-deps (production-only deps + Prisma generate with OpenSSL), runtime from digest-pinned `node:22-bookworm-slim@sha256:bb1bfa8e…04e27070`, OS `apt-get upgrade` + runtime-only packages, npm/corepack/pnpm/yarn removed, unused `zlib1g` purged, non-root UID/GID 1001, cap_drop ALL, no-new-privileges, healthcheck, loopback published port only |
+| ResearchFlow embedding | `services/embedding-service/Dockerfile`, Compose profile `embedding` | Independent service `researchflow-embedding:1.0.0` | Python wrapper serving BGE-M3; requires model files volume and API key; base/ranges tag-pinned gaps remain |
+| ResearchFlow Hermes agent | `services/hermes/runtime-manifest.json`, `runtime-image.lock.json`, offline `build-oci-image.py`; alternative `services/hermes/Dockerfile` | Independent `researchflow/hermes-agent:1.0.0-rf.4`, manifest digest `sha256:fe013fdb…514bc0` | Pinned Hermes v1.0.0 commit, locked venv Python 3.14.0, plugin 1.4.0/36 tools, deterministic minimal rootfs, seccomp/Landlock/crun/systemd user scope, UID 10001, read-only root, no capabilities after setup; reproducible lock verified twice |
+| MinIO | `deploy/minio/Dockerfile`, Compose | `researchflow-minio:RELEASE.2025-10-15T17-29-55Z` | Source-built from pinned release; builder Debian/golang bases tag-pinned; non-root? check unit/Compose has cap_drop/no-new-privileges; used only data plane; bucket-scoped app credentials provisioned separately |
+| SearXNG (optional) | Compose `external-search` profile | `ghcr.io/searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab…ffcd0` | Pinned tag + digest, internal-only networks/no published port, secret required via env, AGPL upstream unmodified |
+| PostgreSQL | Compose | `postgres:16-alpine` (tag-pinned; digest gap) | Internal network only; healthcheck; persistent volume; no host port published |
+| Qdrant | Compose | `qdrant/qdrant:v1.20.3` (tag-pinned; digest gap) | Internal network; derived index; no host port published |
+| Dev Compose | `docker-compose.yml` | Development only | Not for production/release |
 
-SearXNG is the only third-party image pinned by digest. Its Compose service
-also runs read-only, UID 977, with all capabilities dropped,
-`no-new-privileges`, memory/CPU/pids limits, a healthcheck, and no published
-port. This is the target pattern for other production images.
+## 2. Application image hardening details
 
-### 1.3 Infrastructure images
+- **Dependency minimization:** builder installs devDependencies for Next build; `prod-deps` stage runs
+  `pnpm install --prod --frozen-lockfile` and generates Prisma Client after installing OpenSSL (so OpenSSL 3 query engine
+  matches runtime); runtime copies only production node_modules, generated client, Next build/source archive.
+- **No package manager in runtime:** Compose migrate invokes `node packages/db/node_modules/prisma/build/index.js ...`;
+  worker invokes `node apps/web/node_modules/tsx/dist/cli.mjs ...`; `prisma` and `tsx` are production dependencies of the
+  shared image. npm, corepack, pnpm shims and `/opt/yarn-*` are removed.
+- **OS refresh:** runtime runs `apt-get -y upgrade` and installs only `ca-certificates`, `openssl`, `procps`; the 16 fixed
+  Debian HIGH findings from the original scan are eliminated. `zlib1g` (CVE-2023-45853 `will_not_fix` MiniZip issue not
+  built by Debian; Node/Prisma do not link libz) is purged rather than suppressed.
+- **Runtime privileges:** UID/GID `nextjs` 1001, `USER nextjs`, Compose `cap_drop: ALL`, `no-new-privileges:true`,
+  `mem_limit`/`pids_limit`, app publishes `127.0.0.1:3000` only, worker no ports, stop grace period, JSON log rotation.
+- **Pinned node base:** `node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070`
+  (currently the official tag manifest digest; update deliberately).
+- **Build context exclusions:** `.dockerignore` excludes `.env*` (except `.env.example`), `.git`, node_modules, `.next`,
+  logs, Compose/docs; build-time DB URLs are non-secret placeholders.
 
-| Image | Role | Pin | Notes |
-|---|---|---|---|
-| `postgres:16-alpine` | Primary database | Major tag only; no digest | Mutable tag; no resource limits; no read-only filesystem |
-| `minio/minio:RELEASE.2025-04-22T22-12-26Z` | S3-compatible object storage | Release tag; no digest | Mutable tag; root credentials from environment |
-| `minio/mc:RELEASE.2025-04-22T22-12-26Z` | One-shot bucket creation | Release tag; no digest | Short-lived container; least concern |
-| `qdrant/qdrant:v1.20.3` | Derived vector index | Version tag; no digest | API key required by Compose; no resource limits |
-| `postgres` service in CI | CI database | `postgres:16` | CI-only, disposable |
+## 3. Vulnerability scanning and exception policy (enforceable gate)
 
-### 1.4 Development-only images
+- CI builds the actual production image with `docker build --pull --iidfile image-id.txt`, records the image ID, generates
+  SPDX SBOM via `anchore/sbom-action`, runs Trivy JSON on `CRITICAL,HIGH` with `ignore-unfixed: false`, and evaluates it
+  with `deploy/scripts/check_image_vulns.py` (same gate in prepared release workflow).
+- Policy: **CRITICAL always blocks and cannot be excepted**; HIGH blocks unless a finding-specific exception in
+  `deploy/security/image-scan-exceptions.json` matches vulnerability ID + package (optional installed version) and has
+  non-empty owner, justification and unexpired `reviewBy` date. CRITICAL exceptions are invalid; invalid/expired policy
+  input fails closed. CI artifact `image-scan` retains SBOM, Trivy JSON, policy summary and image ID on success/failure;
+  scanned tag identity is verified against built image ID.
+- **Current disposition (M1):** 0 CRITICAL; 10 HIGH exceptions for unfixed Debian base package advisories
+  (`dpkg`, `gzip`, `libacl1`, `libncursesw6`/`libtinfo6`/`ncurses-base`/`ncurses-bin`, `libsystemd0`/`libudev1`,
+  `perl-base`). All have no fixed Debian bookworm version, are outside the Node/Prisma app/worker runtime path and run
+  non-root with cap_drop ALL; owner `release-manager`, reviewBy `2027-03-31`. Exceptions are visible in summary output
+  (unused exceptions also reported) and expire/re-review; never silent/permanent.
+- **Why acceptable:** all previously reported Critical/High actionable findings (npm/corepack/pnpm bundled deps, Prisma
+  tooling transitive advisories, fixed Debian packages) are eliminated; remaining base OS advisories are individually
+  reviewed with explicit expiry.
 
-| Image | Role | Pin | Notes |
-|---|---|---|---|
-| `redis:7-alpine` | Local development only | Major tag | Not used by the application; absent from the production stack. Published port, no auth. Never expose it. |
-| `minio/mc` | Local bucket setup | **Untagged** | Floating tag; acceptable only because it is development-only, but it should still be pinned for reproducibility |
+## 4. Supply chain, SBOM and provenance
 
-The development Compose file also hardcodes `minioadmin` / `minioadmin`. This is
-a documented local default, not a production credential. It must never be
-reused outside local development.
+- App image: SPDX SBOM + Trivy JSON + policy summary + built image ID are CI/release artifacts; publication resolves GHCR
+  `RepoDigest` into `image-digest.txt` attached to GitHub Release. Base image digest pinned; Actions pinned to immutable
+  commit SHAs; `pnpm-lock.yaml` frozen install.
+- Hermes image: `runtime-manifest.json` pins upstream version/commit/image tag/tool count; `runtime-image.lock.json`
+  records manifest/index/config/layer/archive digests, plugin version/tool count, Python and manifest hash; reproducible
+  deterministic build verified by two builds; plugin tests/manifest tests run in CI. OCI rootfs executed through production
+  driver for isolation/tool/runtime validation.
+- Embedding service Python requirements use version ranges and its Dockerfile base is tag-only; MinIO builder bases and
+  Postgres/Qdrant tags are not digest-pinned. These are documented reproducibility gaps for future releases (not hidden).
 
-## 2. Dockerfile assessment
+## 5. Compose and deployment assessment
 
-### 2.1 Application `Dockerfile`
+`docker-compose.prod.yml` defines production core stack (Postgres, MinIO, minio-provision, migrate, app, worker, Qdrant)
+and optional `embedding`/`external-search` profiles; app/worker build from `Dockerfile` and use explicit
+`researchflow-app:0.1.0-rc.1` RC tag. Migration is one-shot explicit `migrate` service using Node/Prisma CLI. App depends
+on healthy Postgres + successful minio-provision/migrate; MinIO identities separate root vs bucket-scoped app/backup.
+Agent is explicitly unsupported in Compose; host-native OCI only. CI Deployment smoke exercises config validation, image
+build, MinIO scoped identity, migrations, health, bootstrap/upload/extraction/private PDF, session revocation, metrics auth,
+restart persistence, teardown.
 
-| Property | State | Assessment |
-|---|---|---|
-| Base image pinning | `node:22-bookworm-slim` | Tag only; pin a digest for reproducible release builds |
-| Multi-stage build | **No** — install, build, and runtime share one stage | Dev dependencies and build tooling remain in the runtime image; larger attack surface |
-| Non-root execution | `USER nextjs` (UID 1001) | Good |
-| Secrets in image | Build args are non-secret placeholders; `.env` excluded by `.dockerignore` | Good |
-| Healthcheck | `/api/health` | Good |
-| Read-only filesystem | Not set in Compose | The app writes logs; read-only requires tmpfs/log volume design |
-| Capabilities | Not dropped in Compose | Add `cap_drop: [ALL]` and `security_opt: [no-new-privileges:true]` |
-| Resource limits | Not set in Compose | Add memory/CPU/pids limits |
-| Reproducibility | `--frozen-lockfile`, pinned pnpm | Good for npm; base digest and `apt` package versions remain unpinned |
-| Dependency provenance | pnpm lockfile | Good |
+## 6. Release requirements
 
-A multi-stage runtime image is recommended before `1.0.0`. It must preserve the
-Prisma client, Next.js standalone output or production `node_modules`, and the
-`pnpm start` command. That change requires a full build and runtime smoke test;
-it is not a governance-only edit.
-
-### 2.2 Embedding service `Dockerfile`
-
-| Property | State | Assessment |
-|---|---|---|
-| Base image pinning | `python:3.12-slim-bookworm` | Tag only |
-| Requirements pinning | `sentence-transformers>=5.0`, `torch>=2.0`, `numpy>=1.26` | **Not reproducible**; the same image tag can resolve to different versions |
-| Torch index | Default CUDA wheel (`cu124`) | Large image even for CPU deployments; CPU build is opt-in via build arg |
-| Non-root | `USER embedding` (UID 10001) | Good |
-| Model download | None; model must be mounted | Good fail-closed design |
-| Healthcheck | `/health` | Good |
-| Compose hardening | No `cap_drop`, no `read_only`, no resource limits | Needs hardening |
-
-Pin exact versions and hashes before this image is called reproducible. The
-model identity is already pinned (`BAAI/bge-m3` revision `5617a9f6…`, 1024
-dimensions, `m5-v1`).
-
-### 2.3 Hermes runtime `Dockerfile`
-
-| Property | State | Assessment |
-|---|---|---|
-| Upstream pin | Commit `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`, `uv.lock` | Strong |
-| Base image | `python:3.14-slim`, overridable by `PYTHON_IMAGE` | Tag only; pin digest for release |
-| Multi-stage | Yes (build + runtime) | Good |
-| Non-root | `USER hermes` | Good |
-| License verification | `verify_license.py` fails the build if the upstream notice is missing | Strong |
-| SBOM | `uv pip freeze` recorded in the image | Good |
-| Runtime isolation | OCI sandbox with seccomp/Landlock, per-user scope | Strong; host-native systemd topology |
-| Secrets | No ResearchFlow source, database credential, or provider key in the image | Good |
-
-This image is the best example of reproducible external-runtime packaging in the
-repository. A digest-pinned base image is the remaining improvement.
-
-## 3. Compose assessment
-
-### Production (`docker-compose.prod.yml`)
-
-Strengths:
-
-- no database, object-store, Qdrant, or SearXNG port published to the host;
-- app bound to `127.0.0.1:3000` only;
-- explicit image versions (no `latest`);
-- healthchecks on stateful services and the app;
-- named volumes for state;
-- separate `search_api` (internal) and `search_egress` networks;
-- `external-search` receives only the variables it needs, not database or LLM
-  secrets;
-- `read_only`, `cap_drop: [ALL]`, and `no-new-privileges` on `searxng` and
-  `external-search`;
-- resource limits on `searxng` and `external-search`;
-- one-shot `migrate` before `app` and `worker`;
-- log rotation configured.
-
-Gaps:
-
-| Gap | Affected services | Risk | Recommendation |
-|---|---|---|---|
-| No digest pins | `postgres`, `minio`, `minio/mc`, `qdrant`, app, embedding, Hermes base | Mutable tag changes the runtime | Pin tag + digest for production |
-| No resource limits | `postgres`, `minio`, `qdrant`, `embedding`, `app`, `worker`, `migrate` | One process can starve the host | Add `mem_limit`, `cpus`, `pids_limit` calibrated per host |
-| No capability drop | `postgres`, `minio`, `qdrant`, `embedding`, `app`, `worker`, `migrate` | Unnecessary capabilities | Add `cap_drop: [ALL]` where the image permits |
-| No `no-new-privileges` | Same set | Privilege escalation surface | Add `security_opt: [no-new-privileges:true]` |
-| Secrets via environment | app, worker, migrate (`env_file: .env`) | Visible in `docker inspect` and process environment | Prefer an external secret store or restricted env file; document the residual risk |
-| No `read_only` | app, worker, embedding | Writable root filesystem | Add with explicit writable volumes/tmpfs after testing |
-| Single-stage app image | app/worker/migrate/external-search | Dev tooling in runtime | Multi-stage build |
-| No image scan/SBOM in build | All | Unknown OS/library CVEs | Add Trivy/Grype + Syft to release |
-
-### Development (`docker-compose.yml`)
-
-- Intended for local development only.
-- Redis is unused by the application and absent from production.
-- `minio/mc` is untagged.
-- Credentials are hardcoded local defaults.
-- Ports are published to the host.
-
-Do not deploy this file. Its existence is fine; its defaults must not be copied
-to production.
-
-## 4. Critical external versions and digests
-
-| Component | Version | Digest / revision | Source |
-|---|---|---|---|
-| PostgreSQL | 16 (alpine) | Not pinned | `docker-compose.prod.yml` |
-| MinIO | `RELEASE.2025-04-22T22-12-26Z` | Not pinned | Compose |
-| MinIO client | `RELEASE.2025-04-22T22-12-26Z` | Not pinned | Compose |
-| Qdrant | `v1.20.3` | Not pinned | Compose |
-| SearXNG | `2026.12.12-24d2ed53d` | `sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0` | `docs/architecture/M10-SEARXNG-DEPLOYMENT.md` |
-| Hermes | v1.0.0 @ `2e0157dd…` | Image `1.0.0-rf.3`; documented digest `sha256:23c30af4…d8f882` | `docs/architecture/PRODUCTION-DEPLOYMENT.md` |
-| BGE-M3 | revision `5617a9f61b028005a4858fdac845db406aefb181` | 1024 dims, Cosine, L2, `m5-v1` | Compose / M5 docs |
-| vLLM / Qwen | Operator-owned shared service | Not defined here | T3-4a docs; **do not modify** |
-| VisionFlow | Not referenced in `main` | — | — |
-
-## 5. Recommendations (prioritised)
-
-| Priority | Action | Reason | Validation |
-|---|---|---|---|
-| P0 | Pin production image digests | Supply-chain integrity | Pull by digest; `docker image inspect` |
-| P0 | Add app/worker/embedding resource limits, `cap_drop`, `no-new-privileges` | Host protection | `docker compose config`; runtime smoke |
-| P0 | Pin embedding Python requirements | Reproducibility | Rebuild and verify model identity/health |
-| P1 | Multi-stage app image | Smaller attack surface | Build, start, healthcheck, PDF flow |
-| P1 | Add image scanning and SBOM to release | Vulnerability visibility | Trivy/Grype + Syft report |
-| P1 | Pin `minio/mc` in development Compose | Reproducibility | `docker compose config` |
-| P2 | Evaluate read-only root filesystems | Immutable runtime | Log/tmp volume test |
-| P2 | Pin base images for Hermes/embedding/app | Reproducible builds | Rebuild reproducibility check |
-| P3 | Remove unused Redis from development or label it clearly | Reduce confusion | Confirm no code references |
-
-Do not upgrade Hermes, SearXNG, vLLM, Qwen, or the base images during a
-governance change. Each upgrade is a separate compatibility decision.
-
-## 6. Validation performed
-
-```bash
-python3 -c "import yaml; yaml.safe_load(open('docker-compose.yml')); print('OK')"
-python3 -c "import yaml; yaml.safe_load(open('docker-compose.prod.yml')); print('OK')"
-```
-
-Both Compose files parse as YAML. `docker compose config` could not be run
-because Docker is not installed in the audit environment. No image was built,
-pulled, or scanned.
-
-## 7. Release requirement
-
-A release may publish an app image only when:
-
-- the image is built from the release commit;
-- the base image is pinned;
-- the image is scanned and the SBOM is retained;
-- the digest is recorded in the release notes;
-- production Compose references the version and, for rollout, the digest;
-- the image runs as non-root and passes its healthcheck;
-- no secret is present in any layer.
-
-`latest` must never be the only production identifier.
+- [ ] Required CI image job passes policy gate on release commit; artifacts retained.
+- [ ] No unresolved CRITICAL finding; every HIGH exception active, owned, justified, expiring/reviewed.
+- [ ] Release image built from reviewed commit, scanned image ID verified, immutable GHCR digest recorded and attached with
+  SBOM/scan artifacts.
+- [ ] Compose smoke green; operator deployment uses explicit digest behind TLS loopback proxy; no secrets in build args/layers.
+- [ ] Hermes image pin matches manifest/lock/plugin when Agent is enabled; demo/old images are not silently substituted.

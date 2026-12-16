@@ -1,0 +1,102 @@
+# ResearchFlow Release Roadmap
+
+This file tracks release workstreams and deferred product work that must not be silently dropped.
+It is a planning aid; authoritative release criteria live in
+[`docs/engineering/RELEASE_PROCESS.md`](../engineering/RELEASE_PROCESS.md).
+
+## M1 — Release Blocker Resolution and Production Hardening
+
+**Status:** in progress — final candidate regression/evidence recorded in
+[`M1-FINAL-REGRESSION-REPORT.md`](./M1-FINAL-REGRESSION-REPORT.md) and
+[`M1-BLOCKER-RESOLUTION-REPORT.md`](./M1-BLOCKER-RESOLUTION-REPORT.md).
+**Goal:** reach `RELEASE BLOCKERS RESOLVED — READY FOR FINAL CANDIDATE VALIDATION` without creating a tag/release.
+
+Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLAN.md)):
+
+- Container image hardening/scan policy gate, SBOM/image identity artifacts, dependency/Prisma tooling advisory
+  disposition.
+- Hermes canonical version manifest, rebuilt reproducible `1.0.0-rf.4` OCI rootfs with plugin 1.4.0/36 tools, real
+  production OCI validation and Ollama context-size root-cause investigation.
+- Worker lease fencing, bounded poison-task handling and idempotent/locked audit-spool drain with worker automation.
+- Generic supported-baseline database upgrade rehearsal in required CI.
+- Release engineering: version/image tag plan, prepared non-publishing release workflow, changelog/release notes,
+  policy refresh, operator documentation accuracy.
+- Final candidate full regression and manual browser validation.
+
+## M2 — Galaxy & Journey Visual Redesign and Walkthrough Production
+
+**Status:** **PLANNED / NOT STARTED** (tracked follow-up; not complete, not removed from release plan).
+**Goal:** deliver the previously requested visual-experience workstream as a dedicated integrated milestone.
+
+### M2-A Literature Discovery Galaxy redesign
+
+- Rework Galaxy around **recognizable classical scholarly documents floating in a deep three-dimensional interstellar
+  environment**.
+- Papers must not look like planets, spheres/moons, glowing balls, generic graph nodes or ordinary rectangular cards.
+  Use archival/aged-paper physicality: document thickness/layered edges, subtle folds/surfaces, refined borders and
+  readable typography; titles/essential bibliographic metadata visible where appropriate.
+- Improve 3D spatial environment: meaningful depth/scale, multiple star/celestial layers, atmospheric perspective,
+  subtle volumetric effects, refined lighting/shadows/material response, ambient illumination, restrained particles,
+  natural spatial distribution, smooth camera/navigation/zoom and clear foreground/midground/background hierarchy.
+- Preserve paper identify/select/inspect/expand, title/metadata access, relationship types/evidence/provenance, dense
+  region readability/navigation/accessibility, canonical Paper identity, provider abstraction/provenance, Galaxy
+  sessions/navigation, Library→Galaxy and Journey→Galaxy entry, context-preserving return, localization and one unified
+  Galaxy implementation across every entry point.
+- Required browser visual QA: initial view, classical papers in space, dense clusters, selected paper/inspector,
+  zoom/depth variations, paper relationships, camera transitions, responsive layouts; papers that still read as
+  planets/nodes/cards fail acceptance.
+
+### M2-B Research Journey elevated presentation
+
+- Present Research Journey from a wide elevated top-down/isometric establishing camera showing a substantial portion of
+  the Persian Carpet, then smooth camera approach along the active research path, focused node inspection, path-following
+  movement and return to the elevated overview (no immediate ground-level close-up or abrupt jumps).
+- Explicitly show multiple actual research nodes distributed across the carpet, appropriate node types, connections/
+  paths, an active researcher's path, how selecting a node reveals details/activity, and how shared resources participate
+  in multiple researchers' paths.
+- Demonstrate a coherent research scenario/workflow: enter Journey → elevated overview → identify active path → observe
+  multiple connected nodes → select paper node/details → show relationship to other resources → navigate along path →
+  preserve broader context → return to wider overview.
+- Preserve the Persian Carpet as the actual spatial foundation (depth, patterns/geometry, texture/material, spatial
+  organization, Persian/West Asian identity); avoid generic fantasy map/city/graph/sci-fi landscape.
+- Maintain distinct identity from Galaxy (Persian carpet/elevated researcher paths/collaborative activity vs
+  interstellar classical-paper exploration) within one workstation.
+- Required browser visual QA: elevated carpet overview, multiple nodes, active paths, selection/inspection, camera
+  perspectives, path navigation, responsive layouts, Persian RTL and English LTR.
+
+### M2-C Full walkthrough re-record and GitHub publication
+
+- Re-record the **entire** walkthrough using the final integrated application after both visual experiences are accepted;
+  do not edit/append to the old video. The old 2:19.6 walkthrough at the existing docs pre-release remains historical
+  until replaced.
+- Camera choreography: Journey elevated establishing → descent/approach → node inspection → path-following → elevated
+  return; Galaxy interstellar establishing → paper reveal → approach → selection/inspection → nearby relationship
+  exploration → zoom/navigation. Deliberate pacing; no abrupt jumps/excessive rotation/obscured labels/long static shots.
+- Video production target: high-quality MP4, 1440×900 or higher, ≥30 FPS, H.264, AAC when audio/narration included,
+  clear English captions, professional pacing/transitions; duration driven by meaningful demonstrated functionality.
+- Use realistic demo data and verified functioning workflows; tell a coherent product story connecting Journey, Galaxy
+  and the broader ResearchFlow workstation.
+- Upload to existing GitHub walkthrough release (`docs-walkthrough-2026-12`), replacing the previous primary walkthrough
+  asset, preserving discoverability/role; update README/docs references if URL/metadata changes; verify the new asset is
+  accessible and the old video is no longer presented as current; report exact release URL and published asset name.
+- Update all screenshots/docs visuals showing old Galaxy design and materially changed Journey presentation; update media
+  provenance/storyboard (`docs/media/README.md`).
+
+### M2-D Regression and integration acceptance
+
+- Preserve canonical Paper identity, Journey architecture, Galaxy architecture, workspace-authoritative navigation,
+  context preservation, shared resources, researcher-specific paths and localization.
+- Run relevant automated tests/manual browser validation for Galaxy navigation/selection/search/filtering/relationship
+  expansion, Journey node selection/path navigation/context preservation, Library→Galaxy→return, Journey→Galaxy→return,
+  localization/RTL and responsive behavior; no duplicate Paper models or Galaxy implementations.
+- Final M2 acceptance requires browser-based visual inspection (not build/test passes alone), functional regression,
+  documentation updates, and verified GitHub video replacement.
+
+## Deferred / follow-up candidates (not required for v0.1.0)
+
+- Optional embedding/SearXNG/paid-LLM/email live validation in representative deployments.
+- Docling sidecar and OCR/VLM extraction support beyond current `FAST_TEXT`/operator-provided `STRUCTURED` boundary.
+- Broader WebKit/Firefox and manual screen-reader accessibility coverage; retire stale legacy E2E fixtures.
+- Multi-replica shared rate limiting and stronger CSRF tokens; legacy `/api/settings/*` route-workspace migration.
+- Idle Hermes sandbox reaper and sandbox-token rotation/expiry policy.
+- Additional release automation refinements only after first manual release execution validates the prepared workflow.
