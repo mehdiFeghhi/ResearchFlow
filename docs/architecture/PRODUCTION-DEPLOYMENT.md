@@ -10,11 +10,11 @@ prerequisite.
 
 | Item | Value |
 |---|---|
-| Application | `main` @ M9-B.6 |
-| Hermes image | `researchflow/hermes-agent:1.0.0-rf.3` |
-| Image digest | `sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882` |
+| Application | `main` @ `0a85107` (pre-release M1 candidate) |
+| Hermes image | `researchflow/hermes-agent:1.0.0-rf.4` |
+| Image digest | `sha256:fe013fdb29379de463149e2bcffcf8c25d74d0c0f46167e170ac6756d6514bc0` |
 | Hermes | v1.0.0 @ `2e0157dd930767521e3f9ed1a7f61a7b59a0576d` |
-| Plugin | `researchflow_hermes` 1.1.0, 13 read-only tools |
+| Plugin | `researchflow_hermes` 1.4.0, 36 tools |
 | Embedding | `BAAI/bge-m3` @ `5617a9f61b028005a4858fdac845db406aefb181`, 1024 dims, Cosine, L2, `m5-v1` |
 
 ---
@@ -260,7 +260,7 @@ AGENT_OCI_ROOTFS=/var/lib/researchflow/hermes/rootfs
 AGENT_OCI_STATE_ROOT=/var/lib/researchflow/hermes/state
 AGENT_OCI_BUNDLE_ROOT=/var/lib/researchflow/hermes/bundles
 AGENT_OCI_SECCOMP=/etc/researchflow/seccomp.json
-AGENT_OCI_IMAGE_DIGEST=sha256:23c30af4...
+AGENT_OCI_IMAGE_DIGEST=sha256:fe013fdb29379de463149e2bcffcf8c25d74d0c0f46167e170ac6756d6514bc0
 AGENT_OCI_CPU_CORES=1
 AGENT_OCI_REQUIRE_LANDLOCK=true
 AGENT_HERMES_PLUGIN_PATH=/opt/researchflow/services/hermes-plugin/researchflow_hermes

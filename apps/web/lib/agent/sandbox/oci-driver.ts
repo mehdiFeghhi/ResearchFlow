@@ -27,7 +27,7 @@ import { connect as netConnect, createServer as createTcpServer } from "node:net
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { AgentError } from "../errors";
-import type { AgentConfig } from "../config";
+import { assertOciProxyUrl, type AgentConfig } from "../config";
 import { HermesClient } from "../hermes/client";
 import { assertSandboxDescriptor, type SandboxDescriptor } from "./policy";
 import {
@@ -458,6 +458,18 @@ export class OciSandboxDriver implements SandboxDriver {
     if (llm.protocol !== "http:" && llm.protocol !== "https:") {
       throw new AgentError("UNAVAILABLE", "The sandbox egress origin must be http or https");
     }
+    try {
+      // The entrypoint's in-container bridge and Landlock policy hardcode the
+      // 127.0.0.1:3000 loopback relay. Reject any origin that cannot reach it
+      // before provisioning so a public APP_URL cannot silently break runs.
+      assertOciProxyUrl(this.config.llmProxyBaseUrl, "AGENT_LLM_PROXY_BASE_URL");
+      assertOciProxyUrl(this.config.toolGatewayBaseUrl, "AGENT_TOOL_GATEWAY_BASE_URL");
+    } catch (error) {
+      throw new AgentError(
+        "UNAVAILABLE",
+        error instanceof Error ? error.message : "Invalid OCI proxy configuration"
+      );
+    }
   }
 
   private async teardown(sandboxId: string): Promise<void> {
@@ -465,7 +477,7 @@ export class OciSandboxDriver implements SandboxDriver {
     await execFileAsync("systemctl", ["--user", "stop", `${unit}.scope`]).catch(() => undefined);
     await execFileAsync("systemctl", ["--user", "reset-failed", `${unit}.scope`]).catch(() => undefined);
     if (this.config.ociRuntimePath) {
-      await execFileAsync("unshare", [
+      await execFileAsync(this.config.ociUnsharePath, [
         "-Ur",
         this.config.ociRuntimePath,
         "--root",
@@ -483,7 +495,7 @@ export class OciSandboxDriver implements SandboxDriver {
 
   private async containerPid(sandboxId: string): Promise<number | null> {
     try {
-      const { stdout } = await execFileAsync("unshare", [
+      const { stdout } = await execFileAsync(this.config.ociUnsharePath, [
         "-Ur",
         this.config.ociRuntimePath,
         "--root",

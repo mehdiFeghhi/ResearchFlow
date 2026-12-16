@@ -30,12 +30,104 @@ import subprocess
 import sys
 import tarfile
 
-IMAGE_NAME = "researchflow/hermes-agent"
-HERMES_COMMIT = "2e0157dd930767521e3f9ed1a7f61a7b59a0576d"
-HERMES_TAG = "v1.0.0"
-PLUGIN_VERSION = "1.1.0"
-PYTHON_VERSION = "3.14.0"
-SANDBOX_UID = 10001
+SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
+DEFAULT_MANIFEST = SCRIPT_DIR / "runtime-manifest.json"
+
+
+def load_manifest(path: pathlib.Path = DEFAULT_MANIFEST) -> dict:
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"cannot read runtime manifest {path}: {exc}") from exc
+    if manifest.get("schemaVersion") != 1:
+        raise SystemExit("runtime manifest must have schemaVersion 1")
+    for section in ("upstream", "image", "plugin", "runtime", "build"):
+        if not isinstance(manifest.get(section), dict):
+            raise SystemExit(f"runtime manifest is missing {section}")
+    return manifest
+
+
+MANIFEST = load_manifest()
+IMAGE_NAME = MANIFEST["image"]["repository"]
+HERMES_VERSION = str(MANIFEST["upstream"]["version"])
+HERMES_COMMIT = str(MANIFEST["upstream"]["commit"])
+HERMES_TAG = f"v{HERMES_VERSION}" if not HERMES_VERSION.startswith("v") else HERMES_VERSION
+DEFAULT_IMAGE_TAG = str(MANIFEST["image"]["tag"])
+PLUGIN_NAME = str(MANIFEST["plugin"]["package"])
+PLUGIN_EXPECTED_TOOLS = int(MANIFEST["plugin"]["expectedToolCount"])
+PYTHON_VERSION = str(MANIFEST["runtime"]["pythonVersion"])
+SANDBOX_UID = int(MANIFEST["runtime"]["sandboxUid"])
+PLUGIN_VERSION = ""
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+MANIFEST_SHA256 = sha256_text(DEFAULT_MANIFEST.read_text(encoding="utf-8"))
+
+
+def validate_plugin(plugin: pathlib.Path) -> tuple[str, list[str]]:
+    """Validate plugin packaging metadata against the canonical manifest.
+
+    The plugin version is authoritative in ``pyproject.toml``; ``plugin.yaml``
+    and the registered tool schemas must agree, and the declared tool count must
+    match the manifest. A mismatch fails the build before any image is made.
+    """
+    pyproject_path = plugin / "pyproject.toml"
+    if not pyproject_path.is_file():
+        raise SystemExit(f"missing plugin metadata: {pyproject_path}")
+    pyproject_text = pyproject_path.read_text(encoding="utf-8")
+    project_match = re.search(r"(?ms)^\[project\]\s*\n(.*?)(?=^\[|\Z)", pyproject_text)
+    project_section = project_match.group(1) if project_match else ""
+    name_match = re.search(r'^name\s*=\s*"([^"]+)"', project_section, flags=re.M)
+    version_match_pyproject = re.search(
+        r'^version\s*=\s*"([^"]+)"', project_section, flags=re.M
+    )
+    package_name = name_match.group(1) if name_match else None
+    if package_name != PLUGIN_NAME:
+        raise SystemExit(f"plugin package mismatch: {package_name!r} != {PLUGIN_NAME!r}")
+    version = (version_match_pyproject.group(1) if version_match_pyproject else "").strip()
+    if not version:
+        raise SystemExit("plugin pyproject.toml has no version")
+
+    manifest_path = plugin / "researchflow_hermes" / "plugin.yaml"
+    if not manifest_path.is_file():
+        raise SystemExit(f"missing plugin manifest: {manifest_path}")
+    manifest_text = manifest_path.read_text(encoding="utf-8")
+    version_match = re.search(r"^version:\s*(\S+)\s*$", manifest_text, flags=re.M)
+    if not version_match or version_match.group(1) != version:
+        raise SystemExit(
+            f"plugin.yaml version {version_match.group(1) if version_match else 'missing'!r} "
+            f"does not match pyproject version {version!r}"
+        )
+    declared_tools = re.findall(
+        r"^  -\s+(research_[a-z0-9_]+)\s*$", manifest_text, flags=re.M
+    )
+    if len(declared_tools) != len(set(declared_tools)):
+        raise SystemExit("plugin.yaml declares duplicate tools")
+    if len(declared_tools) != PLUGIN_EXPECTED_TOOLS:
+        raise SystemExit(
+            f"plugin.yaml declares {len(declared_tools)} tools; runtime manifest expects {PLUGIN_EXPECTED_TOOLS}"
+        )
+
+    sys.path.insert(0, str(plugin.resolve()))
+    try:
+        schemas = __import__("researchflow_hermes.tools.schemas", fromlist=["TOOLS"])
+        schema_tools = [str(tool["name"]) for tool in schemas.TOOLS]
+    except Exception as exc:  # pragma: no cover - defensive build guard
+        raise SystemExit(f"cannot import plugin tool schemas: {exc}") from exc
+    finally:
+        sys.path.remove(str(plugin.resolve()))
+    if len(schema_tools) != PLUGIN_EXPECTED_TOOLS or len(schema_tools) != len(set(schema_tools)):
+        raise SystemExit(
+            f"registered tool schemas count {len(schema_tools)} does not match manifest {PLUGIN_EXPECTED_TOOLS}"
+        )
+    if set(schema_tools) != set(declared_tools):
+        missing = sorted(set(schema_tools) - set(declared_tools))
+        extra = sorted(set(declared_tools) - set(schema_tools))
+        raise SystemExit(f"plugin.yaml tools drift from registered schemas: missing={missing} extra={extra}")
+    return version, sorted(schema_tools)
 
 BUSYBOX_APPLETS = [
     "sh", "ls", "cat", "cp", "mv", "rm", "mkdir", "rmdir", "ln", "chmod",
@@ -519,6 +611,8 @@ def build_image(args: argparse.Namespace, root: pathlib.Path) -> dict:
                 "com.researchflow.hermes.tag": HERMES_TAG,
                 "com.researchflow.hermes.commit": HERMES_COMMIT,
                 "com.researchflow.plugin.version": PLUGIN_VERSION,
+                "com.researchflow.plugin.tools": str(PLUGIN_EXPECTED_TOOLS),
+                "com.researchflow.runtime.manifest.sha256": MANIFEST_SHA256,
                 "com.researchflow.python.version": PYTHON_VERSION,
                 "com.researchflow.sandbox.uid": str(SANDBOX_UID),
                 "com.researchflow.mac": "landlock",
@@ -535,8 +629,8 @@ def build_image(args: argparse.Namespace, root: pathlib.Path) -> dict:
         "history": [
             {
                 "created": created,
-                "created_by": "researchflow M9-B.4 reproducible offline build",
-                "comment": "pinned Hermes v1.0.0 source + locked venv + plugin",
+                "created_by": "researchflow M1 reproducible offline build",
+                "comment": f"pinned Hermes {HERMES_TAG} source + locked venv + plugin {PLUGIN_VERSION}",
             }
         ],
     }
@@ -581,11 +675,8 @@ def build_image(args: argparse.Namespace, root: pathlib.Path) -> dict:
     (oci / "oci-layout").write_text(json.dumps({"imageLayoutVersion": "1.0.0"}) + "\n")
 
     archive = args.out / f"{IMAGE_NAME.replace('/', '-')}-{args.tag}.oci.tar"
-    print("writing OCI archive", flush=True)
-    with tarfile.open(archive, "w") as tar:
-        tar.add(oci / "oci-layout", arcname="oci-layout")
-        tar.add(oci / "index.json", arcname="index.json")
-        tar.add(oci / "blobs", arcname="blobs")
+    print("writing deterministic OCI archive", flush=True)
+    archive_digest, _ = deterministic_tar(oci, archive)
 
     return {
         "image": f"{IMAGE_NAME}:{args.tag}",
@@ -596,13 +687,40 @@ def build_image(args: argparse.Namespace, root: pathlib.Path) -> dict:
         "layer_digest": f"sha256:{layer_digest}",
         "layer_size": layer_size,
         "archive": str(archive),
-        "archive_sha256": sha256_file(archive),
+        "archive_sha256": archive_digest,
         "oci_layout": str(oci),
         "rootfs": str(root),
-        "hermes": {"tag": HERMES_TAG, "commit": HERMES_COMMIT},
+        "hermes": {"tag": HERMES_TAG, "version": HERMES_VERSION, "commit": HERMES_COMMIT},
+        "plugin": {
+            "name": PLUGIN_NAME,
+            "version": PLUGIN_VERSION,
+            "toolCount": PLUGIN_EXPECTED_TOOLS,
+        },
         "plugin_version": PLUGIN_VERSION,
+        "plugin_tool_count": PLUGIN_EXPECTED_TOOLS,
         "python_version": PYTHON_VERSION,
         "sandbox_uid": SANDBOX_UID,
+        "runtime_manifest_sha256": MANIFEST_SHA256,
+    }
+
+
+def build_lock(metadata: dict) -> dict:
+    """Stable, path-free provenance record suitable for committing to the repo."""
+    return {
+        "schemaVersion": 1,
+        "image": metadata["image"],
+        "tag": metadata["tag"],
+        "manifest_digest": metadata["manifest_digest"],
+        "index_digest": metadata["index_digest"],
+        "config_digest": metadata["config_digest"],
+        "layer_digest": metadata["layer_digest"],
+        "layer_size": metadata["layer_size"],
+        "archive_sha256": metadata["archive_sha256"],
+        "hermes": metadata["hermes"],
+        "plugin": metadata["plugin"],
+        "python_version": metadata["python_version"],
+        "sandbox_uid": metadata["sandbox_uid"],
+        "runtime_manifest_sha256": metadata["runtime_manifest_sha256"],
     }
 
 
@@ -632,14 +750,25 @@ def main() -> None:
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--overlay-dir", type=pathlib.Path)
     parser.add_argument("--package-versions", type=pathlib.Path)
-    parser.add_argument("--tag", default="1.0.0-rf.3")
+    parser.add_argument("--tag", default=DEFAULT_IMAGE_TAG)
+    parser.add_argument("--lock-out", type=pathlib.Path)
     parser.add_argument("--extract", action="store_true")
     args = parser.parse_args()
+    if args.tag != DEFAULT_IMAGE_TAG:
+        raise SystemExit(
+            f"--tag {args.tag!r} does not match runtime-manifest.json image tag {DEFAULT_IMAGE_TAG!r}"
+        )
+    # Validate the plugin packaging/tool manifest before creating any output.
+    global PLUGIN_VERSION
+    PLUGIN_VERSION, _tool_names = validate_plugin(args.plugin)
     args.out.mkdir(parents=True, exist_ok=True)
 
     root = build_rootfs(args)
     metadata = build_image(args, root)
     (args.out / "image-meta.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    if args.lock_out:
+        args.lock_out.parent.mkdir(parents=True, exist_ok=True)
+        args.lock_out.write_text(json.dumps(build_lock(metadata), indent=2) + "\n")
     if args.extract:
         extract(args, metadata)
     print(json.dumps(metadata, indent=2))

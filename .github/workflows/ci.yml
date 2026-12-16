@@ -266,6 +266,9 @@ jobs:
       - name: Hermes plugin contract tests (stdlib)
         run: python3 -m unittest discover -s services/hermes-plugin/tests -v
 
+      - name: Hermes runtime manifest and initializer tests (stdlib)
+        run: python3 -m unittest discover -s services/hermes/tests -v
+
       - name: Embedding service contract tests (fake embedder)
         run: |
           set -euo pipefail

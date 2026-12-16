@@ -8,7 +8,7 @@
 #
 #   docker build -f services/hermes/Dockerfile \
 #     --build-arg HERMES_SOURCE_SHA256=<sha256-of-source-archive> \
-#     -t researchflow/hermes-agent:1.0.0-rf.1 .
+#     -t researchflow/hermes-agent:1.0.0-rf.4 .
 #
 # The upstream commit is pinned in the default source URL. Do not use a floating
 # branch. Builds are reproduced from that commit and its `uv.lock`; a
