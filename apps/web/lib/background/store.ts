@@ -2,6 +2,7 @@
  * P1-T05 — PostgreSQL-backed task store. All mutations are scoped/conditional
  * so multiple workers (or a worker restart) cannot execute the same task twice.
  */
+import { randomUUID } from "node:crypto";
 import type { BackgroundTask, Prisma } from "@prisma/client";
 import { assertTransition, type TaskStatus } from "./task-state";
 import { sanitizeError } from "./sanitize";
@@ -108,16 +109,30 @@ export function listTasks(
   });
 }
 
+type LeaseGuard = { lockToken?: string | null; lockedBy?: string | null };
+
+function leaseWhere(guard: LeaseGuard): Prisma.BackgroundTaskWhereInput {
+  const where: Prisma.BackgroundTaskWhereInput = {};
+  if (guard.lockToken !== undefined) where.lockToken = guard.lockToken;
+  if (guard.lockedBy !== undefined) where.lockedBy = guard.lockedBy;
+  return where;
+}
+
+function taskLease(task: BackgroundTask): LeaseGuard {
+  return { lockToken: task.lockToken ?? null, lockedBy: task.lockedBy ?? null };
+}
+
 /** Conditional transition. Returns false when another worker changed the row first. */
 export async function transitionTask(
   db: TaskDb,
   task: BackgroundTask,
   to: TaskStatus,
-  extra: Prisma.BackgroundTaskUncheckedUpdateManyInput = {}
+  extra: Prisma.BackgroundTaskUncheckedUpdateManyInput = {},
+  guard: LeaseGuard = {}
 ): Promise<boolean> {
   assertTransition(task.status as TaskStatus, to);
   const result = await db.backgroundTask.updateMany({
-    where: { id: task.id, status: task.status },
+    where: { id: task.id, status: task.status, ...leaseWhere(guard) },
     data: { status: to, ...extra }
   });
   return result.count === 1;
@@ -137,10 +152,14 @@ export async function claimTask(
     orderBy: [{ runAfter: "asc" }, { createdAt: "asc" }]
   });
   if (!candidate) return null;
+  // Each claim receives a fresh fencing token. Together with status=RUNNING
+  // and lockedBy=workerId, every later mutation must present this exact token.
+  const lockToken = randomUUID();
   const claimed = await transitionTask(db, candidate, "RUNNING", {
     attempts: { increment: 1 },
     lockedAt: params.now,
     lockedBy: params.workerId,
+    lockToken,
     startedAt: params.now,
     progress: 0,
     progressMessage: null
@@ -151,6 +170,7 @@ export async function claimTask(
         status: "RUNNING",
         attempts: candidate.attempts + 1,
         lockedBy: params.workerId,
+        lockToken,
         lockedAt: params.now,
         startedAt: params.now,
         progress: 0,
@@ -165,24 +185,40 @@ export async function completeTask(
   result: Prisma.InputJsonValue,
   now = new Date()
 ): Promise<boolean> {
-  return transitionTask(db, task, "COMPLETED", {
-    result,
-    progress: 100,
-    progressMessage: "completed",
-    finishedAt: now,
-    lockedAt: null,
-    lockedBy: null,
-    lastError: null
-  });
+  // Fenced on the exact claim token AND owner. A stale worker whose lease was
+  // recovered by another worker cannot overwrite the new owner's result.
+  return transitionTask(
+    db,
+    task,
+    "COMPLETED",
+    {
+      result,
+      progress: 100,
+      progressMessage: "completed",
+      finishedAt: now,
+      lockedAt: null,
+      lockedBy: null,
+      lockToken: null,
+      lastError: null
+    },
+    taskLease(task)
+  );
 }
 
 export async function failTask(db: TaskDb, task: BackgroundTask, error: unknown, now = new Date()): Promise<boolean> {
-  return transitionTask(db, task, "FAILED", {
-    lastError: sanitizeError(error),
-    finishedAt: now,
-    lockedAt: null,
-    lockedBy: null
-  });
+  return transitionTask(
+    db,
+    task,
+    "FAILED",
+    {
+      lastError: sanitizeError(error),
+      finishedAt: now,
+      lockedAt: null,
+      lockedBy: null,
+      lockToken: null
+    },
+    taskLease(task)
+  );
 }
 
 /** Retry with capped exponential backoff; the attempt counter was incremented at claim. */
@@ -191,15 +227,24 @@ export function retryDelayMs(attempts: number): number {
 }
 
 export async function retryTask(db: TaskDb, task: BackgroundTask, now = new Date()): Promise<boolean> {
-  return transitionTask(db, task, "PENDING", {
-    runAfter: new Date(now.getTime() + retryDelayMs(task.attempts)),
-    lockedAt: null,
-    lockedBy: null,
-    startedAt: null,
-    finishedAt: null,
-    progress: 0,
-    progressMessage: null
-  });
+  return transitionTask(
+    db,
+    task,
+    "PENDING",
+    {
+      runAfter: new Date(now.getTime() + retryDelayMs(task.attempts)),
+      lockedAt: null,
+      lockedBy: null,
+      lockToken: null,
+      startedAt: null,
+      finishedAt: null,
+      progress: 0,
+      progressMessage: null
+    },
+    // Only the worker that just fenced a FAILED transition (which clears both
+    // locks) may schedule its retry. No new owner can exist while FAILED.
+    { lockedBy: null, lockToken: null }
+  );
 }
 
 export async function cancelTask(db: TaskDb, task: BackgroundTask, now = new Date()): Promise<boolean> {
@@ -207,27 +252,86 @@ export async function cancelTask(db: TaskDb, task: BackgroundTask, now = new Dat
     finishedAt: now,
     lockedAt: null,
     lockedBy: null,
+    lockToken: null,
     progressMessage: "cancelled"
   });
 }
 
-/** Crash recovery: any RUNNING row whose lock is older than the threshold is requeued. */
-export function requeueStaleTasks(db: TaskDb, staleBefore: Date, workerId?: string): Promise<{ count: number }> {
-  return db.backgroundTask.updateMany({
+/**
+ * Crash/lease recovery for stale RUNNING rows.
+ *
+ * A row whose lease expired is requeued only while it still has attempts left.
+ * Once attempts >= maxAttempts it becomes terminal FAILED with a diagnostic
+ * instead of looping forever (poison-task guard). Conditional updates on the
+ * token/status/lease make concurrent recoverers idempotent.
+ */
+export async function requeueStaleTasks(
+  db: TaskDb,
+  staleBefore: Date,
+  workerId?: string,
+  now = new Date()
+): Promise<{ count: number; exhausted: number }> {
+  const stale = await db.backgroundTask.findMany({
     where: {
       status: "RUNNING",
       lockedAt: { lt: staleBefore },
       ...(workerId ? { lockedBy: workerId } : {})
     },
-    data: { status: "PENDING", lockedAt: null, lockedBy: null, startedAt: null, progressMessage: "recovered after worker restart" }
+    take: 100
   });
+  let count = 0;
+  let exhausted = 0;
+  for (const row of stale) {
+    const guard = {
+      id: row.id,
+      status: "RUNNING" as const,
+      lockedAt: { lt: staleBefore },
+      lockToken: row.lockToken ?? null
+    };
+    if (row.attempts >= row.maxAttempts) {
+      const failed = await db.backgroundTask.updateMany({
+        where: guard,
+        data: {
+          status: "FAILED",
+          finishedAt: now,
+          lockedAt: null,
+          lockedBy: null,
+          lockToken: null,
+          progressMessage: "lease expired; maximum attempts reached",
+          lastError: `Task lease expired on attempt ${row.attempts}/${row.maxAttempts}; marked FAILED to stop poison-task retries`
+        }
+      });
+      if (failed.count === 1) exhausted += 1;
+    } else {
+      const requeued = await db.backgroundTask.updateMany({
+        where: guard,
+        data: {
+          status: "PENDING",
+          lockedAt: null,
+          lockedBy: null,
+          lockToken: null,
+          startedAt: null,
+          progressMessage: "recovered after worker restart"
+        }
+      });
+      if (requeued.count === 1) count += 1;
+    }
+  }
+  return { count, exhausted };
 }
 
 /** Requeue work owned by this worker during a graceful shutdown. */
 export function releaseWorkerTasks(db: TaskDb, workerId: string): Promise<{ count: number }> {
   return db.backgroundTask.updateMany({
     where: { status: "RUNNING", lockedBy: workerId },
-    data: { status: "PENDING", lockedAt: null, lockedBy: null, startedAt: null, progressMessage: "released on shutdown" }
+    data: {
+      status: "PENDING",
+      lockedAt: null,
+      lockedBy: null,
+      lockToken: null,
+      startedAt: null,
+      progressMessage: "released on shutdown"
+    }
   });
 }
 
@@ -239,10 +343,16 @@ export function heartbeatTasks(db: TaskDb, ids: string[], workerId: string, now 
   });
 }
 
-export function reportProgress(db: TaskDb, taskId: string, progress: number, message?: string): Promise<{ count: number }> {
+export function reportProgress(
+  db: TaskDb,
+  taskId: string,
+  progress: number,
+  message?: string,
+  lease?: LeaseGuard
+): Promise<{ count: number }> {
   const value = Math.min(Math.max(Math.round(progress), 0), 100);
   return db.backgroundTask.updateMany({
-    where: { id: taskId, status: "RUNNING" },
+    where: { id: taskId, status: "RUNNING", ...(lease ? leaseWhere(lease) : {}) },
     data: { progress: value, ...(message ? { progressMessage: message.slice(0, 200) } : {}) }
   });
 }

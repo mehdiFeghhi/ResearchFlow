@@ -129,6 +129,105 @@ describe("task worker", () => {
     expect(rows.get("t1")).toMatchObject({ status: "PENDING", lockedBy: null });
   });
 
+
+  it("discards a stale worker's result after another worker reclaims the lease", async () => {
+    let entered!: () => void;
+    const started = new Promise<void>((resolve) => { entered = resolve; });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const { db, rows } = fakeDb([makeTask({ status: "RUNNING", lockedBy: "w-test", lockToken: "token-old", lockedAt: new Date(0), attempts: 1, runAfter: new Date(0) })]);
+    const logs: WorkerLogEvent[] = [];
+    const worker = createWorker({ validateWorkspace: allowAllWorkspaces,
+      db, config, workerId: "w-test",
+      handlers: {
+        "infrastructure.noop": async () => {
+          entered();
+          await gate;
+          return { stale: true };
+        }
+      },
+      logger: (e) => logs.push(e)
+    });
+    const run = worker.runOnce();
+    await started;
+    // Simulate lease expiry recovery + a second worker claiming the same row.
+    const row = rows.get("t1")!;
+    row.lockedBy = "w-new";
+    row.lockToken = "token-new";
+    row.attempts = 2;
+    release();
+    await run;
+    expect(rows.get("t1")).toMatchObject({
+      status: "RUNNING",
+      lockedBy: "w-new",
+      lockToken: "token-new",
+      attempts: 2,
+      result: null
+    });
+    expect(logs.some((l) => l.event === "task_result_discarded")).toBe(true);
+    expect((db.activity.create as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+  });
+
+  it("never executes a stale poison task and marks it terminal failed", async () => {
+    const poison = makeTask({
+      id: "poison",
+      status: "RUNNING",
+      lockedAt: new Date(0),
+      lockedBy: "crashed",
+      lockToken: "token-dead",
+      attempts: 3,
+      maxAttempts: 3,
+      runAfter: new Date(0)
+    });
+    const { db, rows } = fakeDb([poison]);
+    const logs: WorkerLogEvent[] = [];
+    const handler = vi.fn(async () => ({ ok: true }));
+    const worker = createWorker({ validateWorkspace: allowAllWorkspaces,
+      db, config, workerId: "w-poison",
+      handlers: { "infrastructure.noop": handler },
+      logger: (e) => logs.push(e)
+    });
+    expect(await worker.runOnce()).toBe(0);
+    expect(handler).not.toHaveBeenCalled();
+    expect(rows.get("poison")).toMatchObject({ status: "FAILED", lockedBy: null, lockToken: null });
+    expect(rows.get("poison")?.lastError).toContain("poison-task");
+    expect(logs.some((l) => l.event === "task_poisoned")).toBe(true);
+  });
+
+  it("stops retrying a repeatedly failing task at maxAttempts and records terminal activity", async () => {
+    const { db, rows } = fakeDb([makeTask({ maxAttempts: 3 })]);
+    const logs: WorkerLogEvent[] = [];
+    const handler = vi.fn(async () => {
+      throw new Error("permanent failure");
+    });
+    const worker = createWorker({ validateWorkspace: allowAllWorkspaces,
+      db, config, workerId: "w-terminal",
+      handlers: { "infrastructure.noop": handler },
+      logger: (e) => logs.push(e)
+    });
+    for (let run = 1; run <= 3; run += 1) {
+      expect(await worker.runOnce()).toBe(1);
+      if (run < 3) {
+        expect(rows.get("t1")?.status).toBe("PENDING");
+        rows.get("t1")!.runAfter = new Date(0);
+      }
+    }
+    expect(await worker.runOnce()).toBe(0);
+    expect(handler).toHaveBeenCalledTimes(3);
+    expect(rows.get("t1")).toMatchObject({
+      status: "FAILED",
+      attempts: 3,
+      lockedBy: null,
+      lockToken: null
+    });
+    expect(rows.get("t1")?.lastError).toContain("permanent failure");
+    const terminal = (db.activity.create as ReturnType<typeof vi.fn>).mock.calls
+      .map((call) => call[0].data)
+      .filter((data) => data.type === "TASK_FAILED");
+    expect(terminal).toHaveLength(1);
+    expect(logs.some((l) => l.event === "task_retry_scheduled")).toBe(true);
+  });
+
   // --- P1-T10-A: mandatory workspace validation ---------------------------
   it("refuses to be constructed without a workspace validator (fail closed)", () => {
     const { db } = fakeDb();

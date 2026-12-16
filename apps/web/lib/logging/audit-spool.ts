@@ -6,9 +6,17 @@
  * fails (database outage, pool exhaustion, network partition), the complete
  * event payload is fsynced to a local JSONL spool before the caller sees an
  * error. A drain operation replays the spool once the database is healthy.
- * Delivery is at-least-once; audit rows have no natural unique key, so an
- * ambiguous commit can replay one row. That trade-off is documented and is
- * preferable to losing an accountability record.
+ *
+ * M1 durability guarantees:
+ * - Each new spool entry carries a UUID `spoolId`. Drain writes it as the
+ *   AuditEvent primary key, so an ambiguous commit (create succeeded but the
+ *   process died before the rewrite) is recognized as a duplicate on retry
+ *   instead of creating a second copy. Legacy entries without `spoolId` keep
+ *   the documented at-least-once behavior.
+ * - Writers and the drainer coordinate with short per-file lock directories,
+ *   and only one drainer can run at a time (stale locks expire).
+ * - Rewrites are fsynced before rename; corrupt lines and failed/undelivered
+ *   entries are preserved verbatim rather than dropped.
  */
 import {
   closeSync,
@@ -18,20 +26,29 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
+  statSync,
   unlinkSync,
   writeFileSync,
   writeSync
 } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Prisma } from "@prisma/client";
 import { createLogger } from "./logger";
 import { LOG_EVENTS } from "./types";
 
 const log = createLogger({ category: "USER_ACTIVITY_AUDIT", subsystem: "AUDIT" });
 
+const FILE_LOCK_STALE_MS = 30_000;
+const DRAIN_LOCK_STALE_MS = 120_000;
+const LOCK_WAIT_MS = 2_000;
+const sleeper = new Int32Array(new SharedArrayBuffer(4));
+
 export type SpooledAuditEvent = {
   spooledAt: string;
+  spoolId?: string;
   data: Prisma.AuditEventUncheckedCreateInput;
 };
 
@@ -40,6 +57,57 @@ export type AuditSpoolClient = {
     create(args: { data: Prisma.AuditEventUncheckedCreateInput }): Promise<unknown>;
   };
 };
+
+function sleepSync(ms: number): void {
+  if (ms > 0) Atomics.wait(sleeper, 0, 0, ms);
+}
+
+function lockDirectory(target: string): string {
+  return `${target}.lock`;
+}
+
+/**
+ * Acquire an atomic mkdir lock. Returns a release callback, or null when the
+ * lock is still held by another process after waitMs. A lock older than
+ * staleMs is presumed abandoned (e.g. crashed writer/drainer) and removed.
+ */
+function acquireLock(target: string, waitMs: number, staleMs: number): (() => void) | null {
+  const lock = lockDirectory(target);
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    try {
+      mkdirSync(lock, { mode: 0o700 });
+      return () => rmSync(lock, { recursive: true, force: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > staleMs) {
+          rmSync(lock, { recursive: true, force: true });
+          continue;
+        }
+      } catch {
+        // Lock disappeared between mkdir and stat; retry.
+        continue;
+      }
+      if (Date.now() >= deadline) return null;
+      sleepSync(20);
+    }
+  }
+}
+
+
+/** Periodic worker drain interval: default 60s, 0 disables, min enabled 5s. */
+export function readAuditSpoolDrainIntervalMs(
+  env: Record<string, string | undefined> = process.env
+): number {
+  const raw = env.AUDIT_SPOOL_DRAIN_INTERVAL_MS;
+  if (raw === undefined || raw.trim() === "") return 60_000;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 0 || value > 3_600_000) {
+    throw new Error("AUDIT_SPOOL_DRAIN_INTERVAL_MS must be an integer between 0 and 3600000");
+  }
+  return value === 0 ? 0 : Math.max(value, 5_000);
+}
 
 export function auditSpoolDirectory(env: Record<string, string | undefined> = process.env): string {
   const configured = env.AUDIT_SPOOL_DIR?.trim();
@@ -66,15 +134,27 @@ export function spoolAuditEvent(
   const now = options.now ?? new Date();
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const path = spoolFilePath(directory, now);
-  const entry: SpooledAuditEvent = { spooledAt: now.toISOString(), data };
+  const entry: SpooledAuditEvent = {
+    spooledAt: now.toISOString(),
+    spoolId: randomUUID(),
+    data
+  };
   const line = Buffer.from(`${JSON.stringify(entry)}\n`, "utf8");
 
-  const descriptor = openSync(path, "a", 0o600);
+  const release = acquireLock(path, LOCK_WAIT_MS, FILE_LOCK_STALE_MS);
+  if (!release) {
+    throw new Error("Audit spool file is locked by another process");
+  }
   try {
-    writeSync(descriptor, line, 0, line.length, null);
-    fsyncSync(descriptor);
+    const descriptor = openSync(path, "a", 0o600);
+    try {
+      writeSync(descriptor, line, 0, line.length, null);
+      fsyncSync(descriptor);
+    } finally {
+      closeSync(descriptor);
+    }
   } finally {
-    closeSync(descriptor);
+    release();
   }
   return path;
 }
@@ -82,6 +162,11 @@ export function spoolAuditEvent(
 type SpoolFileEntry = {
   file: string;
   entry: SpooledAuditEvent;
+};
+
+type SpoolLine = {
+  raw: string;
+  entry: SpooledAuditEvent | null;
 };
 
 function spoolFiles(directory: string): string[] {
@@ -95,23 +180,36 @@ function spoolFiles(directory: string): string[] {
   }
 }
 
+function parseSpoolLine(raw: string): SpoolLine {
+  try {
+    const parsed = JSON.parse(raw) as SpooledAuditEvent;
+    if (parsed?.data && typeof parsed.data === "object") {
+      return { raw, entry: parsed };
+    }
+  } catch {
+    // Preserve corrupt lines verbatim.
+  }
+  return { raw, entry: null };
+}
+
+function readSpoolFileLines(file: string): SpoolLine[] {
+  let content: string;
+  try {
+    content = readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+  return content
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map(parseSpoolLine);
+}
+
 export function readAuditSpool(directory = auditSpoolDirectory()): SpoolFileEntry[] {
   const entries: SpoolFileEntry[] = [];
   for (const file of spoolFiles(directory)) {
-    let content: string;
-    try {
-      content = readFileSync(file, "utf8");
-    } catch {
-      continue;
-    }
-    for (const line of content.split("\n")) {
-      if (!line.trim()) continue;
-      try {
-        const parsed = JSON.parse(line) as SpooledAuditEvent;
-        if (parsed?.data && typeof parsed.data === "object") entries.push({ file, entry: parsed });
-      } catch {
-        // A corrupt line is preserved on disk, not silently discarded.
-      }
+    for (const line of readSpoolFileLines(file)) {
+      if (line.entry) entries.push({ file, entry: line.entry });
     }
   }
   return entries;
@@ -121,8 +219,8 @@ export function getAuditSpoolBacklog(directory = auditSpoolDirectory()): number 
   return readAuditSpool(directory).length;
 }
 
-function rewriteSpoolFile(file: string, remaining: SpooledAuditEvent[]): void {
-  if (remaining.length === 0) {
+function rewriteSpoolLines(file: string, remainingRawLines: string[]): void {
+  if (remainingRawLines.length === 0) {
     try {
       unlinkSync(file);
     } catch {
@@ -131,22 +229,39 @@ function rewriteSpoolFile(file: string, remaining: SpooledAuditEvent[]): void {
     return;
   }
   const temporary = `${file}.tmp-${process.pid}`;
-  const body = remaining.map((entry) => `${JSON.stringify(entry)}\n`).join("");
-  writeFileSync(temporary, body, { encoding: "utf8", mode: 0o600 });
+  const body = `${remainingRawLines.join("\n")}\n`;
+  const descriptor = openSync(temporary, "w", 0o600);
+  try {
+    const buffer = Buffer.from(body, "utf8");
+    writeSync(descriptor, buffer, 0, buffer.length, null);
+    fsyncSync(descriptor);
+  } finally {
+    closeSync(descriptor);
+  }
   renameSync(temporary, file);
 }
 
 export type DrainResult = {
   drained: number;
+  deduplicated: number;
   failed: number;
   remaining: number;
   errors: string[];
 };
 
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { code?: string }).code === "P2002"
+  );
+}
+
 /**
- * Replay spooled audit events into PostgreSQL. Successful entries are removed
- * from the spool; failed entries remain intact. Rewrites are per-file and
- * atomic, so a crash during drain cannot lose the un-drained remainder.
+ * Replay spooled audit events into PostgreSQL. Successful and already-committed
+ * (duplicate primary key) entries are removed from the spool; failed, corrupt
+ * and unattempted lines remain intact. Only one drainer runs at a time; each
+ * file is locked against concurrent writers while it is processed and rewritten.
  */
 export async function drainAuditSpool(
   client: AuditSpoolClient,
@@ -154,60 +269,110 @@ export async function drainAuditSpool(
 ): Promise<DrainResult> {
   const directory = options.directory ?? auditSpoolDirectory();
   const limit = Math.min(Math.max(options.limit ?? 1_000, 1), 10_000);
-  const entries = readAuditSpool(directory);
-  if (entries.length === 0) {
-    return { drained: 0, failed: 0, remaining: 0, errors: [] };
-  }
-
-  const byFile = new Map<string, SpooledAuditEvent[]>();
-  let attempted = 0;
-  let drained = 0;
-  const errors: string[] = [];
-
-  for (const { file, entry } of entries) {
-    const remaining = byFile.get(file) ?? [];
-    if (attempted >= limit) {
-      remaining.push(entry);
-      byFile.set(file, remaining);
-      continue;
-    }
-    attempted += 1;
-    try {
-      await client.auditEvent.create({ data: entry.data });
-      drained += 1;
-    } catch (error) {
-      remaining.push(entry);
-      byFile.set(file, remaining);
-      const message = error instanceof Error ? error.message : "unknown error";
-      if (errors.length < 10) errors.push(message.slice(0, 300));
-    }
-  }
-
-  for (const [file, remaining] of byFile) {
-    rewriteSpoolFile(file, remaining);
-  }
-
-  const result: DrainResult = {
-    drained,
-    failed: attempted - drained,
-    remaining: entries.length - drained,
-    errors
+  const files = spoolFiles(directory);
+  const empty: DrainResult = {
+    drained: 0,
+    deduplicated: 0,
+    failed: 0,
+    remaining: 0,
+    errors: []
   };
+  if (files.length === 0) return empty;
 
-  if (drained > 0) {
-    log.info(LOG_EVENTS.AUDIT_SPOOL_DRAINED, {
-      message: "Audit spool entries delivered to PostgreSQL",
-      metadata: { drained, remaining: result.remaining }
-    });
-  }
-  if (result.failed > 0) {
-    log.error(LOG_EVENTS.AUDIT_SPOOL_DRAIN_FAILED, {
-      message: "Some audit spool entries could not be delivered",
-      metadata: { failed: result.failed, remaining: result.remaining }
-    });
+  const releaseDrain = acquireLock(join(directory, "audit-spool-drain"), 0, DRAIN_LOCK_STALE_MS);
+  if (!releaseDrain) {
+    return {
+      ...empty,
+      remaining: getAuditSpoolBacklog(directory),
+      errors: ["audit spool drain already in progress"]
+    };
   }
 
-  return result;
+  try {
+    let totalEntries = 0;
+    let attempted = 0;
+    let drained = 0;
+    let deduplicated = 0;
+    const errors: string[] = [];
+
+    for (const file of files) {
+      const releaseFile = acquireLock(file, LOCK_WAIT_MS, FILE_LOCK_STALE_MS);
+      if (!releaseFile) {
+        if (errors.length < 10) errors.push(`spool file is locked by another process: ${basename(file)}`);
+        for (const line of readSpoolFileLines(file)) {
+          if (line.entry) totalEntries += 1;
+        }
+        continue;
+      }
+      try {
+        const lines = readSpoolFileLines(file);
+        const remaining: string[] = [];
+        for (const line of lines) {
+          if (!line.entry) {
+            // Corrupt line: keep it verbatim so no raw data disappears.
+            remaining.push(line.raw);
+            continue;
+          }
+          totalEntries += 1;
+          if (attempted >= limit) {
+            remaining.push(line.raw);
+            continue;
+          }
+          attempted += 1;
+          const entry = line.entry;
+          try {
+            const data: Prisma.AuditEventUncheckedCreateInput = entry.spoolId
+              ? { ...entry.data, id: entry.spoolId }
+              : entry.data;
+            await client.auditEvent.create({ data });
+            drained += 1;
+          } catch (error) {
+            if (entry.spoolId && isUniqueViolation(error)) {
+              // Ambiguous previous commit: the deterministic id is already
+              // present, so deliver exactly once instead of duplicating.
+              deduplicated += 1;
+            } else {
+              remaining.push(line.raw);
+              const message = error instanceof Error ? error.message : "unknown error";
+              if (errors.length < 10) errors.push(message.slice(0, 300));
+            }
+          }
+        }
+        rewriteSpoolLines(file, remaining);
+      } finally {
+        releaseFile();
+      }
+    }
+
+    const failed = attempted - drained - deduplicated;
+    const result: DrainResult = {
+      drained,
+      deduplicated,
+      failed,
+      remaining: totalEntries - drained - deduplicated,
+      errors
+    };
+
+    if (drained > 0 || deduplicated > 0) {
+      log.info(LOG_EVENTS.AUDIT_SPOOL_DRAINED, {
+        message: "Audit spool entries delivered to PostgreSQL",
+        metadata: {
+          drained,
+          deduplicated,
+          remaining: result.remaining
+        }
+      });
+    }
+    if (failed > 0 || errors.length > 0) {
+      log.error(LOG_EVENTS.AUDIT_SPOOL_DRAIN_FAILED, {
+        message: "Some audit spool entries could not be delivered",
+        metadata: { failed, remaining: result.remaining, errors: errors.slice(0, 3) }
+      });
+    }
+    return result;
+  } finally {
+    releaseDrain();
+  }
 }
 
 /** Record the spool fallback as a critical operational event. */

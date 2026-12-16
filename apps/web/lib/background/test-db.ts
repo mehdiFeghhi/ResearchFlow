@@ -23,6 +23,7 @@ export function makeTask(overrides: Partial<BackgroundTask> = {}): BackgroundTas
     progressMessage: null,
     lockedAt: null,
     lockedBy: null,
+    lockToken: null,
     queuedAt: null,
     startedAt: null,
     finishedAt: null,
