@@ -15,12 +15,14 @@ async function main(): Promise<void> {
     `${JSON.stringify({
       event: "AUDIT_SPOOL_DRAIN_RESULT",
       drained: result.drained,
+      deduplicated: result.deduplicated,
       failed: result.failed,
-      remaining: result.remaining
+      remaining: result.remaining,
+      errors: result.errors.length
     })}\n`
   );
   await prisma.$disconnect();
-  if (result.failed > 0) {
+  if (result.failed > 0 || result.errors.length > 0) {
     process.exitCode = 1;
   }
 }

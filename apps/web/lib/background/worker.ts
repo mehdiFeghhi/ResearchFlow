@@ -43,6 +43,7 @@ const WORKER_EVENT_MAP: Record<string, string> = {
   task_retry_scheduled: LOG_EVENTS.JOB_RETRIED,
   task_skipped: "JOB_SKIPPED",
   task_result_discarded: "JOB_RESULT_DISCARDED",
+  task_poisoned: LOG_EVENTS.JOB_FAILED,
   task_workspace_invalid: LOG_EVENTS.AUTHZ_ACCESS_DENIED,
   worker_started: "WORKER_STARTED",
   worker_stopping: "WORKER_STOPPING",
@@ -149,7 +150,18 @@ export function createWorker(options: WorkerOptions) {
         authorization = { ok: false, reason: `validator error: ${sanitizeError(error)}` };
       }
       if (!authorization.ok) {
-        await failTask(options.db, current, new Error(`Workspace authorization failed: ${authorization.reason}`));
+        const failed = await failTask(
+          options.db,
+          current,
+          new Error(`Workspace authorization failed: ${authorization.reason}`)
+        );
+        if (!failed) {
+          log("warn", "task_result_discarded", {
+            taskId: current.id,
+            reason: "lease lost before workspace authorization failure could be recorded"
+          });
+          return;
+        }
         log("warn", "task_workspace_invalid", {
           taskId: current.id,
           workspaceId: current.workspaceId,
@@ -161,7 +173,14 @@ export function createWorker(options: WorkerOptions) {
 
     const handler = findHandler(current.type, handlers);
     if (!handler) {
-      await failTask(options.db, current, new Error(`Unknown task type: ${current.type}`));
+      const failed = await failTask(options.db, current, new Error(`Unknown task type: ${current.type}`));
+      if (!failed) {
+        log("warn", "task_result_discarded", {
+          taskId: current.id,
+          reason: "lease lost before unknown-task failure could be recorded"
+        });
+        return;
+      }
       log("error", "task_failed", { taskId: current.id, type: current.type, reason: "unknown task type" });
       return;
     }
@@ -175,16 +194,22 @@ export function createWorker(options: WorkerOptions) {
         payload: (current.payload ?? {}) as Record<string, unknown>,
         createdById: current.createdById,
         reportProgress: async (progress, message) => {
-          await reportProgress(options.db, current.id, progress, message);
+          await reportProgress(options.db, current.id, progress, message, {
+            lockedBy: current.lockedBy,
+            lockToken: current.lockToken ?? null
+          });
         }
       });
-      // Cancellation safety: never resurrect a task cancelled mid-run.
-      const after = await getTask(options.db, current.id, current.workspaceId);
-      if (!after || after.status !== "RUNNING") {
-        log("warn", "task_result_discarded", { taskId: current.id, reason: "status changed during execution" });
+      // Fenced completion: never resurrect a cancelled task, and never let a
+      // stale worker whose lease was recovered commit over the new owner.
+      const completed = await completeTask(options.db, current, result as object);
+      if (!completed) {
+        log("warn", "task_result_discarded", {
+          taskId: current.id,
+          reason: "lease lost or task state changed during execution"
+        });
         return;
       }
-      await completeTask(options.db, after, result as object);
       await recordActivity(options.db, {
         workspaceId: current.workspaceId,
         actorId: current.createdById,
@@ -196,18 +221,32 @@ export function createWorker(options: WorkerOptions) {
       log("info", "task_completed", { taskId: current.id, type: current.type, durationMs: Date.now() - started });
     } catch (error) {
       const failed = await failTask(options.db, current, error);
+      if (!failed) {
+        log("warn", "task_result_discarded", {
+          taskId: current.id,
+          reason: "lease lost before failure could be recorded"
+        });
+        return;
+      }
       log("error", "task_failed", { taskId: current.id, type: current.type, error: sanitizeError(error) });
-      if (failed && current.attempts < current.maxAttempts) {
-        await retryTask(options.db, { ...current, status: "FAILED" });
-        log("warn", "task_retry_scheduled", { taskId: current.id, attempt: current.attempts, max: current.maxAttempts });
-      } else if (failed) {
+      if (current.attempts < current.maxAttempts) {
+        const scheduled = await retryTask(options.db, { ...current, status: "FAILED" });
+        if (scheduled) {
+          log("warn", "task_retry_scheduled", { taskId: current.id, attempt: current.attempts, max: current.maxAttempts });
+        } else {
+          log("warn", "task_result_discarded", {
+            taskId: current.id,
+            reason: "failed task changed before retry could be scheduled"
+          });
+        }
+      } else {
         await recordActivity(options.db, {
           workspaceId: current.workspaceId,
           actorId: current.createdById,
           type: "TASK_FAILED",
           resourceType: "task",
           resourceId: current.id,
-          metadata: { type: current.type, attempts: current.attempts }
+          metadata: { type: current.type, attempts: current.attempts, maxAttempts: current.maxAttempts }
         });
       }
     }
@@ -221,7 +260,10 @@ export function createWorker(options: WorkerOptions) {
   async function tick(): Promise<void> {
     if (!running) return;
     try {
-      await requeueStaleTasks(options.db, new Date(Date.now() - config.staleAfterMs));
+      const recovered = await requeueStaleTasks(options.db, new Date(Date.now() - config.staleAfterMs));
+      if (recovered.exhausted > 0) {
+        log("error", "task_poisoned", { count: recovered.exhausted });
+      }
       while (active.size < config.concurrency) {
         const task = await claimTask(options.db, {
           workerId,
@@ -255,16 +297,19 @@ export function createWorker(options: WorkerOptions) {
           );
         }, config.heartbeatMs),
         setInterval(() => {
-          void requeueStaleTasks(options.db, new Date(Date.now() - config.staleAfterMs)).catch((error: unknown) =>
-            log("error", "stale_recovery_failed", { error: sanitizeError(error) })
-          );
+          void requeueStaleTasks(options.db, new Date(Date.now() - config.staleAfterMs))
+            .then((recovered) => {
+              if (recovered.exhausted > 0) log("error", "task_poisoned", { count: recovered.exhausted });
+            })
+            .catch((error: unknown) => log("error", "stale_recovery_failed", { error: sanitizeError(error) }));
         }, Math.max(config.staleAfterMs, 10_000))
       );
       void tick();
     },
     /** Claim and run at most `max` tasks once (useful for tests / manual drains). */
     async runOnce(max = 1): Promise<number> {
-      await requeueStaleTasks(options.db, new Date(Date.now() - config.staleAfterMs));
+      const recovered = await requeueStaleTasks(options.db, new Date(Date.now() - config.staleAfterMs));
+      if (recovered.exhausted > 0) log("error", "task_poisoned", { count: recovered.exhausted });
       let executed = 0;
       for (let i = 0; i < max; i += 1) {
         const task = await claimTask(options.db, {
