@@ -24,6 +24,35 @@ export const ACTIVE_RUN_STATUSES: readonly AgentRunStatus[] = [
   "WAITING_APPROVAL"
 ];
 
+export type FinalAnswerCheck =
+  | { ok: true }
+  | { ok: false; code: "empty_final_answer" | "missing_final_answer"; message: string };
+
+// Hermes emits a human-readable diagnostic as run.completed.output when the
+// model produced no reply after retries (for example after tool-only turns on
+// a small local model). That diagnostic is not an assistant answer and must
+// never be presented as a successful completion.
+const HERMES_NO_REPLY_DIAGNOSTIC = /^\s*(?:⚠️\s*)?No reply:\s/i;
+
+export function classifyFinalAnswer(output: string): FinalAnswerCheck {
+  const trimmed = output.trim();
+  if (trimmed.length === 0) {
+    return {
+      ok: false,
+      code: "empty_final_answer",
+      message: "The runtime completed without an assistant answer."
+    };
+  }
+  if (HERMES_NO_REPLY_DIAGNOSTIC.test(trimmed)) {
+    return {
+      ok: false,
+      code: "missing_final_answer",
+      message: "The model produced no final answer after tool execution."
+    };
+  }
+  return { ok: true };
+}
+
 function json(value: unknown): Prisma.InputJsonValue | undefined {
   const bounded = boundedPreview(value);
   return bounded ?? undefined;
@@ -106,19 +135,24 @@ export async function loadBridgeState(db: Db, runId: string): Promise<BridgeStat
         source: "HERMES",
         eventType: { in: ["message.delta", "run.completed"] }
       },
-      orderBy: { seq: "asc" },
+      // Replay the most recent window, then restore chronological order. The
+      // previous ascending take kept the oldest events and dropped the final
+      // answer on long runs.
+      orderBy: { seq: "desc" },
       take: 20_000
     })
   ]);
   let assistantText = "";
-  for (const row of history) {
+  for (const row of [...history].reverse()) {
     const payload = row.payload;
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) continue;
     const record = payload as Record<string, unknown>;
     if (row.eventType === "message.delta" && typeof record.delta === "string") {
       assistantText += record.delta;
     } else if (row.eventType === "run.completed" && typeof record.output === "string") {
-      assistantText = record.output;
+      // Match live application semantics: an empty completion output must not
+      // erase text already streamed via message.delta.
+      if (record.output.length > 0) assistantText = record.output;
     }
   }
   return {
@@ -410,10 +444,23 @@ export async function applyHermesEvent(input: {
 
     case "run.completed": {
       const output = typeof data.output === "string" ? data.output : "";
-      if (output) state.assistantText = output;
+      const candidate = output.trim().length > 0 ? output : state.assistantText;
+      const check = classifyFinalAnswer(candidate);
+      if (!check.ok) {
+        // Do not leave a diagnostic or empty string in the assistant answer on
+        // replay; the run is recorded as failed with an explicit error code.
+        state.assistantText = "";
+        const effective = await setRunTerminal(db, run, "FAILED", {
+          errorCode: check.code,
+          errorMessage: check.message,
+          ...(data.usage !== undefined ? { usage: data.usage } : {})
+        });
+        return { terminal: true, status: effective };
+      }
+      state.assistantText = candidate;
       const effective = await setRunTerminal(db, run, "SUCCEEDED", {
         ...(data.usage !== undefined ? { usage: data.usage } : {}),
-        output
+        output: candidate
       });
       return { terminal: true, status: effective };
     }
@@ -511,16 +558,51 @@ export async function consumeRunEvents(input: {
 
   const reconciled = await client.getRun(hermesRunId);
   const mapped = mapHermesStatus(reconciled.status);
+
+  // A cancellation requested while the stream hangs or is lost must converge
+  // to a terminal CANCELLED state instead of leaving the row in CANCELLING
+  // while the worker reports PAUSED.
+  const currentRow = await db.agentRun.findUnique({
+    where: { id: run.id },
+    select: { status: true }
+  });
+  if (currentRow?.status === "CANCELLING" || currentRow?.status === "CANCELLED") {
+    if (currentRow.status === "CANCELLING") {
+      await setRunTerminal(db, { ...run, status: "CANCELLING" }, "CANCELLED");
+    }
+    return { status: "CANCELLED", output: "", interrupted: false, needsReconcile };
+  }
+
   if (mapped === "UNKNOWN") {
     await db.agentRun.updateMany({
-      where: { id: run.id, status: { in: ["QUEUED", "RUNNING", "CANCELLING"] } },
+      where: {
+        id: run.id,
+        status: { in: ["QUEUED", "RUNNING", "WAITING_APPROVAL"] }
+      },
       data: { status: "PAUSED", errorCode: "runtime_unknown", lastHeartbeatAt: new Date() }
     });
     return { status: "PAUSED", output: state.assistantText, interrupted: false, needsReconcile: true };
   }
   if (mapped !== "RUNNING") {
-    const output = reconciled.output ?? state.assistantText;
-    if (output) state.assistantText = output;
+    const output =
+      typeof reconciled.output === "string" && reconciled.output.trim().length > 0
+        ? reconciled.output
+        : state.assistantText;
+    if (mapped === "SUCCEEDED") {
+      const check = classifyFinalAnswer(output);
+      if (!check.ok) {
+        state.assistantText = "";
+        const effective = await setRunTerminal(db, run, "FAILED", {
+          errorCode: check.code,
+          errorMessage: check.message,
+          ...(reconciled.usage ? { usage: reconciled.usage } : {})
+        });
+        return { status: effective, output: "", interrupted: false, needsReconcile };
+      }
+      state.assistantText = output;
+    } else if (output) {
+      state.assistantText = output;
+    }
     const effective = await setRunTerminal(db, run, mapped, {
       ...(reconciled.usage ? { usage: reconciled.usage } : {}),
       ...(mapped === "FAILED" ? { errorCode: "runtime_failed", errorMessage: reconciled.error ?? "Hermes run failed" } : {})
@@ -534,8 +616,10 @@ export async function consumeRunEvents(input: {
   }
 
   // Still running but our stream is gone: pause for explicit reconciliation.
+  // WAITING_APPROVAL is included so a dropped stream cannot leave an active
+  // run parked forever with no worker observing it.
   await db.agentRun.updateMany({
-    where: { id: run.id, status: { in: ["QUEUED", "RUNNING"] } },
+    where: { id: run.id, status: { in: ["QUEUED", "RUNNING", "WAITING_APPROVAL"] } },
     data: { status: "PAUSED", errorCode: "runtime_stream_closed", lastHeartbeatAt: new Date() }
   });
   return { status: "PAUSED", output: state.assistantText, interrupted: false, needsReconcile: true };

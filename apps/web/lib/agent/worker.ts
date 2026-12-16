@@ -95,6 +95,27 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
         });
         return { status: "CANCELLED" };
       }
+      if (fresh?.status === "WAITING_APPROVAL") {
+        // A worker restart while a run is awaiting approval requeues the task.
+        // Resolve it once no pending approval remains (expired/cancelled/
+        // decided), otherwise leave it active for the user's decision.
+        const pending = await db.agentApproval.count({
+          where: { runId: run.id, status: "PENDING", expiresAt: { gt: new Date() } }
+        });
+        if (pending === 0) {
+          await db.agentRun.updateMany({
+            where: { id: run.id, status: "WAITING_APPROVAL" },
+            data: {
+              status: "PAUSED",
+              finishedAt: new Date(),
+              errorCode: "approval_unavailable",
+              errorMessage: "No pending approval remains for this run; explicit recovery is required."
+            }
+          });
+          return { status: "PAUSED", errorCode: "approval_unavailable" };
+        }
+        return { status: "WAITING_APPROVAL", skipped: true };
+      }
       if (fresh?.status === "RUNNING") {
         const last = fresh.lastHeartbeatAt?.getTime() ?? 0;
         if (last === 0 || Date.now() - last > staleRunMs) {
@@ -188,7 +209,7 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
             }
             await db.agentRun
               .updateMany({
-                where: { id: run.id, status: { in: ["QUEUED", "RUNNING"] } },
+                where: { id: run.id, status: { in: ["QUEUED", "RUNNING", "WAITING_APPROVAL"] } },
                 data: { lastHeartbeatAt: new Date() }
               })
               .catch(() => undefined);
@@ -210,42 +231,59 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
         timeoutMs: config.runTimeoutMs
       });
 
+      let finalStatus = result.status;
+      let finalOutput = result.output;
+      if (finalStatus === "SUCCEEDED" && finalOutput.trim().length === 0) {
+        // Defensive invariant: a successful run must have a final answer.
+        await db.agentRun.updateMany({
+          where: { id: run.id, status: "SUCCEEDED" },
+          data: {
+            status: "FAILED",
+            finishedAt: new Date(),
+            errorCode: "empty_final_answer",
+            errorMessage: "The runtime completed without an assistant answer."
+          }
+        });
+        finalStatus = "FAILED";
+        finalOutput = "";
+      }
       const messageStatus: "COMPLETE" | "PARTIAL" | "FAILED" =
-        result.status === "SUCCEEDED" ? "COMPLETE" : result.output ? "PARTIAL" : "FAILED";
-      const grounded = result.output
-        ? await groundAnswer({
-            db,
-            runId: run.id,
-            workspaceId: run.workspaceId,
-            userId: run.runAsUserId,
-            output: result.output
-          })
-        : null;
+        finalStatus === "SUCCEEDED" ? "COMPLETE" : finalOutput ? "PARTIAL" : "FAILED";
+      const grounded =
+        finalStatus === "SUCCEEDED" && finalOutput
+          ? await groundAnswer({
+              db,
+              runId: run.id,
+              workspaceId: run.workspaceId,
+              userId: run.runAsUserId,
+              output: finalOutput
+            })
+          : null;
       await persistAssistantMessage({
         db,
         run,
-        content: grounded?.text ?? result.output,
+        content: grounded?.text ?? finalOutput,
         status: messageStatus,
         citations: grounded?.citations ?? [],
         contentJson: grounded?.contentJson ?? null
       });
-      await context.reportProgress(100, result.status);
+      await context.reportProgress(100, finalStatus);
       await recordAuditSafe({
         workspaceId: run.workspaceId,
         workspaceName: name,
         actor: { id: run.runAsUserId, name: null },
         action:
-          result.status === "SUCCEEDED"
+          finalStatus === "SUCCEEDED"
             ? "AGENT_RUN_COMPLETED"
-            : result.status === "CANCELLED"
+            : finalStatus === "CANCELLED"
               ? "AGENT_RUN_CANCELLED"
               : "AGENT_RUN_FAILED",
         targetType: "AgentRun",
         targetId: run.id,
-        outcome: result.status === "SUCCEEDED" ? "SUCCESS" : "FAILURE",
-        metadata: { status: result.status }
+        outcome: finalStatus === "SUCCEEDED" ? "SUCCESS" : "FAILURE",
+        metadata: { status: finalStatus }
       });
-      return { status: result.status, interrupted: result.interrupted };
+      return { status: finalStatus, interrupted: result.interrupted };
     } catch (error) {
       if (hermesRunId && client) {
         // Stop an execution we can no longer observe. Its outcome is uncertain,
@@ -253,6 +291,29 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
         await client.stopRun(hermesRunId).catch(() => undefined);
       }
       const fresh = await db.agentRun.findUnique({ where: { id: run.id } });
+      if (fresh?.status === "CANCELLING") {
+        await db.agentRun.updateMany({
+          where: { id: run.id, status: "CANCELLING" },
+          data: { status: "CANCELLED", finishedAt: new Date(), lastHeartbeatAt: new Date() }
+        });
+        await persistAssistantMessage({
+          db,
+          run,
+          content: "",
+          status: "FAILED"
+        }).catch(() => undefined);
+        await recordAuditSafe({
+          workspaceId: run.workspaceId,
+          workspaceName: name,
+          actor: { id: run.runAsUserId, name: null },
+          action: "AGENT_RUN_CANCELLED",
+          targetType: "AgentRun",
+          targetId: run.id,
+          outcome: "SUCCESS",
+          metadata: { status: "CANCELLED" }
+        });
+        return { status: "CANCELLED" };
+      }
       const unknown =
         hermesRunId !== undefined ||
         (!fresh?.hermesRunId && !(error instanceof HermesApiError) && !(error instanceof AgentError));
@@ -270,7 +331,7 @@ export function createAgentRunHandler(options: AgentRunHandlerOptions = {}): Tas
       const message = sanitizeError(error);
       await db.agentRun
         .updateMany({
-          where: { id: run.id, status: { in: ["QUEUED", "RUNNING", "CANCELLING"] } },
+          where: { id: run.id, status: { in: ["QUEUED", "RUNNING"] } },
           data: {
             status,
             finishedAt: new Date(),

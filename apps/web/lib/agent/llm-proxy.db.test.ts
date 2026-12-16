@@ -185,6 +185,24 @@ describeDb("ResearchFlow LLM proxy", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
+  it("allows the next model call while a sensitive tool awaits approval", async () => {
+    const seeded = await seedRunningRun();
+    await prisma.agentRun.update({
+      where: { id: seeded.runId },
+      data: { status: "WAITING_APPROVAL" }
+    });
+    const response = await handleChatCompletions({
+      request: proxyRequest(seeded.token, {
+        messages: [{ role: "user", content: "continue after approval request" }]
+      }),
+      db: prisma,
+      config
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { choices: Array<{ message: { content: string } }> };
+    expect(body.choices[0]?.message.content).toBe("hello");
+  });
+
   it("rejects model calls for an archived workspace", async () => {
     const seeded = await seedRunningRun();
     await prisma.workspace.update({

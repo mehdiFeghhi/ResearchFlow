@@ -3,6 +3,7 @@ import { prisma } from "@paper-viewer/db";
 import type { AgentRun } from "@prisma/client";
 import { readAgentConfig } from "./config";
 import { createAgentRunHandler } from "./worker";
+import { appendRunEvent, loadBridgeState } from "./event-bridge";
 import { createConversation, createMessageAndRun, getOrCreateAgent } from "./service";
 import type { HermesClient } from "./hermes/client";
 import { HermesApiError } from "./hermes/client";
@@ -268,6 +269,170 @@ describeDb("agent.run worker", () => {
     const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
     expect(run.status).toBe("PAUSED");
     expect(run.errorCode).toBe("runtime_worker_lost");
+  });
+
+  it("fails a run whose final answer is empty instead of marking it succeeded", async () => {
+    const seeded = await seedQueuedRun();
+    const handler = createAgentRunHandler({
+      db: prisma,
+      config,
+      supervisor: supervisor(),
+      clientFactory: () =>
+        fakeClient({
+          events: [
+            { seq: 0, type: "run.started", data: { seq: 0 } },
+            { seq: 1, type: "tool.started", data: { seq: 1, tool: "research_search", tool_call_id: "c1" } },
+            { seq: 2, type: "tool.completed", data: { seq: 2, tool: "research_search", tool_call_id: "c1" } },
+            { seq: 3, type: "run.completed", data: { seq: 3, output: "" } }
+          ]
+        })
+    });
+    const result = await handler(context(seeded.run, seeded.workspaceId));
+    expect(result.status).toBe("FAILED");
+    const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
+    expect(run.status).toBe("FAILED");
+    expect(run.errorCode).toBe("empty_final_answer");
+    const assistant = await prisma.agentMessage.findFirst({
+      where: { runId: run.id, role: "ASSISTANT" }
+    });
+    expect(assistant?.status).toBe("FAILED");
+    expect(assistant?.content).toBe("");
+  });
+
+  it("treats Hermes' fallback no-reply diagnostic as a failed run, not an answer", async () => {
+    const seeded = await seedQueuedRun();
+    const fallback =
+      "⚠️ No reply: researchflow-default didn't produce a reply this time, even after retries. Send `continue` to try again, or switch models with /model.";
+    const handler = createAgentRunHandler({
+      db: prisma,
+      config,
+      supervisor: supervisor(),
+      clientFactory: () =>
+        fakeClient({
+          events: [
+            { seq: 0, type: "run.started", data: { seq: 0 } },
+            { seq: 1, type: "tool.completed", data: { seq: 1, tool: "research_search", tool_call_id: "c1" } },
+            { seq: 2, type: "run.completed", data: { seq: 2, output: fallback } }
+          ]
+        })
+    });
+    const result = await handler(context(seeded.run, seeded.workspaceId));
+    expect(result.status).toBe("FAILED");
+    const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
+    expect(run.status).toBe("FAILED");
+    expect(run.errorCode).toBe("missing_final_answer");
+    const assistant = await prisma.agentMessage.findFirst({
+      where: { runId: run.id, role: "ASSISTANT" }
+    });
+    expect(assistant?.status).toBe("FAILED");
+    expect(assistant?.content).toBe("");
+    expect(assistant?.content ?? "").not.toContain("No reply");
+  });
+
+  it("preserves a streamed answer when run.completed carries no output", async () => {
+    const seeded = await seedQueuedRun();
+    const handler = createAgentRunHandler({
+      db: prisma,
+      config,
+      supervisor: supervisor(),
+      clientFactory: () =>
+        fakeClient({
+          events: [
+            { seq: 0, type: "run.started", data: { seq: 0 } },
+            { seq: 1, type: "message.delta", data: { seq: 1, delta: "Hello " } },
+            { seq: 2, type: "message.delta", data: { seq: 2, delta: "world" } },
+            { seq: 3, type: "run.completed", data: { seq: 3, output: "" } }
+          ]
+        })
+    });
+    const result = await handler(context(seeded.run, seeded.workspaceId));
+    expect(result.status).toBe("SUCCEEDED");
+    const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
+    expect(run.status).toBe("SUCCEEDED");
+    const assistant = await prisma.agentMessage.findFirst({
+      where: { runId: run.id, role: "ASSISTANT" }
+    });
+    expect(assistant?.status).toBe("COMPLETE");
+    expect(assistant?.content).toBe("Hello world");
+  });
+
+  it("replays streamed deltas without letting an empty completion erase them", async () => {
+    const seeded = await seedQueuedRun();
+    await appendRunEvent({
+      db: prisma,
+      runId: seeded.run.id,
+      source: "HERMES",
+      eventType: "message.delta",
+      hermesEventSeq: 1,
+      payload: { delta: "Hello " }
+    });
+    await appendRunEvent({
+      db: prisma,
+      runId: seeded.run.id,
+      source: "HERMES",
+      eventType: "message.delta",
+      hermesEventSeq: 2,
+      payload: { delta: "world" }
+    });
+    await appendRunEvent({
+      db: prisma,
+      runId: seeded.run.id,
+      source: "HERMES",
+      eventType: "run.completed",
+      hermesEventSeq: 3,
+      payload: { output: "" }
+    });
+    const state = await loadBridgeState(prisma, seeded.run.id);
+    expect(state.assistantText).toBe("Hello world");
+  });
+
+  it("converges a cancelled run to CANCELLED when the stream is lost", async () => {
+    const seeded = await seedQueuedRun();
+    const base = fakeClient({ streamError: new Error("socket closed"), finalStatus: "running" });
+    const client = {
+      ...base,
+      createRun: async () => {
+        await prisma.agentRun.update({
+          where: { id: seeded.run.id },
+          data: { status: "CANCELLING" }
+        });
+        return { runId: "hermes-run-1", status: "started" as const };
+      }
+    } as unknown as HermesClient;
+    const handler = createAgentRunHandler({
+      db: prisma,
+      config,
+      supervisor: supervisor(),
+      clientFactory: () => client
+    });
+    const result = await handler(context(seeded.run, seeded.workspaceId));
+    expect(result.status).toBe("CANCELLED");
+    const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
+    expect(run.status).toBe("CANCELLED");
+    const assistant = await prisma.agentMessage.findFirst({
+      where: { runId: run.id, role: "ASSISTANT" }
+    });
+    expect(assistant?.status).toBe("FAILED");
+  });
+
+  it("pauses a recovered WAITING_APPROVAL run when no pending approval remains", async () => {
+    const seeded = await seedQueuedRun();
+    await prisma.agentRun.update({
+      where: { id: seeded.run.id },
+      data: { status: "WAITING_APPROVAL" }
+    });
+    const handler = createAgentRunHandler({
+      db: prisma,
+      config,
+      supervisor: supervisor(),
+      clientFactory: () => fakeClient({ events: successEvents })
+    });
+    const result = await handler(context(seeded.run, seeded.workspaceId));
+    expect(result.status).toBe("PAUSED");
+    expect(result.errorCode).toBe("approval_unavailable");
+    const run = await prisma.agentRun.findUniqueOrThrow({ where: { id: seeded.run.id } });
+    expect(run.status).toBe("PAUSED");
+    expect(run.errorCode).toBe("approval_unavailable");
   });
 
   it("fails safely on a Hermes session conflict", async () => {
