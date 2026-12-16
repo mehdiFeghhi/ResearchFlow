@@ -22,7 +22,7 @@ export async function GET(_request: Request, { params }: Params) {
 
 export async function POST(request: Request, { params }: Params) {
   const { workspaceId } = await params;
-  const resolved = await resolveApiWorkspace(workspaceId);
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   const body = (await request.json().catch(() => null)) as {
     name?: unknown;

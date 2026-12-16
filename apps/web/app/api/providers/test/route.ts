@@ -15,6 +15,36 @@ import { getSessionPayload } from "@/lib/session";
 export async function POST(request: Request) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
+
+  // Draft connection tests can reach loopback model servers. Only verified
+  // workspace administrators may exercise them; an unverified signup session
+  // must never be able to probe host services.
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { emailVerifiedAt: true, disabledAt: true }
+  });
+  if (!user || user.disabledAt) {
+    return Response.json({ error: "Authentication required" }, { status: 401 });
+  }
+  if (!user.emailVerifiedAt) {
+    return Response.json({ error: "Verify your email address first" }, { status: 403 });
+  }
+  const adminMembership = await prisma.workspaceMembership.findFirst({
+    where: {
+      userId: session.userId,
+      status: "ACTIVE",
+      role: { in: ["owner", "admin"] },
+      workspace: { status: "ACTIVE", deletedAt: null }
+    },
+    select: { id: true }
+  });
+  if (!adminMembership) {
+    return Response.json(
+      { error: "Workspace administrator access is required to test providers" },
+      { status: 403 }
+    );
+  }
+
   const limit = accountFlowLimiter.consume("provider:test:ip", clientIp(request), 60, 15 * 60 * 1000);
   if (!limit.allowed) {
     return Response.json({ error: "Too many provider requests" }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });

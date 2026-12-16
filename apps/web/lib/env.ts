@@ -100,6 +100,7 @@ const envSchema = z.object({
   // These are optional for a bare local run, but when the corresponding
   // service is enabled they must be present and strong. `validateDeployment
   // Secrets` (below) enforces that at startup in a production deployment.
+  EMBEDDING_SERVICE_URL: blankAsUndefined(z.string().optional()),
   EMBEDDING_SERVICE_API_KEY: blankAsUndefined(z.string().min(16).optional()),
   EXTERNAL_SEARCH_INTERNAL_TOKEN: blankAsUndefined(z.string().min(32).optional()),
   QDRANT_API_KEY: blankAsUndefined(z.string().min(8).optional()),
@@ -209,23 +210,45 @@ export function validateDeploymentSecrets(env: Env): DeploymentSecretProblem[] {
     }
   }
 
-  if (env.EMBEDDING_SERVICE_API_KEY && looksLikePlaceholder(env.EMBEDDING_SERVICE_API_KEY)) {
+  // Optional service secrets are validated only when the corresponding
+  // integration is actually configured/enabled. A template placeholder for a
+  // disabled widget must not stop the core workstation from booting.
+  const embeddingServiceEnabled = Boolean(env.EMBEDDING_SERVICE_URL);
+  if (
+    embeddingServiceEnabled &&
+    env.EMBEDDING_SERVICE_API_KEY &&
+    looksLikePlaceholder(env.EMBEDDING_SERVICE_API_KEY)
+  ) {
     problems.push({
       variable: "EMBEDDING_SERVICE_API_KEY",
       reason: "is a known placeholder value"
     });
   }
-  if (env.EXTERNAL_SEARCH_INTERNAL_TOKEN && looksLikePlaceholder(env.EXTERNAL_SEARCH_INTERNAL_TOKEN)) {
+  if (embeddingServiceEnabled && !env.EMBEDDING_SERVICE_API_KEY) {
+    problems.push({
+      variable: "EMBEDDING_SERVICE_API_KEY",
+      reason: "is required when EMBEDDING_SERVICE_URL is configured"
+    });
+  }
+  if (
+    process.env.EXTERNAL_SEARCH_ENABLED === "true" &&
+    env.EXTERNAL_SEARCH_INTERNAL_TOKEN &&
+    looksLikePlaceholder(env.EXTERNAL_SEARCH_INTERNAL_TOKEN)
+  ) {
     problems.push({
       variable: "EXTERNAL_SEARCH_INTERNAL_TOKEN",
       reason: "is a known placeholder value"
     });
   }
+  if (
+    process.env.AGENT_ENABLED === "true" &&
+    env.AGENT_INTERNAL_SECRET &&
+    looksLikePlaceholder(env.AGENT_INTERNAL_SECRET)
+  ) {
+    problems.push({ variable: "AGENT_INTERNAL_SECRET", reason: "is a known placeholder value" });
+  }
   if (env.QDRANT_API_KEY && looksLikePlaceholder(env.QDRANT_API_KEY)) {
     problems.push({ variable: "QDRANT_API_KEY", reason: "is a known placeholder value" });
-  }
-  if (env.AGENT_INTERNAL_SECRET && looksLikePlaceholder(env.AGENT_INTERNAL_SECRET)) {
-    problems.push({ variable: "AGENT_INTERNAL_SECRET", reason: "is a known placeholder value" });
   }
   if (env.SMTP_ALLOW_INSECURE === "true" && isProductionDeployment()) {
     problems.push({
@@ -244,6 +267,18 @@ export function validateDeploymentSecrets(env: Env): DeploymentSecretProblem[] {
         variable: "LLM_KEY_ENCRYPTION_SECRET",
         reason: "is a known placeholder value"
       });
+    }
+  }
+  // CRON_SECRET is optional (cron routes 404 without it), but a known
+  // placeholder from a template would expose /api/cron/* with a public value.
+  if (env.CRON_SECRET) {
+    if (!hasEnoughEntropy(env.CRON_SECRET, 16)) {
+      problems.push({
+        variable: "CRON_SECRET",
+        reason: "must be at least 16 characters with at least 10 distinct characters"
+      });
+    } else if (looksLikePlaceholder(env.CRON_SECRET)) {
+      problems.push({ variable: "CRON_SECRET", reason: "is a known placeholder value" });
     }
   }
 

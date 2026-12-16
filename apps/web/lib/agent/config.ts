@@ -131,7 +131,12 @@ function stripTrailingSlash(value: string): string {
 
 export function readAgentConfig(env: Record<string, string | undefined> = process.env): AgentConfig {
   const enabled = boolFromEnv(env, "AGENT_ENABLED", false);
-  const driverRaw = (env.AGENT_SANDBOX_DRIVER ?? "external").trim();
+  // Fail safe in production: the OCI driver is the supported isolated runtime.
+  // External mode remains available only when an operator configures it
+  // explicitly, and it is never selected implicitly by production defaults.
+  const production = env.NODE_ENV === "production" || env.RESEARCHFLOW_DEPLOYMENT_MODE === "production";
+  const defaultDriver = production ? "oci" : "external";
+  const driverRaw = (env.AGENT_SANDBOX_DRIVER ?? defaultDriver).trim();
   if (driverRaw !== "external" && driverRaw !== "process" && driverRaw !== "oci") {
     throw new Error('AGENT_SANDBOX_DRIVER must be "external", "process" or "oci"');
   }

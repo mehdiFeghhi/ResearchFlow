@@ -4,7 +4,7 @@ import { saveWebsiteReadingProgress } from "@/lib/websites/service";
 
 export async function PUT(request: Request, { params }: { params: Promise<{ workspaceId: string; websiteId: string }> }) {
   const { workspaceId, websiteId } = await params;
-  const resolved = await resolveApiWorkspace(workspaceId);
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   const body = (await request.json().catch(() => null)) as { progress?: unknown; scrollOffset?: unknown; snapshotId?: unknown } | null;
   try {

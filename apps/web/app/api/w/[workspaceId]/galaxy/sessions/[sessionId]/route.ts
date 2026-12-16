@@ -11,7 +11,7 @@ const NO_STORE = { "cache-control": "no-store" };
 
 export async function PATCH(request: Request, { params }: Params) {
   const { workspaceId, sessionId } = await params;
-  const resolved = await resolveApiWorkspace(workspaceId);
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   if (!isSafeGalaxyId(sessionId)) {
     return Response.json({ error: "Not found" }, { status: 404 });
@@ -48,7 +48,7 @@ export async function PATCH(request: Request, { params }: Params) {
 
 export async function DELETE(_request: Request, { params }: Params) {
   const { workspaceId, sessionId } = await params;
-  const resolved = await resolveApiWorkspace(workspaceId);
+  const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   if (!isSafeGalaxyId(sessionId)) {
     return Response.json({ error: "Not found" }, { status: 404 });
