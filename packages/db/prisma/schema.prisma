@@ -507,6 +507,128 @@ enum JourneyColorKey {
   slate
 }
 
+/// Literature Discovery Galaxy — typed scholarly relationships. `CITES` is
+/// directed (source cites target); all other types are symmetric and stored
+/// once with lexicographically ordered paper ids. Evidence is always real
+/// provider/derived data, never fabricated.
+enum GalaxyRelationshipType {
+  CITES
+  RELATED
+  BIBLIOGRAPHIC_COUPLING
+  CO_CITATION
+  SEMANTIC_SIMILARITY
+  SHARED_AUTHOR
+  SHARED_TOPIC
+  SHARED_VENUE
+}
+
+/// Workspace-level configuration for a scholarly metadata provider.
+/// Credentials are destination-bound encrypted envelopes, never returned.
+model GalaxyProviderConfig {
+  id                    String    @id @default(cuid())
+  workspaceId           String
+  provider              String
+  enabled               Boolean?
+  cacheEnabled          Boolean?
+  cacheTtlHours         Int?
+  apiKeyEnvelope        String?
+  apiKeyDestination     String?
+  licenseAcknowledgedAt DateTime?
+  updatedById           String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  workspace             Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, provider])
+  @@index([workspaceId])
+}
+
+/// Canonical Paper to external scholarly provider identifier mapping. Preserves
+/// provider-specific identifiers and match provenance/confidence so enrichment
+/// can be added later without creating duplicate Paper rows.
+model PaperExternalIdentity {
+  id              String   @id @default(cuid())
+  paperId         String
+  provider        String
+  externalId      String
+  doi             String?
+  arxivId         String?
+  matchMethod     String
+  confidence      Float
+  provenance      Json?
+  normalizedTitle String?
+  publicationYear Int?
+  firstAuthor     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  paper           Paper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, externalId])
+  @@index([paperId])
+  @@index([doi])
+  @@index([arxivId])
+  @@index([normalizedTitle, publicationYear])
+}
+
+/// One typed scholarly relationship between two canonical papers with
+/// provenance, derivation evidence and an update timestamp.
+model PaperRelationship {
+  id               String                  @id @default(cuid())
+  sourcePaperId    String
+  targetPaperId    String
+  type             GalaxyRelationshipType
+  score            Float?
+  sourceProvider   String
+  derivationMethod String
+  evidence         Json
+  lastUpdatedAt    DateTime                @updatedAt
+  createdAt        DateTime                @default(now())
+  sourcePaper      Paper                   @relation("GalaxyRelationshipSource", fields: [sourcePaperId], references: [id], onDelete: Cascade)
+  targetPaper      Paper                   @relation("GalaxyRelationshipTarget", fields: [targetPaperId], references: [id], onDelete: Cascade)
+
+  @@unique([sourcePaperId, targetPaperId, type])
+  @@index([targetPaperId, type])
+  @@index([sourcePaperId, type])
+  @@index([type, lastUpdatedAt])
+}
+
+/// Global metadata cache for scholarly provider responses. Only written when
+/// the provider license policy and workspace configuration allow persistent
+/// caching; expired rows are ignored and may be deleted operationally.
+model ScholarlyRecordCache {
+  id        String   @id @default(cuid())
+  provider  String
+  cacheKey  String
+  payload   Json
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, cacheKey])
+  @@index([expiresAt])
+}
+
+/// Saved Galaxy exploration state with genuine product value. Camera, zoom,
+/// hover and transient animation state are deliberately not persisted.
+model GalaxyExploration {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  userId           String
+  name             String
+  focalPaperId     String
+  expandedPaperIds String[] @default([])
+  filters          Json?
+  lastAccessedAt   DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user             User      @relation("GalaxyExplorationUser", fields: [userId], references: [id], onDelete: Cascade)
+  focalPaper        Paper     @relation("GalaxyExplorationFocal", fields: [focalPaperId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, userId, updatedAt])
+  @@index([workspaceId, focalPaperId])
+}
+
 enum ActivityType {
   PAPER_CREATED
   PAPER_UPDATED
@@ -711,6 +833,7 @@ model User {
   websiteAnnotations        WebsiteAnnotation[]
   websiteReadingStates      WebsiteReadingState[]
   websiteAccessSessions     WebsiteAccessSession[]
+  galaxyExplorations        GalaxyExploration[] @relation("GalaxyExplorationUser")
 }
 
 /**
@@ -793,6 +916,8 @@ model Workspace {
   websites           WebsiteResource[]
   websiteAccessSessions WebsiteAccessSession[]
   providerConnections ProviderConnection[]
+  galaxyProviderConfigs GalaxyProviderConfig[]
+  galaxyExplorations    GalaxyExploration[]
 
   @@index([status, deletedAt])
 }
@@ -851,6 +976,11 @@ model Paper {
   /// DOI landing page) — shown as the "source" link, never downloaded.
   externalUrl     String?
   blobUrl         String?
+  /// Literature Galaxy metadata enriched from a scholarly provider. Provider
+  /// provenance lives in PaperExternalIdentity; these are display accelerators.
+  venue                String?
+  citationCount        Int?
+  citationCountSource  String?
   publishedAt     DateTime?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
@@ -860,6 +990,10 @@ model Paper {
   conferenceEntries ConferenceEntry[]
   researcherPapers ResearcherPaper[]
   directions      PaperDirection[]
+  galaxyIdentities        PaperExternalIdentity[]
+  galaxyRelationshipsFrom PaperRelationship[] @relation("GalaxyRelationshipSource")
+  galaxyRelationshipsTo   PaperRelationship[] @relation("GalaxyRelationshipTarget")
+  galaxyExplorations      GalaxyExploration[] @relation("GalaxyExplorationFocal")
 
   @@unique([source, sourceId])
   @@unique([doi])

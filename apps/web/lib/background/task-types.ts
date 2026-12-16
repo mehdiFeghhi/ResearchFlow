@@ -53,7 +53,9 @@ export const TASK_WORKSPACE_POLICY: Readonly<Record<string, TaskWorkspacePolicy>
   /** M9-A — durable Hermes run supervision. User-owned: the runAs user's
    *  membership is revalidated at execution; the run itself is re-checked in
    *  the handler. No research tool or domain write is involved. */
-  "agent.run": REQUIRED_USER
+  "agent.run": REQUIRED_USER,
+  /** Literature Discovery Galaxy — bounded external scholarly neighborhood expansion. */
+  "galaxy.expand": REQUIRED_USER
 };
 
 /** Fail closed: unknown/unregistered types get the strictest policy. */

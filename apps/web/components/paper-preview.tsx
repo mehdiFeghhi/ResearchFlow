@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { BackButton } from "./back-button";
+import { PaperGalaxyPortal } from "./galaxy/galaxy-portal";
 import { PdfReaderClient } from "./pdf-reader-client";
 import { SaveToLibraryButton } from "./save-to-library-button";
 import { ScholarIcon } from "./scholar-icon";
@@ -18,10 +19,14 @@ import { livePdfPath } from "@/lib/paper-pdf";
  */
 export async function PaperPreview({
   paper,
+  workspaceId,
+  from,
   fromDigest,
   archived = false,
   manageHref
 }: {
+  workspaceId: string;
+  from?: string | null;
   /** Whether the paper reached this workspace through a daily digest. */
   fromDigest: boolean;
   /** L1a-07 — a readable archived Library resource, not an unsaved preview. */
@@ -71,6 +76,8 @@ export async function PaperPreview({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <section>
         <div className="mb-3 rounded border border-border bg-white shadow-card px-4 py-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
           <h1 className="text-lg font-semibold leading-snug">{paper.title}</h1>
           <p className="mt-1 text-xs text-muted">
             {paper.authors.join(", ")}
@@ -132,6 +139,16 @@ export async function PaperPreview({
                 <span className="text-xs text-muted">{t("readOnlyNotice")}</span>
               </>
             )}
+          </div>
+          </div>
+          <div className="flex shrink-0 justify-center sm:justify-end" data-testid="paper-galaxy-portal-slot">
+            <PaperGalaxyPortal
+              compact
+              from={from ?? null}
+              paperId={paper.id}
+              workspaceId={workspaceId}
+            />
+          </div>
           </div>
         </div>
 

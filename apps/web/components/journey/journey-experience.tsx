@@ -36,6 +36,12 @@ import {
 } from "@/components/journey/journey-views";
 import { ShellIcon, type ShellIconName } from "@/components/shell/icons";
 import { useInspector } from "@/components/shell/inspector";
+import { GalaxyPortal } from "@/components/galaxy/galaxy-portal";
+import {
+  saveJourneyReturnState,
+  takeJourneyReturnState
+} from "@/components/galaxy/session-state";
+import { buildJourneyGalaxyOrigin } from "@/lib/galaxy/navigation";
 
 type JourneyView = "spatial" | "graph" | "tree" | "timeline" | "outline" | "manage";
 type Quality = "auto" | "high" | "low";
@@ -141,6 +147,57 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
     () => nodeByKey(filtered, selectedKey) ?? nodeByKey(model, selectedKey),
     [filtered, model, selectedKey]
   );
+
+  // Restore the previous Journey view/selection/filters after returning from
+  // the Galaxy environment. Layout positions themselves are server-persisted.
+  const journeyRestoredRef = useRef(false);
+  useEffect(() => {
+    if (journeyRestoredRef.current) return;
+    journeyRestoredRef.current = true;
+    const saved = takeJourneyReturnState(snapshot.workspaceId);
+    if (!saved) return;
+    const validViews: JourneyView[] = ["spatial", "graph", "tree", "timeline", "outline", "manage"];
+    if (saved.view && validViews.includes(saved.view as JourneyView)) {
+      setView(saved.view as JourneyView);
+    }
+    setSelectedKey(saved.selectedKey ?? null);
+    setDetailOpen(Boolean(saved.selectedKey));
+    if (typeof saved.query === "string") setQuery(saved.query);
+    setStatusFilter((saved.statusFilter ?? null) as JourneyNodeStatusValue | null);
+    setTypeFilter((saved.typeFilter ?? null) as JourneyEntityTypeValue | null);
+    if (Array.isArray(saved.visiblePaths)) {
+      setVisiblePaths(new Set(saved.visiblePaths));
+    }
+    if (typeof saved.showArchivedPaths === "boolean") {
+      setShowArchivedPaths(saved.showArchivedPaths);
+    }
+    setFocusedPathId(saved.focusedPathId ?? null);
+  }, [snapshot.workspaceId]);
+
+  const handleGalaxyEnter = useCallback(() => {
+    saveJourneyReturnState(snapshot.workspaceId, {
+      view,
+      selectedKey,
+      query,
+      statusFilter,
+      typeFilter,
+      visiblePaths: [...visiblePaths],
+      showArchivedPaths,
+      focusedPathId,
+      layoutScope
+    });
+  }, [
+    snapshot.workspaceId,
+    view,
+    selectedKey,
+    query,
+    statusFilter,
+    typeFilter,
+    visiblePaths,
+    showArchivedPaths,
+    focusedPathId,
+    layoutScope
+  ]);
 
   const requestSnapshot = useCallback(
     async (journeyId: string | null, scope: "shared" | "personal") => {
@@ -1138,7 +1195,10 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
               canEditLayout={snapshot.workspaceWritable}
               currentUserId={snapshot.viewer.id}
               detailTab={detailTab}
+              journeyId={snapshot.journey?.id ?? null}
+              layoutScope={layoutScope}
               node={selectedNode}
+              onGalaxyEnter={handleGalaxyEnter}
               onInspect={openSelection}
               onNudge={(dx, dz) => {
                 if (selectedNode) nudgeSelected(selectedNode.key, dx, dz);
@@ -1175,7 +1235,10 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 compact
                 currentUserId={snapshot.viewer.id}
                 detailTab={detailTab}
+                journeyId={snapshot.journey?.id ?? null}
+                layoutScope={layoutScope}
                 node={selectedNode}
+                onGalaxyEnter={handleGalaxyEnter}
                 onInspect={openSelection}
                 onNudge={(dx, dz) => nudgeSelected(selectedNode.key, dx, dz)}
                 onOpenReport={() => setDetailTab("report")}
@@ -2105,6 +2168,9 @@ function NodePanel({
   onOpenReport,
   onNudge,
   onResetPosition,
+  onGalaxyEnter,
+  journeyId,
+  layoutScope,
   canEditLayout,
   tType,
   tStatus,
@@ -2120,6 +2186,9 @@ function NodePanel({
   onOpenReport: () => void;
   onNudge: (dx: number, dz: number) => void;
   onResetPosition: () => void;
+  onGalaxyEnter: () => void;
+  journeyId: string | null;
+  layoutScope: "shared" | "personal";
   canEditLayout: boolean;
   tType: ReturnType<typeof useTranslations>;
   tStatus: ReturnType<typeof useTranslations>;
@@ -2175,13 +2244,17 @@ function NodePanel({
         <NodeDetails
           canEditLayout={canEditLayout}
           compact={compact}
+          journeyId={journeyId}
+          layoutScope={layoutScope}
           node={node}
+          onGalaxyEnter={onGalaxyEnter}
           onInspect={onInspect}
           onNudge={onNudge}
           onOpenReport={onOpenReport}
           onResetPosition={onResetPosition}
           tStatus={tStatus}
           tType={tType}
+          workspaceId={workspaceId}
         />
       )}
     </div>
@@ -2190,6 +2263,10 @@ function NodePanel({
 
 function NodeDetails({
   node,
+  workspaceId,
+  journeyId,
+  layoutScope,
+  onGalaxyEnter,
   onInspect,
   onOpenReport,
   onNudge,
@@ -2200,6 +2277,10 @@ function NodeDetails({
   compact = false
 }: {
   node: AtlasNode | null;
+  workspaceId: string;
+  journeyId: string | null;
+  layoutScope: "shared" | "personal";
+  onGalaxyEnter: () => void;
   onInspect: () => void;
   onOpenReport: () => void;
   onNudge: (dx: number, dz: number) => void;
@@ -2246,6 +2327,23 @@ function NodeDetails({
         <p className="mt-3 rounded-md border border-ivory/20 bg-ivory/[0.04] px-2 py-1.5 text-[10px] text-ivory/85">
           {t("sharedBy", { count: node.participants.length })}
         </p>
+      ) : null}
+
+      {node.entityType === "PAPER" ? (
+        <div className="mt-4" data-testid="journey-galaxy-portal">
+          <GalaxyPortal
+            compact
+            onBeforeEnter={onGalaxyEnter}
+            origin={buildJourneyGalaxyOrigin({
+              journeyId,
+              layout: layoutScope,
+              entityType: "PAPER",
+              entityId: node.entityId
+            })}
+            paperId={node.entityId}
+            workspaceId={workspaceId}
+          />
+        </div>
       ) : null}
 
       <section className="mt-4">

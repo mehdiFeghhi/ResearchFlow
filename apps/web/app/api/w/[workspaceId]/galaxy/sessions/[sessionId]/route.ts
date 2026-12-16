@@ -1,0 +1,63 @@
+import { resolveApiWorkspace } from "@/lib/api-workspace";
+import {
+  deleteGalaxyExploration,
+  touchGalaxyExploration
+} from "@/lib/galaxy/graph-service";
+import { isSafeGalaxyId } from "@/lib/galaxy/navigation";
+
+type Params = { params: Promise<{ workspaceId: string; sessionId: string }> };
+
+const NO_STORE = { "cache-control": "no-store" };
+
+export async function PATCH(request: Request, { params }: Params) {
+  const { workspaceId, sessionId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) return resolved.error;
+  if (!isSafeGalaxyId(sessionId)) {
+    return Response.json({ error: "Not found" }, { status: 404 });
+  }
+  const body = (await request.json().catch(() => null)) as {
+    focalPaperId?: unknown;
+    expandedPaperIds?: unknown;
+    filters?: unknown;
+  } | null;
+  const focalPaperId =
+    typeof body?.focalPaperId === "string" && isSafeGalaxyId(body.focalPaperId)
+      ? body.focalPaperId
+      : undefined;
+  const expandedPaperIds = Array.isArray(body?.expandedPaperIds)
+    ? body.expandedPaperIds
+        .filter((id): id is string => typeof id === "string" && isSafeGalaxyId(id))
+        .slice(0, 200)
+    : undefined;
+  const filters =
+    body?.filters && typeof body.filters === "object" && !Array.isArray(body.filters)
+      ? (body.filters as Record<string, unknown>)
+      : undefined;
+  const session = await touchGalaxyExploration({
+    workspaceId,
+    userId: resolved.context.user.id,
+    explorationId: sessionId,
+    ...(focalPaperId ? { focalPaperId } : {}),
+    ...(expandedPaperIds ? { expandedPaperIds } : {}),
+    ...(filters !== undefined ? { filters } : {})
+  });
+  if (!session) return Response.json({ error: "Not found" }, { status: 404 });
+  return Response.json({ session }, { headers: NO_STORE });
+}
+
+export async function DELETE(_request: Request, { params }: Params) {
+  const { workspaceId, sessionId } = await params;
+  const resolved = await resolveApiWorkspace(workspaceId);
+  if (resolved.error) return resolved.error;
+  if (!isSafeGalaxyId(sessionId)) {
+    return Response.json({ error: "Not found" }, { status: 404 });
+  }
+  const ok = await deleteGalaxyExploration({
+    workspaceId,
+    userId: resolved.context.user.id,
+    explorationId: sessionId
+  });
+  if (!ok) return Response.json({ error: "Not found" }, { status: 404 });
+  return Response.json({ ok: true }, { headers: NO_STORE });
+}

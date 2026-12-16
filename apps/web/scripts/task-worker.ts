@@ -20,6 +20,7 @@ import { EMBEDDING_RECONCILE_HANDLERS } from "../lib/embedding/reconcile";
 import { DOCUMENT_HANDLERS } from "../lib/documents/document-task-handlers";
 import { DOCUMENT_BACKFILL_HANDLERS } from "../lib/documents/document-backfill-handler";
 import { AGENT_HANDLERS } from "../lib/agent/worker";
+import { GALAXY_HANDLERS } from "../lib/galaxy/expansion-task";
 
 async function main(): Promise<void> {
   // Fail fast on the same insecure deployment configuration the app rejects.
@@ -30,7 +31,7 @@ async function main(): Promise<void> {
   const worker = createWorker({
     db: prisma,
     config: readWorkerConfig(),
-    handlers: { ...EMBEDDING_HANDLERS, ...EMBEDDING_INDEX_HANDLERS, ...EMBEDDING_RECONCILE_HANDLERS, ...DOCUMENT_HANDLERS, ...DOCUMENT_BACKFILL_HANDLERS, ...AGENT_HANDLERS },
+    handlers: { ...EMBEDDING_HANDLERS, ...EMBEDDING_INDEX_HANDLERS, ...EMBEDDING_RECONCILE_HANDLERS, ...DOCUMENT_HANDLERS, ...DOCUMENT_BACKFILL_HANDLERS, ...AGENT_HANDLERS, ...GALAXY_HANDLERS },
     validateWorkspace: verifyTaskWorkspace
   });
   let stopping = false;

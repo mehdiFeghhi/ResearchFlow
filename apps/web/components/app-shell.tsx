@@ -36,6 +36,7 @@ export async function AppShell({
       items: [
         { href: "/today", label: t("today"), icon: "today" },
         { href: "/library", label: t("library"), icon: "library" },
+        { href: `/w/${workspace.id}/galaxy`, label: t("galaxy"), icon: "galaxy" },
         { href: `/w/${workspace.id}/websites`, label: t("websites"), icon: "external" },
         { href: `/w/${workspace.id}/projects`, label: t("projects"), icon: "projects" },
         { href: "/topics", label: t("topics"), icon: "topics" },

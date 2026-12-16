@@ -32,6 +32,7 @@ export default async function PaperPage({
     artifactId?: string;
     page?: string;
     tab?: string;
+    from?: string;
   }>;
 }) {
   const context = await getWorkspaceContext({ allowSessionDefault: true });
@@ -188,6 +189,8 @@ export default async function PaperPage({
         </p>
       ) : null}
       <PaperPreview
+        workspaceId={user.workspaceId}
+        from={typeof resolvedSearchParams.from === "string" ? resolvedSearchParams.from : null}
         fromDigest={await isDigestPaper(user.workspaceId, paperId)}
         archived={Boolean(archivedResourceId)}
         manageHref={

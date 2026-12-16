@@ -7,6 +7,9 @@ import { isReadingState, readingStates } from "@paper-viewer/core/paper-status";
 import { PaperUploadForm } from "@/components/paper-upload-form";
 import { MoreTopics } from "@/components/more-topics";
 import { LibrarySearch } from "@/components/library-search";
+import { LibraryContextMemory } from "@/components/galaxy/context-memory";
+import { sanitizeLibraryQuery } from "@/lib/galaxy/navigation";
+import { buildGalaxyHref } from "@/lib/galaxy/navigation";
 import { LibraryRemoveButton } from "@/components/library-remove-button";
 import { FilterDropdown } from "@/components/filter-dropdown";
 import { LabelChip } from "@/components/label-chip";
@@ -66,6 +69,7 @@ export default async function LibraryPage({
     role: context.role
   };
   const t = await getTranslations("library");
+  const tNav = await getTranslations("nav");
   const tReadingState = await getTranslations("readingState");
   const locale = await getLocale();
   const dateFormat = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
@@ -320,8 +324,17 @@ export default async function LibraryPage({
             ? t("emptyFiltered")
             : t("empty");
 
+  const libraryReturnQuery = sanitizeLibraryQuery(
+    new URLSearchParams(
+      Object.entries(currentParams).flatMap(([key, value]) =>
+        value === undefined || value === "" ? [] : [[key, value] as [string, string]]
+      )
+    ).toString()
+  );
+
   return (
     <section className="rounded border border-border bg-white shadow-card">
+      <LibraryContextMemory query={libraryReturnQuery} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-3">
@@ -612,6 +625,22 @@ export default async function LibraryPage({
                 />
               ) : null}
               <InspectButton id={row.paperId} type="PAPER" />
+              <Link
+                aria-label={tNav("galaxy")}
+                className="rounded border border-accent/30 px-2 py-1 text-xs text-accent transition-colors duration-150 hover:bg-accent/10"
+                data-testid={`library-galaxy-link-${row.paperId}`}
+                href={buildGalaxyHref({
+                  workspaceId: context.workspaceId,
+                  paperId: row.paperId,
+                  origin: {
+                    source: "library",
+                    ...(libraryReturnQuery ? { query: libraryReturnQuery } : {})
+                  },
+                  portal: true
+                })}
+              >
+                {tNav("galaxy")}
+              </Link>
               <Link
                 href={`/library/${row.resourceId}`}
                 aria-label={t("openResourceLabel", { title: row.title })}
