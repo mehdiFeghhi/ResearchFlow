@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { BackButton } from "./back-button";
+import { PaperGalaxyPortal } from "./galaxy/galaxy-portal";
 import { ViewModeToggle } from "./view-mode-toggle";
 import type { ViewMode } from "@/lib/view-mode";
 import { CommentPanel } from "./comment-panel";
@@ -131,6 +132,8 @@ export function PaperWorkspace({
   const tCommon = useTranslations("common");
   const tDeepLink = useTranslations("deepLink");
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const fromParam = searchParams.get("from");
   const [activeTab, setActiveTab] = useState<SidebarTab>(initialTab ?? "analysis");
   const [annotations, setAnnotations] = useState<AnnotationView[]>([]);
   const [annotationsLoaded, setAnnotationsLoaded] = useState(false);
@@ -445,6 +448,8 @@ export function PaperWorkspace({
             card spends as little vertical space as possible. The arXiv link is
             reference material, not a primary action — it reads as a text link. */}
         <div className="mb-3 rounded border border-border bg-white shadow-card px-4 py-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
           {/* Prev/next stays keyboard-only (j/k): the header links duplicated
               it and competed with the title for attention. */}
           <h1 className="text-lg font-semibold leading-snug">{paper.title}</h1>
@@ -554,6 +559,16 @@ export function PaperWorkspace({
                 <RemovePaperButton paperId={paper.id} paperTitle={paper.title} />
               </span>
             ) : null}
+          </div>
+          </div>
+          <div className="flex shrink-0 justify-center sm:justify-end" data-testid="paper-galaxy-portal-slot">
+            <PaperGalaxyPortal
+              compact
+              from={fromParam}
+              paperId={paper.id}
+              workspaceId={paper.workspaceId}
+            />
+          </div>
           </div>
         </div>
 

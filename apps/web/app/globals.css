@@ -306,3 +306,48 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 *::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* ---------------------------------------------------------------------------
+ * Literature Discovery Galaxy
+ *
+ * A restrained celestial motion layer. The fixed end state is always the
+ * readable interface; reduced-motion users skip every animation entirely.
+ * ------------------------------------------------------------------------- */
+@keyframes galaxy-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.galaxy-enter {
+  animation: galaxy-enter 520ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  transform-origin: center;
+}
+
+@keyframes galaxy-portal-drift {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.galaxy-portal-stars {
+  transform-origin: 60px 60px;
+  animation: galaxy-portal-drift 40s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-enter {
+    animation: none;
+  }
+  .galaxy-portal-stars {
+    animation: none;
+  }
+}

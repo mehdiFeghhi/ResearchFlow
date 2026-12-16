@@ -30,7 +30,8 @@ export type ShellIconName =
   | "filter"
   | "plus"
   | "external"
-  | "spark";
+  | "spark"
+  | "galaxy";
 
 /**
  * One stroke-consistent icon family for the Workstation and Journey. Icons are
@@ -210,6 +211,13 @@ const PATHS: Record<ShellIconName, ReactNode> = {
   filter: <path d="M4 5h16l-6 7.2V20l-4-2v-5.8z" />,
   plus: <path d="M12 5v14M5 12h14" />,
   external: <path d="M14 4h6v6M20 4l-9 9M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" />,
+  galaxy: (
+    <>
+      <circle cx="12" cy="12" r="2.2" />
+      <ellipse cx="12" cy="12" rx="9.2" ry="4.2" transform="rotate(-28 12 12)" />
+      <path d="M18.5 4.6v2.2M17.4 5.7h2.2M5.6 17.4v1.8M4.7 18.3h1.8" />
+    </>
+  ),
   spark: (
     <>
       <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" />

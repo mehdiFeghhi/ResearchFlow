@@ -92,7 +92,7 @@ export function ShellFrame({
     setMobileOpen(false);
   }, [pathname]);
 
-  const immersive = pathname.includes("/journey");
+  const immersive = pathname.includes("/journey") || pathname.includes("/galaxy");
 
   const activeSection = useMemo(() => {
     if (paperOrigin) {
