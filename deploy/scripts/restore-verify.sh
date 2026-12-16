@@ -12,11 +12,14 @@
 #     --target-qdrant-api-key "$QDRANT_RESTORE_KEY" \
 #     --recreate
 #
-# The script decrypts the backup into a 0700 work directory, restores
-# PostgreSQL and every S3 object, restores Qdrant snapshots, and compares
-# canonical row counts and object hashes with the backup manifest. It does not
-# start an application; run `apps/web/scripts/m9b6-retrieval-check.ts` against
-# the restored instance afterwards.
+# The script decrypts the backup into a 0700 work directory, refuses targets
+# that match the live database/bucket from the env file (and requires the
+# drill database name to look isolated), restores PostgreSQL and every S3
+# object, restores Qdrant snapshots, and compares canonical row counts and
+# object hashes with the backup manifest. Cluster globals (roles) are not
+# applied unless `--restore-globals` is passed explicitly. It does not start an
+# application; run `apps/web/scripts/m9b6-retrieval-check.ts` against the
+# restored instance afterwards.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -30,7 +33,10 @@ TARGET_HERMES_ROOT=""
 RECREATE=0
 TARGET_S3_ACCESS_KEY=""
 TARGET_S3_SECRET_KEY=""
-TSX="$REPO/node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs"
+RESTORE_GLOBALS=0
+ALLOW_NONSTANDARD_TARGET=0
+TSX="$REPO/packages/db/node_modules/.bin/tsx"
+[ -x "$TSX" ] || TSX="$REPO/apps/web/node_modules/.bin/tsx"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -43,6 +49,8 @@ while [ $# -gt 0 ]; do
     --target-hermes-root) TARGET_HERMES_ROOT="$2"; shift 2 ;;
     --target-s3-access-key) TARGET_S3_ACCESS_KEY="$2"; shift 2 ;;
     --target-s3-secret-key) TARGET_S3_SECRET_KEY="$2"; shift 2 ;;
+    --restore-globals) RESTORE_GLOBALS=1; shift ;;
+    --allow-nonstandard-target) ALLOW_NONSTANDARD_TARGET=1; shift ;;
     --recreate) RECREATE=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -54,6 +62,39 @@ done
 [ -f "$BACKUP/manifest.json" ] || { echo "missing $BACKUP/manifest.json" >&2; exit 2; }
 # shellcheck disable=SC1090
 set -a; . "$ENV_FILE"; set +a
+
+# Hard safety guard: never drop/recreate the live database or overwrite the
+# live bucket, and require the drill database name to look isolated unless the
+# caller explicitly overrides. This complements the header promise with an
+# enforceable check.
+LIVE_DB="${DATABASE_URL%%\?*}"
+LIVE_DB="${LIVE_DB##*/}"
+LIVE_BUCKET="${S3_BUCKET:-}"
+if [ -n "$LIVE_DB" ] && [ "$TARGET_DB" = "$LIVE_DB" ]; then
+  echo "refusing to restore over the live database '$TARGET_DB'" >&2
+  exit 2
+fi
+if [ -n "${POSTGRES_DB:-}" ] && [ "$TARGET_DB" = "$POSTGRES_DB" ]; then
+  echo "refusing to restore over POSTGRES_DB '$TARGET_DB'" >&2
+  exit 2
+fi
+if [ -n "$LIVE_BUCKET" ] && [ "$TARGET_BUCKET" = "$LIVE_BUCKET" ]; then
+  echo "refusing to restore over the live bucket '$TARGET_BUCKET'" >&2
+  exit 2
+fi
+case "$TARGET_DB" in
+  *restore*|*verify*|*test*|*drill*|*scratch*|*tmp*) ;;
+  *)
+    if [ "$ALLOW_NONSTANDARD_TARGET" -ne 1 ]; then
+      echo "refusing non-isolated-looking --target-db '$TARGET_DB' (include restore/verify/test/drill/scratch/tmp or pass --allow-nonstandard-target)" >&2
+      exit 2
+    fi
+    ;;
+esac
+if [ ! -x "$TSX" ]; then
+  echo "missing tsx binary under packages/db or apps/web node_modules" >&2
+  exit 2
+fi
 
 # M12 — an isolated restore may use a dedicated restore/admin identity. It is
 # never the application's runtime identity, which is scoped to the live bucket.
@@ -85,16 +126,20 @@ decrypt() {
 }
 
 echo "1/6 decrypt and verify artifacts" >&2
-python3 - "$BACKUP" "$WORK" <<'PY'
+python3 - "$BACKUP" "$WORK" "$PASS_FILE" <<'PY'
 import hashlib, json, pathlib, sys
-backup = pathlib.Path(sys.argv[1]); work = pathlib.Path(sys.argv[2])
+backup = pathlib.Path(sys.argv[1]); work = pathlib.Path(sys.argv[2]); pass_file = sys.argv[3]
 manifest = json.loads((backup / "manifest.json").read_text())
+encryption = manifest.get("encryption", "none")
+has_gpg = any(str(a.get("file", "")).endswith(".gpg") for a in manifest["artifacts"])
+if (encryption != "none" or has_gpg) and not pass_file:
+    raise SystemExit("backup is encrypted but RESEARCHFLOW_BACKUP_PASSPHRASE_FILE is not set")
 for artifact in manifest["artifacts"]:
     path = backup / artifact["file"]
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     if digest != artifact["sha256"]:
         raise SystemExit(f"ciphertext hash mismatch: {artifact['file']}")
-print(json.dumps({"artifactsVerified": len(manifest["artifacts"])}))
+print(json.dumps({"artifactsVerified": len(manifest["artifacts"]), "encryption": encryption}))
 PY
 for name in postgres.dump globals.sql s3.tar qdrant.tar config.tar hermes-homes.tar; do
   [ -f "$BACKUP/$name.gpg" ] || [ -f "$BACKUP/$name" ] || continue
@@ -102,6 +147,14 @@ for name in postgres.dump globals.sql s3.tar qdrant.tar config.tar hermes-homes.
 done
 
 echo "2/6 PostgreSQL restore into $TARGET_DB" >&2
+if [ -f "$WORK/globals.sql" ]; then
+  if [ "$RESTORE_GLOBALS" -eq 1 ]; then
+    echo "2a/6 applying cluster globals/roles from globals.sql" >&2
+    psql -d postgres -v ON_ERROR_STOP=1 -f "$WORK/globals.sql" >/dev/null
+  else
+    echo "note: globals.sql extracted to work dir only; pass --restore-globals to apply cluster roles" >&2
+  fi
+fi
 if psql -d postgres -Atc "select 1 from pg_database where datname='$TARGET_DB'" | grep -q 1; then
   [ "$RECREATE" -eq 1 ] || { echo "target database exists; pass --recreate" >&2; exit 2; }
   dropdb "$TARGET_DB"
@@ -115,8 +168,8 @@ tar -C "$WORK/s3" -xf "$WORK/s3.tar"
 # The restore target may not exist; create it with the explicit restore
 # identity before writing objects. The application identity cannot do this.
 S3_BUCKET="$TARGET_BUCKET" node "$REPO/packages/storage/scripts/create-bucket.mjs" >/dev/null
-S3_BUCKET="$TARGET_BUCKET" node "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" restore --dir "$WORK/s3" --bucket "$TARGET_BUCKET" > "$WORK/s3-restore.json"
-S3_BUCKET="$TARGET_BUCKET" node "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" verify --dir "$WORK/s3" --bucket "$TARGET_BUCKET" > "$WORK/s3-verify.json"
+S3_BUCKET="$TARGET_BUCKET" "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" restore --dir "$WORK/s3" --bucket "$TARGET_BUCKET" > "$WORK/s3-restore.json"
+S3_BUCKET="$TARGET_BUCKET" "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" verify --dir "$WORK/s3" --bucket "$TARGET_BUCKET" > "$WORK/s3-verify.json"
 cat "$WORK/s3-verify.json"
 
 echo "4/6 Qdrant snapshot restore" >&2

@@ -394,8 +394,11 @@ OnCalendar=*-*-* 02:30:00
 Persistent=true
 ```
 
-Retention is a policy, not a script: prune only after a verified restore. The
-backup script never deletes anything.
+Retention is implemented by `backup.sh --retain-days N` (and the wrapper's
+default retention): after a successful backup it deletes only timestamp-named
+backup directories older than N days. Use `--retain-days 0` to keep every
+backup. Prune only after a verified restore, and retain at least one copy
+off-host.
 
 ### 7.3 Run a backup
 
@@ -421,12 +424,17 @@ deploy/scripts/restore-verify.sh \
   --recreate
 ```
 
-The script refuses to write over the production database unless a new name is
-given, compares canonical row counts, object hashes and every Hermes-home file
-hash with the manifest, and writes `restore-report.json`. Then start a second
-app instance against the
-restored database/bucket/Qdrant and run the retrieval check. **A backup is not
-accepted until this drill has passed.**
+The script refuses a target database/bucket equal to the live values from the
+env file (`DATABASE_URL`/`S3_BUCKET`) and requires `--target-db` to contain an
+isolation marker such as `restore`, `verify`, `test`, `drill`, `scratch` or
+`tmp` unless `--allow-nonstandard-target` is passed explicitly. It also refuses
+encrypted backups when no passphrase file is configured. `globals.sql` is
+extracted for inspection and applied only with `--restore-globals` unless the
+operator has already provisioned matching cluster roles. The script compares
+canonical row counts, object hashes and every Hermes-home file hash with the
+manifest and writes `restore-report.json`. Then start a second app instance
+against the restored database/bucket/Qdrant and run the retrieval check. **A
+backup is not accepted until this drill has passed.**
 
 ### 7.5 KEK recovery
 
