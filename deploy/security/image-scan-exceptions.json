@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "exceptions": [
+    {
+      "id": "CVE-2026-91094",
+      "package": "dpkg",
+      "severity": "HIGH",
+      "justification": "Debian bookworm has no fixed dpkg release (fix_deferred); the runtime image does not invoke dpkg or apt after image build, and the app runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2026-41992",
+      "package": "gzip",
+      "severity": "HIGH",
+      "justification": "Debian bookworm has no fixed gzip release (fix_deferred); gzip is not invoked by the Node/Prisma application or worker runtime path, and the container runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2026-54369",
+      "package": "libacl1",
+      "severity": "HIGH",
+      "justification": "Debian bookworm has no fixed libacl1 release (fix_deferred); the Node/Prisma runtime does not call libacl APIs directly, and the container runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2025-69720",
+      "package": "libncursesw6",
+      "severity": "HIGH",
+      "justification": "Debian bookworm marks ncurses affected with no fixed release; the server/worker runtime uses no interactive terminal UI, and the container runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2025-69720",
+      "package": "libtinfo6",
+      "severity": "HIGH",
+      "justification": "Debian bookworm marks ncurses affected with no fixed release; the server/worker runtime uses no interactive terminal UI, and the container runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2025-69720",
+      "package": "ncurses-base",
+      "severity": "HIGH",
+      "justification": "Debian bookworm marks ncurses affected with no fixed release; the server/worker runtime uses no interactive terminal UI, and the container runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2025-69720",
+      "package": "ncurses-bin",
+      "severity": "HIGH",
+      "justification": "Debian bookworm marks ncurses affected with no fixed release; the server/worker runtime uses no interactive terminal UI, and the container runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2026-16742",
+      "package": "libsystemd0",
+      "severity": "HIGH",
+      "justification": "Debian bookworm has no fixed systemd release (fix_deferred); the AppArmor-style systemd-homed issue is outside this non-systemd container runtime, which runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2026-16742",
+      "package": "libudev1",
+      "severity": "HIGH",
+      "justification": "Debian bookworm has no fixed systemd release (fix_deferred); the AppArmor-style systemd-homed issue is outside this non-systemd container runtime, which runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "id": "CVE-2026-9538",
+      "package": "perl-base",
+      "severity": "HIGH",
+      "justification": "Debian bookworm has no fixed perl-base release (fix_deferred); the Perl Archive::Tar issue is not reachable from the Node/Prisma application or worker runtime path, and the container runs non-root with cap_drop ALL.",
+      "owner": "release-manager",
+      "reviewBy": "2027-03-31"
+    }
+  ]
+}

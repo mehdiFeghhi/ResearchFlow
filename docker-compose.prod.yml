@@ -72,7 +72,7 @@ x-app-environment: &app-environment
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: public.ecr.aws/docker/library/postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -149,7 +149,11 @@ services:
     logging: *default-logging
 
   qdrant:
-    image: qdrant/qdrant:v1.20.3
+    image: researchflow-qdrant:v1.20.3
+    build:
+      context: ./deploy/qdrant
+      args:
+        QDRANT_VERSION: v1.20.3
     environment:
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in .env}
       QDRANT__SERVICE__ENABLE_CORS: "false"
@@ -170,6 +174,10 @@ services:
     stop_grace_period: 30s
     mem_limit: 2g
     pids_limit: 512
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
   # BGE-M3 embedding service. Enable with `--profile embedding` after placing
@@ -221,16 +229,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # The production image does not ship pnpm/npm; invoke Prisma CLI with Node.
     command:
-      - pnpm
-      - --filter
-      - "@paper-viewer/db"
-      - exec
-      - prisma
+      - node
+      - packages/db/node_modules/prisma/build/index.js
       - migrate
       - deploy
       - --schema
-      - prisma/schema.prisma
+      - packages/db/prisma/schema.prisma
     restart: "no"
     cap_drop:
       - ALL
@@ -308,15 +314,13 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    # The production image does not ship pnpm/npm; invoke tsx with Node.
     command:
-      - pnpm
-      - --filter
-      - "@paper-viewer/db"
-      - exec
-      - tsx
+      - node
+      - apps/web/node_modules/tsx/dist/cli.mjs
       - --tsconfig
-      - ../../apps/web/tsconfig.json
-      - ../../apps/web/scripts/task-worker.ts
+      - apps/web/tsconfig.json
+      - apps/web/scripts/task-worker.ts
     healthcheck:
       # Process liveness. Job progress is visible in structured worker logs and
       # task claims; an idle worker is healthy and must not be marked unhealthy.

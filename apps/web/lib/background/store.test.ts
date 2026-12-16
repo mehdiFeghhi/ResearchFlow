@@ -10,6 +10,7 @@ import {
   heartbeatTasks,
   listTasks,
   releaseWorkerTasks,
+  reportProgress,
   requeueStaleTasks,
   retryTask,
   type TaskDb
@@ -31,6 +32,7 @@ function makeTask(overrides: Partial<BackgroundTask> = {}): BackgroundTask {
     progressMessage: null,
     lockedAt: null,
     lockedBy: null,
+    lockToken: null,
     queuedAt: null,
     startedAt: null,
     finishedAt: null,
@@ -139,6 +141,8 @@ describe("task store", () => {
     const claimed = await claimTask(db, { workerId: "w1", now, staleBefore: new Date(0) });
     expect(claimed?.id).toBe("a");
     expect(claimed).toMatchObject({ status: "RUNNING", attempts: 1, lockedBy: "w1" });
+    expect(typeof claimed?.lockToken).toBe("string");
+    expect(claimed?.lockToken?.length).toBeGreaterThan(10);
     expect(await claimTask(db, { workerId: "w2", now, staleBefore: new Date(0) })).toBeNull();
   });
 
@@ -147,11 +151,84 @@ describe("task store", () => {
     const live = makeTask({ id: "live", status: "RUNNING", lockedAt: new Date(900), lockedBy: "w1" });
     const { db, rows } = fakeDb([stale, live]);
 
-    expect((await requeueStaleTasks(db, new Date(500))).count).toBe(1);
+    const recovered = await requeueStaleTasks(db, new Date(500));
+    expect(recovered).toEqual({ count: 1, exhausted: 0 });
     expect(rows.get("stale")?.status).toBe("PENDING");
     expect(rows.get("live")?.status).toBe("RUNNING");
     expect((await releaseWorkerTasks(db, "w1")).count).toBe(1);
     expect(rows.get("live")?.status).toBe("PENDING");
+  });
+
+
+  it("fences completion and failure to the worker that owns the current lease token", async () => {
+    const claimed = makeTask({
+      status: "RUNNING",
+      attempts: 1,
+      lockedBy: "w1",
+      lockToken: "token-a",
+      lockedAt: new Date(100),
+      maxAttempts: 3
+    });
+    const { db, rows } = fakeDb([claimed]);
+    // Simulate another worker recovering the stale task and claiming it.
+    rows.set("t1", {
+      ...claimed,
+      lockedBy: "w2",
+      lockToken: "token-b",
+      attempts: 2,
+      lockedAt: new Date(500)
+    });
+    expect(await completeTask(db, claimed, { stale: true })).toBe(false);
+    expect(await failTask(db, claimed, new Error("stale failure"))).toBe(false);
+    expect(await retryTask(db, { ...claimed, status: "FAILED" })).toBe(false);
+    expect(await reportProgress(db, "t1", 99, "stale progress", { lockToken: "token-a", lockedBy: "w1" })).toEqual({ count: 0 });
+    expect(rows.get("t1")).toMatchObject({
+      status: "RUNNING",
+      lockedBy: "w2",
+      lockToken: "token-b",
+      result: null,
+      lastError: null,
+      progress: 0
+    });
+
+    // The real owner can commit with its exact token.
+    const owner = rows.get("t1")!;
+    expect(await completeTask(db, owner, { ok: true })).toBe(true);
+    expect(rows.get("t1")).toMatchObject({ status: "COMPLETED", result: { ok: true }, lockToken: null, lockedBy: null });
+  });
+
+  it("stops requeueing a poison task once stale attempts reach maxAttempts", async () => {
+    const poison = makeTask({
+      id: "poison",
+      status: "RUNNING",
+      attempts: 3,
+      maxAttempts: 3,
+      lockedAt: new Date(0),
+      lockedBy: "crashed",
+      lockToken: "token-dead"
+    });
+    const recoverable = makeTask({
+      id: "recoverable",
+      status: "RUNNING",
+      attempts: 2,
+      maxAttempts: 3,
+      lockedAt: new Date(0),
+      lockedBy: "crashed",
+      lockToken: "token-dead-2"
+    });
+    const { db, rows } = fakeDb([poison, recoverable]);
+    const result = await requeueStaleTasks(db, new Date(500), undefined, new Date(1_000));
+    expect(result).toEqual({ count: 1, exhausted: 1 });
+    expect(rows.get("poison")).toMatchObject({
+      status: "FAILED",
+      lockedAt: null,
+      lockedBy: null,
+      lockToken: null,
+      finishedAt: new Date(1_000)
+    });
+    expect(rows.get("poison")?.lastError).toContain("3/3");
+    expect(rows.get("poison")?.lastError).toContain("poison-task");
+    expect(rows.get("recoverable")).toMatchObject({ status: "PENDING", lockedBy: null, lockToken: null });
   });
 
   it("applies the full retry lifecycle with backoff", async () => {
