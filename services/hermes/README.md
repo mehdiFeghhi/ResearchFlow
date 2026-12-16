@@ -1,234 +1,157 @@
-# Hermes runtime image and per-user sandbox (M9-A → M9-B)
+# Hermes Runtime Image and Per-User OCI Sandbox
 
-This directory contains the **deployment artifact** for the Hermes runtime. The
-application code that supervises it lives in `apps/web/lib/agent/`.
+This directory contains the **deployment artifact** for the ResearchFlow Hermes
+runtime. Application supervision lives in `apps/web/lib/agent/`.
 
-## Version pin
+## Canonical version pin
 
-| Item | Value |
+`services/hermes/runtime-manifest.json` is the single source of truth for:
+
+- upstream Hermes version, commit and repository;
+- ResearchFlow Hermes image repository/tag;
+- expected plugin tool count, runtime Python version, sandbox UID and the
+  in-sandbox loopback proxy origin.
+
+The plugin version is authoritative in `services/hermes-plugin/pyproject.toml`;
+`plugin.yaml` and the registered schemas must match it and the manifest tool
+count (validated by `build-oci-image.py` and `services/hermes/tests`).
+`services/hermes/runtime-image.lock.json` records the built reproducible image
+digests and provenance. Do not manually edit it; regenerate it with the build.
+
+| Component | Pinned value |
 |---|---|
-| Upstream | `https://github.com/NousResearch/hermes-agent` |
-| Release | v1.0.0 |
-| Commit | `2e0157dd930767521e3f9ed1a7f61a7b59a0576d` |
-| License | MIT (Copyright 2025 Nous Research) |
-| Python | **3.14 only** (`uv.lock` supported-markers; image uses 3.14.11) |
+| Upstream | Hermes Agent v1.0.0 @ `2e0157dd930767521e3f9ed1a7f61a7b59a0576d` (MIT) |
+| ResearchFlow image | `researchflow/hermes-agent:1.0.0-rf.4` |
+| Plugin | `researchflow_hermes` 1.4.0, **36 tools** (read, auto-write, approval-gated, external research) |
+| Python | 3.14.0 |
+| Sandbox user | UID/GID `10001:10001` |
+| Image manifest digest | `sha256:fe013fdb29379de463149e2bcffcf8c25d74d0c0f46167e170ac6756d6514bc0` |
+| OCI index digest | `sha256:bf4b8e55e0e8343af9f9d2fc5c14d457ed3d38efbff17186bc07fb5450282198` |
+| Config / layer digest | `sha256:515237f3870a4b5312ca236220a429fd7969f340d53f075c27398216715f4813` / `sha256:51dffee8ac9116a57268922211e4a1bd90d5ed3c12c3edd74470ff90b7209353` |
+| Deterministic archive SHA-256 | `26bec831f585088e1fae3f22d64328f144b6465029fce134a04ad28a04595543` |
 
-Do not build from `main`. Do not patch the upstream source. The ResearchFlow
-plugin is installed as a separate package.
+Do not build from a floating branch. Do not patch upstream source. The plugin is
+layered into the image from `services/hermes-plugin` and copied per-user by the
+supervisor/entrypoint.
 
-## Build
+## Reproducible offline OCI build
+
+`services/hermes/build-oci-image.py` builds the minimal root filesystem and OCI
+image from verified local inputs (pinned Hermes source + locked `.venv`, Python
+3.14, plugin, sandbox helpers, seccomp). It validates plugin package/version,
+`plugin.yaml` tool list and registered schemas before writing output, refuses a
+tag that differs from the manifest, and writes deterministic layer/OCI archive
+digests.
 
 ```bash
-docker build -f services/hermes/Dockerfile \
-  --build-arg HERMES_SOURCE_SHA256=<sha256-of-source-archive> \
-  -t researchflow/hermes-agent:1.0.0-rf.2 \
-  .
+python3 services/hermes/build-oci-image.py \
+  --source /var/lib/researchflow/hermes-src \
+  --python /path/to/cpython-3.14.0-linux-x86_64-gnu \
+  --plugin services/hermes-plugin \
+  --sandbox-dir services/hermes/sandbox \
+  --seccomp services/hermes/seccomp.json \
+  --out /var/lib/researchflow/hermes/image \
+  --lock-out services/hermes/runtime-image.lock.json \
+  --extract
 ```
 
-Build from the repository root: the image copies `services/hermes-plugin`.
-Hermes v1.0.0 is installed with `uv sync --frozen` because its lockfile
-contains overrides that a plain `pip install` cannot resolve. The wheel/sdist
-build guard in upstream `setup.py` also forbids a normal `pip install .`.
+`--out` contains `runtime-rootfs/` (used as `AGENT_OCI_ROOTFS`),
+`image-meta.json`, the layer and `researchflow-hermes-agent-1.0.0-rf.4.oci.tar`.
+Two builds from identical inputs were verified to produce the same lock file and
+digests. The image contains `/opt/researchflow/hermes-plugin` (1.4.0, 36 tools)
+and a per-boot home copy is made into `$HERMES_HOME/plugins/researchflow_hermes`.
 
-The image writes `uv pip freeze` output to `/opt/researchflow/sbom.txt` and copies
-the upstream license to `/opt/researchflow/HERMES-LICENSE`. Archive both with
-the image digest.
+The alternative `services/hermes/Dockerfile` builds from the same pinned commit
+and plugin for registry-based environments; its defaults are checked against the
+manifest by `services/hermes/tests/test_runtime_manifest.py`. A source-archive
+SHA-256 build arg is required for production builds.
 
-> **Verification status:** the M9-A.1 validation environment built this image
-> with Podman/Buildah chroot isolation and ran the resulting root filesystem
-> under a bubblewrap sandbox.
->
-> | Item | Verified value |
-> |---|---|
-> | Image ID | `558618634f77f4a731352966827ff8b10792daa8899c1def5d8b7d46158cc8bd` |
-> | Image digest | `sha256:23faa6d72152659bfbd9813881ed89f51350b73497e387f093ce21a8a9164b45` |
-> | Python | 3.14.11 |
-> | SBOM | 78 packages in `/opt/researchflow/sbom.txt` |
-> | Plugin doctor | `researchflow_hermes 1.0.0 (standalone)`, 2 tools, 0 hooks |
-> | Plugin tests | 5/5 inside the image |
->
-> The OCI container itself was not started: this host has no setuid
-> `newuidmap`, so only the single host-mapped UID exists. See
-> `docs/architecture/audits/M9-A1-FINAL-REPORT.md` for that explicit gate.
->
-> **M9-B note:** plugin 1.1.0 (13 read-only tools) was validated on this pinned
-> root filesystem with the committed plugin layered in by the validation
-> harness. The `1.0.0-rf.2` image rebuild was blocked by this environment's
-> PyPI outage; CI with registry access must build and scan it. `hermes plugins
-> doctor` on the validated root filesystem reported 13 tools, standalone.
+## Per-user provisioning contract (production OCI driver)
 
-## Per-user provisioning contract
-
-The supervisor provisions **one container per ResearchFlow user**:
+The application uses `AGENT_SANDBOX_DRIVER=oci` in production (the default when
+`NODE_ENV=production`). The process driver is a development harness and is
+refused in production; the external driver is operator-managed and not
+isolation-validated.
 
 | Control | Requirement |
 |---|---|
-| Identity | Container is bound to exactly one `AgentSandbox.userId`; never shared |
-| Home | Dedicated `HERMES_HOME` volume mounted at `/home/hermes/.hermes` |
-| Process | Non-root (`uid 10001`), read-only root filesystem, writable home + `/tmp` |
-| Capabilities | Drop all; `no-new-privileges`; seccomp/AppArmor profile |
-| Network | No public ingress. The API server is reachable only from the supervisor on a private network. Egress allowlist: ResearchFlow LLM Proxy + Tool Gateway only. No metadata endpoint, no general internet |
-| Secrets | Only `API_SERVER_KEY`, `RESEARCHFLOW_LLM_TOKEN`, `RESEARCHFLOW_TOOL_GATEWAY_TOKEN` (all scoped service tokens). No DB URL, no workspace provider key, no user token |
-| Resources | CPU/memory/PID limits; one live run per user; idle shutdown |
-| Tools | Only the `researchflow` toolset; built-in memory/skills/cron/browser/terminal/file/code/MCP disabled by config |
+| Identity | One OCI container bound to one `AgentSandbox.userId`; separate agent/user binding enforced in DB |
+| Filesystem | Read-only rootfs, dedicated per-user home bind, tmpfs `/tmp`, seccomp, Landlock, no capabilities after setup |
+| Network | No IP route; container loopback `127.0.0.1:3000` is bridged to a host egress relay that forwards only the configured LLM Proxy and Tool Gateway path prefixes; an API socket publishes Hermes only to the host relay |
+| Secrets | Scoped HMAC sandbox token only; no DB URL, provider key, session cookie or host secret enters the sandbox |
+| Resources | systemd user scope MemoryMax/TasksMax/CPUQuota, affinity ceiling, rlimits, Landlock verification fail-closed |
+| Tools | `researchflow` toolset from the pinned 1.4.0 plugin; 36 tools; approval-gated actions staged by the Tool Gateway and decided by the run owner |
+| LLM | Hermes calls the server-side LLM Proxy; provider credentials stay in the app and Ollama/hosted endpoints are never directly reachable from the sandbox |
 
-Example run (the supervisor generates the token; never hard-code it):
+The supervisor resolves `AgentSandbox` per user and re-provisions on health
+failure. The worker restart case re-provisions a fresh endpoint on the next run;
+the persistent home survives and is bound to the user by marker/hash. See
+`docs/architecture/HERMES-OCI-OPERATIONS.md` and
+`docs/architecture/PRODUCTION-DEPLOYMENT.md` for host prerequisites and
+operations.
 
-```bash
-docker run --rm \
-  --read-only \
-  --tmpfs /tmp:rw,noexec,nosuid,size=64m \
-  --cap-drop ALL \
-  --security-opt no-new-privileges \
-  --user 10001:10001 \
-  -v /srv/researchflow/agent/<userId>:/home/hermes/.hermes:rw \
-  -e API_SERVER_KEY="$SANDBOX_TOKEN" \
-  -e RESEARCHFLOW_LLM_BASE_URL="https://app.internal/api/internal/agent/llm/v1" \
-  -e RESEARCHFLOW_LLM_TOKEN="$SANDBOX_TOKEN" \
-  -e RESEARCHFLOW_TOOL_GATEWAY_URL="https://app.internal/api/internal/agent/tools" \
-  -e RESEARCHFLOW_TOOL_GATEWAY_TOKEN="$SANDBOX_TOKEN" \
-  --network researchflow-agent-<userId> \
-  researchflow/hermes-agent:1.0.0-rf.1
-```
-
-The supervisor derives the token from `AGENT_INTERNAL_SECRET` and the
-`AgentSandbox.id`; it is never stored in plaintext. The gateway and proxy
-verify it and resolve the sandbox's single active run.
-
-## Configuration written by the supervisor
-
-`config.yaml` (see `renderHermesConfig` in `apps/web/lib/agent/sandbox/driver.ts`):
-
-- `agent.max_turns: 12` (configurable through `HERMES_MAX_TURNS`)
-- `agent.disabled_toolsets`: terminal, file, browser, web, code_execution,
-  delegation, cronjob, memory, skills, kanban, computer_use, vision,
-  image_generate, tts, connectors, mcp
-- the `researchflow` toolset provides only read-only research tools
-- `platform_toolsets.api_server: [researchflow]`
-- `memory.memory_enabled: false`, `memory.user_profile_enabled: false`
-- `plugins.isolation: host`
-- `plugins.enabled: [researchflow_hermes]` (standalone plugins are opt-in)
-- `approvals.mode: off`, `unattended_mode: deny`, `cron_mode: deny`
-- `model.provider: researchflow`, `model.base_url: <LLM proxy>`
-
-The `researchflow` provider profile is written to
-`$HERMES_HOME/plugins/model-providers/researchflow/` and points at the proxy.
-
-`/opt/researchflow/entrypoint.sh` runs after the per-user home volume is
-mounted. It copies the installed `researchflow_hermes` plugin into
-`$HERMES_HOME/plugins/researchflow_hermes`, writes the provider profile, and
-writes a safe baseline `config.yaml` only when one does not already exist.
-
-## Plugin
+## Plugin contract
 
 `services/hermes-plugin/` is the standalone `researchflow_hermes` package
-(version 1.1.0). M9-B registers the full read-only research catalog: paper
-search/metadata, evidence retrieval and context reads, Topics, Projects,
-ResearchTasks and Library inspection. Every handler posts to the Tool Gateway
-with the Hermes-injected `session_id` and `tool_call_id`; identity and
-Workspace are never model inputs.
+(version 1.4.0, 36 tools). Every tool posts to the Tool Gateway with the
+Hermes-injected `session_id` and `tool_call_id`; identity and workspace are never
+model inputs. Tool schemas are strict (`additionalProperties: false`) and
+identity fields are forbidden. Tools return real UTF-8 JSON
+(`ensure_ascii=False`) so Persian/Arabic/CJK evidence reaches the model intact.
 
 ```bash
-python3.12 -m unittest discover -s services/hermes-plugin/tests -v
+python3 -m unittest discover -s services/hermes-plugin/tests -v
+python3 -m unittest discover -s services/hermes/tests -v
+python3 -m unittest discover -s deploy/scripts -p 'test_*.py' -v
 ```
 
-## Upgrade and rollback
+## M1 production validation (2026-12-16)
 
-1. Build a candidate image from a new pinned upstream commit.
-2. Run the plugin contract tests and the M9-A DB/unit suites.
-3. Canary with a disposable user/Workspace.
-4. Promote by image tag; keep the previous tag.
-5. Roll back by tag. If the upstream session schema changed, do not downgrade
-   in place; start a fresh `HERMES_HOME` and rebuild the session from canonical
-   PostgreSQL history.
+The rebuilt `1.0.0-rf.4` rootfs was exercised through the real production OCI
+driver (`crun 1.31`, `systemd-run --user --scope`, `unshare -Ur`, Landlock ABI 7,
+seccomp, UID 10001) with the production Next.js build, task worker, PostgreSQL
+16 and MinIO on a disposable host:
 
-Never `pip install` at runtime. Never edit the source tree inside a running
-container.
+- Single-sandbox OCI smoke: health true, unauthorized `/v1/runs/unknown` 401,
+  authorized 404, runtime version pinned to the manifest digest.
+- Two-sandbox adversarial isolation (`m12-oci-isolation.ts`): **51/51 checks passed**
+  (namespaces, caps, no-new-privs, seccomp, Landlock, memory/PID/affinity,
+  no host/runtime socket, no default route, cross-home visibility denied,
+  kill/re-provision, fail-closed missing rootfs, gateway/proxy auth).
+- Live Agent runs with a tool-using conversation (`research.list_library`) over
+  the OCI sandbox and LLM Proxy produced streamed events and a valid final
+  assistant answer; cross-user/tool-gateway isolation probes passed **15/15**.
+- Approval lifecycle on a live run staged `research.propose_report_publication`,
+  executed the approved artifact, and published the canonical report.
+- SSE replay, cancellation, runtime kill/recovery, conversation persistence
+  across app/worker restart, and sandbox stop/scope/container cleanup were
+  exercised. Full evidence and limitations are in
+  [`docs/agents/M1-HERMES-PRODUCTION-READINESS.md`](../../docs/agents/M1-HERMES-PRODUCTION-READINESS.md).
 
-## Known limitations (documented, non-blocking for M9-A)
+### Ollama context-size finding
 
-- The M9-A.1 host has no setuid `newuidmap`, so OCI UID mapping other than a
-  single host-mapped UID is unavailable. The runtime was verified under
-  bubblewrap with real namespaces and non-root UID 10001; an OCI runtime start
-  remains a deployment-pipeline gate.
-- Hermes v1.0.0 `PluginContext.register_tool()` does not expose
-  `execution_timeout` or `max_result_size_chars`; the Tool Gateway enforces the
-  real bounds.
-- The process driver is a local development harness and is refused unless
-  `AGENT_ALLOW_INSECURE_LOCAL_SANDBOX=true`; it is not a tenant boundary.
+With Ollama's default 4096-token context, the 36-tool prompt produced an empty
+model completion; ResearchFlow now records that run as `FAILED empty_final_answer`
+instead of false success. Re-running with an Ollama model context of 16384
+(`num_ctx`) produced a real tool call and valid final answer. Operators using local
+Ollama must raise the context window for the selected model (for example via
+`OLLAMA_CONTEXT_LENGTH=16384` or a derived Modelfile `PARAMETER num_ctx 16384`)
+and use a tool-capable model.
 
-## M9-B.3 runtime validation (2026-12-12)
+## Upgrade, rollback, and limitations
 
-The pinned source was recovered from the GitHub tree and run with its locked
-dependencies (Python 3.14.0, 77 packages) under bubblewrap. `hermes plugins
-doctor researchflow_hermes` reports `1.1.0 (standalone)`, **13 tools, 0 hooks**.
+1. Update `runtime-manifest.json` (upstream commit/tag as deliberate change),
+   rebuild with `build-oci-image.py`, review the generated lock/SBOM/scan, and
+   update env/docs pins (manifest tests enforce consistency).
+2. Re-run plugin tests, OCI smoke/isolation, and a live Agent workflow.
+3. Roll back by restoring the previous `AGENT_OCI_ROOTFS` and
+   `AGENT_OCI_IMAGE_DIGEST` and restarting the worker; no DB migration is needed
+   for an image-only rollback.
+4. Never `pip install` at runtime or edit source inside a running sandbox.
 
-Two runtime settings are required for a small read-only toolset:
-
-- `tools.tool_search.enabled: off` — otherwise Hermes defers the 13 tools behind
-  a `tool_search`/`tool_call` bridge that a local model can call with the wrong
-  shape. The generated config sets this.
-- Tool results must be UTF-8 (`ensure_ascii=False` in the plugin client), or
-  Persian/Arabic/CJK text reaches the model as `\uXXXX` escapes.
-
-The `1.0.0-rf.2` OCI image, its digest, SBOM and vulnerability scan remain
-blocked on hosts without a container runtime and setuid `newuidmap`. See
-`docs/architecture/audits/M9-B3-FINAL-REPORT.md`.
-
-## M9-B.4 production runtime validation (2026-12-12)
-
-The final image was built and validated on a host without a container runtime:
-
-```text
-researchflow/hermes-agent:1.0.0-rf.2
-manifest sha256:a02d5463753f95e980a6a4e8402649a4cd66574f5044092e7ca841e0a57edfa8
-user 10001:10001  entrypoint /usr/local/bin/hermes-entrypoint.sh
-```
-
-- **Build:** `services/hermes/build-oci-image.py` assembles the image offline
-  from the verified source, the locked venv, the plugin, a minimal glibc/libssl
-  closure and BusyBox; the layer is deterministic and digest-verified.
-- **Run:** `crun 1.31` under `systemd-run --user --scope` and `unshare -Ur`,
-  with `services/hermes/seccomp.json` (default deny + 56 EPERM denials),
-  read-only root, no capabilities, `NoNewPrivs`, memory/PID cgroup limits and a
-  private network namespace. Podman 6.2.1 is used to load and inspect the image
-  (it cannot run rootless containers without `newuidmap`).
-- **Network:** the container has no IP route. Two per-sandbox UNIX sockets are
-  the only paths; the host egress broker forwards only the exact LLM Proxy and
-  Tool Gateway path prefixes.
-- **Helpers:** `sandbox/netup.c`, `sandbox/capsdrop.c`, `sandbox/sandbox-probe.c`,
-  `sandbox/socket-bridge.py`, `sandbox/hermes-entrypoint.sh`.
-- **Evidence:** `docs/architecture/audits/M9-B4-FINAL-REPORT.md`,
-  `M9-B4-SECURITY-EVIDENCE.json`, `M9-B4-RUNTIME-PROVENANCE.json`,
-  `M9-B4-SBOM.cdx.json`, `M9-B4-VULNERABILITY-SCAN.json`.
-
-**Blocked on this host:** AppArmor/equivalent MAC (kernel denies unprivileged
-profile load), CPU cgroup quota (not delegated), OS-package CVE scan (no distro
-DB; Trivy DB host blocked), hosted provider (no credential), multi-UID mapping
-(no `newuidmap`).
-
-## M9-B.5 host security, CPU governance and supply chain (2026-12-12)
-
-```text
-researchflow/hermes-agent:1.0.0-rf.3
-manifest sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882
-```
-
-- **MAC:** Landlock ABI 7 is applied inside the sandbox by
-  `sandbox/landlock-confine.c` (filesystem, execute, TCP bind/connect and
-  signal/abstract-socket scopes). AppArmor cannot be loaded unprivileged on the
-  build host; that remains a deployment gate.
-- **CPU:** `sched_setaffinity` enforces `AGENT_OCI_CPU_CORES` (default 1) before
-  Hermes starts; a cgroup `cpu.max` quota is applied and verified only when the
-  cpu controller is delegated. Benchmark: 1.00 core governed vs 7.99 control.
-- **Fail-closed:** the driver validates the sandbox's `runtime-facts.json` and
-  `/proc/<pid>` and refuses to run an unconfined or mis-limited sandbox.
-- **Supply chain:** real `/etc/os-release` + `/var/lib/dpkg/status`, pinned
-  signed security updates (`security-updates.json`,
-  `fetch-security-updates.py`), `pip` removed, Hermes metadata corrected to
-  1.0.0, SBOM with 25 OS components, Trivy 0.77.0 (0 critical, 0 high).
-- **Verification:** `verify-runtime.py` and `sandbox/cpu-bench.py` reproduce the
-  MAC and CPU evidence; `sandbox/sandbox-probe.c` records it in the live
-  sandbox.
-- **Evidence:** `docs/architecture/audits/M9-B5-*` and
-  `docs/architecture/HERMES-OCI-OPERATIONS.md`.
+Known limitations: AppArmor cannot be loaded unprivileged on the validation host
+(Landlock is enforced); cgroup CPU quota is inert when the cpu controller is not
+delegated (affinity ceiling still enforced); Hermes v1.0.0 plugin registration
+does not expose per-tool execution timeout/result-size fields (Tool Gateway
+enforces bounds); local small models require an adequate context window and
+tool-call quality.

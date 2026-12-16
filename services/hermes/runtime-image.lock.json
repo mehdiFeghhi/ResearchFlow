@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "image": "researchflow/hermes-agent:1.0.0-rf.4",
+  "tag": "1.0.0-rf.4",
+  "manifest_digest": "sha256:fe013fdb29379de463149e2bcffcf8c25d74d0c0f46167e170ac6756d6514bc0",
+  "index_digest": "sha256:bf4b8e55e0e8343af9f9d2fc5c14d457ed3d38efbff17186bc07fb5450282198",
+  "config_digest": "sha256:515237f3870a4b5312ca236220a429fd7969f340d53f075c27398216715f4813",
+  "layer_digest": "sha256:51dffee8ac9116a57268922211e4a1bd90d5ed3c12c3edd74470ff90b7209353",
+  "layer_size": 613928960,
+  "archive_sha256": "26bec831f585088e1fae3f22d64328f144b6465029fce134a04ad28a04595543",
+  "hermes": {
+    "tag": "v1.0.0",
+    "version": "1.0.0",
+    "commit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d"
+  },
+  "plugin": {
+    "name": "researchflow-hermes",
+    "version": "1.4.0",
+    "toolCount": 36
+  },
+  "python_version": "3.14.0",
+  "sandbox_uid": 10001,
+  "runtime_manifest_sha256": "713adf43d9d7240ae3344fa945734da114af91d200afb06ec1104a8882e3c580"
+}
