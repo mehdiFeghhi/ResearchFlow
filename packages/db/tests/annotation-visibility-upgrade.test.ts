@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
+import { psqlConnectionUrl } from "../../../test-support/database-url";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -156,9 +157,11 @@ describeDb("P3-T01 upgrade backfill", () => {
       }
     });
 
-    execFileSync("psql", [databaseUrl!, "-v", "ON_ERROR_STOP=1", "-f", migrationPath], {
-      stdio: "pipe"
-    });
+    execFileSync(
+      "psql",
+      [psqlConnectionUrl(databaseUrl!), "-v", "ON_ERROR_STOP=1", "-f", migrationPath],
+      { stdio: "pipe" }
+    );
 
     const rows = await prisma.$queryRawUnsafe<
       Array<{

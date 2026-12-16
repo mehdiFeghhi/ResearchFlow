@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { truncateDisposableFixture } from "../../../test-support/truncate-fixtures";
+import { psqlConnectionUrl } from "../../../test-support/database-url";
 import {
   createExtractedPage,
   createExtractionRun,
@@ -366,9 +367,11 @@ describeDb("T3-2 startedAt write-once integrity", () => {
 
     let stderr = "";
     try {
-      execFileSync("psql", ["-v", "ON_ERROR_STOP=1", "-d", databaseUrl!, "-f", migrationPath], {
-        stdio: "pipe"
-      });
+      execFileSync(
+        "psql",
+        ["-v", "ON_ERROR_STOP=1", "-d", psqlConnectionUrl(databaseUrl!), "-f", migrationPath],
+        { stdio: "pipe" }
+      );
       throw new Error("Expected migration preflight to abort");
     } catch (error) {
       const value = error as { stderr?: Buffer | string; message?: string };
