@@ -1,0 +1,170 @@
+# ResearchFlow release workflow — PREPARED, NOT PUBLISHED IN M1.
+#
+# This workflow is intentionally manual. It never creates a git tag, never runs
+# on a branch push, and publishes an image / GitHub Release only when
+# workflow_dispatch is started for an existing signed release tag with
+# `publish: true`. The release manager creates the tag manually after every
+# release gate in docs/engineering/RELEASE_PROCESS.md has passed.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Semantic version to build (for example 0.1.0)"
+        required: true
+        type: string
+      notes_file:
+        description: "Release-notes markdown path in the repository"
+        required: true
+        default: "docs/release/V0.1.0-RELEASE-NOTES.md"
+        type: string
+      publish:
+        description: "Push the image to GHCR and create the GitHub Release for an existing v<version> tag"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build, scan and prepare release artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      actions: read
+    env:
+      VERSION: ${{ inputs.version }}
+      NOTES_FILE: ${{ inputs.notes_file }}
+      PUBLISH: ${{ inputs.publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Validate version and release notes input
+        run: |
+          set -euo pipefail
+          [[ "${VERSION}" =~ ^0\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || {
+            echo "version must be a 0.x semantic version (got: ${VERSION})" >&2
+            exit 1
+          }
+          test -f "${NOTES_FILE}" || { echo "release notes file not found: ${NOTES_FILE}" >&2; exit 1; }
+          git fetch --force origin "refs/tags/*:refs/tags/*" >/dev/null 2>&1 || true
+
+      - name: Require matching existing tag when publishing
+        if: ${{ inputs.publish == true }}
+        run: |
+          set -euo pipefail
+          test "$(git describe --tags --exact-match HEAD)" = "v${VERSION}"
+          test "$(git rev-parse "refs/tags/v${VERSION}^{commit}")" = "${GITHUB_SHA}"
+
+      - name: Verify required checks are green on this commit when publishing
+        if: ${{ inputs.publish == true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          checks=(
+            "Static checks and standard tests"
+            "PostgreSQL migrations and DB-gated tests"
+            "Python service contract tests"
+            "Production build"
+            "Build, SBOM and scan the application image"
+            "Start the Compose stack and exercise first use"
+            "Analyze (javascript-typescript)"
+            "Analyze (python)"
+          )
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" > /tmp/check-runs.json
+          for name in "${checks[@]}"; do
+            conclusion="$(jq -r --arg name "$name" '.check_runs[] | select(.name == $name) | .conclusion' /tmp/check-runs.json | head -1)"
+            if [ "$conclusion" != "success" ]; then
+              echo "required check not green: ${name} (${conclusion:-missing})" >&2
+              exit 1
+            fi
+          done
+          echo "All required checks are green on ${GITHUB_SHA}"
+
+      - name: Build production image
+        run: docker build --pull --iidfile image-id.txt -t "researchflow-app:${VERSION}" .
+
+      - name: Generate SBOM (SPDX)
+        uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
+        with:
+          image: researchflow-app:${{ inputs.version }}
+          format: spdx-json
+          output-file: researchflow-app.spdx.json
+          artifact-name: researchflow-release-sbom
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: researchflow-app:${{ inputs.version }}
+          format: json
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+          ignore-unfixed: false
+          output: trivy-image.json
+
+      - name: Enforce image vulnerability policy
+        run: |
+          set -euo pipefail
+          python3 deploy/scripts/check_image_vulns.py \
+            --report trivy-image.json \
+            --exceptions deploy/security/image-scan-exceptions.json \
+            --summary image-scan-summary.txt
+
+      - name: Verify scanned image identity
+        run: |
+          set -euo pipefail
+          inspected=$(docker image inspect --format '{{.Id}}' "researchflow-app:${VERSION}")
+          test "$inspected" = "$(cat image-id.txt)"
+          echo "Scanned image ID: $inspected"
+
+      - name: Publish immutable image and GitHub Release
+        if: ${{ inputs.publish == true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          image="ghcr.io/${owner}/researchflow-app:${VERSION}"
+          printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker tag "researchflow-app:${VERSION}" "${image}"
+          docker push "${image}"
+          digest="$(docker inspect --format='{{range .RepoDigests}}{{println .}}{{end}}' "${image}" | head -1 | awk -F@ '{print $2}')"
+          test -n "${digest}"
+          printf '%s\n' "${digest}" > image-digest.txt
+          gh release create "v${VERSION}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "ResearchFlow v${VERSION}" \
+            --notes-file "${NOTES_FILE}" \
+            --verify-tag
+          gh release upload "v${VERSION}" \
+            researchflow-app.spdx.json \
+            trivy-image.json \
+            image-scan-summary.txt \
+            image-id.txt \
+            image-digest.txt \
+            --repo "${GITHUB_REPOSITORY}" \
+            --clobber
+          echo "Published ${image}@${digest}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: release-artifacts
+          path: |
+            researchflow-app.spdx.json
+            trivy-image.json
+            image-scan-summary.txt
+            image-id.txt
+            image-digest.txt
+          if-no-files-found: warn

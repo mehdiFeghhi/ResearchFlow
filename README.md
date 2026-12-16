@@ -640,14 +640,15 @@ Report vulnerabilities privately as described in [`SECURITY.md`](./SECURITY.md).
 
 ## Roadmap
 
-ResearchFlow is pre-`v0.1.0`; the following items are deliberately **not** presented as complete today.
+ResearchFlow is pre-`v0.1.0`; the following items are deliberately **not** presented as complete today. The tracked
+release roadmap is [`docs/release/ROADMAP.md`](./docs/release/ROADMAP.md).
 
-- **Release `v0.1.0`** once the release gates in [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md) are closed and recorded; publish SBOM/image digest and release notes through the documented process.
-- **External scholarly providers**: verify live OpenAlex/Crossref/arXiv/Semantic Scholar behaviour and licensing for each operator deployment; keep provider failures isolated.
-- **Production Agent deployment**: validate the host-native OCI/Hermes path end-to-end for the target host and document the operator checklist; the default Compose stack remains non-Agent.
+- **Release `v0.1.0`** once the final release gates in [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md) are closed and recorded; prepare SBOM/image digest and release notes through the documented manual release workflow.
+- **M2 — Galaxy & Journey visual redesign and walkthrough production (planned, not started)**: redesign Literature Discovery Galaxy around classical scholarly paper documents floating in a deep 3D interstellar environment (not planets/spheres/generic nodes/cards); present Research Journey from an elevated top-down/isometric Persian Carpet perspective with multiple visible nodes/paths and a coherent research workflow; re-record the complete walkthrough on the final integrated app and replace the previous GitHub walkthrough asset with verified updated screenshots/references.
+- **External scholarly providers**: live OpenAlex/Crossref/arXiv probes are documented; continue operator-level provider validation/licensing review and keep provider failures isolated. Semantic Scholar remains disabled by default pending license review.
+- **Production Agent deployment**: host-native OCI profile uses the pinned `researchflow/hermes-agent:1.0.0-rf.4` image and documented host prerequisites; keep `AGENT_ENABLED=false` by default and Compose non-Agent.
 - **Document extraction**: keep `FAST_TEXT` first-class; if structured/OCR extraction is offered, ship and validate an operator-deployable Docling sidecar and explicit provenance. OCR/VLM strategies are not supported in the current product.
 - **Browser and accessibility coverage**: expand WebKit/Firefox and manual screen-reader checks, and retire stale legacy E2E fixtures.
-- **Container hardening**: move to a multi-stage production image and refresh pinned base images to reduce scan surface.
 - **Provider and email live validation**: exercise paid hosted models and real invitation/password-reset delivery in a representative deployment.
 - **Collaboration depth**: richer annotation tools (stamps/ink/shape tools) and real-time collaboration are not implemented today; evaluate them after the beta feedback cycle.
 

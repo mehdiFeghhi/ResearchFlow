@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "supportedUpgradeBaselines": [
+    {
+      "name": "pre-galaxy-main",
+      "migration": "20261216090000_admin_session_revocation",
+      "description": "Previous main schema baseline before the Literature Discovery Galaxy and M1 hardening migrations (80 migrations)."
+    }
+  ]
+}

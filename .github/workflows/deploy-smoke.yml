@@ -2,7 +2,7 @@ name: Deployment smoke
 
 on:
   push:
-    branches: [main, "feat/m11-docker-deployment", "feat/m12-private-beta"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -25,12 +25,12 @@ jobs:
           persist-credentials: false
 
       - name: Build production image
-        run: docker build --pull --iidfile image-id.txt -t researchflow-app:1.0.0 .
+        run: docker build --pull --iidfile image-id.txt -t researchflow-app:0.1.0-rc.1 .
 
       - name: Generate SBOM (SPDX)
         uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
         with:
-          image: researchflow-app:1.0.0
+          image: researchflow-app:0.1.0-rc.1
           format: spdx-json
           output-file: researchflow-app.spdx.json
           artifact-name: researchflow-app-sbom
@@ -38,7 +38,7 @@ jobs:
       - name: Scan image for vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: researchflow-app:1.0.0
+          image-ref: researchflow-app:0.1.0-rc.1
           format: json
           severity: CRITICAL,HIGH
           exit-code: "0"
@@ -56,7 +56,7 @@ jobs:
       - name: Verify scanned image identity
         run: |
           set -euo pipefail
-          inspected=$(docker image inspect --format '{{.Id}}' researchflow-app:1.0.0)
+          inspected=$(docker image inspect --format '{{.Id}}' researchflow-app:0.1.0-rc.1)
           test "$inspected" = "$(cat image-id.txt)"
           echo "Scanned image ID: $inspected" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -138,7 +138,7 @@ jobs:
         run: docker compose -f docker-compose.prod.yml config --quiet
 
       - name: Build the application image
-        run: docker build -t researchflow-app:1.0.0 .
+        run: docker build -t researchflow-app:0.1.0-rc.1 .
 
       - name: Pull PostgreSQL
         run: docker pull public.ecr.aws/docker/library/postgres:16-alpine

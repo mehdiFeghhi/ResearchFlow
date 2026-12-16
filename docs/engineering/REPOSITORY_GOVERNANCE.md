@@ -95,7 +95,7 @@ Governance rules that do not depend on access data:
 | Path | Ownership | Notes |
 |---|---|---|
 | `apps/web/` | ResearchFlow application | Next.js app, API routes, UI, tests |
-| `packages/core/`, `packages/db/`, `packages/storage/` | ResearchFlow application | Workspace packages; `packages/db/prisma` owns the schema and 73 migrations |
+| `packages/core/`, `packages/db/`, `packages/storage/` | ResearchFlow application | Workspace packages; `packages/db/prisma` owns the schema and current forward-only migrations (82 on the M1 candidate) |
 | `services/hermes/`, `services/hermes-plugin/` | ResearchFlow-owned runtime integration | Hermes is an external dependency pinned by commit; this directory owns the image, plugin, and verification tooling |
 | `services/embedding-service/` | ResearchFlow-owned service | BGE-M3 serving wrapper; model is an external pinned artifact |
 | `deploy/` | Deployment configuration | systemd units, SearXNG config, environment templates, operational scripts |
