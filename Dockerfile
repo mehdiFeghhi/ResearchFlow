@@ -112,9 +112,15 @@ RUN apt-get update \
  # The runtime invokes Node/Next/Prisma/tsx directly. Removing npm, corepack
  # and pnpm eliminates their bundled dependency surface (and historic Trivy
  # CRITICAL/HIGH findings) from the shipped image.
- && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/corepack /pnpm \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/corepack /pnpm /opt/yarn-v1.22.22 \
  && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/pnpm \
            /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+ # CVE-2023-45853 is reported against Debian zlib1g as will_not_fix (the
+ # MiniZip code is not built in Debian's zlib package). The Node binary and
+ # Prisma query/schema engines do not link libz, and the runtime never invokes
+ # dpkg/apt/util-linux/gpgv, so purge the unused library rather than
+ # suppressing the critical finding.
+ && dpkg --purge --force-depends zlib1g \
  && groupadd --gid 1001 nodejs \
  && useradd --uid 1001 --gid nodejs --create-home nextjs
 
