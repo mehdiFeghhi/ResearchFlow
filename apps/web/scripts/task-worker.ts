@@ -2,9 +2,11 @@
  * P1-T05 — standalone task worker entry point.
  *
  *   pnpm --filter @paper-viewer/db exec tsx ../../apps/web/scripts/task-worker.ts
+ *   # in the production image (no pnpm):
+ *   node apps/web/node_modules/tsx/dist/cli.mjs --tsconfig apps/web/tsconfig.json apps/web/scripts/task-worker.ts
  *
- * The image already contains tsx and the generated Prisma client, so the same
- * command works unchanged inside the self-hosted Compose stack (see
+ * The image contains production tsx and the generated Prisma client, so the
+ * same script runs unchanged inside the self-hosted Compose stack (see
  * docker-compose.prod.yml). SIGTERM/SIGINT trigger graceful shutdown: in-flight
  * handlers get up to TASK_SHUTDOWN_GRACE_MS to finish, then their locks are
  * released and the work is requeued for another worker/restart.

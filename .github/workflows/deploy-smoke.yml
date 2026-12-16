@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: Build production image
-        run: docker build --pull -t researchflow-app:1.0.0 .
+        run: docker build --pull --iidfile image-id.txt -t researchflow-app:1.0.0 .
 
       - name: Generate SBOM (SPDX)
         uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.18.0
@@ -39,18 +39,33 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: researchflow-app:1.0.0
-          format: table
+          format: json
           severity: CRITICAL,HIGH
           exit-code: "0"
-          ignore-unfixed: true
-          output: trivy-image.txt
+          ignore-unfixed: false
+          output: trivy-image.json
+
+      - name: Enforce image vulnerability policy
+        run: |
+          set -euo pipefail
+          python3 deploy/scripts/check_image_vulns.py \
+            --report trivy-image.json \
+            --exceptions deploy/security/image-scan-exceptions.json \
+            --summary image-scan-summary.txt
+
+      - name: Verify scanned image identity
+        run: |
+          set -euo pipefail
+          inspected=$(docker image inspect --format '{{.Id}}' researchflow-app:1.0.0)
+          test "$inspected" = "$(cat image-id.txt)"
+          echo "Scanned image ID: $inspected" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Publish scan summary
         if: always()
         run: |
-          echo '## Container vulnerability scan' >> "$GITHUB_STEP_SUMMARY"
+          echo '## Container vulnerability policy' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          head -100 trivy-image.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          cat image-scan-summary.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo 'policy summary not produced' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -59,7 +74,9 @@ jobs:
           name: image-scan
           path: |
             researchflow-app.spdx.json
-            trivy-image.txt
+            trivy-image.json
+            image-scan-summary.txt
+            image-id.txt
           if-no-files-found: warn
 
   compose:

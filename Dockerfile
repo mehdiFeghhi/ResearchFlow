@@ -4,28 +4,110 @@
 # Build:  docker build -t researchflow-app:local .
 # Run:    use docker-compose.prod.yml — it supplies all runtime secrets.
 #
-# No credentials are baked into the image: the build only needs syntactically
-# valid DATABASE_URL/DIRECT_URL placeholders because Prisma validates the
-# datasource env() at `prisma generate` time. Real values arrive at runtime.
+# Multi-stage hardening (M1):
+# - `builder` installs devDependencies, generates Prisma Client and builds Next.js.
+# - `prod-deps` installs ONLY production dependencies and generates Prisma Client.
+# - `runtime` starts from a fresh Node base, removes npm/corepack/pnpm (the app,
+#   worker and migration step invoke Node/Next/Prisma/tsx directly), applies OS
+#   security updates, and copies only production dependencies + built app.
+# No credentials are baked into the image: build-time DATABASE_URL/DIRECT_URL
+# are syntactically valid placeholders required by `prisma generate`. Real
+# values arrive at runtime.
 
 # Pinned by digest (resolved from the official library manifest; the digest is
 # identical on the Docker Hub and public ECR mirrors). Update deliberately.
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS base
+
+ENV NEXT_TELEMETRY_DISABLED=1
+
+ARG DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build"
+ARG DIRECT_URL="postgresql://build:build@127.0.0.1:5432/build"
+ENV DATABASE_URL=${DATABASE_URL} \
+    DIRECT_URL=${DIRECT_URL}
+
+# ---------------------------------------------------------------------------
+# Builder: full dependency tree + Next.js production build + source archive.
+# ---------------------------------------------------------------------------
+FROM base AS builder
 
 ENV PNPM_HOME=/pnpm \
     COREPACK_HOME=/opt/corepack \
-    PATH=/pnpm:$PATH \
-    NEXT_TELEMETRY_DISABLED=1
+    PATH=/pnpm:$PATH
 
-# openssl/ca-certificates are required by Prisma engines and outbound TLS;
-# procps provides `pgrep`, which the Compose worker healthcheck uses.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates openssl procps \
+ && apt-get install -y --no-install-recommends ca-certificates openssl python3 \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /opt/corepack \
  && corepack enable \
- && corepack prepare pnpm@10.30.3 --activate \
- && chmod -R a+rX /opt/corepack \
+ && corepack prepare pnpm@10.30.3 --activate
+
+WORKDIR /app
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/web/package.json apps/web/package.json
+COPY packages/core/package.json packages/core/package.json
+COPY packages/db/package.json packages/db/package.json
+COPY packages/storage/package.json packages/storage/package.json
+RUN pnpm install --frozen-lockfile
+
+COPY . .
+
+RUN pnpm --filter @paper-viewer/db prisma:generate \
+ && pnpm --filter @paper-viewer/web build \
+ && tar --exclude='./node_modules' --exclude='*/node_modules' \
+        --exclude='./apps/web/.next/cache' \
+        -cf /tmp/app-src.tar .
+
+# ---------------------------------------------------------------------------
+# Production dependencies only (no devDependencies, no test/build tooling).
+# Prisma CLI and tsx are production dependencies because the Compose migrate
+# and worker services execute them from the same immutable image.
+# ---------------------------------------------------------------------------
+FROM base AS prod-deps
+
+ENV PNPM_HOME=/pnpm \
+    COREPACK_HOME=/opt/corepack \
+    PATH=/pnpm:$PATH
+
+RUN mkdir -p /opt/corepack \
+ && corepack enable \
+ && corepack prepare pnpm@10.30.3 --activate
+
+WORKDIR /app
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/web/package.json apps/web/package.json
+COPY packages/core/package.json packages/core/package.json
+COPY packages/db/package.json packages/db/package.json
+COPY packages/storage/package.json packages/storage/package.json
+RUN pnpm install --prod --frozen-lockfile
+
+COPY packages/db/prisma packages/db/prisma
+RUN pnpm --filter @paper-viewer/db prisma:generate
+
+# ---------------------------------------------------------------------------
+# Runtime: minimal base + OS security updates + Node only.
+# ---------------------------------------------------------------------------
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS runtime
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+# Refresh Debian packages in the base layer and install only runtime needs:
+# openssl/ca-certificates for Prisma engines and outbound TLS; procps for the
+# Compose worker `pgrep` healthcheck.
+RUN apt-get update \
+ && apt-get -y -o APT::Install-Recommends=false upgrade \
+ && apt-get install -y --no-install-recommends ca-certificates openssl procps \
+ && rm -rf /var/lib/apt/lists/* \
+ # The runtime invokes Node/Next/Prisma/tsx directly. Removing npm, corepack
+ # and pnpm eliminates their bundled dependency surface (and historic Trivy
+ # CRITICAL/HIGH findings) from the shipped image.
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/corepack /pnpm \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/pnpm \
+           /usr/local/bin/yarn /usr/local/bin/yarnpkg \
  && groupadd --gid 1001 nodejs \
  && useradd --uid 1001 --gid nodejs --create-home nextjs
 
@@ -36,40 +118,20 @@ LABEL org.opencontainers.image.title="ResearchFlow" \
 
 WORKDIR /app
 
-# Non-secret build-time placeholders. Overridden by the runtime environment.
-ARG DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build"
-ARG DIRECT_URL="postgresql://build:build@127.0.0.1:5432/build"
-ENV DATABASE_URL=${DATABASE_URL} \
-    DIRECT_URL=${DIRECT_URL}
-
-# Install with devDependencies: the Next build needs TypeScript and the
-# workspace packages. `.env` is deliberately NOT copied (see .dockerignore).
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY apps/web/package.json apps/web/package.json
-COPY packages/core/package.json packages/core/package.json
-COPY packages/db/package.json packages/db/package.json
-COPY packages/storage/package.json packages/storage/package.json
-RUN pnpm install --frozen-lockfile
-
-COPY . .
-
-# Same generation path as CI; no postinstall hook exists in this repo.
-RUN pnpm --filter @paper-viewer/db prisma:generate \
- && pnpm --filter @paper-viewer/web build
-
-# Run unprivileged. NODE_ENV is set only now so install/build see dev deps and
-# Next compiles a production bundle, while the running server uses strict
-# production behavior (secure session cookies, test seams disabled).
-ENV NODE_ENV=production
-# Create the log directory in the image before the named volume is mounted.
-# Docker copies ownership from an existing image directory; without this the
-# mounted `app_logs` volume can be root-owned and the unprivileged app cannot
-# write its logs or the audit spool.
-RUN mkdir -p /app/logs/audit-spool \
+# Production node_modules (root + every workspace link tree) and generated
+# Prisma Client, then the source/build tree from the builder.
+COPY --from=prod-deps /app /app
+COPY --from=builder /tmp/app-src.tar /tmp/app-src.tar
+RUN tar -xf /tmp/app-src.tar -C /app \
+ && rm -f /tmp/app-src.tar \
+ # Create the log directory in the image before the named volume is mounted.
+ # Docker copies ownership from an existing image directory; without this the
+ # mounted `app_logs` volume can be root-owned and the unprivileged app cannot
+ # write its logs or the audit spool.
+ && mkdir -p /app/logs/audit-spool \
  && chown -R nextjs:nodejs /app
-USER nextjs
 
-ENV PORT=3000 HOSTNAME=0.0.0.0
+USER nextjs
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

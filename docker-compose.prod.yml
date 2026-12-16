@@ -221,16 +221,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # The production image does not ship pnpm/npm; invoke Prisma CLI with Node.
     command:
-      - pnpm
-      - --filter
-      - "@paper-viewer/db"
-      - exec
-      - prisma
+      - node
+      - packages/db/node_modules/prisma/build/index.js
       - migrate
       - deploy
       - --schema
-      - prisma/schema.prisma
+      - packages/db/prisma/schema.prisma
     restart: "no"
     cap_drop:
       - ALL
@@ -308,15 +306,13 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    # The production image does not ship pnpm/npm; invoke tsx with Node.
     command:
-      - pnpm
-      - --filter
-      - "@paper-viewer/db"
-      - exec
-      - tsx
+      - node
+      - apps/web/node_modules/tsx/dist/cli.mjs
       - --tsconfig
-      - ../../apps/web/tsconfig.json
-      - ../../apps/web/scripts/task-worker.ts
+      - apps/web/tsconfig.json
+      - apps/web/scripts/task-worker.ts
     healthcheck:
       # Process liveness. Job progress is visible in structured worker logs and
       # task claims; an idle worker is healthy and must not be marked unhealthy.
