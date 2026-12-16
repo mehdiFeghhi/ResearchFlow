@@ -54,14 +54,17 @@ export async function searchInternalLibrary(input: {
   limit: number;
   db: PrismaClient;
 }): Promise<ScholarlyRecord[]> {
-  const result = await listLibraryCatalog({
-    userId: input.userId,
-    workspaceId: input.workspaceId,
-    query: input.query,
-    shelf: "ACTIVE",
-    page: 1,
-    pageSize: Math.max(1, Math.min(input.limit, 50))
-  });
+  const result = await listLibraryCatalog(
+    {
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+      query: input.query,
+      shelf: "ACTIVE",
+      page: 1,
+      pageSize: Math.max(1, Math.min(input.limit, 50))
+    },
+    input.db
+  );
   if (!result.ok) return [];
   if (result.rows.length === 0) return [];
   const papers = await input.db.paper.findMany({

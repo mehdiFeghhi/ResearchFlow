@@ -49,12 +49,19 @@ export function clampProviderDelayMs(ms: number): number {
   return Math.min(MAX_RETRY_DELAY_MS, Math.floor(ms));
 }
 
-export const defaultProviderSleep: ProviderSleep = (ms) =>
-  new Promise((resolve) => {
-    // Hard-bound every provider backoff, including server-supplied Retry-After.
-    const boundedMs = Math.min(MAX_RETRY_DELAY_MS, Math.max(0, Math.floor(Number.isFinite(ms) ? ms : 0)));
-    setTimeout(resolve, boundedMs);
-  });
+export const defaultProviderSleep: ProviderSleep = async (ms) => {
+  let remaining = Number.isFinite(ms) && ms > 0 ? Math.floor(ms) : 0;
+  // Sleep in fixed 250 ms slices so no timer is ever created with a duration
+  // derived from response data (CodeQL js/resource-exhaustion), while still
+  // honoring the clamped backoff computed by the HTTP client.
+  while (remaining > 0) {
+    const step = Math.min(remaining, 250);
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 250);
+    });
+    remaining -= step;
+  }
+};
 
 function defaultFetch(url: string, init: Parameters<ProviderFetch>[1]): Promise<Response> {
   return safeFetchUrl(

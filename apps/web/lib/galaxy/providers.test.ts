@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GalaxyEnv } from "./types";
 import { ScholarlyProviderError } from "./errors";
 import type { ProviderFetch } from "./http";
-import { parseRetryAfterMs } from "./http";
+import { defaultProviderSleep, parseRetryAfterMs } from "./http";
 import { resolveProviderConfig } from "./config";
 import type { ResolvedProviderConfig } from "./types";
 import { createArxivProvider, parseArxivFeed } from "./adapters/arxiv";
@@ -185,6 +185,27 @@ describe("Provider HTTP behavior", () => {
     await provider.search("test", { limit: 1 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(sleeps).toEqual([15_000]);
+  });
+
+  it("sleeps in fixed slices regardless of the requested provider delay", async () => {
+    vi.useFakeTimers();
+    try {
+      let resolved = false;
+      const pending = defaultProviderSleep(600).then(() => {
+        resolved = true;
+      });
+      await vi.advanceTimersByTimeAsync(250);
+      expect(resolved).toBe(false);
+      await vi.advanceTimersByTimeAsync(250);
+      expect(resolved).toBe(false);
+      await vi.advanceTimersByTimeAsync(250);
+      expect(resolved).toBe(true);
+      await pending;
+      await defaultProviderSleep(0);
+      await defaultProviderSleep(Number.POSITIVE_INFINITY);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("classifies auth failures without retrying", async () => {
