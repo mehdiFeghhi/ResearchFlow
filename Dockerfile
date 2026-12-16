@@ -69,7 +69,14 @@ ENV PNPM_HOME=/pnpm \
     COREPACK_HOME=/opt/corepack \
     PATH=/pnpm:$PATH
 
-RUN mkdir -p /opt/corepack \
+# Prisma detects the OpenSSL ABI at generate time. Install OpenSSL before
+# `prisma generate` so the production client receives the Debian OpenSSL 3
+# query engine that the runtime base actually loads (a missing OpenSSL makes
+# Prisma fall back to the OpenSSL 1.1 engine and database health checks fail).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates openssl \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /opt/corepack \
  && corepack enable \
  && corepack prepare pnpm@10.30.3 --activate
 

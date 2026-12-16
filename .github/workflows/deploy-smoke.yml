@@ -289,7 +289,10 @@ jobs:
             echo
             echo "### docker compose logs (tail 400)"
             docker compose -f docker-compose.prod.yml logs --no-color --tail=400 || true
-          } > /tmp/diagnostics.txt
+          } > /tmp/diagnostics-full.txt
+          { echo "### docker compose ps -a"; tail -n 80 /tmp/diagnostics-full.txt; } > /tmp/diagnostics.txt
+          # Check-run output is capped at 65535 characters; keep a bounded tail.
+          tail -c 50000 /tmp/diagnostics-full.txt > /tmp/diagnostics.txt
           jq -Rs --arg sha "$GITHUB_SHA"             '{name:"deploy-diagnostics",head_sha:$sha,status:"completed",conclusion:"failure",output:{title:"Compose deployment failure",summary:"Container state and logs",text:.}}'             /tmp/diagnostics.txt > /tmp/check.json
           curl -sS -X POST             -H "Authorization: Bearer $GH_TOKEN"             -H "Accept: application/vnd.github+json"             "https://api.github.com/repos/${{ github.repository }}/check-runs"             -d @/tmp/check.json
 
