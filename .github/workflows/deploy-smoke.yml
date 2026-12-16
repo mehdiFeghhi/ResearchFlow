@@ -190,6 +190,28 @@ jobs:
       - name: Start Qdrant
         run: docker compose -f docker-compose.prod.yml up -d qdrant
 
+      - name: Wait for Qdrant health
+        run: |
+          set -euo pipefail
+          set -a; . ./.env; set +a
+          cid=$(docker compose -f docker-compose.prod.yml ps -q qdrant)
+          [ -n "$cid" ] || { echo 'qdrant container missing' >&2; exit 1; }
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid")
+            echo "attempt ${attempt}: qdrant ${status}"
+            [ "$status" = "healthy" ] && break
+            case "$status" in exited|dead) break ;; esac
+            sleep 2
+          done
+          status=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid")
+          if [ "$status" != "healthy" ]; then
+            docker compose -f docker-compose.prod.yml logs --no-color --tail=120 qdrant || true
+            echo "Qdrant did not become healthy (status=$status)" >&2
+            exit 1
+          fi
+          docker compose -f docker-compose.prod.yml exec -T qdrant \
+            curl -fsS -H "api-key: $QDRANT_API_KEY" http://127.0.0.1:6333/readyz
+
       - name: Apply migrations
         run: docker compose -f docker-compose.prod.yml run --rm migrate
 
