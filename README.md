@@ -338,7 +338,7 @@ QDRANT_API_KEY=$(openssl rand -hex 32)
 LLM_KEY_ENCRYPTION_SECRET=$(openssl rand -hex 48)
 ```
 
-Edit `.env` and set at least the required production values:
+Edit `.env` and set at least the required core production values:
 
 ```dotenv
 RESEARCHFLOW_DEPLOYMENT_MODE="production"
@@ -359,6 +359,8 @@ AGENT_ENABLED="false"
 ```
 
 > **Back up `LLM_KEY_ENCRYPTION_SECRET` separately from the database.** Losing it makes every stored provider key unrecoverable; setting it in the same place as a database backup defeats the purpose.
+
+The optional integration secrets in `.env.example` (`EMBEDDING_SERVICE_API_KEY`, `EXTERNAL_SEARCH_INTERNAL_TOKEN`, `SEARXNG_SECRET`) ship blank so the core stack starts without them. If you enable the embedding or external-search profiles below, generate and set each required value first (`openssl rand -hex 32`).
 
 Start the stack:
 
@@ -427,7 +429,7 @@ docker compose -f docker-compose.prod.yml up -d app worker
 
 ### Host-native deployment
 
-For the Agent runtime, systemd-managed production layout, OCI sandbox provisioning and backup timers, follow [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`docs/architecture/PRODUCTION-DEPLOYMENT.md`](./docs/architecture/PRODUCTION-DEPLOYMENT.md). Validate every change with `deploy/scripts/verify-oci-sandbox.sh` (or the deployment smoke equivalent) before exposing the service.
+For the Agent runtime, systemd-managed production layout, OCI sandbox provisioning and backup timers, follow [`PRODUCTION-DEPLOYMENT.md`](./docs/architecture/PRODUCTION-DEPLOYMENT.md) and [`HERMES-OCI-OPERATIONS.md`](./docs/architecture/HERMES-OCI-OPERATIONS.md). Validate host prerequisites with `python3 services/hermes/verify-runtime.py` and the OCI smoke script `apps/web/scripts/m9b4-oci-smoke.ts` before exposing the service.
 
 ---
 
@@ -478,7 +480,7 @@ All configuration is environment-driven. [`.env.example`](./.env.example) is the
 | --- | --- | --- |
 | **PostgreSQL 16** | **Required** | Canonical data, sessions, audit events, background task queue. |
 | **MinIO / S3-compatible storage** | **Required** for PDFs and private files | Bucket-scoped credentials; authenticated range streaming only. |
-| **Background worker** (`pnpm tasks:worker` / Compose `worker`) | **Required** for processing and Agent runs | Same image/codebase as the web app. Processes document extraction, embeddings, `galaxy.expand`, Agent runs, digests and other queued tasks. Scale replicas safely: claims are atomic and handlers are idempotent. |
+| **Background worker** (`pnpm tasks:worker` / Compose `worker`) | **Required** for processing and Agent runs | Same image/codebase as the web app. Processes document extraction/chunking, embeddings, `galaxy.expand` and Agent runs. Scheduled digests and website synchronisation run through their own routes/operations. Scale replicas safely: claims are atomic and handlers are idempotent. |
 | **Qdrant** | Included in Compose; optional for lexical-only operation | Stores derived vectors for dense retrieval. Can be rebuilt from canonical chunks/embeddings. |
 | **Embedding service** (`--profile embedding` or external) | Optional | BGE-M3-compatible embeddings, 1024-dimensional by default. Without it, lexical retrieval is used and labelled. |
 | **SearXNG + external-search service** (`--profile external-search`) | Optional | Search and fetch for Agent external research with SSRF controls, consent and budgets. |
@@ -521,7 +523,7 @@ The worker logs structured JSON and exposes liveness through its process; inspec
 - **Six UI locales** ship with complete message catalogues of equal key coverage: English (`en`), Chinese (`zh`), Persian (`fa`), Arabic (`ar`), French (`fr`) and German (`de`).
 - **RTL support**: Persian and Arabic set `dir="rtl"` and `lang`, with logical CSS properties, mirrored navigation and right-to-left Galaxy/Journey layouts.
 - **Catalog parity** is enforced by `apps/web/app/messages.test.ts` for keys, placeholders and namespace coverage.
-- **Accessibility**: landmarks, labelled controls, keyboard-reachable Galaxy controls, focus-visible styles, reduced-motion handling for Journey/Galaxy animations, accessible paper lists and dialogs. Automated axe checks and responsive/zoom QA have been run across representative routes; manual screen-reader certification and physical-device testing are not claimed.
+- **Accessibility**: landmarks, labelled controls, keyboard-reachable Galaxy controls, focus-visible styles, reduced-motion handling for Journey/Galaxy animations, accessible paper lists and dialogs. Responsive and zoom checks have been performed with Chromium automation; no automated axe regression suite is currently checked into the repository. Manual screen-reader certification and physical-device testing are not claimed.
 - **Interface language** can be switched in profile settings (persisted) or with the `NEXT_LOCALE` cookie; the Agent panel also exposes an interface-language selector.
 
 ---
@@ -606,7 +608,7 @@ Never point DB-gated tests at a production database; the suites refuse non-dispo
 | `pnpm -r lint` (4 workspaces) | **PASS** |
 | Standard unit/component tests (`pnpm -r test`) | **2,165 passed / 744 skipped** across 260 passed and 69 skipped files |
 | PostgreSQL migrations on fresh disposable database | **PASS** — 81 migrations applied; schema diff clean |
-| Upgrade rehearsal from previous `main` baseline | **PASS** — 80 → 81 migrations; `prisma migrate diff` reports no difference |
+| Upgrade rehearsal from previous `main` baseline | **PASS** (manual rehearsal, not yet a CI job) — 80 → 81 migrations; `prisma migrate diff` reports no difference |
 | DB-gated `packages/db` suite | **PASS** — 315 passed (33 files) |
 | DB-gated `apps/web` suite (including Galaxy real-PostgreSQL suite) | **PASS** — 2,325 passed / 21 skipped (263 passed, 6 skipped files) |
 | Python contract tests | **PASS** — Hermes plugin 11 tests OK (1 skipped); embedding service 25 tests OK (4 skipped) |
