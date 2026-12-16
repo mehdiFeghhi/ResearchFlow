@@ -49,6 +49,34 @@ describe("scholarly provider configuration", () => {
     expect(resolved.configSource).toBe("workspace");
   });
 
+  it("never lets a workspace row override an operator environment disable", () => {
+    const enabledRow: WorkspaceProviderConfigRow = {
+      provider: "openalex",
+      enabled: true,
+      cacheEnabled: null,
+      cacheTtlHours: null,
+      apiKeyEnvelope: null,
+      apiKeyDestination: null,
+      licenseAcknowledgedAt: null
+    };
+    const openAlex = config(
+      "OPENALEX",
+      { GALAXY_OPENALEX_ENABLED: "false" },
+      [enabledRow]
+    );
+    expect(openAlex.enabled).toBe(false);
+    expect(openAlex.reason).toBe("disabled_by_environment");
+
+    const s2Row: WorkspaceProviderConfigRow = {
+      ...enabledRow,
+      provider: "semantic_scholar",
+      licenseAcknowledgedAt: new Date("2026-12-01T00:00:00Z")
+    };
+    const s2 = config("SEMANTIC_SCHOLAR", {}, [s2Row]);
+    expect(s2.enabled).toBe(false);
+    expect(s2.reason).toBe("disabled_by_environment");
+  });
+
   it("refuses Semantic Scholar persistent cache unless explicitly allowed by the operator", () => {
     const ackEnv = {
       GALAXY_SEMANTIC_SCHOLAR_ENABLED: "true",

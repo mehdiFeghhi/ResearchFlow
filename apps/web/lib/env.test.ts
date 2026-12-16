@@ -80,17 +80,60 @@ describe("validateDeploymentSecrets", () => {
     expect(problems.map((p) => p.variable)).toContain("S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY");
   });
 
-  it("rejects placeholder service tokens and MinIO container credentials", () => {
+  it("rejects placeholder service tokens when their integration is enabled", () => {
     process.env.MINIO_ROOT_PASSWORD = "minioadmin";
+    process.env.EXTERNAL_SEARCH_ENABLED = "true";
+    process.env.AGENT_ENABLED = "true";
     const problems = validateDeploymentSecrets({
       ...base,
+      EMBEDDING_SERVICE_URL: "http://127.0.0.1:8001/v1",
       EMBEDDING_SERVICE_API_KEY: "CHANGE_ME_EMBEDDING",
-      EXTERNAL_SEARCH_INTERNAL_TOKEN: "replace-with-a-token"
+      EXTERNAL_SEARCH_INTERNAL_TOKEN: "replace-with-a-token",
+      AGENT_INTERNAL_SECRET: "CHANGE_ME_32_BYTES"
     });
+    delete process.env.EXTERNAL_SEARCH_ENABLED;
+    delete process.env.AGENT_ENABLED;
     const variables = problems.map((p) => p.variable);
     expect(variables).toContain("EMBEDDING_SERVICE_API_KEY");
     expect(variables).toContain("EXTERNAL_SEARCH_INTERNAL_TOKEN");
+    expect(variables).toContain("AGENT_INTERNAL_SECRET");
     expect(variables).toContain("MINIO_ROOT_PASSWORD");
+  });
+
+  it("ignores optional-service placeholders while those integrations are disabled", () => {
+    delete process.env.EXTERNAL_SEARCH_ENABLED;
+    delete process.env.AGENT_ENABLED;
+    const problems = validateDeploymentSecrets({
+      ...base,
+      EMBEDDING_SERVICE_API_KEY: "CHANGE_ME_EMBEDDING",
+      EXTERNAL_SEARCH_INTERNAL_TOKEN: "CHANGE_ME_EXTERNAL",
+      AGENT_INTERNAL_SECRET: "CHANGE_ME_AGENT"
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("requires an embedding key when an embedding endpoint is configured", () => {
+    const problems = validateDeploymentSecrets({
+      ...base,
+      EMBEDDING_SERVICE_URL: "http://127.0.0.1:8001/v1",
+      EMBEDDING_SERVICE_API_KEY: undefined
+    });
+    expect(problems.map((p) => p.variable)).toContain("EMBEDDING_SERVICE_API_KEY");
+  });
+
+  it("rejects placeholder cron secrets while allowing an unset cron secret", () => {
+    expect(validateDeploymentSecrets({ ...base, CRON_SECRET: "CHANGE_ME_24_BYTES" })).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ variable: "CRON_SECRET" })
+      ])
+    );
+    expect(validateDeploymentSecrets({ ...base, CRON_SECRET: "short" })).toEqual(
+      expect.arrayContaining([expect.objectContaining({ variable: "CRON_SECRET" })])
+    );
+    expect(
+      validateDeploymentSecrets({ ...base, CRON_SECRET: "kR7mQ2xV9pL4sN8wT3yB6cF1hJ5zD0aE" })
+    ).toEqual([]);
+    expect(validateDeploymentSecrets(base)).toEqual([]);
   });
 
   it("does not include secret values in the problem text", () => {

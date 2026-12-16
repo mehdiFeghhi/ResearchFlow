@@ -14,6 +14,9 @@ type Params = { params: Promise<{ workspaceId: string; runId: string }> };
 
 export async function POST(_request: Request, { params }: Params) {
   const { workspaceId, runId } = await params;
+  // Cancellation is a safety control, not a content mutation: allow a
+  // workspace member to stop an in-flight run even if the workspace was
+  // archived after the run started.
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
   const config = getAgentConfig();
