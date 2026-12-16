@@ -91,8 +91,11 @@ encrypt "$WORK/globals.sql" "$DEST/globals.sql.gpg"
 rm -f "$WORK/globals.sql"
 
 echo "2/6 S3/MinIO objects" >&2
+if [ ! -x "$TSX" ]; then
+  echo "missing tsx binary under packages/db or apps/web node_modules" >&2
+  exit 2
+fi
 EMBEDDING_SERVICE_URL="${EMBEDDING_SERVICE_URL:-}" QDRANT_URL="${QDRANT_URL:-}" \
-  [ -x "$TSX" ] || { echo "missing tsx binary under packages/db or apps/web node_modules" >&2; exit 2; }
   "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" backup --dir "$WORK/s3" > "$WORK/s3-summary.json"
 tar -C "$WORK/s3" -cf "$WORK/s3.tar" .
 encrypt "$WORK/s3.tar" "$DEST/s3.tar.gpg"
@@ -100,6 +103,7 @@ rm -rf "$WORK/s3" "$WORK/s3.tar"
 
 echo "3/6 Qdrant snapshots" >&2
 mkdir -p "$WORK/qdrant"
+QDRANT_URL="${QDRANT_URL:-}"
 QDRANT_URL="${QDRANT_URL%/}"
 QDRANT_SUMMARY='{"collections":[]}'
 if [ -n "$QDRANT_URL" ]; then
