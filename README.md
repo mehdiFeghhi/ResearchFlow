@@ -5,679 +5,678 @@
 [![Deployment smoke](https://github.com/mehdiFeghhi/ResearchFlow/actions/workflows/deploy-smoke.yml/badge.svg?branch=main)](https://github.com/mehdiFeghhi/ResearchFlow/actions/workflows/deploy-smoke.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
 
-**Status:** controlled private beta. `main` is protected and all required checks are green.
-Security reports are handled through private vulnerability reporting; see [`SECURITY.md`](./SECURITY.md).
+**ResearchFlow is an open-source, self-hosted collaborative research workstation.** It brings research organisation, literature discovery, paper and document intelligence, research journeys, AI agents, website research, task management and time tracking into one unified Workspace.
 
-ResearchFlow is a self-hosted **collaborative research workstation**: a workspace for
-reading papers, annotating PDFs, running research tasks, tracking time, retrieving evidence,
-and using a sandboxed research agent. It is designed to run on a single Linux server with
-Docker Compose, without a managed database, object store, or vector service.
+Unlike a PDF reader, a reference manager, a chatbot or a project dashboard in isolation, ResearchFlow connects discovery to evidence, evidence to research paths, and research paths to deliverables — with every claim traceable to a canonical source.
 
-This README is the installation and operations guide. It describes what the current code
-actually does; features that exist but were not validated in the release environment are
-called out in [Verification status and limitations](#verification-status-and-limitations).
+[![ResearchFlow — Research Journey with the Persian carpet and Literature Galaxy Portal](docs/media/screenshots/07-research-journey-portal.png)](docs/media/screenshots/07-research-journey-portal.png)
+
+> **Project status:** controlled private beta. `main` is governed by the `main-protection` ruleset with eight required checks; the required CI, CodeQL and Deployment smoke checks are green on `main`. No semantic-version release has been published yet — the first planned version is `v0.1.0` after the release gates in [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md) close. This README describes what the code actually implements, including functional limits and deployment requirements.
 
 ---
 
 ## Contents
 
-- [What it does](#what-it-does)
-- [Architecture](#architecture)
-- [Requirements](#requirements)
-- [Quick start (Docker Compose)](#quick-start-docker-compose)
-- [Configuration](#configuration)
-- [Generic LLM provider](#generic-llm-provider)
-- [First use](#first-use)
-- [Operations](#operations)
-- [Development](#development)
-- [Security model](#security-model)
-- [Verification status and limitations](#verification-status-and-limitations)
-- [Troubleshooting](#troubleshooting)
-- [Project structure](#project-structure)
-- [Contributing, attribution and license](#contributing-attribution-and-license)
+- [Why ResearchFlow exists](#why-researchflow-exists)
+- [Core capabilities](#core-capabilities)
+- [Product experience](#product-experience)
+- [Research Workstation](#research-workstation)
+- [Research Journey](#research-journey)
+- [Literature Discovery Galaxy](#literature-discovery-galaxy)
+- [Library and Document Intelligence](#library-and-document-intelligence)
+- [AI Agents and Hermes integration](#ai-agents-and-hermes-integration)
+- [Website Research](#website-research)
+- [Task Management and Time Tracking](#task-management-and-time-tracking)
+- [Architecture overview](#architecture-overview)
+- [Technology stack](#technology-stack)
+- [Screenshots and product walkthrough](#screenshots-and-product-walkthrough)
+- [Self-hosted deployment](#self-hosted-deployment)
+- [Configuration and environment variables](#configuration-and-environment-variables)
+- [Database and migrations](#database-and-migrations)
+- [Background workers and external services](#background-workers-and-external-services)
+- [Provider configuration and licensing](#provider-configuration-and-licensing)
+- [Localization and accessibility](#localization-and-accessibility)
+- [Development setup](#development-setup)
+- [Testing and verification status](#testing-and-verification-status)
+- [Security and privacy](#security-and-privacy)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
+- [Acknowledgements](#acknowledgements)
 
 ---
 
-## What it does
+## Why ResearchFlow exists
 
-- **Workspaces and membership** — every record is scoped to a Workspace. The URL workspace
-  is authoritative; membership is re-read on every request. Archived workspaces are
-  read-only.
-- **Paper library and reader** — upload PDFs, extract text, chunk documents, render a
-  private PDF reader with text selection, highlights, area annotations, comments and labels.
-- **Research tasks** — workspace task board/list/table, priorities, due dates, dependencies,
-  assignees, deliverables and progress.
-- **Retrieval** — PostgreSQL lexical search plus optional dense retrieval through Qdrant and
-  a BGE-M3 embedding service, fused with reciprocal rank fusion and canonical citations.
-- **Research agent** — a Hermes-based agent with a per-user runtime, a ResearchFlow tool
-  gateway, exact-payload approvals, and a server-side LLM proxy. Provider keys never reach
-  the browser or the sandbox.
-- **External search** — an authenticated internal service in front of SearXNG, with
-  workspace consent, per-run budgets, SSRF-safe fetching and untrusted-content labelling.
-- **Operations** — structured JSON logs, append-only audit events, health endpoints, a
-  background worker, PostgreSQL/Qdrant/MinIO persistence and backup scripts.
+Research teams do not usually struggle to collect papers. They struggle to keep **evidence, claims, tasks, decisions and time** connected as a project evolves:
 
-## Architecture
+- Literature discovery happens in one tool, PDF reading in another, notes in a third, and reporting somewhere else.
+- Duplicate paper records split citations and reading history across arXiv, DOI and library imports.
+- Exploration paths disappear when a browser tab closes, and AI summaries lose the provenance that would make them trustworthy.
+- Time spent on research is invisible until a deadline arrives.
 
+ResearchFlow is built around one idea: **the research workstation is the shared surface, and every specialized environment belongs to it**. A paper discovered in Galaxy resolves to the same canonical `Paper` as a Library item. A research path is a persistent, researcher-owned Journey over that shared evidence. A website snapshot, a PDF passage, a research task, a finding and a report remain connected through stable identifiers and explicit provenance.
+
+The product runs on your own infrastructure. PostgreSQL is the source of truth for research data and access control; object storage holds private files; vector search and external providers are optional and degradable. There is no required managed database, SaaS account or proprietary vector store.
+
+---
+
+## Core capabilities
+
+| Area | What is implemented |
+| --- | --- |
+| **Collaborative Workspaces** | Workspace-scoped tenancy, memberships and roles (`OWNER`, `ADMIN`, `MEMBER`), invitations, Workspace switching, rename/archive/restore/delete, archived read-only mode, and a platform administration console. |
+| **Library** | Workspace catalogue of canonical papers with search, filters, topics, projects, labels, reading state, access scopes and private file access. |
+| **Document Intelligence** | Page-aware text extraction, hierarchical document structure, chunks, optional dense embeddings and hybrid retrieval with explicit lexical fallback. |
+| **PDF Reader** | Production-built private PDF reader with text selection, highlights, area annotations, comments, labels, in-document search, page thumbnails, page jump, zoom/fit controls and authenticated file streaming. |
+| **Research Journey** | Multiple independent Journeys, researcher-owned paths with colour ownership, shared resources, node layouts, path editing, node reports and the Persian carpet visualisation. |
+| **Literature Discovery Galaxy** | A live Galaxy Portal on Library papers and Journey paper nodes, plus a full-screen celestial exploration environment with explainable relationships, provider registry and saved explorations. |
+| **AI Agents** | Personal research Agent runtime integrated with Hermes Agent, a Tool Gateway, server-side LLM proxy, evidence retrieval, approvals for consequential actions, run events, cancellation and prepared/curated Skills. |
+| **Website Research** | First-class website resources with bounded snapshots, version history and change comparison, annotations, reading state, optional isolated browser rendering and encrypted user-owned access sessions. |
+| **Tasks and Deliverables** | Structured research tasks with list/table/board views, statuses, priorities, due dates, dependencies, assignees, deliverables, project filing and progress reporting. |
+| **Time Tracking** | Task-linked and free-form timers, manual duration entries, confirmation workflow, project rollups, activity journal and reports. |
+| **Reports and Findings** | Markdown reading reports, structured findings, collaboration visibility, snapshot-bound website reports, findings/provenance and report sharing/publishing. |
+| **Platform and operations** | Signed server-side sessions, password reset/verification, rate limiting, structured logging, append-only audit events, Prometheus-style metrics, backup and restore-verification tooling. |
+
+---
+
+## Product experience
+
+ResearchFlow is one Workstation with several connected environments:
+
+| Environment | Entry point | Purpose |
+| --- | --- | --- |
+| **Today / Workstation home** | `/today` | Daily research briefing, workspace summary and quick access to active paths and tasks. |
+| **Library** | `/library`, `/papers/[paperId]` | Canonical research catalogue and paper workspace, including the PDF reader and Galaxy Portal. |
+| **Literature Galaxy** | `/w/[workspaceId]/galaxy` | Full-screen exploration of papers and scholarly relationships, entered from Library, Journey or directly. |
+| **Research Journey** | `/w/[workspaceId]/journey` | Researcher-owned paths over papers, tasks, topics, reports, findings and websites, rendered as a Persian carpet. |
+| **Websites** | `/w/[workspaceId]/websites` | Captured, versioned and annotated research websites alongside papers. |
+| **Tasks** | `/tasks`, `/w/[workspaceId]/work/tasks` | Research work management with tasks, dependencies, deliverables and timers. |
+| **Activity / time** | `/w/[workspaceId]/activity` | Research work journal, timers, manual entries and time reporting. |
+| **Agent** | `/w/[workspaceId]/agent` | Workspace-grounded conversations, runs, approvals, tool use and research artefacts. |
+| **Reports** | `/reports` | Reading reports and research findings with publication and visibility controls. |
+| **Settings and Admin** | `/settings`, `/admin` | Workspace, members, labels, providers, Agent runtime, embeddings, profile/preferences, and platform operations. |
+
+**Workspace-authoritative routing:** URLs under `/w/[workspaceId]/…` are the authority for tenancy. Membership, Workspace status and access scope are checked on the server for every request; a missing or foreign Workspace returns `404`, never a silent fallback. ResearchFlow does not create a second application, account system or paper model for Galaxy or Journey.
+
+---
+
+## Research Workstation
+
+The Workstation is the shared shell and navigation rail around all research surfaces.
+
+- **Today** presents the latest daily research briefing and quick links into the Journey and tasks.
+- **Command palette / search-or-jump** navigates quickly between Workspaces, papers, tasks and environments.
+- **Activity trigger** starts or stops a focus timer from anywhere in the shell.
+- **Responsive shell** adapts to desktop, tablet and narrow mobile viewports while keeping timers and primary navigation reachable.
+- **Workspace switcher** moves between active Workspaces and surfaces archived ones as read-only.
+- **Locale selector** supports six interface locales; Persian and Arabic render right-to-left.
+
+---
+
+## Research Journey
+
+Research Journey is where a team's work takes spatial form. It is not a generic graph viewer:
+
+- A Journey is a named workspace-scoped research programme; a Workspace can hold **multiple independent Journeys**.
+- A **path** belongs to a researcher (or the shared layout), carries an ownership colour, and orders canonical nodes: papers, tasks, topics, reports, findings and websites.
+- The **Persian carpet** visualisation preserves a distinct research identity: woven regions encode resource families, colour and stitch identify the researcher, beads mark shared attachment points, and relief encodes node state.
+- Nodes can be repositioned, and layouts persist per Journey (`shared` or personal view). Path names and colours can be edited from the Journey manage view; Journeys can be renamed, described, archived and restored.
+- Selecting a paper node opens its details — including a live **Literature Galaxy Portal** — and can produce node reports and findings.
+- Journey context (Journey id, layout, selected entity) is encoded in validated, workspace-scoped URLs and restored when returning from Galaxy.
+
+See [`RESEARCHFLOW-JOURNEY-ACCEPTANCE.md`](./docs/audits/RESEARCHFLOW-JOURNEY-ACCEPTANCE.md) and [`RESEARCHFLOW-CARPET-SPATIAL-EVOLUTION-REPORT.md`](./docs/audits/RESEARCHFLOW-CARPET-SPATIAL-EVOLUTION-REPORT.md).
+
+---
+
+## Literature Discovery Galaxy
+
+The Literature Discovery Galaxy is a **distinct celestial environment inside ResearchFlow**, not a separate application. It reuses the canonical `Paper` identity and extends the existing Library, Journey and workspace authorization model.
+
+- **Galaxy Portal** — a compact live circular view on Library paper pages/previews and inside Journey paper node panels. Hover or focus a node to preview its connection; open Galaxy with the current origin preserved.
+- **Full-screen exploration** — deterministic spatial layout, Three.js WebGL rendering with a reduced-motion mode and an interactive 2D SVG fallback, plus accessible paper list, search, filters and inspector.
+- **Explainable relationships** — citations (`CITES`), related work, bibliographic coupling, co-citation, semantic similarity, shared author, shared topic and shared venue, each with provider, derivation method, score where applicable and evidence.
+- **Canonical identity resolution** — DOI/arXiv provider identities resolve through the existing paper identity/publication service to one canonical paper; conflicting strong identifiers are reported, never silently merged.
+- **Search scopes** — current galaxy, My Library and scholarly catalogue; provider errors are isolated and surfaced without breaking internal exploration.
+- **Saved explorations and provider settings** — per-user saved sessions; OWNER/ADMIN can configure scholarly providers with encrypted, destination-bound credentials and license acknowledgements.
+- **Origin-aware return** — returning from Galaxy restores the original Library query/scroll context or Journey URL, selected node and layout. Return URLs are rebuilt from known route templates; arbitrary redirect URLs are rejected.
+
+Provider adapters ship for **Internal Library**, **OpenAlex**, **Crossref**, **arXiv** and **Semantic Scholar**. External scholarly providers were verified with deterministic transports and E2E runs with providers disabled; live upstream calls and licensing remain operator responsibilities. Semantic Scholar is disabled by default and requires explicit acknowledgement; see [`GALAXY-PROVIDER-LICENSING.md`](./docs/architecture/GALAXY-PROVIDER-LICENSING.md) and [`LITERATURE-DISCOVERY-GALAXY.md`](./docs/architecture/LITERATURE-DISCOVERY-GALAXY.md).
+
+---
+
+## Library and Document Intelligence
+
+The Library is a workspace catalogue over canonical `Paper` records:
+
+- **Canonical identity** — a paper exists once globally; `WorkspacePaper` and `LibraryResource` attach it to a Workspace with project, topic, label, reading state and access metadata.
+- **Private files** — PDFs are stored under workspace-prefixed keys in MinIO/S3 and streamed only through authenticated range endpoints. No public object URL is created.
+- **PDF reader** — text selection highlights, area annotations with image crops, comments, labels, in-document search, page thumbnails, page jump, zoom and fit controls. Reader capability is intentionally separated from parsing: the reader does not wait for OCR.
+- **Extraction pipeline** — uploads create immutable file/document versions, page-aware extraction, chunk sets and canonical chunks. The default `FAST_TEXT` strategy uses local `unpdf` and needs no extra infrastructure; the optional `STRUCTURED` strategy can call an operator-deployed Docling sidecar. OCR/VLM strategies are rejected in the current product (`DOCUMENT_EXTRACTION_STRATEGY=FAST_TEXT` is the default; a bundled Docling service is not included in the Compose stack).
+- **Retrieval** — PostgreSQL lexical retrieval always works; dense retrieval uses Qdrant and an embedding provider (bundled BGE-M3 service or OpenAI-compatible endpoint). Hybrid results are fused and carry canonical page/chunk evidence handles; when dense retrieval is unavailable, responses explicitly report lexical fallback.
+- **Document intelligence views** — paper workspace panels, search evidence results, annotation/reading state and reports all reference the same canonical document and chunks.
+
+See [`DOCUMENT_INTELLIGENCE.md`](./docs/architecture/DOCUMENT_INTELLIGENCE.md) and [`OCR-INTEGRATION.md`](./docs/architecture/OCR-INTEGRATION.md).
+
+---
+
+## AI Agents and Hermes integration
+
+The Agent is a **personal research collaborator inside a Workspace**, not a generic chat window.
+
+- **Hermes Agent runtime** — ResearchFlow integrates the pinned Hermes Agent runtime through a ResearchFlow-owned adapter and plugin (`services/hermes-plugin`); Hermes is not vendored or rebranded. Personal agents are user-owned; conversations, runs, events, tool calls, approvals and artefacts are recorded in ResearchFlow.
+- **Server-side boundaries** — agent sandboxes never receive model provider keys. They call the ResearchFlow LLM proxy, which resolves the Workspace's configured provider and attaches credentials upstream. Tool calls pass through the authenticated Tool Gateway, which revalidates user, Workspace, active run and authorization.
+- **Evidence-grounded tools** — paper search/lookup, extracted evidence retrieval, tasks, reports, findings, memory/skills and six website research tools with untrusted-content boundaries.
+- **Approvals** — consequential actions (for example publishing a report or creating a task update) require exact-payload approval; the approval is claimed atomically before execution.
+- **Production deployment** — `AGENT_ENABLED=false` is the default. Compose is supported for a non-Agent deployment only. Enabling the Agent requires the host-native OCI sandbox path (per-user Hermes runtime with namespaces, read-only rootfs, seccomp and restricted capabilities); see [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`AGENT_RUNTIME_ARCHITECTURE.md`](./docs/architecture/AGENT_RUNTIME_ARCHITECTURE.md). The process sandbox driver is a local development harness only and is refused as a production boundary.
+
+---
+
+## Website Research
+
+Website Research treats public web pages as canonical research resources beside papers:
+
+- **Resources and snapshots** — each Workspace URL is stored once with a normalized identity; captured snapshots are immutable versions with bounded sanitized text, metadata, extractor identity and content hashes.
+- **Synchronisation and comparison** — refreshes detect unchanged, metadata-only or content-changed states; versions can be compared while preserving annotations and reports bound to a specific snapshot.
+- **Annotations and reading state** — quotes/notes, reading progress and visibility controls are stored against the snapshot version.
+- **Optional isolated browser rendering** — `WEBSITE_BROWSER_RENDERING=auto|require` uses an operator-provided Chromium executable in a separate process with network restrictions to capture JavaScript-rendered pages; `off` captures server HTML only.
+- **Encrypted session headers** — for user-owned authenticated pages, an operator/user can store a destination-bound encrypted header value; it is masked in the API/UI, never returned to clients, and remains user-owned.
+- **Agent integration** — website snapshots can be read and annotated by the Agent with untrusted-content delimiters and snapshot-bound report drafts.
+
+See [`RESEARCHFLOW-WEBSITE-ACCEPTANCE.md`](./docs/audits/RESEARCHFLOW-WEBSITE-ACCEPTANCE.md) and [`RESEARCHFLOW-WEBSITE-SYNCHRONIZATION.md`](./docs/audits/RESEARCHFLOW-WEBSITE-SYNCHRONIZATION.md).
+
+---
+
+## Task Management and Time Tracking
+
+- **Research tasks** are Workspace-scoped and independent from machine/background jobs. They support list, table and board views; filters; status, priority, due date, completion and archive; assignees; dependencies; deliverables; project filing; linked Library resources and discussion threads.
+- **Timers** start from a task, project or free-form context. Only one active timer runs per user; state is server-authoritative and survives refreshes.
+- **Manual entries** support duration or start/end input with validation and optional task/project/category attribution.
+- **Work Journal** records sessions and events, supports confirmation of proposed time, and publishes per-project and per-member rollups to reports.
+
+See [`M8-CONTEXT-AWARE-TIME-TRACKING.md`](./docs/architecture/M8-CONTEXT-AWARE-TIME-TRACKING.md) and [`RESEARCHFLOW-TASK-TIME-TRACKING-REPORT.md`](./docs/audits/RESEARCHFLOW-TASK-TIME-TRACKING-REPORT.md).
+
+---
+
+## Architecture overview
+
+```mermaid
+flowchart TB
+  Browser["Browser / Next.js 15 App Router UI"] --> Web["ResearchFlow Web<br/>API routes, auth, Workspace context"]
+  Web --> PG[("PostgreSQL 16<br/>canonical data, sessions, audit")]
+  Web --> S3[("MinIO / S3-compatible storage<br/>private PDFs and objects")]
+  Web --> Qdrant[("Qdrant<br/>derived vector index")]
+  Web --> Worker["Background worker<br/>extraction, embeddings, galaxy.expand, agent runs"]
+  Worker --> PG
+  Worker --> Qdrant
+  Worker --> Embed["Embedding service (optional)<br/>BGE-M3 / OpenAI-compatible"]
+  Web --> Embed
+  Web --> ExtSearch["External search service (optional)<br/>authenticated proxy"]
+  ExtSearch --> SearXNG["SearXNG"]
+  Web --> Scholarly["Scholarly provider adapters (optional)<br/>OpenAlex · Crossref · arXiv · Semantic Scholar"]
+  Web --> LLM["LLM provider proxy<br/>generic OpenAI-compatible · Anthropic · Gemini"]
+  Worker --> Sandbox["Per-user Hermes Agent sandbox<br/>host-native OCI runtime"]
+  Sandbox --> Web
+  Sandbox --> LLM
 ```
-Browser
-  │  HTTPS (reverse proxy recommended)
-  ▼
-ResearchFlow web  ──────────────┐
-  │  Prisma                     │  authenticated internal calls
-  ├── PostgreSQL (canonical)    ├── Qdrant (derived vector index)
-  ├── MinIO / S3 (PDF bytes)    ├── Embedding service (BGE-M3, optional profile)
-  └── Worker (extraction,      └── External-search service ── SearXNG
-      embeddings, agent runs)
-                                   Agent runtime (host-native)
-                                     └── per-user Hermes sandbox
-                                           ├── ResearchFlow LLM proxy
-                                           └── ResearchFlow tool gateway
-```
 
-PostgreSQL is the source of truth. Qdrant and embeddings are derived and rebuildable.
-MinIO stores private PDF objects; the application serves them only through authenticated
-range endpoints.
+### Canonical principles
 
-### Which parts run in Compose?
+1. **PostgreSQL is the source of truth.** Qdrant vectors, embeddings and search caches are derived and rebuildable. MinIO/S3 stores private file bytes; metadata and authorization live in PostgreSQL.
+2. **One canonical identity.** `Paper` is the bibliographic identity; `WorkspacePaper` and `LibraryResource` attach it to a Workspace. Galaxy, Journey, website resources, reports and findings reference canonical records rather than creating parallel copies.
+3. **Workspace-authoritative authorization.** Every request resolves the route Workspace, verifies membership and Workspace status, and applies the Library access scope on the server.
+4. **Degradable optional infrastructure.** Lexical retrieval works without Qdrant/embeddings; internal Library exploration works without external scholarly providers; the Workstation works without the Agent runtime.
+5. **Durable background work.** `BackgroundTask` rows in PostgreSQL are claimed by an independent worker with retries, idempotency keys, lease/heartbeat and crash recovery.
+6. **Provenance over invention.** Relationships, citations, retrieval results and reports carry provider/evidence metadata; uncertainty and degradation are displayed explicitly.
 
-| Component | Default Compose stack | Notes |
-|---|---|---|
-| Web application | Yes | `app` service, bound to `127.0.0.1:3000` |
-| Background worker | Yes | `worker` service, same image |
-| PostgreSQL | Yes | persistent volume, health check |
-| MinIO | Yes | built from the pinned upstream source tag; persistent volume; `minio-provision` creates the bucket and a bucket-scoped app identity |
-| Qdrant | Yes | API key required, persistent volume |
-| Embedding service | Optional profile `embedding` | requires the BGE-M3 model directory |
-| SearXNG + external search | Optional profile `external-search` | no public port |
-| Hermes agent runtime | No (host-native) | `AGENT_ENABLED=true` requires the systemd/OCI host path |
+More detail: [`SYSTEM_ARCHITECTURE.md`](./docs/architecture/SYSTEM_ARCHITECTURE.md), [`DATA_MODEL.md`](./docs/architecture/DATA_MODEL.md), [`BACKGROUND_TASKS.md`](./docs/BACKGROUND_TASKS.md), [`CENTRALIZED-LOGGING-AND-OBSERVABILITY.md`](./docs/architecture/CENTRALIZED-LOGGING-AND-OBSERVABILITY.md).
 
-The default stack is a complete first-user application with lexical retrieval and no Agent.
-Enabling the Agent in Compose is deliberately unsupported: the validated OCI driver needs
-host namespaces and the host user manager. Running a nested privileged container runtime
-would weaken the isolation boundary.
+---
 
-## Requirements
+## Technology stack
 
-- Linux x86_64 (tested on Ubuntu/Pop!_OS 22.04; any current Docker host should work).
-- Docker Engine 24+ with the Compose v2 plugin.
-- 4 CPU cores, 8 GB RAM and 40 GB free disk for the core stack. The optional embedding
-  service needs roughly 4 GB more RAM and the BGE-M3 model files (about 2.3 GB).
-- No GPU is required for the core application. The embedding service runs on CPU; a GPU is
-  optional.
-- Outbound HTTPS for image pulls and optional external search. The application itself does
-  not need inbound access beyond the reverse proxy.
-- A reverse proxy with TLS for any deployment reachable by other people. The Compose file
-  publishes the app on loopback only.
+| Layer | Technology |
+| --- | --- |
+| **Web application** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, `next-intl` |
+| **Domain and persistence** | Prisma ORM 6, PostgreSQL 16, Zod, workspace-scoped domain logic in `@paper-viewer/core` |
+| **Files and storage** | MinIO / S3-compatible object storage via AWS SDK; optional Vercel Blob compatibility |
+| **Retrieval and vectors** | PostgreSQL lexical search, Qdrant, optional BGE-M3 Python embedding service (FastAPI-style HTTP contract) |
+| **PDF and documents** | `pdfjs-dist` reader, `unpdf` direct-text extraction, page-aware chunking, optional Docling structured adapter |
+| **Visualisation** | Three.js + SVG/DOM fallbacks for Research Journey and Literature Discovery Galaxy |
+| **Agent runtime** | Hermes Agent (pinned runtime assets) + `services/hermes-plugin`, Python contract tests, server-side LLM proxy and Tool Gateway |
+| **Testing** | Vitest (unit, component, DB-gated integration), Playwright (Chromium E2E), Python `unittest`, axe-core |
+| **Deployment** | Docker Compose production stack, Dockerfile, host-native systemd units in `deploy/`, GitHub Actions CI/CodeQL/Deployment smoke |
 
-## Quick start (Docker Compose)
+---
 
-These commands are the supported first install. Run them from the repository root.
+## Screenshots and product walkthrough
 
-### 1. Clone
+**▶ [Watch the 2 min 20 s product walkthrough](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12)** — recorded from the running integrated application with English captions. The MP4 is hosted as a documentation asset (`researchflow-walkthrough.mp4`) on the `docs-walkthrough-2026-12` pre-release; it is not a software release and is not stored in Git history.
+
+All screenshots below were captured from the actual production build of the integrated application with a curated, fictional demo Workspace (**Aurora Research Collective**). No private or sensitive data is shown. Details of the media set are in [`docs/media/README.md`](./docs/media/README.md).
+
+| Research Workstation | Library catalogue |
+| --- | --- |
+| ![Workstation Today page](docs/media/screenshots/01-workstation-today.png) | ![Library catalogue](docs/media/screenshots/02-library-catalog.png) |
+
+| Library paper with Galaxy Portal | Literature Discovery Galaxy |
+| --- | --- |
+| ![Paper page with Galaxy Portal](docs/media/screenshots/03-library-galaxy-portal.png) | ![Full-screen Galaxy exploration](docs/media/screenshots/05-galaxy-exploration.png) |
+
+| Integrated PDF reader | Document Intelligence search |
+| --- | --- |
+| ![PDF reader with page-aware extraction](docs/media/screenshots/04-pdf-reader.png) | ![Evidence search results](docs/media/screenshots/09-document-intelligence.png) |
+
+| Research Journey (Persian carpet) | Journey paper node Galaxy Portal |
+| --- | --- |
+| ![Research Journey carpet](docs/media/screenshots/08-research-journey-carpet.png) | ![Journey paper node with Galaxy Portal](docs/media/screenshots/07-research-journey-portal.png) |
+
+| Agent conversation | Tasks and task-linked time tracking |
+| --- | --- |
+| ![Research Agent conversation](docs/media/screenshots/15-agent-conversation.png) | ![Task manager with selected task](docs/media/screenshots/10-task-manager.png) |
+
+| Work Journal and time reports | Website Research snapshot |
+| --- | --- |
+| ![Work Journal time tracking](docs/media/screenshots/11-work-journal-time-tracking.png) | ![Website research detail](docs/media/screenshots/12-website-research.png) |
+
+<details>
+<summary><strong>More screenshots: Galaxy search, reports, mobile and Persian RTL</strong></summary>
+
+| Galaxy search scopes | Reading reports and findings |
+| --- | --- |
+| ![Galaxy search](docs/media/screenshots/06-galaxy-search.png) | ![Reports and findings](docs/media/screenshots/14-reports-deliverables.png) |
+
+| Websites library | Mobile Today |
+| --- | --- |
+| ![Websites library](docs/media/screenshots/13-websites-library.png) | <img src="docs/media/screenshots/16-mobile-today.png" width="260" alt="Mobile Today view" /> |
+
+| Mobile Research Journey | Mobile Galaxy |
+| --- | --- |
+| <img src="docs/media/screenshots/17-mobile-journey.png" width="260" alt="Mobile Research Journey" /> | <img src="docs/media/screenshots/18-mobile-galaxy.png" width="260" alt="Mobile Galaxy" /> |
+
+| Persian RTL Journey | Persian RTL Galaxy |
+| --- | --- |
+| ![Persian RTL Research Journey](docs/media/screenshots/20-rtl-persian-journey.png) | ![Persian RTL Galaxy](docs/media/screenshots/22-rtl-persian-galaxy.png) |
+
+</details>
+
+---
+
+## Self-hosted deployment
+
+### Requirements
+
+- Linux x86_64 host (Docker Compose path tested on Ubuntu-class hosts; host-native systemd path documented in [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md)).
+- Docker Engine 24+ with Compose v2 for the Compose path.
+- 4 CPU cores, 8 GB RAM and ~40 GB free disk for the core stack; the optional embedding profile needs roughly 4 GB more RAM and BGE-M3 model files (~2.3 GB). No GPU is required for the core application.
+- Outbound HTTPS for image pulls and any enabled external provider. Inbound access is only through your reverse proxy.
+- A TLS-terminating reverse proxy for any deployment reachable by other people; the Compose stack publishes the app on `127.0.0.1:3000` only.
+
+### Quick start (Docker Compose)
+
+These are the supported first-install steps from the repository root.
 
 ```bash
 git clone https://github.com/mehdiFeghhi/ResearchFlow.git
 cd ResearchFlow
-git log -1 --format='%H %s'
-```
-
-### 2. Create `.env`
-
-```bash
 cp .env.example .env
 chmod 600 .env
 ```
 
-Generate the required secrets and replace every `CHANGE_ME` value. Hex output avoids URL
-encoding problems in database and MinIO connection strings:
+Generate strong secrets (hex avoids URL-encoding issues in connection strings):
 
 ```bash
 AUTH_SECRET=$(openssl rand -hex 48)
 INGEST_API_KEY=$(openssl rand -hex 32)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
-MINIO_ROOT_USER="rf$(openssl rand -hex 6)"
+MINIO_ROOT_USER="rf$(openssl rand -hex 12)"
 MINIO_ROOT_PASSWORD=$(openssl rand -hex 24)
+# Generate the bucket-scoped application identity before first start:
+S3_ACCESS_KEY_ID="app$(openssl rand -hex 12)"
+S3_SECRET_ACCESS_KEY=$(openssl rand -hex 24)
 QDRANT_API_KEY=$(openssl rand -hex 32)
-EMBEDDING_SERVICE_API_KEY=$(openssl rand -hex 32)
-EXTERNAL_SEARCH_INTERNAL_TOKEN=$(openssl rand -hex 32)
-SEARXNG_SECRET=$(openssl rand -hex 32)
 LLM_KEY_ENCRYPTION_SECRET=$(openssl rand -hex 48)
 ```
 
-Edit `.env` and set at least:
+Edit `.env` and set at least the required production values:
 
 ```dotenv
 RESEARCHFLOW_DEPLOYMENT_MODE="production"
-APP_URL="https://research.example.org"   # or http://127.0.0.1:3000 for a local preview
+APP_URL="https://research.example.org"   # or http://127.0.0.1:3000 for local preview
 POSTGRES_USER="paper"
 POSTGRES_PASSWORD="<generated>"
 POSTGRES_DB="paper_viewer"
-MINIO_ROOT_USER="<generated admin>"
-MINIO_ROOT_PASSWORD="<generated admin secret>"
-# The application identity, created by minio-provision. Must differ from root.
-S3_ACCESS_KEY_ID="<generated app key>"
-S3_SECRET_ACCESS_KEY="<generated app secret>"
-# Optional read-only backup identity.
-# BACKUP_ACCESS_KEY_ID="<generated backup key>"
-# BACKUP_SECRET_ACCESS_KEY="<generated backup secret>"
+MINIO_ROOT_USER="<generated root identity>"
+MINIO_ROOT_PASSWORD="<generated root secret>"
+S3_ACCESS_KEY_ID="<generated application identity>"
+S3_SECRET_ACCESS_KEY="<generated application secret>"
 S3_BUCKET="paper-pdfs"
 AUTH_SECRET="<generated>"
 INGEST_API_KEY="<generated>"
 QDRANT_API_KEY="<generated>"
 LLM_KEY_ENCRYPTION_SECRET="<generated>"
-METRICS_TOKEN="<generated>"
 AGENT_ENABLED="false"
 ```
 
-`AUTH_SECRET` must be at least 32 characters with real entropy. In a production deployment
-the server refuses to start if a required secret is missing, too short, or a known
-placeholder such as `change-me` or `minioadmin`. Error messages name the variable, never the
-value.
+> **Back up `LLM_KEY_ENCRYPTION_SECRET` separately from the database.** Losing it makes every stored provider key unrecoverable; setting it in the same place as a database backup defeats the purpose.
 
-> **Losing `LLM_KEY_ENCRYPTION_SECRET` makes every stored provider key unrecoverable.**
-> Back it up with the database, but not in the same place.
-
-### 3. Start the stack
+Start the stack:
 
 ```bash
 docker compose -f docker-compose.prod.yml config --quiet
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-This builds the application image, starts PostgreSQL, MinIO and Qdrant, runs the one-shot
-`minio-provision` service (bucket plus scoped identities), and runs `migrate` before the app
-and worker start. Root MinIO credentials exist only in the MinIO server and that one-shot
-provisioner; the app receives `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` only.
+This builds the application image, starts PostgreSQL, MinIO and Qdrant, runs the one-shot `minio-provision` service (bucket plus bucket-scoped application credentials), applies migrations through the `migrate` service, then starts `app` and `worker`. The application never receives the MinIO root credentials.
 
-### 4. Verify health and migrations
+Verify health:
 
 ```bash
 docker compose -f docker-compose.prod.yml ps
 curl -fsS http://127.0.0.1:3000/api/health
-docker compose -f docker-compose.prod.yml run --rm migrate
 ```
 
-`/api/health` returns `{"status":"ok","checks":{"env":"ok","database":"ok",...}}` when the
-application can serve traffic. `migrate` is idempotent; running it again is safe.
+`/api/health` returns `{"status":"ok","checks":{...}}` when the app can serve traffic. Compose configuration, migrations and the first-use flow are exercised in the required **Deployment smoke** GitHub Actions workflow.
 
-### 5. Open the application
+### First use
 
-Visit `http://127.0.0.1:3000` (or your `APP_URL` through the reverse proxy). On a fresh
-database the first visit redirects to `/bootstrap`, where the first account becomes the
-Workspace owner. Disable or protect that route after the first account exists; the
-application refuses a second bootstrap owner.
+On a fresh database the first visit redirects to `/bootstrap`. The first account becomes the initial Workspace owner; the application refuses a second bootstrap owner. After that:
 
-For a remote server, terminate TLS in a reverse proxy and forward to `127.0.0.1:3000`.
-Keep `TRUST_PROXY=false` unless the proxy overwrites `X-Forwarded-For`; otherwise set it to
-`true` so authentication rate limits see the real client address.
+1. Sign in and open **Settings** to name the Workspace and invite or create members.
+2. Upload a paper (PDF) from **Library**. The upload is deduplicated by content hash, stored in private object storage, queued for extraction, and becomes readable when processing completes.
+3. Configure an LLM provider in **Settings → LLM** or through environment fallback if you plan to use AI features.
+4. Optional: configure email delivery, embedding retrieval, external search, website browser rendering or the host-native Agent runtime.
 
-## Configuration
-
-All configuration is environment-driven. The canonical list with comments is
-[`.env.example`](./.env.example). The important groups are below.
-
-### Core
-
-| Variable | Required | Purpose |
-|---|---|---|
-| `DATABASE_URL`, `DIRECT_URL` | Yes | PostgreSQL connection (Compose overrides these to the internal service) |
-| `AUTH_SECRET` | Yes | HMAC key for signed sessions; 32+ bytes |
-| `INGEST_API_KEY` | Yes | Deployment-wide machine ingest credential; 32+ chars |
-| `APP_URL` | Yes | Public URL used in invitation and reset links |
-| `MAX_PDF_UPLOAD_MB` | No (50) | Per-file upload limit |
-| `MAX_JSON_BODY_BYTES` | No (2 MiB) | Default JSON body cap; oversized bodies get HTTP 413 |
-| `SESSION_COOKIE_SECURE` | No | Defaults to `true` in production. Set `false` only for a direct-HTTP local preview |
-| `TRUST_PROXY` | No (false) | Trust `X-Forwarded-For` from a reverse proxy |
-| `AUTH_RATE_LIMIT_*` | No | Login/forgot/reset/bootstrap limits; defaults are 50/IP and 10/account per 15 minutes |
-
-### Storage
-
-MinIO is the default S3-compatible store. Set `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`,
-`S3_SECRET_ACCESS_KEY`, `S3_BUCKET` and `S3_FORCE_PATH_STYLE=true`. The `minio-provision`
-service creates the bucket and a dedicated application identity whose policy is limited to
-that bucket; the app cannot administer MinIO, create buckets, or read another bucket. PDFs
-are private and served through authenticated range requests. A managed S3 bucket works with
-the same variables.
-
-If `BACKUP_ACCESS_KEY_ID`/`BACKUP_SECRET_ACCESS_KEY` are set, the same service creates a
-read-only backup identity that cannot write or delete. `backup.sh` uses it automatically.
-To rotate the application secret, remove the identity in MinIO, update `.env`, and re-run
-`docker compose -f docker-compose.prod.yml run --rm minio-provision`.
-
-### Operations and observability
-
-`METRICS_TOKEN` enables `GET /api/metrics` (Prometheus text). Without it the route returns
-404. The endpoint reports configuration/database health, audit-spool backlog, background
-task and Agent run counts, authentication failures, and backup age; it never includes
-credentials or user identifiers. Set `RESEARCHFLOW_ALERT_WEBHOOK_URL` to a tested webhook
-and install the host-native timers for scheduled backups and freshness alerts (see
-[Operations](#operations)).
-
-### Qdrant and embeddings
-
-Qdrant is required for dense retrieval and is enabled in Compose with an API key. Without a
-reachable embedding service, uploads still succeed and retrieval falls back to PostgreSQL
-lexical search; the response reports the degradation instead of silently returning nothing.
-
-To enable the bundled BGE-M3 service:
-
-1. Place the model files at `/models/bge-m3` (or in the `embedding_model` volume).
-2. Set `EMBEDDING_SERVICE_API_KEY` to a strong key.
-3. Set `EMBEDDING_SERVICE_URL=http://embedding:8001/v1`.
-4. Start with `--profile embedding`:
+### Optional infrastructure profiles
 
 ```bash
+# BGE-M3 embedding service (requires model files; see .env.example)
 docker compose -f docker-compose.prod.yml --profile embedding up -d --build
-```
 
-The Python service refuses to start without an API key (`EMBEDDING_SERVICE_REQUIRE_AUTH`
-defaults to `true`) and rejects unauthenticated `/v1/embeddings` requests with 401. The
-application sends the key as a Bearer token. A different OpenAI-compatible embedding
-endpoint can be used instead by setting `EMBEDDING_SERVICE_URL` and the model identity
-variables; it must produce 1024-dimensional BGE-M3-compatible vectors for an existing index.
-
-### External search (SearXNG)
-
-The external-search service is optional and has no public port:
-
-```bash
+# SearXNG + authenticated external-search proxy (no public port)
 docker compose -f docker-compose.prod.yml --profile external-search up -d --build
 ```
 
-Set `EXTERNAL_SEARCH_ENABLED=true`, `EXTERNAL_SEARCH_BASE_URL=http://external-search:8090`,
-`EXTERNAL_SEARCH_INTERNAL_TOKEN` (32+ chars) and `SEARXNG_SECRET`. The internal token is
-required; the service fails closed without it. Workspace-level consent is still required
-before an Agent can use external research.
+- **Embedding service**: set `EMBEDDING_SERVICE_URL=http://embedding:8001/v1`, `EMBEDDING_SERVICE_API_KEY` and the model identity variables. Without it, uploads and lexical retrieval still work and dense retrieval reports degradation explicitly.
+- **External search**: set `EXTERNAL_SEARCH_ENABLED=true`, `EXTERNAL_SEARCH_BASE_URL=http://external-search:8090`, `EXTERNAL_SEARCH_INTERNAL_TOKEN` and `SEARXNG_SECRET`. Workspace-level consent is still required before the Agent may use external research.
+- **Agent runtime**: the validated Agent deployment is **host-native**, not a container inside Compose. `AGENT_ENABLED=true` requires the OCI sandbox driver, a per-user Hermes runtime, host namespaces and a configured allowlist; see [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md). The process sandbox driver is for local development only and is refused as a production boundary.
 
-### Agent and Hermes
-
-The Agent is **disabled by default**. The supported production deployment is host-native:
-the app and worker run under systemd and the OCI sandbox driver provisions one Hermes
-sandbox per user with namespaces, a read-only root filesystem, seccomp and dropped
-capabilities.
-
-Enabling it requires:
-
-```dotenv
-AGENT_ENABLED=true
-AGENT_SANDBOX_DRIVER=oci
-AGENT_INTERNAL_SECRET=<at least 32 random characters>
-AGENT_OCI_RUNTIME=/usr/local/bin/crun
-AGENT_OCI_ROOTFS=/var/lib/researchflow/hermes/rootfs
-AGENT_OCI_IMAGE_DIGEST=sha256:<validated image digest>
-```
-
-The process driver is a development harness only. It requires
-`AGENT_ALLOW_INSECURE_LOCAL_SANDBOX=true` and is refused when `NODE_ENV=production`; never
-use it for a deployment reachable by other users. See
-[`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) for the host layout and
-[`docs/architecture/PRODUCTION-DEPLOYMENT.md`](./docs/architecture/PRODUCTION-DEPLOYMENT.md)
-for the OCI operations guide.
-
-## Generic LLM provider
-
-ResearchFlow is provider-agnostic. Configure a provider in **Settings → LLM** (stored in the
-database and encrypted at rest) or use the environment fallback:
-
-```dotenv
-LLM_BASE_URL="https://api.example.com/v1"
-LLM_API_KEY="<provider key>"
-LLM_MODEL="<exact model identifier>"
-LLM_KEY_ENCRYPTION_SECRET="<32+ byte KEK>"
-```
-
-The same configuration supports:
-
-- **Local OpenAI-compatible server** (for example vLLM or llama.cpp):
-
-  ```dotenv
-  LLM_BASE_URL="http://127.0.0.1:8000/v1"
-  LLM_API_KEY="local-no-auth"        # most local servers still require a non-empty value
-  LLM_MODEL="<served model id>"
-  ```
-
-  Loopback providers are allowed and are the only case where plain HTTP is accepted by the
-  LLM proxy.
-
-- **Self-hosted remote endpoint** — use HTTPS and the provider's key.
-- **Commercial API** — set the vendor base URL, key and model. No vendor-specific code or
-  configuration is required.
-
-The key is decrypted only on the server and is bound to the destination it was saved with.
-The Agent never receives the provider key: Hermes calls the ResearchFlow LLM proxy, which
-attaches the key upstream. Streaming and non-streaming chat completions are supported.
-
-## First use
-
-1. **Create the owner account** at `/bootstrap`. You get a Workspace named “Research Team”.
-2. **Invite or create members** from Workspace settings. Invitations require a configured
-   mail provider (`RESEND_API_KEY`); without one the UI says mail is unavailable.
-3. **Upload a paper** from the Library. The upload is deduplicated by content hash, stored in
-   MinIO, and queued for extraction. The reader shows processing state and becomes available
-   when extraction is ready.
-4. **Annotate** by selecting text or dragging an area in the reader; add labels and comments.
-5. **Create research tasks** from the workspace Tasks page, assign members, set priorities
-   and due dates, and track progress.
-6. **Search** from the Search page. With Qdrant and embeddings configured, results are
-   hybrid and carry canonical page/chunk citations; otherwise lexical results are returned
-   with an explicit degradation marker.
-7. **Use the Agent** (host-native deployment) from the workspace Agent page. Configure an LLM
-   provider first. External research additionally needs `EXTERNAL_SEARCH_*` and Workspace
-   consent.
-8. **Track time** with the activity timer and review reports from the Activity page.
-
-## Operations
+### Operations
 
 All commands use `docker compose -f docker-compose.prod.yml`.
 
-### Start, stop, restart
-
 ```bash
-docker compose -f docker-compose.prod.yml up -d
+# Inspect logs
+docker compose -f docker-compose.prod.yml logs -f --tail=200 app worker
+
+# Stop / restart (volumes preserved)
 docker compose -f docker-compose.prod.yml stop
 docker compose -f docker-compose.prod.yml restart app worker
-docker compose -f docker-compose.prod.yml down          # keeps volumes
-docker compose -f docker-compose.prod.yml down -v       # DELETES data; never in production
-```
 
-### Update
-
-```bash
-git fetch origin
-git checkout <reviewed-tag-or-commit>
-docker compose -f docker-compose.prod.yml build app
+# Update after review: backup, rebuild, migrate explicitly, restart
 docker compose -f docker-compose.prod.yml run --rm migrate
 docker compose -f docker-compose.prod.yml up -d app worker
 ```
 
-Migrations are forward-only. Take a backup before an update; a rollback is a restore or a
-new forward migration.
+- **Migrations are forward-only.** Take a backup first; roll back by restoring a verified backup or shipping a new forward migration.
+- **Backups and restore drills** are implemented in `deploy/scripts/backup.sh` and `deploy/scripts/restore-verify.sh`; host-native systemd timers install scheduled backups and freshness checks. Always validate a restore into a separate database/bucket before relying on a backup.
+- **Audit spool**: if PostgreSQL is unavailable, audit events are fsynced to a local spool and can be drained with `pnpm audit:spool:drain`.
+- **Metrics and alerting**: `METRICS_TOKEN` enables `GET /api/metrics` (bearer token; returns `404` otherwise). `RESEARCHFLOW_ALERT_WEBHOOK_URL` delivers health/backup alerts. Secrets are never included in metrics.
+- **Reverse proxy**: terminate TLS in front of `127.0.0.1:3000`, set `APP_URL` to the public HTTPS URL, and set `TRUST_PROXY=true` only when the proxy sets `X-Forwarded-For`.
+- **Cron**: `CRON_SECRET` gates `/api/cron/*` routes. The optional daily-digest trigger workflow requires `APP_URL` and `CRON_SECRET` repository variables.
 
-### Logs and health
+### Host-native deployment
+
+For the Agent runtime, systemd-managed production layout, OCI sandbox provisioning and backup timers, follow [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`docs/architecture/PRODUCTION-DEPLOYMENT.md`](./docs/architecture/PRODUCTION-DEPLOYMENT.md). Validate every change with `deploy/scripts/verify-oci-sandbox.sh` (or the deployment smoke equivalent) before exposing the service.
+
+---
+
+## Configuration and environment variables
+
+All configuration is environment-driven. [`.env.example`](./.env.example) is the canonical, commented list of every supported variable. Never commit `.env` or real credentials.
+
+| Group | Key variables | Notes |
+| --- | --- | --- |
+| **Deployment** | `RESEARCHFLOW_DEPLOYMENT_MODE`, `APP_URL`, `SESSION_COOKIE_SECURE`, `TRUST_PROXY`, `MAX_PDF_UPLOAD_MB`, `MAX_JSON_BODY_BYTES` | Production refuses placeholder or short secrets at startup. `SESSION_COOKIE_SECURE=false` is only for direct-HTTP local previews. |
+| **Database** | `DATABASE_URL`, `DIRECT_URL` | PostgreSQL connection strings. Compose overrides them to the internal service. |
+| **Authentication** | `AUTH_SECRET`, `INGEST_API_KEY`, `CRON_SECRET` | Signed session key (32+ chars), machine ingest key, cron bearer token. |
+| **Private storage** | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`, `S3_ENDPOINT` | Use bucket-scoped credentials; never `minioadmin`. Optional `BLOB_READ_WRITE_TOKEN` only for Vercel Blob compatibility. |
+| **LLM providers** | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_KEY_ENCRYPTION_SECRET`, `LLM_KEY_ENCRYPTION_VERSION` | Environment fallback; Workspace providers are stored encrypted in the database. The legacy `LLM_API_KEY`/`LLM_*` values are only a fallback when no database provider is configured. |
+| **Embeddings / Qdrant** | `QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDING_SERVICE_URL`, `EMBEDDING_SERVICE_API_KEY`, `EMBEDDING_SERVICE_MODEL`, `EMBEDDING_SERVICE_DIMENSIONS` | Optional dense retrieval. Keep `QDRANT_ALLOW_PRIVATE_NETWORK` and trusted-host lists tight. |
+| **Agent** | `AGENT_ENABLED`, `AGENT_SANDBOX_DRIVER`, `AGENT_INTERNAL_SECRET`, `AGENT_SANDBOX_ROOT`, `AGENT_OCI_*`, `AGENT_HERMES_*`, `AGENT_EGRESS_ALLOWLIST` | Disabled by default. See `.env.example`, [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`AGENT-SECURITY-CONTRACT.md`](./docs/architecture/AGENT-SECURITY-CONTRACT.md). |
+| **Email** | `EMAIL_PROVIDER` (`resend`/`smtp`/`file`), `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | Required for real invitations and password-reset delivery. `file` is non-production only. |
+| **External research** | `EXTERNAL_SEARCH_ENABLED`, `EXTERNAL_SEARCH_BASE_URL`, `EXTERNAL_SEARCH_INTERNAL_TOKEN`, `SEARXNG_SECRET`, `EXTERNAL_SEARCH_*` | Optional proxy in front of SearXNG; workspace consent and per-run budgets are enforced by the app. |
+| **Galaxy providers** | `GALAXY_OPENALEX_*`, `GALAXY_CROSSREF_*`, `GALAXY_ARXIV_*`, `GALAXY_SEMANTIC_SCHOLAR_*`, `GALAXY_PROVIDER_TIMEOUT_MS`, `GALAXY_PROVIDER_CACHE_TTL_HOURS` | Optional external scholarly metadata. Semantic Scholar is disabled by default and requires license acknowledgement. |
+| **Document extraction** | `DOCUMENT_EXTRACTION_STRATEGY` (`FAST_TEXT` default; optional `STRUCTURED`), `DOCLING_*` | Direct-text extraction works out of the box. `STRUCTURED` requires a separately deployed Docling service; OCR/VLM strategies are not supported. |
+| **Website research** | `WEBSITE_BROWSER_RENDERING` (`off` default; `auto`/`require`), `WEBSITE_BROWSER_EXECUTABLE_PATH`, `WEBSITE_BROWSER_TIMEOUT_MS` | Browser rendering is optional and requires a host Chromium/Chrome executable. |
+| **Operations** | `METRICS_TOKEN`, `RESEARCHFLOW_ALERT_WEBHOOK_URL`, `LOG_DIR`, `LOG_LEVEL`, `LOG_RETENTION_DAYS`, `AUDIT_SPOOL_DIR`, `BACKUP_STATUS_FILE` | Structured JSON logs, metrics/health endpoints and backup freshness reporting. |
+
+> Do not invent configuration values from examples: `.env.example` contains development defaults and placeholders that production startup deliberately rejects. Generate real secrets and review the comments for every enabled optional integration.
+
+---
+
+## Database and migrations
+
+- The Prisma schema lives in [`packages/db/prisma/schema.prisma`](./packages/db/prisma/schema.prisma); migrations are under `packages/db/prisma/migrations/`.
+- **Fresh database (local):**
+
+  ```bash
+  pnpm db:generate
+  pnpm db:migrate:deploy
+  ```
+
+- **Fresh database (Compose):** the `migrate` service runs `prisma migrate deploy`; `docker compose -f docker-compose.prod.yml run --rm migrate` is idempotent.
+- **Production rule:** never run `prisma migrate dev` or `db push` against production. Migrations are additive/forward-only where practical; destructive changes require an explicit runbook (see [`P1-LEGACY-MIGRATION-RUNBOOK.md`](./docs/P1-LEGACY-MIGRATION-RUNBOOK.md)).
+- **Validation:** a fresh PostgreSQL 16 database applies **81 migrations**; an upgrade rehearsal from the previous `main` baseline (80 migrations) applies the Galaxy migration and reports no schema drift with `prisma migrate diff --exit-code`. Schema, migration-related and tenancy tests are DB-gated and run in CI against disposable databases whose names contain `test`.
+- **Recovery:** `deploy/scripts/backup.sh` produces encrypted database/object/vector/sandbox artefacts; `deploy/scripts/restore-verify.sh` restores into a separate database and bucket and verifies hashes before any production switch.
+
+---
+
+## Background workers and external services
+
+| Service | Required? | Role and notes |
+| --- | --- | --- |
+| **PostgreSQL 16** | **Required** | Canonical data, sessions, audit events, background task queue. |
+| **MinIO / S3-compatible storage** | **Required** for PDFs and private files | Bucket-scoped credentials; authenticated range streaming only. |
+| **Background worker** (`pnpm tasks:worker` / Compose `worker`) | **Required** for processing and Agent runs | Same image/codebase as the web app. Processes document extraction, embeddings, `galaxy.expand`, Agent runs, digests and other queued tasks. Scale replicas safely: claims are atomic and handlers are idempotent. |
+| **Qdrant** | Included in Compose; optional for lexical-only operation | Stores derived vectors for dense retrieval. Can be rebuilt from canonical chunks/embeddings. |
+| **Embedding service** (`--profile embedding` or external) | Optional | BGE-M3-compatible embeddings, 1024-dimensional by default. Without it, lexical retrieval is used and labelled. |
+| **SearXNG + external-search service** (`--profile external-search`) | Optional | Search and fetch for Agent external research with SSRF controls, consent and budgets. |
+| **Hermes Agent runtime** | Optional; disabled by default | Host-native per-user OCI sandbox path; not supported inside the default Compose stack. |
+| **Website browser renderer** | Optional | Operator-supplied Chromium executable for JavaScript-rendered website snapshots. |
+| **Docling structured extraction sidecar** | Optional | Operator-deployed sidecar for `STRUCTURED` extraction; not bundled in Compose; OCR/VLM not supported in v1. |
+| **LLM provider** (external API or local server such as Ollama/vLLM) | Optional for core research; required for AI features | Generic OpenAI-compatible configuration plus native Anthropic and Gemini adapters via the server-side proxy. |
+| **Email provider** (Resend or SMTP) | Optional; required for real invitation/reset delivery | The `file` outbox is only for local/test environments. |
+
+**Worker startup (local development):**
 
 ```bash
-docker compose -f docker-compose.prod.yml logs -f --tail=200 app worker
-curl -fsS http://127.0.0.1:3000/api/health
-docker compose -f docker-compose.prod.yml exec embedding python -c \
-  "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/health').read().decode())"
+# Terminal 1
+pnpm dev
+# Terminal 2 (after database is migrated and .env is configured)
+pnpm tasks:worker
 ```
 
-Logs are JSON on stdout and, when `LOG_DIR` is set, rotated JSONL files under the `app_logs`
-volume. Audit events are written to PostgreSQL; a failed insert is fsynced to the audit spool
-and must be replayed with:
+The worker logs structured JSON and exposes liveness through its process; inspect `BackgroundTask` rows and worker logs for job state. See [`BACKGROUND_TASKS.md`](./docs/BACKGROUND_TASKS.md).
 
-```bash
-docker compose -f docker-compose.prod.yml exec app pnpm audit:spool:drain
-```
+---
 
-### Backup
+## Provider configuration and licensing
 
-The repository includes `deploy/scripts/backup.sh`. A Docker-only host can use the following
-equivalent procedure. It stops writes briefly to make the object-store copy consistent.
+- **LLM providers**: configure per Workspace under **Settings → LLM**, or use the environment fallback. Keys are encrypted at rest with AES-256-GCM and bound to the saved destination; provider keys never reach browsers or Agent sandboxes. Native Anthropic and Gemini adapters and generic OpenAI-compatible endpoints are supported, including local servers such as Ollama/vLLM on loopback.
+- **Email**: Resend (including signed webhook verification) or generic SMTP with TLS. The `file` provider writes an outbox for local validation only.
+- **External research**: SearXNG is used behind the authenticated `external-search` service; the service fails closed without `EXTERNAL_SEARCH_INTERNAL_TOKEN` and never exposes a public port by default.
+- **Literature Discovery Galaxy providers**:
+  - Internal Library is always available.
+  - OpenAlex, Crossref and arXiv adapters are implemented and enabled by default; operators provide any required API key/contact mailto values and must review each provider's current terms.
+  - **Semantic Scholar is disabled by default** and requires explicit license acknowledgement (`GALAXY_SEMANTIC_SCHOLAR_LICENSE_ACKNOWLEDGED=true`) and an operator-owned API key; persistent caching is opt-in.
+  - ResearchFlow ships **no centralized provider credentials or shared API tier**. All outbound provider calls are operator-controlled, SSRF-protected and timeout/retry bounded.
+  - See [`GALAXY-PROVIDER-LICENSING.md`](./docs/architecture/GALAXY-PROVIDER-LICENSING.md) before enabling or relying on any provider. Attribution obligations and terms can change; review them for your deployment.
+- **Web content**: captured websites and external search results are untrusted data. They are bounded, sanitized and delimited in Agent prompts; source pages remain subject to their own terms and copyright.
 
-```bash
-STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-mkdir -p "backups/$STAMP"
-docker compose -f docker-compose.prod.yml exec -T postgres \
-  pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc > "backups/$STAMP/postgres.dump"
-docker compose -f docker-compose.prod.yml stop minio
-docker run --rm -v researchflow_minio_data:/data -v "$PWD/backups/$STAMP:/backup" \
-  alpine tar czf /backup/minio-data.tar.gz -C /data .
-docker compose -f docker-compose.prod.yml start minio
-docker run --rm -v researchflow_qdrant_data:/qdrant/storage \
-  -v "$PWD/backups/$STAMP:/backup" alpine tar czf /backup/qdrant-data.tar.gz -C /qdrant/storage .
-cp .env "backups/$STAMP/env.backup"    # contains secrets; protect it
-```
+---
 
-Qdrant is derived: a PostgreSQL restore plus a reindex is sufficient if the Qdrant backup is
-unavailable.
+## Localization and accessibility
 
-On the host-native path, `deploy/scripts/install-systemd.sh` installs
-`researchflow-backup.timer` (daily 02:30 UTC, 20-minute jitter, 14-day retention) and
-`researchflow-healthcheck.timer` (every 5 minutes). The health timer checks dependencies,
-backup freshness (36 h) and sandbox posture, and sends a webhook alert on failure. A missing
-webhook is reported as non-delivery, never success.
+- **Six UI locales** ship with complete message catalogues of equal key coverage: English (`en`), Chinese (`zh`), Persian (`fa`), Arabic (`ar`), French (`fr`) and German (`de`).
+- **RTL support**: Persian and Arabic set `dir="rtl"` and `lang`, with logical CSS properties, mirrored navigation and right-to-left Galaxy/Journey layouts.
+- **Catalog parity** is enforced by `apps/web/app/messages.test.ts` for keys, placeholders and namespace coverage.
+- **Accessibility**: landmarks, labelled controls, keyboard-reachable Galaxy controls, focus-visible styles, reduced-motion handling for Journey/Galaxy animations, accessible paper lists and dialogs. Automated axe checks and responsive/zoom QA have been run across representative routes; manual screen-reader certification and physical-device testing are not claimed.
+- **Interface language** can be switched in profile settings (persisted) or with the `NEXT_LOCALE` cookie; the Agent panel also exposes an interface-language selector.
 
-```bash
-RESEARCHFLOW_BACKUP_PASSPHRASE_FILE=/etc/researchflow/backup.pass \
-  deploy/scripts/backup.sh --env-file /var/lib/researchflow/config/production.env \
-  --out /var/backups/researchflow --retain-days 14
-systemctl --user list-timers 'researchflow-*'
-```
+---
 
-### Restore
+## Development setup
 
-Restore into a **separate** database and object store first, verify, then switch. The
-executable drill verifies every artifact hash, restores PostgreSQL into a new database,
-restores every object into a new bucket, restores Qdrant snapshots and Hermes homes, and
-writes `restore-report.json` under the backup directory.
-
-```bash
-deploy/scripts/restore-verify.sh \
-  --env-file /var/lib/researchflow/config/production.env \
-  --backup /var/backups/researchflow/<timestamp> \
-  --target-db researchflow_restore_verify \
-  --target-bucket paper-pdfs-restore \
-  --target-qdrant-url http://127.0.0.1:6334 \
-  --target-qdrant-api-key "$QDRANT_RESTORE_KEY" \
-  --target-s3-access-key "$RESTORE_S3_KEY" \
-  --target-s3-secret-key "$RESTORE_S3_SECRET" --recreate
-```
-
-Only after that verification should the production volumes be replaced. A backup command
-without a successful restore drill is not a backup.
-
-### Sealing the deployment
-
-- Put a TLS reverse proxy in front of `127.0.0.1:3000`; set `APP_URL` to the public HTTPS URL.
-- Set `TRUST_PROXY=true` only if the proxy sets `X-Forwarded-For`.
-- Keep PostgreSQL, MinIO, Qdrant and SearXNG ports unpublished.
-- GitHub protections are enabled on `main`: pull requests with eight required checks, strict
-  up-to-date enforcement, secret scanning, push protection, Dependabot alerts and security
-  updates, CodeQL, and private vulnerability reporting. Re-verify them after any ownership or
-  plan change; the M12.2 report records the effective state.
-- Schedule `backup.sh`, audit-spool draining, and a periodic restore drill.
-- Monitor `/api/health`, `/api/metrics` (bearer token), container health, disk space, backup
-  freshness and worker queue age. Configure `RESEARCHFLOW_ALERT_WEBHOOK_URL` and verify a
-  test notification before relying on alerts.
-
-## Development
-
-Local development does not need Docker.
+Local development does not require Docker. **Prerequisites:** Linux or macOS, Node.js 22+ (validated on Node 22 in CI and Node 24 locally), Corepack/pnpm 10, PostgreSQL 16, and optionally MinIO/S3, Qdrant and an embedding/LLM endpoint.
 
 ```bash
 corepack enable
 pnpm install --frozen-lockfile
-cp .env.example .env                       # set DATABASE_URL, AUTH_SECRET, INGEST_API_KEY,
-                                           # S3_* and LLM_KEY_ENCRYPTION_SECRET
+cp .env.example .env
+chmod 600 .env
+```
+
+Set at least `DATABASE_URL`/`DIRECT_URL` (a PostgreSQL database), `AUTH_SECRET`, `INGEST_API_KEY`, `LLM_KEY_ENCRYPTION_SECRET`, and — if you use uploads/PDFs — `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE=true`. For local development you may set `RESEARCHFLOW_DEPLOYMENT_MODE=development`; production validation is intentionally stricter.
+
+```bash
+# Generate Prisma Client and apply all migrations
 pnpm db:generate
 pnpm db:migrate:deploy
+
+# Start the web application
 pnpm dev
+
+# In a second terminal: background worker
+pnpm tasks:worker
 ```
+
+Open `http://localhost:3000`. On a fresh database, `/bootstrap` creates the first owner account and Workspace.
 
 Useful commands:
 
 ```bash
-pnpm -r lint                 # typecheck every package
-pnpm -r test                 # default Vitest suite (DB-gated suites skip)
-pnpm --filter @paper-viewer/web build
-pnpm tasks:worker            # background worker in a second terminal
-pnpm test:e2e                # Playwright (needs a running app and a browser)
+pnpm -r lint                          # typecheck every workspace
+pnpm -r test                          # standard Vitest suite (DB/external gates skip)
+pnpm --filter @paper-viewer/web build # production Next.js build
+pnpm --filter @paper-viewer/web exec playwright test
 ```
 
-DB-gated tests need a disposable PostgreSQL database and the gate variables documented in
-`.github/workflows/ci.yml`. Never point them at production.
+If you use MinIO locally, create the bucket and scoped credentials with `packages/storage/scripts/create-bucket.mjs` (or the Compose `minio-provision` service). Never use `minioadmin` in production.
 
-Playwright can target an already-running deployment:
+---
+
+## Testing and verification status
+
+### Commands
 
 ```bash
+# Static checks and standard tests
+pnpm -r lint
+pnpm -r test
+
+# Python service contract tests (stdlib + embedding service)
+python3 -m unittest discover -s services/hermes-plugin/tests -v
+(cd services/embedding-service && python3 -m unittest discover -s tests -v)
+
+# Database-gated tests require disposable PostgreSQL databases whose names contain "test".
+# CI sets DATABASE_URL/DIRECT_URL, P3_T01_UPGRADE_DATABASE_URL and the individual
+# *_TEST_DATABASE_URL gates (including GALAXY_TEST_DATABASE_URL); see .github/workflows/ci.yml.
+pnpm --filter @paper-viewer/db exec vitest run --maxWorkers=1 --no-file-parallelism
+pnpm --filter @paper-viewer/web exec vitest run --maxWorkers=1 --no-file-parallelism
+
+# Browser E2E against an already-running production build
 E2E_BASE_URL=http://127.0.0.1:3000 \
-E2E_CHROMIUM_PATH=/usr/bin/chromium \
-pnpm --filter @paper-viewer/web exec playwright test tests/auth.spec.ts
+E2E_CHROMIUM_PATH=/usr/bin/google-chrome \
+pnpm --filter @paper-viewer/web exec playwright test \
+  tests/product-milestone.spec.ts tests/product-completion.spec.ts \
+  tests/website-sync.spec.ts tests/website-session-render.spec.ts \
+  tests/pdf-reader-completion.spec.ts tests/preview-pdf.spec.ts tests/pdf-zoom.spec.ts \
+  tests/journey.spec.ts tests/journey-positioning-report.spec.ts \
+  tests/activity-journal.spec.ts tests/time-tracking-ux.spec.ts \
+  tests/members-page.spec.ts tests/task-draft-safety.spec.ts tests/galaxy.spec.ts
 ```
 
-The deployment smoke for a seeded real instance is gated:
+Never point DB-gated tests at a production database; the suites refuse non-disposable database names.
 
-```bash
-M11_DEPLOYMENT_E2E=1 M11_EMAIL=owner@example.org M11_PASSWORD=... \
-E2E_BASE_URL=http://127.0.0.1:3000 \
-pnpm --filter @paper-viewer/web exec playwright test tests/deployment-first-user.spec.ts
-```
+### Verification snapshot (2026-12-16, integrated `main`)
 
-## Security model
+| Check | Result |
+| --- | --- |
+| `pnpm -r lint` (4 workspaces) | **PASS** |
+| Standard unit/component tests (`pnpm -r test`) | **2,165 passed / 744 skipped** across 260 passed and 69 skipped files |
+| PostgreSQL migrations on fresh disposable database | **PASS** — 81 migrations applied; schema diff clean |
+| Upgrade rehearsal from previous `main` baseline | **PASS** — 80 → 81 migrations; `prisma migrate diff` reports no difference |
+| DB-gated `packages/db` suite | **PASS** — 315 passed (33 files) |
+| DB-gated `apps/web` suite (including Galaxy real-PostgreSQL suite) | **PASS** — 2,325 passed / 21 skipped (263 passed, 6 skipped files) |
+| Python contract tests | **PASS** — Hermes plugin 11 tests OK (1 skipped); embedding service 25 tests OK (4 skipped) |
+| Production Next.js build | **PASS** |
+| Playwright Chromium E2E on production build + fresh PostgreSQL + MinIO | **PASS** — 47/47 (41 canonical product specs + 6 Galaxy scenarios) in ~1.3 min |
+| GitHub Actions on `main` (CI, CodeQL, Deployment smoke) | **PASS** on commit `46ab6ea` (before docs-only changes); all eight required checks green |
+| Docker Compose deployment smoke | **PASS in CI** — image build, SBOM/Trivy scan, stack startup, scoped MinIO, migrations and first use; Docker CLI was not available on the local validation host |
+| Live external scholarly providers / live paid LLM APIs / live email delivery | **Not exercised** — deterministic adapter tests and local fixtures only |
+| Real Agent run | **Exercised with local Hermes + Ollama via the development process driver** (run `SUCCEEDED`); the 7B model returned an empty final message in tool-only turns. Production OCI sandbox validation was not re-executed in this milestone. |
+| WebKit E2E, physical mobile/tablet and manual screen-reader certification | **Not verified** (prior WebKit launch was blocked by a missing host library; responsive/RTL checks use Chromium/automation) |
 
-- **Tenancy** — `getWorkspaceContext()` is the only resolver. The URL Workspace is
-  authoritative; a non-member gets 404. Memberships and Workspace status are re-read on every
-  request. Archived Workspaces reject mutations.
-- **Sessions** — M12 uses a canonical server-side `Session` row. The signed cookie carries
-  only a session id; every request verifies the row, expiry, revocation and `disabledAt`.
-  Logout revokes that session, a password change revokes every other session, a reset revokes
-  all sessions, and an operator can disable an account or revoke sessions with
-  `apps/web/scripts/admin-account.ts`. Revocation survives restarts.
-- **Authentication abuse** — login, forgot-password, reset-password and bootstrap have
-  per-IP and per-account fixed-window limits. Unknown accounts still perform a dummy bcrypt
-  comparison, so the response does not reveal whether an account exists.
-- **Request bounds** — JSON bodies are capped (2 MiB by default, 1 MiB for annotations,
-  4 MiB for ingest) and every request-reachable array has an explicit maximum. Oversized
-  bodies are rejected with 413 before parsing. Zod is upgraded to `4.6.7`, which contains the
-  fix for the memory-exhaustion advisory.
-- **SSRF** — outbound fetches use a single transport that rejects credentials-in-URL,
-  non-HTTP(S) schemes, private/loopback/metadata addresses (except explicitly trusted
-  loopback services), mixed DNS answers and cross-origin redirect credential leaks.
-- **Agent isolation** — sandbox tokens are scoped HMACs; the Tool Gateway revalidates the
-  user, Workspace and active run; the LLM proxy never exposes provider keys. Production uses
-  the OCI driver with a read-only rootfs, no capabilities, seccomp, Landlock, separate
-  namespaces and systemd resource scopes.
-- **Secrets** — provider keys are AES-256-GCM envelopes bound to the saved destination.
-  Startup validation rejects placeholders and short secrets. Secrets are never logged.
-- **Browser hardening** — M12 sets a per-request nonce-based `script-src` with
-  `strict-dynamic`; every Next.js script tag carries the nonce. Inline styles remain allowed
-  for React style attributes. HSTS (production), `X-Content-Type-Options`, frame denial,
-  Referrer-Policy and Permissions-Policy are also sent.
-- **Approvals** — an exact-payload approval is claimed atomically (`EXECUTING`) before the
-  canonical action runs. A concurrent request either loses the claim or receives the
-  idempotent replay; exactly one canonical mutation and one `approval.executed` event occur.
+Known test-harness notes: legacy Playwright specs outside the canonical set still contain older fixture/selector assumptions and are not part of the release-critical suite; the scheduled `digest-trigger` workflow is operational automation and fails unless `APP_URL` and `CRON_SECRET` are configured as repository variables (it is not a required check).
 
-## Verification status and limitations
+---
 
-This release was validated on a Linux host with a production Next.js build, fresh disposable
-PostgreSQL databases, isolated MinIO and Qdrant instances, the real Hermes runtime, and two
-real `crun` sandboxes.
+## Security and privacy
 
-| Capability | Status | Evidence |
-|---|---|---|
-| Typecheck, unit/component tests | **Verified** | All packages pass; 2,029 tests passed / 732 skipped (web 1,684 / 527 skipped) |
-| Fresh database migrations | **Verified** | 74 migrations on disposable databases |
-| Production build | **Verified** | `next build` succeeds |
-| Browser first-user flow | **Verified** | 3/3 Playwright deployment checks: login, upload, extraction, reader, task creation, Agent page |
-| Workspace isolation and private PDFs | **Verified** | 12/12 Playwright isolation checks |
-| Annotation E2E | **Verified** | 3 annotations + 7 area-select/jump tests pass against real MinIO objects |
-| Live dense retrieval | **Verified (M11)** | Qdrant + BGE-M3, `mode: hybrid`, full dense coverage |
-| Live external search and fetch | **Verified (M11)** | SearXNG search and HTTPS page fetch with untrusted labelling |
-| Live Agent model run | **Verified (process driver, M11)** | Hermes run `SUCCEEDED`, real model call and tool call |
-| OCI sandbox isolation | **Verified** | 51/51 checks on two real `crun` sandboxes: namespaces, Landlock, seccomp, caps, filesystem, network, tool auth, kill/re-provision, fail-closed |
-| OCI resource limits | **Verified** | 512 MiB `memory.max`, 256 `pids.max`, 1-CPU affinity (benchmark 1.0 vs 7.99 cores) |
-| Session revocation | **Verified** | Live HTTP: password change revokes other sessions, logout revokes the row, disabled account returns 401 |
-| MinIO least privilege | **Verified** | App put/get/delete on its bucket; admin, bucket creation and another bucket denied; backup identity read-only |
-| CSP nonce | **Verified** | 17/17 script tags carry a fresh per-request nonce; no inline script without nonce |
-| Approval concurrency | **Verified** | Real PostgreSQL concurrent test: one execution, one replay/conflict, one canonical mutation |
-| Backup and restore | **Verified** | Encrypted backup (5 artifacts); restore into separate DB/bucket; app login and PDF SHA-256 match |
-| Monitoring and alerting | **Verified** | Bearer-protected metrics; test alert and forced health/stale-backup alerts delivered to a local webhook |
-| Docker image build and Compose stack | **Verified** | M12.2 deployment smoke `49275392404`: image build, SBOM/scan, full stack, scoped MinIO, migrations, first use, restart |
-| Container image scan | **Verified, findings triaged** | 3 Critical / 94 High entries are pnpm/npm bundled tooling and Debian base packages, not the application request path; see M12.2 §5.5 |
-| GitHub governance and scanning | **Verified (M12.2)** | `main` ruleset `29466749` with 8 required checks, secret scanning (0 alerts), push protection, Dependabot alerts/updates, CodeQL, and private vulnerability reporting |
-| Full Playwright suite | **Partial** | Release-critical suites pass; the remaining broad suite still has pre-existing strict-locator and HTTP-PDF fixture defects |
+- **Tenancy**: every Workspace request resolves membership and Workspace status server-side; archived Workspaces are read-only; foreign Workspace ids return `404` without an existence oracle.
+- **Sessions and authentication**: canonical server-side sessions with signed cookies; logout, password change and reset revoke sessions; login/reset/bootstrap endpoints are rate-limited; unknown accounts still run a dummy bcrypt comparison.
+- **Secrets**: provider keys are encrypted with AES-256-GCM and destination-bound; production startup rejects placeholder or short secrets; secrets are never logged or returned to the browser or Agent sandbox.
+- **Outbound security**: one SSRF-hardened fetch path blocks credentials-in-URL, non-HTTP(S) schemes, private/loopback/metadata addresses (except explicitly trusted internal services), mixed DNS answers and cross-origin credential redirects.
+- **Agent isolation**: server-side LLM proxy, scoped sandbox tokens, Tool Gateway authorization, exact-payload approvals, untrusted-content boundaries and host-native OCI isolation for production deployments.
+- **Browser hardening**: per-request nonce CSP (`script-src` with `strict-dynamic`), HSTS in production, frame denial, content-type sniffing protection, referrer and permissions policies.
+- **Privacy**: no third-party APM or telemetry is required; research data remains in your PostgreSQL/object storage. Back up `LLM_KEY_ENCRYPTION_SECRET` separately from database backups.
 
-Full evidence: [`M12 readiness`](./docs/audits/M12-PRIVATE-BETA-READINESS-REPORT.md),
-[`M12.1 governance`](./docs/audits/M12.1-REPOSITORY-GOVERNANCE-REPORT.md), and
-[`M12.2 final consolidation`](./docs/audits/M12.2-FINAL-GOVERNANCE-AND-CONSOLIDATION-REPORT.md).
+Report vulnerabilities privately as described in [`SECURITY.md`](./SECURITY.md). Do not open a public issue for an unfixed security problem. Further detail: [`SECURITY_POSTURE.md`](./docs/engineering/SECURITY_POSTURE.md) and [`RESEARCHFLOW-SECURITY-REVIEW.md`](./docs/audits/RESEARCHFLOW-SECURITY-REVIEW.md).
 
-Additional known limitations:
+---
 
-- The Agent is not part of the default Compose stack (by design). See the host-native guide.
-- The CPU cgroup quota is inert when the `cpu` controller is not delegated; the 1-core
-  affinity ceiling is still enforced and benchmarked. `memory.max` and `pids.max` are active.
-- The full Playwright suite (not just the release-critical suites) contains unrelated
-  responsive-locator strict-mode failures and three HTTP-PDF preview fixtures. These are test
-  harness defects, not authorization regressions; they are listed in the M12 report.
-- The container image still ships the pnpm/corepack tooling and the base image's npm; their
-  bundled dependencies account for the scan's Critical/High entries. They are not invoked at
-  runtime. A multi-stage image and a deliberate base-digest refresh are the next hardening
-  step (M12.2 §5.5).
-- Localization is complete for English and Chinese; other advertised locales fall back to
-  English for most namespaces.
-- No third-party APM, tracing or error-reporting integration ships in the repository.
-  First-party `/api/metrics` (bearer-protected) and `RESEARCHFLOW_ALERT_WEBHOOK_URL` alerting
-  are built in.
-- OCR is not supported. Document extraction is direct-text only.
-- Retrieval quality has not been benchmarked; service connectivity is not an accuracy claim.
+## Roadmap
 
-## Troubleshooting
+ResearchFlow is pre-`v0.1.0`; the following items are deliberately **not** presented as complete today.
 
-**The app exits immediately with “refuses to start with an insecure deployment
-configuration”.** A secret is missing, shorter than required, or still a placeholder. The
-message names the variable. Generate a new value with `openssl rand -hex 48`; do not reuse
-the example values.
+- **Release `v0.1.0`** once the release gates in [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md) are closed and recorded; publish SBOM/image digest and release notes through the documented process.
+- **External scholarly providers**: verify live OpenAlex/Crossref/arXiv/Semantic Scholar behaviour and licensing for each operator deployment; keep provider failures isolated.
+- **Production Agent deployment**: validate the host-native OCI/Hermes path end-to-end for the target host and document the operator checklist; the default Compose stack remains non-Agent.
+- **Document extraction**: keep `FAST_TEXT` first-class; if structured/OCR extraction is offered, ship and validate an operator-deployable Docling sidecar and explicit provenance. OCR/VLM strategies are not supported in the current product.
+- **Browser and accessibility coverage**: expand WebKit/Firefox and manual screen-reader checks, and retire stale legacy E2E fixtures.
+- **Container hardening**: move to a multi-stage production image and refresh pinned base images to reduce scan surface.
+- **Provider and email live validation**: exercise paid hosted models and real invitation/password-reset delivery in a representative deployment.
+- **Collaboration depth**: richer annotation tools (stamps/ink/shape tools) and real-time collaboration are not implemented today; evaluate them after the beta feedback cycle.
 
-**The app is healthy but uploads fail with `storage_unavailable`.** Check `S3_ENDPOINT`,
-credentials and the bucket. In Compose, `create-bucket` must have completed. Inspect
-`docker compose logs create-bucket minio`.
+---
 
-**PDF processing stays queued.** The worker is not running or cannot reach the database.
-Check `docker compose ps worker` and `docker compose logs worker`. The worker health check is
-process liveness; job state is in the task table and logs.
+## Contributing
 
-**Retrieval says `lexical` with `dense-not-ready`.** Qdrant or the embedding service is not
-configured/reachable, or the document has no completed embedding generation. Uploads still
-succeed; configure `EMBEDDING_SERVICE_URL`, the API key and Qdrant, then reprocess/index.
+1. Read [`docs/engineering/BRANCH_POLICY.md`](./docs/engineering/BRANCH_POLICY.md), [`CI_CD_POLICY.md`](./docs/engineering/CI_CD_POLICY.md) and [`SECURITY.md`](./SECURITY.md).
+2. Open a focused branch from `main`; keep changes scoped and tests alongside behaviour changes.
+3. Before opening a pull request, run `pnpm -r lint`, `pnpm -r test`, the production build and the relevant DB-gated/Playwright suites. Add migrations as additive, forward-only changes and document any operator action.
+4. Never commit `.env` files, credentials, generated databases, local audit artifacts or private research data. Repository artifacts and documentation are English-only.
+5. PRs to `main` must pass the eight required checks in the `main-protection` ruleset and keep the branch up to date. Merged branches are preserved rather than deleted automatically.
 
-**Login returns 429.** Authentication rate limiting is active. Wait for the
-`Retry-After` window. Limits are configurable with `AUTH_RATE_LIMIT_*`. If every client
-appears as `local`, set `TRUST_PROXY=true` only when a trusted proxy sets
-`X-Forwarded-For`.
+---
 
-**Cookies are not set over plain HTTP.** Production sessions are `Secure` by default.
-Terminate TLS at a reverse proxy, or set `SESSION_COOKIE_SECURE=false` for an isolated
-direct-HTTP preview only.
+## License
 
-**Docker build fails resolving the Node base image.** The Dockerfile pins the official
-`node:22-bookworm-slim` digest. Ensure the host can reach a registry mirror that serves that
-digest, or update the digest deliberately after reviewing the new image.
+ResearchFlow is licensed under the **GNU Affero General Public License v3.0**. See [`LICENSE`](./LICENSE) for the full text.
 
-## Project structure
+---
 
-```
-apps/web/                 Next.js application, API routes, Playwright specs
-packages/core/            Domain logic, permissions, visibility, retrieval types
-packages/db/              Prisma schema, migrations, data access
-packages/storage/         S3/MinIO object storage
-services/embedding-service/   Independent BGE-M3 HTTP service
-services/hermes-plugin/       ResearchFlow tools and model provider for Hermes
-services/hermes/              Pinned Hermes runtime assets
-deploy/                   systemd units, SearXNG config, backup/restore scripts
-docs/                     Architecture, deployment and audit records
-.github/workflows/        CI, deployment smoke, digest trigger
-Dockerfile                Production application image
-docker-compose.prod.yml   Self-hosted production stack
-.env.example              Every supported environment variable
-```
+## Acknowledgements
 
-## Contributing, attribution and license
+ResearchFlow builds on open-source software:
 
-- Read [`SECURITY.md`](./SECURITY.md) before reporting a vulnerability. Do not open a public
-  issue for an unfixed security problem.
-- Run `pnpm -r lint`, `pnpm -r test`, the production build and the relevant Playwright specs
-  before opening a pull request.
-- Keep commits focused and do not commit `.env`, credentials, generated databases or local
-  audit artifacts.
+- [Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT) — integrated as the Agent runtime through `services/hermes-plugin`; ResearchFlow does not vendor or rebrand Hermes.
+- [Next.js](https://nextjs.org/), [React](https://react.dev/), [Prisma](https://www.prisma.io/), [PostgreSQL](https://www.postgresql.org/) and [Tailwind CSS](https://tailwindcss.com/) — web, data and interface stack.
+- [Qdrant](https://qdrant.tech/) (Apache-2.0) — derived vector search.
+- [MinIO](https://min.io/) — self-hosted S3-compatible object storage.
+- [BGE-M3](https://huggingface.co/BAAI/bge-m3) (BAAI) — default embedding model for the optional embedding service.
+- [SearXNG](https://docs.searxng.org/) (AGPL-3.0) — optional metasearch backend for external research.
+- [Three.js](https://threejs.org/), [pdf.js](https://mozilla.github.io/pdf.js/) / `pdfjs-dist`, and `unpdf` — visualisation, PDF reading and direct-text extraction.
 
-ResearchFlow builds on open-source software. The Agent runtime is
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) (MIT), pinned and integrated
-through the plugin in `services/hermes-plugin`; ResearchFlow does not vendor or rebrand
-Hermes. Retrieval uses Qdrant (Apache-2.0), embeddings use BAAI BGE-M3, external search uses
-SearXNG (AGPL-3.0), and the web stack is Next.js/React/Prisma/PostgreSQL. See
-the dependency manifests for the complete list.
-
-ResearchFlow is licensed under the GNU Affero General Public License v3.0. See
-[`LICENSE`](./LICENSE).
+See the dependency manifests and `docs/engineering/` policies for the complete list and governance details.
