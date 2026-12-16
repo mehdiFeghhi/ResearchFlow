@@ -283,9 +283,12 @@ function baseConfig(
         // Workspace cannot bypass the license acknowledgement requirement.
         enabled = false;
         reason = "license_not_acknowledged";
-      } else if (envReason !== "disabled_by_environment" || row.enabled === true) {
+      } else if (envReason !== "disabled_by_environment") {
+        // A workspace row may disable or scope a provider, but it can never
+        // override an operator's environment-level master disable.
         enabled = true;
         reason = null;
+        configSource = "workspace";
       }
     }
 
