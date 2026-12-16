@@ -78,7 +78,7 @@ export async function resolveActiveRun(input: {
   identity: SandboxIdentity;
 }): Promise<AgentRun> {
   const run = await input.db.agentRun.findFirst({
-    where: { agentId: input.identity.agent.id, status: "RUNNING" },
+    where: { agentId: input.identity.agent.id, status: { in: ["RUNNING", "WAITING_APPROVAL"] } },
     orderBy: { createdAt: "desc" }
   });
   if (!run || run.runAsUserId !== input.identity.user.id) {
