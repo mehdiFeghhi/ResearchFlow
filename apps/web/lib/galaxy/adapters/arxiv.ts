@@ -26,14 +26,41 @@ export type ArxivAdapterOptions = {
   readonly random?: () => number;
 };
 
+const XML_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'"
+};
+
+/**
+ * Single-pass XML entity decoding. Decoding each entity once in one regex
+ * pass avoids turning an escaped literal such as `&amp;lt;` into `<`.
+ */
 function decodeXml(value: string): string {
-  return value
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
+  return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (match, entity: string) => {
+    const normalized = entity.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(XML_ENTITIES, normalized)) {
+      return XML_ENTITIES[normalized]!;
+    }
+    const codePoint = normalized.startsWith("#x")
+      ? Number.parseInt(normalized.slice(2), 16)
+      : Number.parseInt(normalized.slice(1), 10);
+    if (
+      !Number.isFinite(codePoint) ||
+      codePoint < 0 ||
+      codePoint > 0x10ffff ||
+      (codePoint >= 0xd800 && codePoint <= 0xdfff)
+    ) {
+      return match;
+    }
+    try {
+      return String.fromCodePoint(codePoint);
+    } catch {
+      return match;
+    }
+  });
 }
 
 function tagValue(entry: string, tag: string): string | null {

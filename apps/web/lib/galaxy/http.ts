@@ -44,8 +44,17 @@ export type ProviderRequestOptions = {
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_RETRY_DELAY_MS = 15_000;
 
+export function clampProviderDelayMs(ms: number): number {
+  if (!Number.isFinite(ms) || ms <= 0) return 0;
+  return Math.min(MAX_RETRY_DELAY_MS, Math.floor(ms));
+}
+
 export const defaultProviderSleep: ProviderSleep = (ms) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+  new Promise((resolve) => {
+    // Hard-bound every provider backoff, including server-supplied Retry-After.
+    const boundedMs = Math.min(MAX_RETRY_DELAY_MS, Math.max(0, Math.floor(Number.isFinite(ms) ? ms : 0)));
+    setTimeout(resolve, boundedMs);
+  });
 
 function defaultFetch(url: string, init: Parameters<ProviderFetch>[1]): Promise<Response> {
   return safeFetchUrl(
@@ -60,12 +69,14 @@ export function parseRetryAfterMs(value: string | null, now: number = Date.now()
   const trimmed = value.trim();
   if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
     const seconds = Number.parseFloat(trimmed);
-    if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(MAX_RETRY_DELAY_MS, Math.ceil(seconds * 1000));
+    }
     return null;
   }
   const date = Date.parse(trimmed);
   if (Number.isNaN(date)) return null;
-  return Math.max(0, date - now);
+  return Math.min(MAX_RETRY_DELAY_MS, Math.max(0, date - now));
 }
 
 function classifyStatus(
@@ -233,13 +244,12 @@ export class ProviderHttpClient {
         lastError = error;
         if (error.code === "NOT_FOUND" && options.notFoundAsNull) return null;
         if (!isRetryable(error) || attempt >= this.maxRetries) throw error;
-        const delay = Math.min(
-          MAX_RETRY_DELAY_MS,
+        const delay = clampProviderDelayMs(
           error.retryAfterMs !== undefined
             ? error.retryAfterMs
             : 250 * 2 ** attempt + Math.floor(this.random() * 100)
         );
-        await this.sleep(Math.max(0, delay));
+        await this.sleep(delay);
       } finally {
         clearTimeout(timer);
       }

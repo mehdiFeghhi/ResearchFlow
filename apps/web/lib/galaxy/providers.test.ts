@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GalaxyEnv } from "./types";
 import { ScholarlyProviderError } from "./errors";
 import type { ProviderFetch } from "./http";
+import { parseRetryAfterMs } from "./http";
 import { resolveProviderConfig } from "./config";
 import type { ResolvedProviderConfig } from "./types";
 import { createArxivProvider, parseArxivFeed } from "./adapters/arxiv";
@@ -156,6 +157,34 @@ describe("Provider HTTP behavior", () => {
     await provider.search("test", { limit: 1 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(sleeps).toContain(2000);
+  });
+
+  it("bounds hostile Retry-After values to the maximum provider backoff", async () => {
+    expect(parseRetryAfterMs("999999999")).toBe(15_000);
+    expect(parseRetryAfterMs("999999999999999999999999")).toBe(15_000);
+    expect(parseRetryAfterMs("Wed, 01 Jan 2099 00:00:00 GMT", 0)).toBe(15_000);
+    expect(parseRetryAfterMs("not-a-date")).toBeNull();
+
+    const fetchImpl = vi
+      .fn<ProviderFetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({ error: "slow down" }, { status: 429, headers: { "retry-after": "999999999" } })
+      )
+      .mockResolvedValueOnce(jsonResponse({ results: [] }));
+    const sleeps: number[] = [];
+    const provider = createOpenAlexProvider({
+      config: configFor("OPENALEX", {
+        GALAXY_OPENALEX_MIN_INTERVAL_MS: "0",
+        GALAXY_PROVIDER_MAX_RETRIES: "2"
+      }),
+      fetchImpl,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      }
+    });
+    await provider.search("test", { limit: 1 });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(sleeps).toEqual([15_000]);
   });
 
   it("classifies auth failures without retrying", async () => {
@@ -372,6 +401,21 @@ describe("arXiv adapter", () => {
       arxivId: "2401.12345",
       topics: ["cs.DL"]
     });
+  });
+
+  it("decodes XML entities exactly once without double-unescaping", () => {
+    const xml = `<feed><entry>
+      <id>http://arxiv.org/abs/2401.12345v1</id>
+      <published>2024-01-23T00:00:00Z</published>
+      <title>Alpha &amp;amp; Beta &amp;lt;tag&amp;gt; &#65;&#x42;</title>
+      <summary>Safe &amp; sound</summary>
+      <author><name>Ada &amp; Grace</name></author>
+    </entry></feed>`;
+    const records = parseArxivFeed(xml);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.title).toBe("Alpha &amp; Beta &lt;tag&gt; AB");
+    expect(records[0]?.abstract).toBe("Safe & sound");
+    expect(records[0]?.authors).toEqual(["Ada & Grace"]);
   });
 
   it("searches and looks up by id via XML", async () => {
