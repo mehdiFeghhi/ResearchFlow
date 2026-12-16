@@ -141,7 +141,7 @@ jobs:
         run: docker build -t researchflow-app:1.0.0 .
 
       - name: Pull PostgreSQL
-        run: docker pull postgres:16-alpine
+        run: docker pull public.ecr.aws/docker/library/postgres:16-alpine
 
       - name: Build the pinned MinIO image
         run: docker compose -f docker-compose.prod.yml build minio

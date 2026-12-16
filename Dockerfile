@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 #
 # Production image for ResearchFlow.
 # Build:  docker build -t researchflow-app:local .
@@ -16,7 +15,7 @@
 
 # Pinned by digest (resolved from the official library manifest; the digest is
 # identical on the Docker Hub and public ECR mirrors). Update deliberately.
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS base
+FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS base
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -95,7 +94,7 @@ RUN pnpm --filter @paper-viewer/db prisma:generate
 # ---------------------------------------------------------------------------
 # Runtime: minimal base + OS security updates + Node only.
 # ---------------------------------------------------------------------------
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS runtime
+FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS runtime
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
