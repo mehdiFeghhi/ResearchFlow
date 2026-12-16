@@ -77,11 +77,15 @@ jobs:
           AUTH_SECRET=$(openssl rand -hex 48)
           INGEST_API_KEY=$(openssl rand -hex 32)
           PG_PASSWORD=$(openssl rand -hex 24)
-          MINIO_USER="rf$(openssl rand -hex 6)"
+          # 16-byte (32 hex character) app key IDs keep enough character
+          # variety for the production placeholder check; a 6-byte random
+          # value can legitimately contain fewer than 8 distinct characters
+          # and be rejected intermittently as a placeholder.
+          MINIO_USER="rf$(openssl rand -hex 12)"
           MINIO_PASSWORD=$(openssl rand -hex 24)
-          APP_KEY="app$(openssl rand -hex 6)"
+          APP_KEY="app$(openssl rand -hex 16)"
           APP_SECRET=$(openssl rand -hex 24)
-          BACKUP_KEY="bak$(openssl rand -hex 6)"
+          BACKUP_KEY="bak$(openssl rand -hex 12)"
           BACKUP_SECRET=$(openssl rand -hex 24)
           QDRANT_KEY=$(openssl rand -hex 32)
           EMBEDDING_KEY=$(openssl rand -hex 32)
