@@ -146,8 +146,8 @@ jobs:
       - name: Build the pinned MinIO image
         run: docker compose -f docker-compose.prod.yml build minio
 
-      - name: Pull Qdrant
-        run: docker pull qdrant/qdrant:v1.20.3
+      - name: Build the pinned Qdrant image
+        run: docker compose -f docker-compose.prod.yml build qdrant
 
       - name: Start PostgreSQL
         run: docker compose -f docker-compose.prod.yml up -d postgres

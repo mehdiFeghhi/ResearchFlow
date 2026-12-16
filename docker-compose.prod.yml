@@ -149,7 +149,11 @@ services:
     logging: *default-logging
 
   qdrant:
-    image: qdrant/qdrant:v1.20.3
+    image: researchflow-qdrant:v1.20.3
+    build:
+      context: ./deploy/qdrant
+      args:
+        QDRANT_VERSION: v1.20.3
     environment:
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set QDRANT_API_KEY in .env}
       QDRANT__SERVICE__ENABLE_CORS: "false"
@@ -170,6 +174,10 @@ services:
     stop_grace_period: 30s
     mem_limit: 2g
     pids_limit: 512
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
 
   # BGE-M3 embedding service. Enable with `--profile embedding` after placing
