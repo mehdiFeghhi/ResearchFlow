@@ -8,18 +8,21 @@ build host unless marked as a deployment prerequisite.
 **Runtime image**
 
 ```text
-researchflow/hermes-agent:1.0.0-rf.3
-manifest  sha256:23c30af4feb3fe75277dbf0f9ee0f2a7e7d148fbf6fea0699c1dc9b072d8f882
-index     sha256:eb2b427ce296d1b1608f42320d902ccca1a381374ae652a9f578b94a984de9fa
-config    sha256:e8a8148a25b6b8240d5932b188f4d82b2009ce08b3ecc471db17b8ae03516484
-layer     sha256:56ba6b3a8ff324e7b29934857d924fa9f3eba777678c688a5b8392f310832d3f
-size      373,227,520 bytes
-archive   7b83a21c96dba7b168a9cd7aee5213da0eb193c3b3ae35dcfe382e2d66242975
+researchflow/hermes-agent:1.0.0-rf.4
+manifest  sha256:fe013fdb29379de463149e2bcffcf8c25d74d0c0f46167e170ac6756d6514bc0
+index     sha256:bf4b8e55e0e8343af9f9d2fc5c14d457ed3d38efbff17186bc07fb5450282198
+config    sha256:515237f3870a4b5312ca236220a429fd7969f340d53f075c27398216715f4813
+layer     sha256:51dffee8ac9116a57268922211e4a1bd90d5ed3c12c3edd74470ff90b7209353
+size      613,928,960 bytes (uncompressed deterministic layer)
+archive   26bec831f585088e1fae3f22d64328f144b6465029fce134a04ad28a04595543 (deterministic OCI archive)
 user      10001:10001
 entrypoint /usr/local/bin/hermes-entrypoint.sh
 Hermes    v1.0.0 @ 2e0157dd930767521e3f9ed1a7f61a7b59a0576d
-plugin    researchflow_hermes 1.1.0 (13 read-only tools)
+plugin    researchflow_hermes 1.4.0 (36 tools)
 Python    3.14.0
+
+Canonical pin: services/hermes/runtime-manifest.json
+Build provenance: services/hermes/runtime-image.lock.json
 ```
 
 ---
@@ -33,7 +36,7 @@ Python    3.14.0
 | cgroup v2 | mounted at `/sys/fs/cgroup` | `memory` and `pids` delegated to the service slice; `cpu` strongly recommended |
 | OCI runtime | `crun` ≥ 1.14 (tested 1.31) | `runc` also works; `crun` is what was validated |
 | systemd | user manager for the service account | `systemd-run --user --scope` provides the memory/PID limits and deterministic stop |
-| Disk | ~1.5 GB for image + per-user homes | layer is 373 MB |
+| Disk | ~2 GB for image + per-user homes | layer is 614 MB uncompressed |
 | Network | host can reach PostgreSQL/Qdrant/Ollama; the sandbox cannot | egress is brokered |
 
 ### 1.1 Why single-UID (no `newuidmap`)
@@ -188,30 +191,29 @@ unreachable).
 ## 6. Build and verify the image
 
 ```bash
-# 1. Fetch and verify the pinned Ubuntu security updates
-python3 services/hermes/fetch-security-updates.py --out /var/tmp/m9b5/updates
-
-# 2. Build (offline inputs: pinned Hermes source, locked venv, plugin)
+# Build (offline inputs: pinned Hermes source, locked venv, plugin).
+# The tag comes from services/hermes/runtime-manifest.json; the build script
+# validates plugin pyproject/plugin.yaml/schema tool counts and fails on drift.
 python3 services/hermes/build-oci-image.py \
   --source /var/lib/researchflow/hermes-src \
   --python /path/to/cpython-3.14.0 \
   --plugin services/hermes-plugin \
   --sandbox-dir services/hermes/sandbox \
   --seccomp services/hermes/seccomp.json \
-  --overlay-dir /var/tmp/m9b5/updates/overlay \
-  --package-versions /var/tmp/m9b5/updates/versions.json \
-  --out /var/tmp/m9b5/image --tag 1.0.0-rf.3 --extract
+  --out /var/lib/researchflow/hermes/image \
+  --lock-out services/hermes/runtime-image.lock.json \
+  --extract
 
-# 3. Validate the digest independently
-podman load -i /var/tmp/m9b5/image/researchflow-hermes-agent-1.0.0-rf.3.oci.tar
-podman inspect researchflow/hermes-agent:1.0.0-rf.3 \
+# Validate the digest independently (optional container tooling)
+podman load -i /var/lib/researchflow/hermes/image/researchflow-hermes-agent-1.0.0-rf.4.oci.tar
+podman inspect researchflow/hermes-agent:1.0.0-rf.4 \
   --format '{{.Digest}} {{.Config.User}} {{.Config.Entrypoint}}'
 
-# 4. SBOM and vulnerability scan
+# SBOM and vulnerability scan against the extracted runtime rootfs
 python3 services/hermes/generate-sbom.py \
   --dependencies docs/architecture/audits/M9-B3-DEPENDENCIES.txt \
-  --meta /var/tmp/m9b5/image/image-meta.json \
-  --packages /var/tmp/m9b5/image/runtime-rootfs/opt/researchflow/packages.json \
+  --meta /var/lib/researchflow/hermes/image/image-meta.json \
+  --packages /var/lib/researchflow/hermes/image/runtime-rootfs/opt/researchflow/packages.json \
   --out docs/architecture/audits/M9-B5-SBOM.cdx.json
 
 trivy rootfs \
@@ -223,7 +225,7 @@ trivy rootfs \
 A rebuild must reproduce the same manifest digest for identical inputs; the
 layer tar is written with sorted entries, zeroed mtimes/ownership. This was
 verified by building into two different `--out` directories and comparing the
-manifest digest (`23c30af4…` in both).
+manifest digest (`fe013fdb…` in both).
 
 ### 6.4 Native memory and skills (M9-C)
 
@@ -257,7 +259,7 @@ AGENT_OCI_ROOTFS=/var/lib/researchflow/hermes/runtime-rootfs
 AGENT_OCI_STATE_ROOT=/var/lib/researchflow/hermes/oci-state
 AGENT_OCI_BUNDLE_ROOT=/var/lib/researchflow/hermes/oci-bundles
 AGENT_OCI_SECCOMP=/etc/researchflow/seccomp.json
-AGENT_OCI_IMAGE_DIGEST=sha256:23c30af4...
+AGENT_OCI_IMAGE_DIGEST=sha256:fe013fdb29379de463149e2bcffcf8c25d74d0c0f46167e170ac6756d6514bc0
 AGENT_OCI_MEMORY_MAX_BYTES=1073741824
 AGENT_OCI_TASKS_MAX=512
 AGENT_OCI_CPU_CORES=1

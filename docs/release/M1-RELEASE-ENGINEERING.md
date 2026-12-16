@@ -16,7 +16,7 @@ database upgrade CI, artifact/provenance policy, rollback expectations and the t
 | Hermes image | `services/hermes/runtime-manifest.json` + `runtime-image.lock.json` | `researchflow/hermes-agent:1.0.0-rf.4`, manifest digest `sha256:fe013fdb29379de463149e2bcffcf8c25d74d0c0f46167e170ac6756d6514bc0`; independent version line |
 | Plugin | `services/hermes-plugin/pyproject.toml` (with `plugin.yaml` + schema validation) | `researchflow_hermes` 1.4.0, 36 tools |
 | Database schema | ordered Prisma migrations; `packages/db/upgrade-baselines.json` for upgrade rehearsal | 82 migrations on the M1 final candidate (81 before M1 locking migration); forward-only |
-| External components | Compose pins | PostgreSQL `16-alpine`; Qdrant `v1.20.3`; SearXNG `2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0`; BGE-M3 `BAAI/bge-m3@5617a9f61b028005a4858fdac845db406aefb181`; embedding wrapper `1.0.0` independent service |
+| External components | Compose pins | PostgreSQL `16-alpine`; Qdrant `researchflow-qdrant:v1.20.3` (pinned release asset, SHA-256 verified); SearXNG `2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0`; BGE-M3 `BAAI/bge-m3@5617a9f61b028005a4858fdac845db406aefb181`; embedding wrapper `1.0.0` independent service |
 
 Root `package.json` remains `private` and is not the app version source. RC image tag convention is
 `<version>-rc.<n>` (prepared local/CI tag `0.1.0-rc.1`); the final release image tag is `0.1.0` and must resolve to the

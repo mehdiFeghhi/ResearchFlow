@@ -7,6 +7,7 @@
  * runtime: an enabled deployment must name a driver and a secret.
  */
 import { join } from "node:path";
+import runtimeManifest from "../../../../services/hermes/runtime-manifest.json";
 
 export type AgentSandboxDriverName = "external" | "process" | "oci";
 
@@ -88,9 +89,36 @@ export type AgentConfig = {
   readonly hermesAdminPath: string;
 };
 
-export const HERMES_PINNED_COMMIT = "2e0157dd930767521e3f9ed1a7f61a7b59a0576d";
-export const HERMES_PINNED_VERSION = "1.0.0";
+// Canonical runtime pin: services/hermes/runtime-manifest.json is the single
+// source for Hermes upstream version/commit, image identity and the OCI
+// sandbox loopback proxy origin. The Python build/test scripts validate the
+// same manifest before producing an image.
+export const HERMES_PINNED_COMMIT = runtimeManifest.upstream.commit;
+export const HERMES_PINNED_VERSION = runtimeManifest.upstream.version;
+export const HERMES_IMAGE_REPOSITORY = runtimeManifest.image.repository;
+export const HERMES_IMAGE_TAG = runtimeManifest.image.tag;
+export const HERMES_SANDBOX_PROXY_ORIGIN = runtimeManifest.runtime.sandboxProxyUrl;
 export const AGENT_RUN_TASK_TYPE = "agent.run";
+
+/** Validate an OCI proxy/tool-gateway URL against the in-sandbox relay origin. */
+export function assertOciProxyUrl(rawUrl: string, label: string): void {
+  const expected = new URL(HERMES_SANDBOX_PROXY_ORIGIN);
+  let actual: URL;
+  try {
+    actual = new URL(rawUrl);
+  } catch {
+    throw new Error(`${label} is not a valid URL`);
+  }
+  if (
+    actual.protocol !== "http:" ||
+    actual.hostname !== expected.hostname ||
+    actual.port !== expected.port
+  ) {
+    throw new Error(
+      `${label} must use ${expected.origin} inside the OCI sandbox egress relay (got ${actual.origin})`
+    );
+  }
+}
 
 function intFromEnv(
   env: Record<string, string | undefined>,
@@ -144,11 +172,14 @@ export function readAgentConfig(env: Record<string, string | undefined> = proces
   const appUrl = stripTrailingSlash(env.APP_URL ?? "http://localhost:3000");
   // The sandbox reaches ResearchFlow through these internal URLs. They are
   // configuration, not model input, and are never returned to the browser.
+  // In OCI mode the default MUST be the in-sandbox loopback relay origin, not
+  // the public APP_URL: the sandbox has no DNS/route to the public origin.
+  const defaultInternalOrigin = driverRaw === "oci" ? HERMES_SANDBOX_PROXY_ORIGIN : appUrl;
   const llmProxyBaseUrl = stripTrailingSlash(
-    env.AGENT_LLM_PROXY_BASE_URL ?? `${appUrl}/api/internal/agent/llm/v1`
+    env.AGENT_LLM_PROXY_BASE_URL ?? `${defaultInternalOrigin}/api/internal/agent/llm/v1`
   );
   const toolGatewayBaseUrl = stripTrailingSlash(
-    env.AGENT_TOOL_GATEWAY_BASE_URL ?? `${appUrl}/api/internal/agent/tools`
+    env.AGENT_TOOL_GATEWAY_BASE_URL ?? `${defaultInternalOrigin}/api/internal/agent/tools`
   );
 
   const internalSecret = env.AGENT_INTERNAL_SECRET ?? env.AUTH_SECRET ?? "";

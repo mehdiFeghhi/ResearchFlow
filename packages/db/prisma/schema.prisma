@@ -2144,6 +2144,9 @@ model BackgroundTask {
   progressMessage String?
   lockedAt        DateTime?
   lockedBy        String?
+  /// M1 — per-claim fencing token. A worker may only complete/fail/retry/report
+  /// progress on the lease it claimed; stale workers fail closed.
+  lockToken       String?
   queuedAt        DateTime?
   startedAt       DateTime?
   finishedAt      DateTime?

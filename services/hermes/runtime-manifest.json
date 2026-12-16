@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "upstream": {
+    "name": "Hermes Agent",
+    "repository": "https://github.com/NousResearch/hermes-agent",
+    "version": "1.0.0",
+    "commit": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+    "license": "MIT"
+  },
+  "image": {
+    "repository": "researchflow/hermes-agent",
+    "tag": "1.0.0-rf.4"
+  },
+  "plugin": {
+    "package": "researchflow-hermes",
+    "source": "services/hermes-plugin",
+    "versionSource": "services/hermes-plugin/pyproject.toml",
+    "manifest": "services/hermes-plugin/researchflow_hermes/plugin.yaml",
+    "expectedToolCount": 36
+  },
+  "runtime": {
+    "pythonVersion": "3.14.0",
+    "sandboxUid": 10001,
+    "seccomp": "services/hermes/seccomp.json",
+    "entrypoint": "services/hermes/sandbox/hermes-entrypoint.sh",
+    "sandboxProxyUrl": "http://127.0.0.1:3000"
+  },
+  "build": {
+    "builder": "services/hermes/build-oci-image.py",
+    "reproducible": true
+  }
+}

@@ -46,6 +46,9 @@ jobs:
       - name: Validate Prisma schema
         run: pnpm --filter @paper-viewer/db exec prisma validate --schema prisma/schema.prisma
 
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
+
       - name: Typecheck
         run: pnpm -r lint
 
@@ -58,7 +61,7 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -219,7 +222,8 @@ jobs:
               M10C_TEST_DATABASE_URL \
               WEBSITE_TOOLS_TEST_DATABASE_URL \
               JOURNEY_TEST_DATABASE_URL \
-              GALAXY_TEST_DATABASE_URL
+              GALAXY_TEST_DATABASE_URL \
+              BACKGROUND_TEST_DATABASE_URL
             do
               echo "$variable=$SUITE_DATABASE_URL"
             done
@@ -275,6 +279,12 @@ jobs:
 
       - name: Hermes plugin contract tests (stdlib)
         run: python3 -m unittest discover -s services/hermes-plugin/tests -v
+
+      - name: Hermes runtime manifest and initializer tests (stdlib)
+        run: python3 -m unittest discover -s services/hermes/tests -v
+
+      - name: Image vulnerability policy tests (stdlib)
+        run: python3 -m unittest discover -s deploy/scripts -p 'test_*.py' -v
 
       - name: Embedding service contract tests (fake embedder)
         run: |

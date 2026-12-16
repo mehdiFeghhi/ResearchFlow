@@ -10,7 +10,7 @@
 # CPU-only deployment: install the CPU wheel instead of the default CUDA wheel
 # by building with `--build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu`.
 
-FROM python:3.12-slim-bookworm
+FROM public.ecr.aws/docker/library/python:3.12-slim-bookworm
 
 ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cu124
 
