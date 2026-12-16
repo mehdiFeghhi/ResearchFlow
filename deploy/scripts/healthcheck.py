@@ -134,12 +134,13 @@ def main() -> None:
     else:
         check(checks, "sandboxes", True, "database query skipped", required=False)
 
-    root = pathlib.Path(args.sandbox_root or env.get("AGENT_SANDBOX_ROOT", ""))
+    raw_root = (args.sandbox_root or env.get("AGENT_SANDBOX_ROOT", "")).strip()
+    root = pathlib.Path(raw_root) if raw_root else None
     problems: list[str] = []
     unbound: list[str] = []
     pending_total = 0
     memory_homes = 0
-    if root and root.exists():
+    if root is not None and root.exists():
         for home in sorted(path for path in root.iterdir() if path.is_dir()):
             if not (home / ".researchflow-home.json").is_file():
                 unbound.append(home.name)
@@ -155,8 +156,8 @@ def main() -> None:
                 continue
             if data.get("problems"):
                 problems.append(f"{verification.parent.name}: {data['problems']}")
-    check(checks, "sandbox-posture", not problems, f"{len(problems)} problem(s)")
-    check(checks, "hermes-homes", not unbound, f"{memory_homes} bound home(s); unbound={unbound}")
+    check(checks, "sandbox-posture", not problems, f"{len(problems)} problem(s)" if root is not None else "AGENT_SANDBOX_ROOT not configured (skipped)")
+    check(checks, "hermes-homes", not unbound, f"{memory_homes} bound home(s); unbound={unbound}" if root is not None else "AGENT_SANDBOX_ROOT not configured (skipped)")
     check(checks, "hermes-pending", True, f"{pending_total} pending write(s)", required=False)
 
     failed = [item for item in checks if item["required"] and not item["ok"]]

@@ -24,7 +24,8 @@ ENV_FILE="/var/lib/researchflow/config/production.env"
 OUT=""
 ALLOW_UNENCRYPTED=0
 RETAIN_DAYS=0
-TSX="$REPO/node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs"
+TSX="$REPO/packages/db/node_modules/.bin/tsx"
+[ -x "$TSX" ] || TSX="$REPO/apps/web/node_modules/.bin/tsx"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -91,7 +92,8 @@ rm -f "$WORK/globals.sql"
 
 echo "2/6 S3/MinIO objects" >&2
 EMBEDDING_SERVICE_URL="${EMBEDDING_SERVICE_URL:-}" QDRANT_URL="${QDRANT_URL:-}" \
-  node "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" backup --dir "$WORK/s3" > "$WORK/s3-summary.json"
+  [ -x "$TSX" ] || { echo "missing tsx binary under packages/db or apps/web node_modules" >&2; exit 2; }
+  "$TSX" "$REPO/packages/storage/scripts/storage-cli.ts" backup --dir "$WORK/s3" > "$WORK/s3-summary.json"
 tar -C "$WORK/s3" -cf "$WORK/s3.tar" .
 encrypt "$WORK/s3.tar" "$DEST/s3.tar.gpg"
 rm -rf "$WORK/s3" "$WORK/s3.tar"
