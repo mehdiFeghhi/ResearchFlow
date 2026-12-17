@@ -30,19 +30,19 @@ const CONCEPT_COPY: Record<
     name: "conceptTabriz",
     tagline: "conceptTabrizTagline",
     description: "conceptTabrizDescription",
-    stone: "bg-[#c9a25b]"
+    stone: "bg-gold"
   },
   isfahan: {
     name: "conceptIsfahan",
     tagline: "conceptIsfahanTagline",
     description: "conceptIsfahanDescription",
-    stone: "bg-[#d2b878]"
+    stone: "bg-gold-bright"
   },
   kashan: {
     name: "conceptKashan",
     tagline: "conceptKashanTagline",
     description: "conceptKashanDescription",
-    stone: "bg-[#22b8b0]"
+    stone: "bg-accent"
   }
 };
 
@@ -99,10 +99,10 @@ export function JourneyConceptStudio({
 
   return (
     <div
-      className="flex h-[calc(100vh-4rem)] min-h-[640px] flex-col bg-[#08162b]"
+      className="rf-journey-shell flex h-[calc(100vh-4rem)] min-h-[640px] flex-col"
       data-testid="journey-art-direction-studio"
     >
-      <header className="shrink-0 border-b border-border/60 bg-[#0a172b]/92 backdrop-blur">
+      <header className="shrink-0 border-b border-border/60 bg-surface/92 backdrop-blur">
         <div className="flex flex-wrap items-start justify-between gap-4 px-4 py-3 lg:px-5">
           <div className="min-w-0">
             <Link
@@ -225,17 +225,17 @@ export function JourneyConceptStudio({
               ABANDONED: tStatus("ABANDONED")
             }}
           />
-          <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(4,12,26,0.2)_100%)]" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-[#08162b]/60 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 z-[5] rf-journey-vignette" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-canvas/60 to-transparent" />
 
-          <div className="pointer-events-none absolute bottom-3 start-3 z-10 rounded-md border border-border/60 bg-[#08111e]/78 px-2.5 py-1.5 text-[10px] text-muted backdrop-blur xl:hidden">
+          <div className="pointer-events-none absolute bottom-3 start-3 z-10 rounded-md border border-border/60 bg-canvas/78 px-2.5 py-1.5 text-[10px] text-muted backdrop-blur xl:hidden">
             <span className={`me-1.5 inline-block h-2 w-2 rounded-sm ${copy.stone}`} />
             <span className="font-semibold text-ink">{t(copy.name)}</span>
             <span className="ms-1.5 text-muted/80">{t(copy.tagline)}</span>
           </div>
         </section>
 
-        <aside className="hidden w-[318px] shrink-0 overflow-y-auto border-s border-border/60 bg-[#0a172b]/78 xl:block">
+        <aside className="hidden w-[318px] shrink-0 overflow-y-auto border-s border-border/60 bg-surface/78 xl:block">
           <div className="border-b border-border/60 p-4">
             <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
               <span className={`h-2 w-2 rounded-sm ${copy.stone}`} />
@@ -263,7 +263,7 @@ export function JourneyConceptStudio({
         </aside>
 
         {selected ? (
-          <div className="absolute inset-x-3 bottom-3 z-20 max-h-[48%] overflow-y-auto rounded-lg border border-border/70 bg-[#08111e]/96 shadow-overlay backdrop-blur xl:hidden">
+          <div className="absolute inset-x-3 bottom-3 z-20 max-h-[48%] overflow-y-auto rounded-lg border border-border/70 bg-canvas/96 shadow-overlay backdrop-blur xl:hidden">
             <div className="flex justify-end px-2 pt-2">
               <button
                 aria-label={t("clear")}
@@ -382,7 +382,7 @@ function StudioDetails({
       <div className="mt-4 flex flex-wrap gap-2 border-t border-border/60 pt-3">
         {node.entityType !== "TOPIC" ? (
           <button
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-[#04121a] hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-accent-contrast hover:opacity-90"
             onClick={onInspect}
             type="button"
           >

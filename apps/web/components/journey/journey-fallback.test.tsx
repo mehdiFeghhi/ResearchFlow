@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { AtlasEdge, AtlasNode } from "./journey-model";
 import { PATH_THREAD_DASHES } from "./journey-model";
 import { JourneyFallback } from "./journey-fallback";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 
 function makeNode(overrides: Partial<AtlasNode> & Pick<AtlasNode, "key" | "entityType" | "entityId">): AtlasNode {
   return {
@@ -136,6 +137,33 @@ describe("JourneyFallback", () => {
     expect(shared?.querySelectorAll("circle").length).toBeGreaterThanOrEqual(4);
     expect(shared?.innerHTML).toContain("#42d6c8");
     expect(shared?.innerHTML).toContain("#f29bb0");
+  });
+
+
+  it("responds to Light theme with the daylit fallback palette while preserving semantics", () => {
+    const { container } = render(
+      <ThemeProvider initialPreference="light" initialResolvedTheme="light">
+        <JourneyFallback
+          ariaLabel="Flat carpet map"
+          edges={[edge]}
+          fallback="3D rendering is unavailable on this device."
+          nodes={[sharedNode, exclusiveNode]}
+          onSelect={vi.fn()}
+          regionLabels={regionLabels}
+          selectedKey="PAPER:p1"
+          statusLabels={{ ACTIVE: "Active", COMPLETED: "Completed" }}
+        />
+      </ThemeProvider>
+    );
+    const stops = [...container.querySelectorAll("stop")].map((stop) =>
+      stop.getAttribute("stop-color")
+    );
+    expect(stops).toContain("#f8f2e4");
+    expect(stops).toContain("#e3d5b9");
+    const thread = container.querySelector("path[stroke-dasharray]");
+    expect(thread?.getAttribute("stroke")).toBe("#0d7a70");
+    expect(thread?.getAttribute("stroke-dasharray")).toBe(PATH_THREAD_DASHES.teal);
+    expect(container.querySelectorAll("[data-node-key]")).toHaveLength(2);
   });
 
   it("supports pointer and keyboard selection without duplicating shared resources", () => {

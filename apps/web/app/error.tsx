@@ -12,7 +12,7 @@ export default function AppError({ reset }: { error: Error & { digest?: string }
         <p className="mt-3 text-sm leading-relaxed text-muted">{t("pageErrorBody")}</p>
         <div className="mt-6 flex flex-wrap gap-2 text-sm">
           <button
-            className="rounded bg-accent px-4 py-2 font-medium text-[#04121a]"
+            className="rounded bg-accent px-4 py-2 font-medium text-accent-contrast"
             onClick={() => reset()}
             type="button"
           >

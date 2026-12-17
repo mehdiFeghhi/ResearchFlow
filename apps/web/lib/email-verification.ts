@@ -100,8 +100,8 @@ export async function issueEmailVerification(input: {
 }
 
 export type VerifyEmailResult =
-  | { status: "verified"; user: Pick<User, "id" | "email" | "name" | "preferredLocale">; firstVerification: boolean }
-  | { status: "already_verified"; user: Pick<User, "id" | "email" | "name" | "preferredLocale"> }
+  | { status: "verified"; user: Pick<User, "id" | "email" | "name" | "preferredLocale" | "preferredTheme">; firstVerification: boolean }
+  | { status: "already_verified"; user: Pick<User, "id" | "email" | "name" | "preferredLocale" | "preferredTheme"> }
   | { status: "invalid" };
 
 /**
@@ -114,7 +114,7 @@ export async function verifyEmailToken(rawToken: string): Promise<VerifyEmailRes
   const tokenHash = hashVerificationToken(rawToken);
   const token = await prisma.emailVerificationToken.findUnique({
     where: { tokenHash },
-    include: { user: { select: { id: true, email: true, name: true, preferredLocale: true, emailVerifiedAt: true } } }
+    include: { user: { select: { id: true, email: true, name: true, preferredLocale: true, preferredTheme: true, emailVerifiedAt: true } } }
   });
   if (!token) return { status: "invalid" };
 
@@ -122,7 +122,8 @@ export async function verifyEmailToken(rawToken: string): Promise<VerifyEmailRes
     id: token.user.id,
     email: token.user.email,
     name: token.user.name,
-    preferredLocale: token.user.preferredLocale
+    preferredLocale: token.user.preferredLocale,
+    preferredTheme: token.user.preferredTheme
   };
 
   if (token.user.emailVerifiedAt) {

@@ -366,7 +366,7 @@ export function EmbeddingSettingsForm() {
           {testing ? t("testing") : t("test")}
         </button>
         <button
-          className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#04121a] transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-50"
           disabled={busy}
           onClick={() => void handleSave()}
           type="button"

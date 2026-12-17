@@ -21,7 +21,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   ];
   return (
     <div className="min-h-screen bg-canvas text-ink">
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-[#08101c]/92 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-canvas/92 backdrop-blur-xl">
         <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent">ResearchFlow</p>

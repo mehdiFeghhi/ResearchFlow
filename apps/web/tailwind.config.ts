@@ -1,15 +1,16 @@
 import type { Config } from "tailwindcss";
 
 /**
- * ResearchFlow design tokens — "Midnight Atlas".
+ * ResearchFlow design tokens — one semantic system, two visual environments.
  *
- * One token set serves the Workstation and the Research Journey. The palette
- * pairs a deep, layered midnight environment with warm ivory type and a small
- * amount of luminous turquoise. Colour is an event, not a background fill.
- *
- * Every component must consume these semantic roles instead of a raw palette
- * value so the Workstation and the Journey stay one visual system.
+ * Every semantic colour resolves through CSS custom properties (RGB channels)
+ * defined in `app/globals.css` for Night Mode (`:root` / `[data-theme="dark"]`)
+ * and Day Mode (`[data-theme="light"]`). Components consume semantic roles,
+ * never raw palette values, so the whole workstation, Galaxy, Journey and
+ * authentication respond to an appearance change without per-component forks.
  */
+const token = (name: string) => `rgb(var(--rf-${name}) / <alpha-value>)`;
+
 const config: Config = {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
@@ -51,46 +52,66 @@ const config: Config = {
           "Liberation Mono",
           "monospace"
         ],
-        /* Kept for the single editorial/numerals role the old system used. */
+        /* Classical document / scholarly editorial role. */
         serif: ['Georgia', '"Iowan Old Style"', '"Times New Roman"', "serif"]
       },
       colors: {
-        /* Structural separators only (dividers, card outlines). */
-        border: "#24324a",
-        /* Form-control borders: >=3:1 against all three surface tones. */
-        control: "#617795",
-        /* The page ground. Darkness is the first spatial layer. */
-        canvas: "#070c15",
-        /* Inset areas inside a raised card: chips, table heads, code blocks. */
-        surface: "#0c1524",
-        /* Raised work surfaces: cards, panels, dialogs. */
-        raised: "#101b2e",
-        /* A slightly warmer lift for hovered/selected rows. */
-        "raised-hover": "#16243b",
-        /* Loading placeholders. */
-        shimmer: "#1a2942",
-        ink: "#eef4fb",
-        muted: "#9aabc4",
-        /* Persian turquoise: focus, active state, illumination. */
-        accent: "#5eead4",
-        "accent-strong": "#2dd4bf",
-        "accent-soft": "#134e4a",
-        /* Iranian blue / lapis: spatial identity, selected highlights. */
-        lapis: "#60a5fa",
-        "lapis-soft": "#1e3a8a",
-        /* Warm ivory, reserved for primary type and contrast surfaces. */
-        ivory: "#f6f0e2",
-        /* Semantic colours, AA-checked on the raised surface. */
-        danger: "#fda4af",
-        "danger-deep": "#fecdd3",
-        "danger-surface": "#3a1220",
-        "danger-border": "#7f1d3a",
-        success: "#86efac",
-        "success-surface": "#0b2b1d",
-        "success-border": "#166534",
-        warning: "#fcd34d",
-        "warning-surface": "#33240a",
-        "warning-border": "#78350f"
+        /* Structural separators and control outlines. */
+        border: token("border"),
+        divider: token("divider"),
+        "border-strong": token("border-strong"),
+        control: token("control"),
+        focus: token("focus"),
+        selected: token("selected"),
+        /* Grounds and surfaces. */
+        canvas: token("canvas"),
+        sunken: token("sunken"),
+        surface: token("surface"),
+        raised: token("raised"),
+        "raised-hover": token("raised-hover"),
+        overlay: token("overlay"),
+        shimmer: token("shimmer"),
+        inverse: token("inverse"),
+        "inverse-ink": token("inverse-ink"),
+        scrim: token("scrim"),
+        /* Type roles. */
+        ink: token("ink"),
+        heading: token("heading"),
+        muted: token("muted"),
+        meta: token("meta"),
+        disabled: token("disabled"),
+        link: token("link"),
+        ivory: token("ivory"),
+        /* Illumination and brand materials. */
+        accent: token("accent"),
+        "accent-strong": token("accent-strong"),
+        "accent-soft": token("accent-soft"),
+        "accent-contrast": token("accent-contrast"),
+        lapis: token("lapis"),
+        "lapis-soft": token("lapis-soft"),
+        jade: token("jade"),
+        terracotta: token("terracotta"),
+        gold: token("gold"),
+        "gold-bright": token("gold-bright"),
+        parchment: token("parchment"),
+        "aged-leaf": token("aged-leaf"),
+        "ink-brown": token("ink-brown"),
+        cloth: token("cloth"),
+        /* Status roles, each with its own surface/border/contrast pair. */
+        danger: token("danger"),
+        "danger-deep": token("danger-deep"),
+        "danger-surface": token("danger-surface"),
+        "danger-border": token("danger-border"),
+        "danger-contrast": token("danger-contrast"),
+        success: token("success"),
+        "success-deep": token("success-deep"),
+        "success-surface": token("success-surface"),
+        "success-border": token("success-border"),
+        "success-contrast": token("success-contrast"),
+        warning: token("warning"),
+        "warning-surface": token("warning-surface"),
+        "warning-border": token("warning-border"),
+        "warning-contrast": token("warning-contrast")
       },
       borderRadius: {
         sm: "0.25rem", // 4px
@@ -101,18 +122,16 @@ const config: Config = {
         "2xl": "1.25rem"
       },
       boxShadow: {
-        card: "0 1px 0 0 rgba(148,180,220,0.04) inset, 0 10px 30px -18px rgba(0,0,0,0.9)",
-        raised:
-          "0 1px 0 0 rgba(148,180,220,0.06) inset, 0 18px 50px -24px rgba(0,0,0,0.95)",
-        overlay:
-          "0 2px 0 0 rgba(148,180,220,0.06) inset, 0 30px 80px -32px rgba(0,0,0,0.98)",
-        focus: "0 0 0 1px rgba(94,234,212,0.55), 0 0 24px -4px rgba(94,234,212,0.45)"
+        card: "var(--rf-shadow-card)",
+        raised: "var(--rf-shadow-raised)",
+        overlay: "var(--rf-shadow-overlay)",
+        focus: "var(--rf-shadow-focus)"
       },
       backgroundImage: {
         "atlas-grid":
-          "linear-gradient(rgba(148,180,220,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(148,180,220,0.055) 1px, transparent 1px)",
+          "linear-gradient(rgb(var(--rf-atlas-line) / 0.055) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--rf-atlas-line) / 0.055) 1px, transparent 1px)",
         "atlas-halo":
-          "radial-gradient(1200px 600px at 18% -10%, rgba(45,212,191,0.10), transparent 60%), radial-gradient(900px 520px at 92% 0%, rgba(96,165,250,0.10), transparent 62%)"
+          "radial-gradient(1200px 600px at 18% -10%, rgb(var(--rf-accent-strong) / 0.10), transparent 60%), radial-gradient(900px 520px at 92% 0%, rgb(var(--rf-lapis) / 0.10), transparent 62%)"
       },
       backgroundSize: {
         grid: "56px 56px"

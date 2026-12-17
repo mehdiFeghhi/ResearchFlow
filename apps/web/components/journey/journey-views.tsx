@@ -11,6 +11,8 @@ import {
   type JourneyModel
 } from "@/components/journey/journey-model";
 import type { JourneyNodeStatusValue } from "@paper-viewer/core/journey";
+import { journeyPathColor } from "./journey-theme";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
 
 type ViewProps = {
   model: JourneyModel;
@@ -34,13 +36,14 @@ function statusTone(status: JourneyNodeStatusValue): string {
 }
 
 function ParticipantDots({ node }: { node: AtlasNode }) {
+  const resolvedTheme = useResolvedTheme();
   return (
     <span aria-hidden="true" className="inline-flex items-center -space-x-1">
       {node.participants.slice(0, 4).map((participant) => (
         <span
           className="h-2 w-2 rounded-full ring-1 ring-raised"
           key={participant.pathId}
-          style={{ backgroundColor: participant.color }}
+          style={{ backgroundColor: journeyPathColor(participant.colorKey, resolvedTheme) }}
         />
       ))}
       {node.participants.length > 4 ? (
@@ -54,6 +57,7 @@ export function JourneyGraphView({ model, selectedKey, onSelect }: ViewProps) {
   const t = useTranslations("journeyAtlas");
   const tType = useTranslations("journeyEntityType");
   const tStatus = useTranslations("journeyNodeStatus");
+  const resolvedTheme = useResolvedTheme();
   const [zoom, setZoom] = useState(1);
 
   const layout = useMemo(() => {
@@ -130,8 +134,8 @@ export function JourneyGraphView({ model, selectedKey, onSelect }: ViewProps) {
         >
           <defs>
             <radialGradient id="graph-vignette" cx="50%" cy="42%" r="62%">
-              <stop offset="0%" stopColor="#12233a" stopOpacity="0.5" />
-              <stop offset="100%" stopColor="#070c15" stopOpacity="0" />
+              <stop offset="0%" stopColor={resolvedTheme === "light" ? "#f7f0e1" : "#12233a"} stopOpacity={resolvedTheme === "light" ? "0.72" : "0.5"} />
+              <stop offset="100%" stopColor={resolvedTheme === "light" ? "#efe6d2" : "#070c15"} stopOpacity="0" />
             </radialGradient>
           </defs>
           <rect fill="url(#graph-vignette)" height={layout.height} width={layout.width} />
@@ -149,7 +153,7 @@ export function JourneyGraphView({ model, selectedKey, onSelect }: ViewProps) {
                   fill="none"
                   key={edge.id}
                   opacity={0.55}
-                  stroke={edge.color}
+                  stroke={journeyPathColor(edge.colorKey, resolvedTheme)}
                   strokeWidth={1.3}
                 />
               );
@@ -179,7 +183,7 @@ export function JourneyGraphView({ model, selectedKey, onSelect }: ViewProps) {
                       cy={node.sy}
                       fill="none"
                       r={radius + 6}
-                      stroke="#5eead4"
+                      stroke={resolvedTheme === "light" ? "#0f766e" : "#5eead4"}
                       strokeOpacity={0.9}
                       strokeWidth={1.2}
                     />
@@ -190,7 +194,7 @@ export function JourneyGraphView({ model, selectedKey, onSelect }: ViewProps) {
                       cy={node.sy}
                       fill="none"
                       r={radius + 3}
-                      stroke="#f6f0e2"
+                      stroke={resolvedTheme === "light" ? "#2a2520" : "#f6f0e2"}
                       strokeOpacity={0.55}
                       strokeWidth={1}
                     />
@@ -198,10 +202,10 @@ export function JourneyGraphView({ model, selectedKey, onSelect }: ViewProps) {
                   <circle
                     cx={node.sx}
                     cy={node.sy}
-                    fill={node.participants[0]?.color ?? "#94a3b8"}
+                    fill={journeyPathColor(node.participants[0]?.colorKey ?? "slate", resolvedTheme)}
                     opacity={node.status === "ABANDONED" ? 0.45 : 0.95}
                     r={radius}
-                    stroke="#070c15"
+                    stroke={resolvedTheme === "light" ? "#fbf7ed" : "#070c15"}
                     strokeWidth={1.5}
                   />
                   <title>
@@ -371,7 +375,7 @@ export function JourneyOutlineView({ model, selectedKey, onSelect }: ViewProps) 
         <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{t("outlineDescription")}</p>
       </div>
       <table className="w-full min-w-[640px] border-collapse text-sm">
-        <thead className="sticky top-0 z-10 bg-[#0b1524]/95 backdrop-blur">
+        <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur">
           <tr className="text-start text-[10px] uppercase tracking-[0.16em] text-muted">
             <th className="px-4 py-2.5 text-start font-medium">{t("typeHeading")}</th>
             <th className="px-4 py-2.5 text-start font-medium">{t("nodeDetails")}</th>

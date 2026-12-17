@@ -36,7 +36,7 @@ export default async function AdminWorkspacesPage({
               <option value="ARCHIVED">{t("statusArchived")}</option>
             </select>
           </label>
-          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a]" type="submit">{t("filter")}</button>
+          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast" type="submit">{t("filter")}</button>
         </form>
         {data.workspaces.length === 0 ? <p className="mt-3 text-sm text-muted">{t("empty")}</p> : (
           <div className="mt-3 overflow-x-auto">

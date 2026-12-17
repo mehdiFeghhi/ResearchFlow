@@ -19,8 +19,8 @@ import { NodeReportPanel } from "@/components/journey/node-report-panel";
 import {
   ENTITY_ORDER,
   LAYOUT_NUDGE_STEP,
-  PATH_COLORS,
   STATUS_ORDER,
+  pathColor,
   buildJourneyModel,
   filterModel,
   nodeByKey,
@@ -38,6 +38,7 @@ import {
 import { ShellIcon, type ShellIconName } from "@/components/shell/icons";
 import { useInspector } from "@/components/shell/inspector";
 import { GalaxyPortal } from "@/components/galaxy/galaxy-portal";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
 import {
   saveJourneyReturnState,
   takeJourneyReturnState
@@ -834,7 +835,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 aria-selected={view === item.key}
                 className={`rf-journey-tab rf-journey-tap inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   view === item.key
-                    ? "bg-accent/10 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.25)]"
+                    ? "bg-accent/10 text-accent ring-1 ring-inset ring-accent/25"
                     : "text-muted hover:bg-raised hover:text-ink"
                 }`}
                 key={item.key}
@@ -950,7 +951,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
           <aside
             className={`rf-journey-rail ${
               mobilePathsOpen
-                ? "absolute inset-y-0 start-0 z-30 flex w-[280px] flex-col border-e border-border/70 bg-[#08111e]/98 shadow-overlay"
+                ? "absolute inset-y-0 start-0 z-30 flex w-[280px] flex-col border-e border-border/70 bg-canvas/98 shadow-overlay"
                 : "hidden"
             } lg:relative lg:flex lg:w-[252px] lg:flex-col lg:shrink-0 lg:border-e lg:border-border/60`}
           >
@@ -1035,7 +1036,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                     className={`absolute start-3 top-14 z-30 flex max-w-[260px] items-center gap-2 rounded-md border px-2.5 py-1.5 text-[10px] shadow-overlay backdrop-blur ${
                       layoutStatus === "error"
                         ? "border-danger-border bg-danger-surface/90 text-danger"
-                        : "border-accent/35 bg-[#08111e]/88 text-accent"
+                        : "border-accent/35 bg-canvas/88 text-accent"
                     }`}
                     data-testid="layout-status"
                     role="status"
@@ -1063,9 +1064,9 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                     ) : null}
                   </div>
                 ) : null}
-                <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_44%,rgba(4,12,26,0.22)_100%)]" />
-                <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-[#071426]/70 to-transparent" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-[#071426]/78 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 z-[5] rf-journey-vignette" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-canvas/70 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-canvas/78 to-transparent" />
                 <div className="rf-journey-controls absolute start-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-border/60 p-1 shadow-overlay backdrop-blur" data-testid="camera-controls" role="group" aria-label={t("cameraHint")}>
                   <CameraPresetButton
                     active={cameraCommand?.mode === "top"}
@@ -1174,7 +1175,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                       <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                         {snapshot.workspaceWritable ? (
                           <button
-                            className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-[#04121a] hover:opacity-90"
+                            className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast hover:opacity-90"
                             data-testid="journey-empty-manage"
                             onClick={() => switchView("manage")}
                             type="button"
@@ -1354,6 +1355,7 @@ function PathRail({
   onLoadMore: () => void;
 }) {
   const t = useTranslations("journeyAtlas");
+  const resolvedTheme = useResolvedTheme();
   const locale = useLocale();
 
   return (
@@ -1418,18 +1420,18 @@ function PathRail({
                   style={
                     isFocused
                       ? {
-                          borderInlineStartColor: PATH_COLORS[path.colorKey],
-                          backgroundColor: `${PATH_COLORS[path.colorKey]}1c`
+                          borderInlineStartColor: pathColor(path.colorKey, resolvedTheme),
+                          backgroundColor: `${pathColor(path.colorKey, resolvedTheme)}1c`
                         }
                       : checked
-                        ? { backgroundColor: `${PATH_COLORS[path.colorKey]}0b` }
+                        ? { backgroundColor: `${pathColor(path.colorKey, resolvedTheme)}0b` }
                         : undefined
                   }
                 >
                   <input
                     aria-label={t("pathToggle", { name: path.name })}
                     checked={checked}
-                    className="mt-1 h-3 w-3 shrink-0 accent-[#5eead4]"
+                    className="mt-1 h-3 w-3 shrink-0 accent-accent"
                     onChange={() => onTogglePath(path.id)}
                     type="checkbox"
                   />
@@ -1443,7 +1445,7 @@ function PathRail({
                     <span className="flex items-center gap-1.5">
                       <span
                         aria-hidden="true"
-                        className="h-1.5 w-5 shrink-0 rounded-full shadow-[0_0_8px_rgba(255,255,255,0.12)]"
+                        className="h-1.5 w-5 shrink-0 rounded-full ring-1 ring-border/50"
                         style={pathThreadSwatchStyle(path.colorKey)}
                       />
                       <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
@@ -1529,7 +1531,7 @@ function PathRail({
             <span className="flex gap-0.5">
               <span className="h-1.5 w-1.5 rotate-45 bg-lapis/80" />
               <span className="h-1.5 w-1.5 rounded-full bg-accent/80" />
-              <span className="h-1.5 w-1.5 bg-[#c3a05e]" />
+              <span className="h-1.5 w-1.5 bg-gold" />
             </span>
             {t("legendTypeShape")}
           </li>
@@ -1568,7 +1570,7 @@ function CameraPresetButton({
       aria-pressed={active}
       className={`rf-journey-tap inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] font-medium transition-colors ${
         active
-          ? "bg-accent/15 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.3)]"
+          ? "bg-accent/15 text-accent ring-1 ring-inset ring-accent/30"
           : "text-muted hover:bg-raised/70 hover:text-ink"
       }`}
       onClick={() => onSelect(mode)}
@@ -1765,7 +1767,7 @@ function JourneyScopeSelector({
           />
           <div
             aria-label={t("journeySelector")}
-            className="absolute start-0 top-full z-50 mt-1.5 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border/80 bg-[#0a172b] p-2 shadow-overlay"
+            className="absolute start-0 top-full z-50 mt-1.5 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border/80 bg-surface p-2 shadow-overlay"
             role="menu"
           >
             <div className="px-2 pb-2 pt-1">
@@ -1866,7 +1868,7 @@ function JourneyScopeSelector({
                 ) : null}
                 <div className="flex items-center gap-2">
                   <button
-                    className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-semibold text-[#04121a] disabled:opacity-50"
+                    className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-semibold text-accent-contrast disabled:opacity-50"
                     data-testid="journey-edit-submit"
                     disabled={updating}
                     type="submit"
@@ -1920,7 +1922,7 @@ function JourneyScopeSelector({
                 ) : null}
                 <div className="flex items-center gap-2">
                   <button
-                    className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-semibold text-[#04121a] disabled:opacity-50"
+                    className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-semibold text-accent-contrast disabled:opacity-50"
                     data-testid="journey-create-submit"
                     disabled={creating}
                     type="submit"
@@ -2212,11 +2214,11 @@ function Legend() {
           {t("legendThreadPattern")}
         </p>
         <p className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rotate-45 rounded-sm bg-[#82e5d7]" />
+          <span className="h-1.5 w-1.5 rotate-45 rounded-sm bg-accent" />
           {t("legendPorts")}
         </p>
         <p className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full border border-[#f0e2bf]/80" />
+          <span className="h-2.5 w-2.5 rounded-full border border-ivory/80" />
           {t("legendConnected")}
         </p>
       </div>
@@ -2273,7 +2275,7 @@ function NodePanel({
           aria-selected={detailTab === "details"}
           className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
             detailTab === "details"
-              ? "bg-accent/10 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.25)]"
+              ? "bg-accent/10 text-accent ring-1 ring-inset ring-accent/25"
               : "text-muted hover:bg-raised hover:text-ink"
           }`}
           data-testid="node-tab-details"
@@ -2287,7 +2289,7 @@ function NodePanel({
           aria-selected={detailTab === "report"}
           className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-40 ${
             detailTab === "report"
-              ? "bg-accent/10 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.25)]"
+              ? "bg-accent/10 text-accent ring-1 ring-inset ring-accent/25"
               : "text-muted hover:bg-raised hover:text-ink"
           }`}
           data-testid="node-tab-report"
@@ -2518,7 +2520,7 @@ function NodeDetails({
 
       <div className="mt-4 flex flex-wrap gap-2 border-t border-border/60 pt-3">
         <button
-          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-[#04121a] hover:opacity-90"
+          className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-accent-contrast hover:opacity-90"
           data-testid="open-node-report"
           onClick={onOpenReport}
           type="button"

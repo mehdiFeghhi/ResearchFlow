@@ -63,7 +63,16 @@
     "passwordTooShort": "گذرواژه جدید باید حداقل {min} نویسه باشد.",
     "passwordIncorrect": "گذرواژه فعلی درست نیست.",
     "passwordUnchanged": "گذرواژه جدید باید با گذرواژه فعلی متفاوت باشد.",
-    "passwordSaveFailed": "تغییر ممکن نشد. دوباره تلاش کنید."
+    "passwordSaveFailed": "تغییر ممکن نشد. دوباره تلاش کنید.",
+    "appearanceHeading": "ظاهر",
+    "appearanceDescription": "ظاهر ResearchFlow را برای این حساب انتخاب کنید. حالت سیستم از ترجیح روشن یا تاریک دستگاه شما پیروی می‌کند؛ انتخاب در نمایه و این مرورگر ذخیره می‌شود.",
+    "appearanceSystemLabel": "همگام با سیستم",
+    "appearanceSystemDescription": "از ظاهر روشن یا تاریک دستگاه شما پیروی می‌کند.",
+    "appearanceLightLabel": "روشن",
+    "appearanceLightDescription": "کاغذ پوستی روشن، لعاب فیروزه‌ای و مرکب لاجوردی.",
+    "appearanceDarkLabel": "تاریک",
+    "appearanceDarkDescription": "شب لاجوردی عمیق، عاج گرم و روشنایی مهارشده.",
+    "appearanceCurrent": "ظاهر کنونی: {theme}"
   },
   "auth": {
     "signInEyebrow": "خوش آمدید",

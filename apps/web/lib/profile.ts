@@ -1,5 +1,6 @@
 import { prisma } from "@paper-viewer/db";
 import { isAppLocale, locales, type AppLocale } from "@/i18n/config";
+import { isThemePreference } from "@/lib/theme";
 import type { Prisma } from "@prisma/client";
 
 const MAX_NAME = 80;
@@ -38,6 +39,7 @@ export async function getProfileOverview(userId: string) {
       bio: true,
       avatarUrl: true,
       preferredLocale: true,
+      preferredTheme: true,
       timezone: true,
       weekStartsOn: true,
       emailVerifiedAt: true,
@@ -93,7 +95,8 @@ export async function getProfileOverview(userId: string) {
     user: {
       ...user,
       avatarUrl: safeAvatarUrl(user.avatarUrl),
-      preferredLocale: isAppLocale(user.preferredLocale ?? undefined) ? (user.preferredLocale as AppLocale) : null
+      preferredLocale: isAppLocale(user.preferredLocale ?? undefined) ? (user.preferredLocale as AppLocale) : null,
+      preferredTheme: isThemePreference(user.preferredTheme) ? user.preferredTheme : null
     },
     memberships: memberships.map((membership) => ({
       id: membership.id,
@@ -127,6 +130,7 @@ export type ProfileUpdateInput = {
   bio?: unknown;
   avatarUrl?: unknown;
   preferredLocale?: unknown;
+  preferredTheme?: unknown;
   timezone?: unknown;
   weekStartsOn?: unknown;
 };
@@ -174,6 +178,15 @@ export async function updateProfile(userId: string, input: ProfileUpdateInput): 
       data.preferredLocale = input.preferredLocale;
     } else {
       return { ok: false, status: 400, error: "Unsupported language", code: "INVALID_LOCALE" };
+    }
+  }
+  if (input.preferredTheme !== undefined) {
+    if (input.preferredTheme === null || input.preferredTheme === "" || input.preferredTheme === "system") {
+      data.preferredTheme = null;
+    } else if (isThemePreference(input.preferredTheme) && input.preferredTheme !== "system") {
+      data.preferredTheme = input.preferredTheme;
+    } else {
+      return { ok: false, status: 400, error: "Unsupported appearance", code: "INVALID_THEME" };
     }
   }
   if (input.timezone !== undefined) {

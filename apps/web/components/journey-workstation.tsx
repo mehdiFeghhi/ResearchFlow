@@ -856,7 +856,7 @@ export function JourneyWorkstation({ initialSnapshot }: { initialSnapshot: Journ
                       {busy === `edit-path:${selectedPath.id}` ? t("savingPath") : t("savePath")}
                     </button>
                     <button
-                      className="rounded-md border border-border px-2.5 py-1.5 text-sm text-muted hover:bg-white/5"
+                      className="rounded-md border border-border px-2.5 py-1.5 text-sm text-muted hover:bg-raised/60"
                       onClick={() => setEditingPath(false)}
                       type="button"
                     >
@@ -1160,7 +1160,7 @@ function JourneyTimeline({
           <li className="relative" key={node.id}>
             <span
               aria-hidden="true"
-              className="absolute -left-[26px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white"
+              className="absolute -left-[26px] top-4 h-2.5 w-2.5 rounded-full border-2 border-raised"
               style={{ backgroundColor: pathColor(node.participants[0]?.colorKey ?? "slate") }}
             />
             <button

@@ -118,7 +118,7 @@ export function AgentApprovalPanel({
                   type="button"
                   disabled={busyId === approval.id}
                   onClick={() => void decide(approval, "APPROVE")}
-                  className="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
+                  className="rounded-md bg-success px-3 py-1.5 font-medium text-success-contrast disabled:opacity-50"
                 >
                   {t("approvalApprove")}
                 </button>

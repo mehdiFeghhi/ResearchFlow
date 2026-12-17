@@ -135,7 +135,7 @@ export function InspectorToggle({ className }: { className?: string }) {
       {selection ? (
         <span
           aria-hidden="true"
-          className="absolute end-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(94,234,212,0.8)]"
+          className="absolute end-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_rgb(var(--rf-accent)/0.65)]"
         />
       ) : null}
     </button>
@@ -402,7 +402,7 @@ function InspectorBody({
 
       <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
         <Link
-          className="inline-flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-[#04121a] transition-opacity hover:opacity-90"
+          className="inline-flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90"
           href={result.href}
         >
           {tInspector("openCanonical")}

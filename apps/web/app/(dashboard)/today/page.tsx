@@ -157,7 +157,7 @@ export default async function TodayPage() {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-lg border border-border/60 bg-gradient-to-br from-[#0b1727]/95 via-[#0a1422]/95 to-[#0b1b2c]/95 p-5 shadow-card sm:p-6">
+      <section className="rf-hero-panel relative overflow-hidden rounded-lg border border-border/60 p-5 shadow-card sm:p-6">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -end-16 -top-24 h-64 w-64 rounded-full bg-accent/[0.07] blur-3xl"
@@ -179,7 +179,7 @@ export default async function TodayPage() {
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Link
-                className="inline-flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-[#04121a] transition-opacity hover:opacity-90"
+                className="inline-flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90"
                 href={`/w/${user.workspaceId}/journey`}
               >
                 {t("openJourney")}

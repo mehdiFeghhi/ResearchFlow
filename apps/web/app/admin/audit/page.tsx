@@ -38,7 +38,7 @@ export default async function AdminAuditPage({
             <span className="font-medium">{t("action")}</span>
             <input className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 font-mono text-sm" defaultValue={params.action ?? ""} name="action" placeholder="USER_SUSPENDED" />
           </label>
-          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a]" type="submit">{t("filter")}</button>
+          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast" type="submit">{t("filter")}</button>
         </form>
         {data.events.length === 0 ? <p className="mt-3 text-sm text-muted">{t("empty")}</p> : (
           <div className="mt-3 overflow-x-auto">

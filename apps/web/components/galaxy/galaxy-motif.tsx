@@ -53,7 +53,7 @@ export function DocumentGlyph({
           <path d="M9 63 H2 V56" opacity="0.85" />
         </g>
       ) : null}
-      <rect fill="rgba(0,0,0,0.34)" height="56" rx="2" width="40" x="6" y="6" />
+      <rect className="rf-galaxy-doc-shadow" height="56" rx="2" width="40" x="6" y="6" />
       {/* Cover board and spine (book cloth with antique-gold bands). */}
       <rect
         fill={DOCUMENT_PALETTE.cloth}
@@ -176,10 +176,9 @@ export function DocumentLabelPlate({
   return (
     <g data-galaxy-label-plate="true">
       <rect
-        fill="rgba(5, 11, 22, 0.9)"
+        className="rf-galaxy-label-plate-bg rf-galaxy-label-plate-border"
         height={height}
         rx="4"
-        stroke="rgba(184, 149, 90, 0.5)"
         strokeWidth="0.8"
         width={width}
         x={x}
@@ -188,7 +187,7 @@ export function DocumentLabelPlate({
       <rect fill={accent} height={height - 8} opacity="0.9" rx="1" width="2.2" x={x + 5} y={y + 4} />
       {lines.map((line, index) => (
         <text
-          fill={DOCUMENT_PALETTE.ivory}
+          className="rf-galaxy-label-plate-ink"
           fontFamily='Georgia, "Iowan Old Style", "Times New Roman", serif'
           fontSize={lines.length > 1 ? "12.5" : "13.5"}
           fontWeight="600"

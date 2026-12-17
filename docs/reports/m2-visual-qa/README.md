@@ -77,6 +77,15 @@ context-loss/restore results. The implementation report is
 [`M2-2-JOURNEY-REDESIGN-REPORT.md`](./M2-2-JOURNEY-REDESIGN-REPORT.md). The M2-0 baseline, M2-1 Galaxy candidate and
 authentication evidence remain unchanged as historical references.
 
+## M2-3 design-system theme candidate evidence
+
+The M2-3 unified design-system candidate is stored in [`m2-3-candidate/`](./m2-3-candidate/) with `manifest.json`,
+`theme-comparison.json` and 43 Light/Dark/System captures (authentication, workstation, settings/appearance, tasks,
+library, reports, Agent, document viewer, Galaxy, Journey, mobile navigation, Persian RTL, empty/error and System mode).
+The manifest includes `themeEvidence` (theme-switch latency, OS-change state preservation, per-theme Journey metrics and
+12 axe scans). Implementation report: [`M2-3-DESIGN-SYSTEM-REPORT.md`](./M2-3-DESIGN-SYSTEM-REPORT.md). Historical
+M2-0 baseline, M2-1 Galaxy candidate, M2-2 Journey candidate and authentication evidence remain unchanged.
+
 ## Comparison and limitations
 
 - Run a later milestone capture into a separate directory (for example `docs/reports/m2-visual-qa/m2-1-candidate/`) and use `scripts/compare-m2-visual-qa.ts` to produce `comparison.json`; optional diff PNGs are written under `<candidate>/diffs/`.

@@ -75,7 +75,7 @@ export function AdminUserActions({
       ) : null}
       <div className="flex flex-wrap gap-2">
         <button
-          className={suspended ? "rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a] disabled:opacity-50" : "rounded border border-danger-border px-3 py-1.5 text-sm text-danger hover:bg-danger-surface disabled:opacity-50"}
+          className={suspended ? "rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast disabled:opacity-50" : "rounded border border-danger-border px-3 py-1.5 text-sm text-danger hover:bg-danger-surface disabled:opacity-50"}
           data-testid={suspended ? "admin-reactivate-user" : "admin-suspend-user"}
           disabled={busy || (isSelf && !suspended)}
           onClick={() => void update(!suspended)}

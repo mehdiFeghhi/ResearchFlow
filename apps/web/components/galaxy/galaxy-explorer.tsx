@@ -554,7 +554,7 @@ export function GalaxyExplorer({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         aria-label={t("mobilePanelLabel")}
-        className="flex shrink-0 gap-1 border-b border-[#b8955a]/18 p-2"
+        className="flex shrink-0 gap-1 border-b border-gold/20 p-2"
         role="tablist"
       >
         {(["list", "search", "filters"] as const).map((tab) => (
@@ -615,7 +615,7 @@ export function GalaxyExplorer({
 
   return (
     <div
-      className={`rf-galaxy-atlas fixed inset-0 z-[60] flex flex-col bg-[#040812] text-ink ${
+      className={`rf-galaxy-atlas fixed inset-0 z-[60] flex flex-col bg-canvas text-ink ${
         entering && !reducedMotion ? "galaxy-enter" : ""
       }`}
       data-origin={origin.source}
@@ -623,10 +623,10 @@ export function GalaxyExplorer({
       data-testid="galaxy-explorer"
       data-workspace-id={workspaceId}
     >
-      <header className="relative z-30 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#b8955a]/20 bg-[#050b16]/95 px-3 py-2 backdrop-blur sm:px-4">
+      <header className="relative z-30 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-gold/20 bg-canvas/95 px-3 py-2 backdrop-blur sm:px-4">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <Link
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-[#b8955a]/30 bg-[#0a1424]/60 px-2.5 py-1.5 text-[11px] font-medium text-ink transition-colors hover:border-accent/50 hover:text-accent"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-gold/30 bg-surface/60 px-2.5 py-1.5 text-[11px] font-medium text-ink transition-colors hover:border-accent/50 hover:text-accent"
             data-testid="galaxy-return"
             href={returnHref}
             onClick={() => {
@@ -649,7 +649,7 @@ export function GalaxyExplorer({
         </div>
         <div className="flex items-center gap-1.5">
           <button
-            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[#b8955a]/25 bg-[#0a1424]/50 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:border-accent/45 hover:text-ink"
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-gold/25 bg-surface/50 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:border-accent/45 hover:text-ink"
             data-testid="galaxy-open-sources"
             onClick={() => setDrawer(drawer === "sources" ? null : "sources")}
             type="button"
@@ -657,7 +657,7 @@ export function GalaxyExplorer({
             {t("providersOpen")}
           </button>
           <button
-            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[#b8955a]/25 bg-[#0a1424]/50 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:border-accent/45 hover:text-ink"
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-gold/25 bg-surface/50 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:border-accent/45 hover:text-ink"
             data-testid="galaxy-open-saved"
             onClick={() => setDrawer(drawer === "saved" ? null : "saved")}
             type="button"
@@ -673,7 +673,7 @@ export function GalaxyExplorer({
             mobilePanelOpen
               ? "absolute inset-x-2 bottom-20 top-3 z-40 flex"
               : "hidden"
-          } rf-galaxy-panel flex-col overflow-hidden rounded-xl border shadow-overlay backdrop-blur lg:static lg:inset-auto lg:z-auto lg:flex lg:w-[304px] lg:shrink-0 lg:rounded-none lg:border-0 lg:border-e lg:border-[#b8955a]/18 lg:shadow-none`}
+          } rf-galaxy-panel flex-col overflow-hidden rounded-xl border shadow-overlay backdrop-blur lg:static lg:inset-auto lg:z-auto lg:flex lg:w-[304px] lg:shrink-0 lg:rounded-none lg:border-0 lg:border-e lg:border-gold/20 lg:shadow-none`}
           data-testid="galaxy-left-panel"
         >
           {leftPanelContent}
@@ -724,7 +724,7 @@ export function GalaxyExplorer({
               <div className="rf-galaxy-panel max-w-md rounded-xl border p-5 text-center shadow-overlay">
                 <div
                   aria-hidden="true"
-                  className="mx-auto mb-3 h-px w-16 bg-gradient-to-r from-transparent via-[#b8955a]/70 to-transparent"
+                  className="mx-auto mb-3 h-px w-16 bg-gradient-to-r from-transparent via-gold/70 to-transparent"
                 />
                 <h2 className="rf-galaxy-serif text-lg font-semibold text-ink">
                   {errorKey === "notFound" ? t("notFoundTitle") : t("loadError")}
@@ -734,7 +734,7 @@ export function GalaxyExplorer({
                 </p>
                 {errorKey === "loadError" && initialPaperId ? (
                   <button
-                    className="mt-4 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-[#04121a] transition-opacity hover:opacity-90"
+                    className="mt-4 rounded-md bg-accent px-3.5 py-2 text-xs font-semibold text-accent-contrast transition-opacity hover:opacity-90"
                     onClick={() => void fetchNeighborhood(initialPaperId, { reset: true })}
                     type="button"
                   >
@@ -781,7 +781,7 @@ export function GalaxyExplorer({
                 aria-hidden="true"
                 className="rf-galaxy-atlas-frame pointer-events-none absolute inset-0 z-[3]"
               />
-              <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_48%,rgba(2,6,14,0.46)_100%)]" />
+              <div className="rf-galaxy-vignette pointer-events-none absolute inset-0 z-[5]" />
 
               {webglUnavailable ? (
                 <p
@@ -798,7 +798,7 @@ export function GalaxyExplorer({
                   className={`absolute start-1/2 top-3 z-30 flex max-w-[min(520px,90%)] -translate-x-1/2 items-start gap-2 rounded-md border px-3 py-1.5 text-[11px] shadow-overlay backdrop-blur rtl:translate-x-1/2 ${
                     noticeView.tone === "warning"
                       ? "border-warning-border bg-warning-surface/92 text-warning"
-                      : "border-[#b8955a]/35 bg-[#060d1a]/92 text-ivory"
+                      : "border-gold/35 bg-surface/95 text-ivory"
                   }`}
                   data-testid="galaxy-notice"
                   role="status"
@@ -923,7 +923,7 @@ export function GalaxyExplorer({
 
               <nav
                 aria-label={t("mobilePanelLabel")}
-                className="absolute inset-x-0 bottom-0 z-30 flex items-center justify-center gap-1 border-t border-[#b8955a]/20 bg-[#050b16]/95 px-2 py-1.5 backdrop-blur lg:hidden"
+                className="absolute inset-x-0 bottom-0 z-30 flex items-center justify-center gap-1 border-t border-gold/20 bg-canvas/95 px-2 py-1.5 backdrop-blur lg:hidden"
               >
                 {(["list", "search", "filters"] as const).map((tab) => (
                   <button
@@ -961,11 +961,11 @@ export function GalaxyExplorer({
               <div className="rf-galaxy-panel w-full max-w-md rounded-xl border p-4 shadow-overlay">
                 <div
                   aria-hidden="true"
-                  className="mb-3 flex items-center gap-2 text-[#b8955a]/70"
+                  className="mb-3 flex items-center gap-2 text-gold/70"
                 >
-                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-[#b8955a]/50" />
+                  <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold/50" />
                   <span className="text-xs">✦</span>
-                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-[#b8955a]/50" />
+                  <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold/50" />
                 </div>
                 <p className="rf-galaxy-eyebrow text-[11px] font-semibold uppercase tracking-[0.18em]">
                   {t("title")}
@@ -974,7 +974,7 @@ export function GalaxyExplorer({
                 <p className="mt-1.5 text-xs leading-relaxed text-muted">
                   {t("emptyGalaxySubtitle")}
                 </p>
-                <div className="mt-3 h-[340px] overflow-hidden rounded-lg border border-[#b8955a]/20 bg-surface/40">
+                <div className="mt-3 h-[340px] overflow-hidden rounded-lg border border-gold/20 bg-surface/40">
                   <GalaxySearchPanel
                     graphNodes={allNodes}
                     onFocusPaper={(paperId) => void focusPaper(paperId)}
@@ -993,7 +993,7 @@ export function GalaxyExplorer({
               mobileInspectorOpen
                 ? "absolute inset-x-2 bottom-[68px] top-16 z-40 flex"
                 : "hidden"
-            } rf-galaxy-panel flex-col overflow-hidden rounded-xl border shadow-overlay backdrop-blur xl:static xl:inset-auto xl:z-auto xl:flex xl:w-[344px] xl:shrink-0 xl:rounded-none xl:border-0 xl:border-s xl:border-[#b8955a]/18 xl:shadow-none`}
+            } rf-galaxy-panel flex-col overflow-hidden rounded-xl border shadow-overlay backdrop-blur xl:static xl:inset-auto xl:z-auto xl:flex xl:w-[344px] xl:shrink-0 xl:rounded-none xl:border-0 xl:border-s xl:border-gold/20 xl:shadow-none`}
             data-testid="galaxy-inspector-panel"
           >
             <GalaxyInspector

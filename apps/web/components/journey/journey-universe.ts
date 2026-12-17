@@ -1,5 +1,11 @@
 import type * as ThreeNS from "three";
 import type { AtlasNode } from "@/components/journey/journey-model";
+import type { ResolvedTheme } from "@/lib/theme";
+import {
+  journeyPalette,
+  type ArtDirection,
+  type Palette
+} from "@/components/journey/journey-theme";
 
 /**
  * The Living Persian Carpet — the Research Journey as an infinite woven world.
@@ -17,7 +23,7 @@ import type { AtlasNode } from "@/components/journey/journey-model";
  *  - Kashan: bold star medallion, stronger geometric belt, deeper contrast.
  */
 
-export type ArtDirection = "tabriz" | "isfahan" | "kashan";
+export type { ArtDirection } from "@/components/journey/journey-theme";
 
 export const JOURNEY_ART_DIRECTION: ArtDirection = "tabriz";
 
@@ -48,102 +54,6 @@ const OUTER_RADIUS = 1500;
 const CORE_RADIUS = 34;
 const MAJOR_RINGS = [12, 21, 30, 40] as const;
 
-type Palette = {
-  skyTop: string;
-  skyMid: string;
-  skyHorizon: string;
-  fog: string;
-  fieldCenter: string;
-  fieldMid: string;
-  fieldOuter: string;
-  fieldDeep: string;
-  royal: string;
-  indigo: string;
-  lapis: string;
-  gold: string;
-  goldDark: string;
-  ivory: string;
-  turquoise: string;
-  turquoiseLight: string;
-  amethyst: string;
-  emerald: string;
-  accent: string;
-  medallion: string;
-  medallionAlt: string;
-};
-
-const PALETTES: Record<ArtDirection, Palette> = {
-  tabriz: {
-    skyTop: "#06101e",
-    skyMid: "#0b1c32",
-    skyHorizon: "#1a3450",
-    fog: "#0c1d32",
-    fieldCenter: "#123250",
-    fieldMid: "#0d2741",
-    fieldOuter: "#091d33",
-    fieldDeep: "#071525",
-    royal: "#1f486f",
-    indigo: "#12243f",
-    lapis: "#133254",
-    gold: "#c2a167",
-    goldDark: "#7c6138",
-    ivory: "#ece2c8",
-    turquoise: "#3fd0c2",
-    turquoiseLight: "#8be8dc",
-    amethyst: "#a294d0",
-    emerald: "#62bca9",
-    accent: "#a85a66",
-    medallion: "#112c4d",
-    medallionAlt: "#0d223d"
-  },
-  isfahan: {
-    skyTop: "#071426",
-    skyMid: "#0d2440",
-    skyHorizon: "#20425f",
-    fog: "#10273f",
-    fieldCenter: "#173b5d",
-    fieldMid: "#112d4b",
-    fieldOuter: "#0c223b",
-    fieldDeep: "#08182b",
-    royal: "#27557f",
-    indigo: "#142747",
-    lapis: "#163a5c",
-    gold: "#cbb27a",
-    goldDark: "#826c43",
-    ivory: "#f0e7d0",
-    turquoise: "#52d9ce",
-    turquoiseLight: "#a4f1e7",
-    amethyst: "#ada1d8",
-    emerald: "#70c9b9",
-    accent: "#6f96c8",
-    medallion: "#1a456a",
-    medallionAlt: "#143557"
-  },
-  kashan: {
-    skyTop: "#06111f",
-    skyMid: "#0a1c32",
-    skyHorizon: "#193650",
-    fog: "#0c1f36",
-    fieldCenter: "#11304d",
-    fieldMid: "#0c253e",
-    fieldOuter: "#081c30",
-    fieldDeep: "#061322",
-    royal: "#1d456b",
-    indigo: "#101f3b",
-    lapis: "#11304f",
-    gold: "#c6a263",
-    goldDark: "#6f5731",
-    ivory: "#eee4ca",
-    turquoise: "#34bdb5",
-    turquoiseLight: "#84e3d7",
-    amethyst: "#958bcb",
-    emerald: "#55ad9d",
-    accent: "#a04a5c",
-    medallion: "#10294a",
-    medallionAlt: "#0c203a"
-  }
-};
-
 /** Deterministic PRNG (mulberry32) for atmosphere dust and other ambient scatter. */
 export function createSeededRandom(seed: number): () => number {
   let state = (seed >>> 0) || 0x9e3779b9;
@@ -162,12 +72,13 @@ export function buildEnvironment(
   quality: EffectiveQuality,
   labels: Record<string, string>,
   glowTexture: ThreeNS.Texture,
-  _nodes: AtlasNode[]
+  _nodes: AtlasNode[],
+  theme: ResolvedTheme = "dark"
 ): UniverseEnvironment {
   const group = new THREE.Group();
   group.name = `living-carpet-${direction}`;
   const animations: UniverseEnvironment["animations"] = [];
-  const palette = PALETTES[direction];
+  const palette = journeyPalette(direction, theme);
   const micro = new THREE.Group();
   micro.name = "environment-micro";
   const illumination = new THREE.Group();
@@ -185,7 +96,7 @@ export function buildEnvironment(
   addMainBorder(THREE, group, direction, palette, materials);
   addMuqarnasCrown(THREE, illumination, direction, palette, materials, quality, animations);
   addMicroOrnament(THREE, micro, direction, palette, materials);
-  addRegionLabels(THREE, group, labels, direction);
+  addRegionLabels(THREE, group, labels, direction, palette);
   addLighting(THREE, group, palette);
 
   return {
@@ -251,39 +162,40 @@ function createMaterials(
     applyWeaveShader(core, 20.5, 0.75);
   }
 
+  const light = palette.mode === "light";
   const gold = new THREE.MeshStandardMaterial({
     color: palette.gold,
     roughness: 0.42,
-    metalness: 0.58,
-    emissive: new THREE.Color("#33250f"),
-    emissiveIntensity: 0.2
+    metalness: light ? 0.46 : 0.58,
+    emissive: new THREE.Color(light ? "#4a3a1c" : "#33250f"),
+    emissiveIntensity: light ? 0.08 : 0.2
   });
   const ivory = new THREE.MeshStandardMaterial({
     color: palette.ivory,
     roughness: 0.62,
     metalness: 0.1,
-    emissive: new THREE.Color("#262113"),
-    emissiveIntensity: 0.14
+    emissive: new THREE.Color(light ? "#2a2418" : "#262113"),
+    emissiveIntensity: light ? 0.06 : 0.14
   });
   const branch = new THREE.MeshStandardMaterial({
     color: new THREE.Color(palette.goldDark).lerp(new THREE.Color(palette.gold), 0.24),
     roughness: 0.58,
-    metalness: 0.38,
-    emissive: new THREE.Color("#161107"),
-    emissiveIntensity: 0.1
+    metalness: light ? 0.3 : 0.38,
+    emissive: new THREE.Color(light ? "#241d10" : "#161107"),
+    emissiveIntensity: light ? 0.05 : 0.1
   });
   const turquoise = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#0f5357"),
+    color: new THREE.Color(light ? palette.turquoise : "#0f5357"),
     emissive: new THREE.Color(palette.turquoise),
-    emissiveIntensity: 1.02,
+    emissiveIntensity: light ? 0.2 : 1.02,
     roughness: 0.3,
     metalness: 0.28
   });
   const turquoiseGlow = new THREE.MeshBasicMaterial({
     color: new THREE.Color(palette.turquoiseLight),
     transparent: true,
-    opacity: 0.44,
-    blending: THREE.AdditiveBlending,
+    opacity: light ? 0.24 : 0.44,
+    blending: light ? THREE.NormalBlending : THREE.AdditiveBlending,
     depthWrite: false,
     toneMapped: false
   });
@@ -291,34 +203,34 @@ function createMaterials(
     color: 0xffffff,
     roughness: 0.38,
     metalness: 0.42,
-    emissive: new THREE.Color("#15253a"),
-    emissiveIntensity: 0.42
+    emissive: new THREE.Color(light ? "#3a2f1c" : "#15253a"),
+    emissiveIntensity: light ? 0.14 : 0.42
   });
   const glaze = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.76,
+    opacity: light ? 0.86 : 0.76,
     roughness: 0.24,
     metalness: 0.14,
     clearcoat: 1,
     clearcoatRoughness: 0.12,
     side: THREE.DoubleSide,
     depthWrite: false,
-    emissive: new THREE.Color("#0b242e"),
-    emissiveIntensity: 0.3
+    emissive: new THREE.Color(light ? "#2a5a58" : "#0b242e"),
+    emissiveIntensity: light ? 0.16 : 0.3
   });
   const shadow = new THREE.MeshBasicMaterial({
-    color: 0x01030a,
+    color: light ? 0x3a2f24 : 0x01030a,
     transparent: true,
-    opacity: 0.54,
+    opacity: light ? 0.3 : 0.54,
     depthWrite: false
   });
   const accent = new THREE.MeshStandardMaterial({
     color: palette.accent,
     roughness: 0.46,
     metalness: 0.3,
-    emissive: new THREE.Color("#1f0810"),
-    emissiveIntensity: 0.32
+    emissive: new THREE.Color(light ? "#3a2024" : "#1f0810"),
+    emissiveIntensity: light ? 0.12 : 0.32
   });
 
   return {
@@ -429,19 +341,26 @@ function addAtmosphere(
   sky.renderOrder = -10;
   group.add(sky);
 
-  const nebulae: Array<[number, number, number, number, number]> = [
-    [-260, 130, -420, 300, 0x2d5f9e],
-    [310, 150, -480, 360, 0x4b4385],
-    [60, -110, -380, 320, 0x1f6c7e]
-  ];
+  const light = palette.mode === "light";
+  const nebulae: Array<[number, number, number, number, number]> = light
+    ? [
+        [-260, 130, -420, 300, 0x8fc7c0],
+        [310, 150, -480, 360, 0xa8bfe0],
+        [60, -110, -380, 320, 0xd9c9a0]
+      ]
+    : [
+        [-260, 130, -420, 300, 0x2d5f9e],
+        [310, 150, -480, 360, 0x4b4385],
+        [60, -110, -380, 320, 0x1f6c7e]
+      ];
   for (const [x, y, z, size, tint] of nebulae) {
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: glowTexture,
         color: tint,
         transparent: true,
-        opacity: 0.16,
-        blending: THREE.AdditiveBlending,
+        opacity: light ? 0.2 : 0.16,
+        blending: light ? THREE.NormalBlending : THREE.AdditiveBlending,
         depthWrite: false,
         fog: false,
         toneMapped: false
@@ -483,9 +402,9 @@ function addAtmosphere(
       map: glowTexture,
       vertexColors: true,
       transparent: true,
-      opacity: 0.62,
+      opacity: light ? 0.38 : 0.62,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: light ? THREE.NormalBlending : THREE.AdditiveBlending,
       sizeAttenuation: true,
       fog: false,
       toneMapped: false
@@ -2056,8 +1975,9 @@ function addMuqarnasCrown(
   illuminationGroup.add(seals);
 
   if (quality !== "low") {
+    const baseGlow = palette.mode === "light" ? 0.15 : 0.28;
     animations.push((time) => {
-      materials.glaze.emissiveIntensity = 0.28 + Math.sin(time * 0.55) * 0.05;
+      materials.glaze.emissiveIntensity = baseGlow + Math.sin(time * 0.55) * 0.04;
     });
   }
   void palette;
@@ -2184,7 +2104,8 @@ function addRegionLabels(
   THREE: typeof ThreeNS,
   group: ThreeNS.Group,
   labels: Record<string, string>,
-  direction: ArtDirection
+  direction: ArtDirection,
+  palette: Palette
 ) {
   const factor = direction === "isfahan" ? 0.9 : 1;
   const positions: Record<string, [number, number, number]> = {
@@ -2195,13 +2116,13 @@ function addRegionLabels(
     TASK: [35 * factor, 1.6, 33 * factor]
   };
   for (const [type, position] of Object.entries(positions)) {
-    const label = makeRegionLabel(THREE, labels[type] ?? type);
+    const label = makeRegionLabel(THREE, labels[type] ?? type, palette);
     label.position.set(...position);
     group.add(label);
   }
 }
 
-function makeRegionLabel(THREE: typeof ThreeNS, text: string): ThreeNS.Sprite {
+function makeRegionLabel(THREE: typeof ThreeNS, text: string, palette: Palette): ThreeNS.Sprite {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 112;
@@ -2211,15 +2132,17 @@ function makeRegionLabel(THREE: typeof ThreeNS, text: string): ThreeNS.Sprite {
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.font = "600 25px Inter, Segoe UI, sans-serif";
-    context.fillStyle = "rgba(244,236,216,0.92)";
+    context.fillStyle = palette.mode === "light" ? "rgba(42,37,32,0.88)" : "rgba(244,236,216,0.92)";
     context.fillText(text.toUpperCase(), 256, 40);
-    context.strokeStyle = "rgba(195,160,94,0.72)";
+    context.strokeStyle =
+      palette.mode === "light" ? "rgba(138,106,48,0.78)" : "rgba(195,160,94,0.72)";
     context.lineWidth = 2;
     context.beginPath();
     context.moveTo(204, 69);
     context.lineTo(308, 69);
     context.stroke();
-    context.fillStyle = "rgba(130,229,215,0.95)";
+    context.fillStyle =
+      palette.mode === "light" ? "rgba(15,118,110,0.9)" : "rgba(130,229,215,0.95)";
     context.save();
     context.translate(256, 82);
     context.rotate(Math.PI / 4);
@@ -2243,17 +2166,29 @@ function makeRegionLabel(THREE: typeof ThreeNS, text: string): ThreeNS.Sprite {
 }
 
 function addLighting(THREE: typeof ThreeNS, group: ThreeNS.Group, palette: Palette) {
-  group.add(new THREE.HemisphereLight(0xb4d1f7, 0x142640, 1.12));
+  const light = palette.mode === "light";
+  group.add(
+    new THREE.HemisphereLight(
+      light ? 0xfff8ea : 0xb4d1f7,
+      light ? 0xb9a98a : 0x142640,
+      light ? 1.24 : 1.12
+    )
+  );
 
-  const key = new THREE.DirectionalLight(0xffe2b5, 1.78);
+  const key = new THREE.DirectionalLight(light ? 0xfff0d0 : 0xffe2b5, light ? 2.1 : 1.78);
   key.position.set(72, 116, 58);
   group.add(key);
 
-  const fill = new THREE.DirectionalLight(0x5b8cdc, 0.78);
+  const fill = new THREE.DirectionalLight(light ? 0x8ab8ff : 0x5b8cdc, light ? 0.5 : 0.78);
   fill.position.set(-86, 62, -58);
   group.add(fill);
 
-  const silk = new THREE.PointLight(new THREE.Color(palette.turquoise), 46, 106, 1.65);
+  const silk = new THREE.PointLight(
+    new THREE.Color(palette.turquoise),
+    light ? 18 : 46,
+    light ? 92 : 106,
+    light ? 1.4 : 1.65
+  );
   silk.position.set(0, 20, 0);
   group.add(silk);
 }

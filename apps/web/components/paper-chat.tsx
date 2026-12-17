@@ -206,7 +206,7 @@ export function PaperChat({ paperId }: { paperId: string }) {
                     text={msg.content}
                     className={
                       msg.role === "user"
-                        ? "text-xs text-white/85 hover:underline"
+                        ? "text-xs text-accent-contrast/85 hover:underline"
                         : "text-xs text-muted hover:underline"
                     }
                   />

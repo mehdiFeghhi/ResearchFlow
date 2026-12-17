@@ -63,7 +63,16 @@
     "passwordTooShort": "Das neue Passwort muss mindestens {min} Zeichen lang sein.",
     "passwordIncorrect": "Das ist nicht Ihr aktuelles Passwort.",
     "passwordUnchanged": "Das neue Passwort muss sich von Ihrem aktuellen Passwort unterscheiden.",
-    "passwordSaveFailed": "Das Passwort konnte nicht geändert werden. Bitte versuchen Sie es erneut."
+    "passwordSaveFailed": "Das Passwort konnte nicht geändert werden. Bitte versuchen Sie es erneut.",
+    "appearanceHeading": "Darstellung",
+    "appearanceDescription": "Wählen Sie das Erscheinungsbild von ResearchFlow für dieses Konto. System folgt der hellen oder dunklen Geräteeinstellung; die Wahl wird im Profil und in diesem Browser gespeichert.",
+    "appearanceSystemLabel": "System",
+    "appearanceSystemDescription": "Folgt der hellen oder dunklen Darstellung Ihres Geräts.",
+    "appearanceLightLabel": "Hell",
+    "appearanceLightDescription": "Tageslicht-Pergament, Türkisglasur und Lapis-Tinte.",
+    "appearanceDarkLabel": "Dunkel",
+    "appearanceDarkDescription": "Tiefe Lapisnacht, warmes Elfenbein und zurückhaltende Beleuchtung.",
+    "appearanceCurrent": "Aktuelle Darstellung: {theme}"
   },
   "auth": {
     "signInEyebrow": "Willkommen zurück",

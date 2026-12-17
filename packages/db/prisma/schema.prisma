@@ -770,6 +770,9 @@ model User {
   /// Optional account profile fields. Locale is a persisted preference; the
   /// existing browser cookie remains the immediate UI override.
   preferredLocale String?
+  /// M2-3 — persisted appearance preference (`light`, `dark`; null = System).
+  /// Mirrored to the local RF_THEME cookie for first-paint initialization.
+  preferredTheme String?
   bio           String?
   avatarUrl     String?
   inferencePolicy InferencePolicy     @default(SHARED_ONLY)

@@ -134,7 +134,7 @@ export function TopicGraphCanvas({
                 x={x}
                 y={y + 4}
                 textAnchor="middle"
-                className={selected ? "fill-white text-[11px] font-medium" : "fill-ink text-[11px]"}
+                className={selected ? "fill-accent-contrast text-[11px] font-medium" : "fill-ink text-[11px]"}
                 pointerEvents="none"
               >
                 {truncateTopicLabel(node.name, 18)}

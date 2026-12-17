@@ -15,6 +15,8 @@ import {
   DocumentLabelPlate,
   RelationshipArrowMarker
 } from "./galaxy-motif";
+import { galaxyTheme } from "./galaxy-theme";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
 import {
   DOCUMENT_PALETTE,
   documentEmphasisScale,
@@ -71,6 +73,8 @@ export function GalaxyFallback2D({
   onCameraState: (state: GalaxyCameraState) => void;
 }) {
   const t = useTranslations("galaxy");
+  const resolvedTheme = useResolvedTheme();
+  const palette = galaxyTheme(resolvedTheme);
   const [view, setView] = useState({ panX: 0, panY: 0, zoom: 1 });
   const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const lastCommandTick = useRef(0);
@@ -121,12 +125,12 @@ export function GalaxyFallback2D({
   const primaryColor = useMemo(() => {
     const colors = new Map<string, string>();
     for (const edge of edges) {
-      const style = RELATIONSHIP_STYLE[edge.type];
-      if (edge.sourcePaperId === focalId) colors.set(edge.targetPaperId, style.color);
-      if (edge.targetPaperId === focalId) colors.set(edge.sourcePaperId, style.color);
+      const color = palette.relationshipColors[edge.type];
+      if (edge.sourcePaperId === focalId) colors.set(edge.targetPaperId, color);
+      if (edge.targetPaperId === focalId) colors.set(edge.sourcePaperId, color);
     }
     return colors;
-  }, [edges, focalId]);
+  }, [edges, focalId, palette]);
 
   const activeId = hoveredId ?? selectedId ?? focalId;
   const focalNode = nodes.find((node) => node.id === focalId) ?? null;
@@ -182,7 +186,12 @@ export function GalaxyFallback2D({
       const height = lines.length > 1 ? 40 : 25;
       const x = Math.min(WIDTH - width - 8, Math.max(8, point.x - width / 2));
       const y = Math.max(8, point.y - metric.height / 2 - height - 7);
-      const accent = id === focalId ? DOCUMENT_PALETTE.ivory : primaryColor.get(id) ?? DOCUMENT_PALETTE.lapis;
+      const accent =
+        id === focalId
+          ? resolvedTheme === "light"
+            ? palette.relationshipColors.CITES
+            : DOCUMENT_PALETTE.ivory
+          : primaryColor.get(id) ?? palette.relationshipColors.CITES;
       const incident = edges.find(
         (edge) =>
           (edge.sourcePaperId === focalId && edge.targetPaperId === id) ||
@@ -201,7 +210,7 @@ export function GalaxyFallback2D({
     }
     const accepted = new Set(placeLabelRects(ordered, 4));
     return ordered.filter((entry) => accepted.has(entry.id));
-  }, [nodes, positions, edges, focalId, selectedId, hoveredId, glyphMetrics, primaryColor]);
+  }, [nodes, positions, edges, focalId, selectedId, hoveredId, glyphMetrics, primaryColor, palette, resolvedTheme]);
 
   return (
     <div className="absolute inset-0 overflow-hidden" data-testid="galaxy-fallback">
@@ -242,26 +251,26 @@ export function GalaxyFallback2D({
       >
         <defs>
           <radialGradient id="galaxy-fallback-ground" cx="50%" cy="46%" r="70%">
-            <stop offset="0%" stopColor="#12233f" />
-            <stop offset="52%" stopColor="#081221" />
-            <stop offset="100%" stopColor="#030710" />
+            <stop offset="0%" stopColor={resolvedTheme === "light" ? "#f8f2e4" : "#12233f"} />
+            <stop offset="52%" stopColor={resolvedTheme === "light" ? "#efe6d2" : "#081221"} />
+            <stop offset="100%" stopColor={resolvedTheme === "light" ? "#e3d5b9" : "#030710"} />
           </radialGradient>
           <radialGradient id="galaxy-fallback-wash" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#5eead4" stopOpacity="0.1" />
-            <stop offset="60%" stopColor="#60a5fa" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="#040812" stopOpacity="0" />
+            <stop offset="0%" stopColor={resolvedTheme === "light" ? "#0f766e" : "#5eead4"} stopOpacity={resolvedTheme === "light" ? "0.12" : "0.1"} />
+            <stop offset="60%" stopColor={resolvedTheme === "light" ? "#1f5f9e" : "#60a5fa"} stopOpacity={resolvedTheme === "light" ? "0.07" : "0.05"} />
+            <stop offset="100%" stopColor={resolvedTheme === "light" ? "#e3d5b9" : "#040812"} stopOpacity="0" />
           </radialGradient>
           <linearGradient id="galaxy-fallback-plate" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#f6f0e2" stopOpacity="0.05" />
-            <stop offset="100%" stopColor="#040812" stopOpacity="0" />
+            <stop offset="0%" stopColor={resolvedTheme === "light" ? "#ffffff" : "#f6f0e2"} stopOpacity={resolvedTheme === "light" ? "0.34" : "0.05"} />
+            <stop offset="100%" stopColor={resolvedTheme === "light" ? "#e3d5b9" : "#040812"} stopOpacity="0" />
           </linearGradient>
-          <RelationshipArrowMarker color={RELATIONSHIP_STYLE.CITES.color} id={markerId} />
+          <RelationshipArrowMarker color={palette.relationshipColors.CITES} id={markerId} />
         </defs>
         <rect fill="url(#galaxy-fallback-ground)" height={HEIGHT} width={WIDTH} />
         <rect fill="url(#galaxy-fallback-plate)" height={HEIGHT} width={WIDTH} />
-        <ellipse cx={230} cy={170} fill="#134e4a" opacity="0.14" rx={320} ry={180} />
-        <ellipse cx={790} cy={470} fill="#1e3a8a" opacity="0.14" rx={340} ry={190} />
-        <g aria-hidden="true" fill="none" stroke={DOCUMENT_PALETTE.gold} opacity="0.16">
+        <ellipse cx={230} cy={170} fill={resolvedTheme === "light" ? "#0f766e" : "#134e4a"} opacity={resolvedTheme === "light" ? "0.09" : "0.14"} rx={320} ry={180} />
+        <ellipse cx={790} cy={470} fill={resolvedTheme === "light" ? "#1f5f9e" : "#1e3a8a"} opacity={resolvedTheme === "light" ? "0.09" : "0.14"} rx={340} ry={190} />
+        <g aria-hidden="true" fill="none" stroke={resolvedTheme === "light" ? "#8a6a30" : DOCUMENT_PALETTE.gold} opacity={resolvedTheme === "light" ? "0.26" : "0.16"}>
           <circle cx={WIDTH / 2} cy={HEIGHT / 2} r={244} strokeWidth="0.8" />
           <circle cx={WIDTH / 2} cy={HEIGHT / 2} r={212} strokeWidth="0.6" strokeDasharray="2 6" />
           <ellipse
@@ -283,7 +292,7 @@ export function GalaxyFallback2D({
             <circle
               cx={star.x}
               cy={star.y}
-              fill="#dbeafe"
+              fill={resolvedTheme === "light" ? "#2b4b6b" : "#dbeafe"}
               key={index}
               opacity={star.o}
               r={star.r}
@@ -320,6 +329,7 @@ export function GalaxyFallback2D({
               const cx = mx + (-uy * (edge.type === "CITES" ? 0 : 8));
               const cy = my + ux * (edge.type === "CITES" ? 0 : 8);
               const style = RELATIONSHIP_STYLE[edge.type];
+              const edgeColor = palette.relationshipColors[edge.type];
               const active =
                 edge.sourcePaperId === activeId || edge.targetPaperId === activeId;
               const midX = 0.25 * sx + 0.5 * cx + 0.25 * ex;
@@ -331,7 +341,7 @@ export function GalaxyFallback2D({
                     fill="none"
                     markerEnd={edge.type === "CITES" ? `url(#${markerId})` : undefined}
                     opacity={active ? 0.94 : 0.2}
-                    stroke={style.color}
+                    stroke={edgeColor}
                     strokeDasharray={style.dash.length ? style.dash.join(" ") : undefined}
                     strokeLinecap="round"
                     strokeWidth={active ? 2.2 : 1.05}
@@ -340,7 +350,7 @@ export function GalaxyFallback2D({
                     <text
                       direction="ltr"
                       dominantBaseline="central"
-                      fill={style.color}
+                      fill={edgeColor}
                       fontFamily='Georgia, "Iowan Old Style", "Times New Roman", serif'
                       fontSize="12"
                       fontWeight="600"
@@ -364,7 +374,12 @@ export function GalaxyFallback2D({
             const isFocal = node.id === focalId;
             const isSelected = node.id === selectedId;
             const isHovered = node.id === hoveredId;
-            const color = isFocal ? DOCUMENT_PALETTE.ivory : primaryColor.get(node.id) ?? DOCUMENT_PALETTE.lapis;
+            const color =
+              isFocal
+                ? resolvedTheme === "light"
+                  ? palette.relationshipColors.CITES
+                  : DOCUMENT_PALETTE.ivory
+                : primaryColor.get(node.id) ?? palette.relationshipColors.CITES;
             return (
               <g
                 aria-label={t("selectPaperLabel", { title: node.title })}
@@ -396,7 +411,7 @@ export function GalaxyFallback2D({
                   fill="none"
                   height={metric.height + 10}
                   rx="4"
-                  stroke={DOCUMENT_PALETTE.turquoise}
+                  stroke={palette.frames.hover}
                   strokeDasharray="4 3"
                   strokeWidth="1.4"
                   width={metric.width + 10}

@@ -1452,7 +1452,7 @@ export function PdfAnnotator({
         areaMode={areaMode}
         onToggleAreaMode={() => setAreaMode((armed) => !armed)}
       />
-      <div className="absolute end-2 top-2 z-30 flex max-w-[calc(100%-5rem)] flex-wrap items-center gap-1 rounded border border-border bg-white/95 p-1 text-xs shadow-overlay">
+      <div className="absolute end-2 top-2 z-30 flex max-w-[calc(100%-5rem)] flex-wrap items-center gap-1 rounded border border-border bg-raised/95 p-1 text-xs shadow-overlay">
         <form
           className="flex items-center gap-1"
           onSubmit={(event) => {

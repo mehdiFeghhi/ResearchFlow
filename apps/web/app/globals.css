@@ -3,45 +3,271 @@
 @tailwind utilities;
 
 /*
- * ResearchFlow — "Midnight Atlas" global ground.
+ * ResearchFlow — Unified Design System (M2-3)
  *
- * The Workstation is a dark, layered environment: a midnight canvas, raised
- * navy work surfaces, and sparse turquoise/lapis illumination. Darkness is a
- * compositional material here, not a theme swap.
+ * One semantic token system, two art-directed visual environments:
+ *  - Night Mode: deep lapis/navy ground, warm ivory, turquoise/lapis light,
+ *    restrained antique gold and spatial depth (the existing identity).
+ *  - Day Mode: warm ivory/parchment ground, pale limestone surfaces, deep
+ *    turquoise glazing, lapis ink, muted antique gold and soft daylight.
  *
- * The geometric field below is an abstract architectural lattice (a
- * contemporary reading of patterned light through a screen), rendered at very
- * low contrast so it reads as atmosphere rather than decoration. It never
- * animates by default and disappears under prefers-reduced-motion.
+ * Tokens are RGB channels so Tailwind opacity modifiers work
+ * (`bg-surface/70`, `border-accent/40`). Components consume semantic roles,
+ * never raw palette values. Theme-dependent visualization/CSS variables live
+ * beside their surface sections below.
  */
-:root {
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
-  --rf-canvas: #070c15;
-  --rf-raised: #101b2e;
-  --rf-raised-hover: #16243b;
-  --rf-ink: #eef4fb;
-  --rf-muted: #9aabc4;
-  --rf-accent: #5eead4;
-  --rf-lapis: #60a5fa;
-  /* M2 scholarly material roles (Galaxy classical folios / atlas). */
-  --rf-parchment: #e7dcc0;
-  --rf-aged-leaf: #d8c8a4;
-  --rf-ink-brown: #2a2520;
-  --rf-cloth: #24344a;
-  --rf-gold: #b8955a;
-  --rf-gold-bright: #e6c98f;
+
+  /* Surfaces */
+  --rf-canvas: 7 12 21;
+  --rf-sunken: 5 9 16;
+  --rf-surface: 12 21 36;
+  --rf-raised: 16 27 46;
+  --rf-raised-hover: 22 36 59;
+  --rf-overlay: 10 20 35;
+  --rf-shimmer: 26 41 66;
+  --rf-inverse: 238 244 251;
+  --rf-inverse-ink: 7 12 21;
+  --rf-scrim: 2 6 14;
+
+  /* Type */
+  --rf-ink: 238 244 251;
+  --rf-heading: 248 251 255;
+  --rf-muted: 154 171 196;
+  --rf-meta: 154 171 196;
+  --rf-disabled: 107 122 145;
+  --rf-link: 94 234 212;
+  --rf-ivory: 246 240 226;
+
+  /* Borders and interaction */
+  --rf-border: 36 50 74;
+  --rf-divider: 28 41 64;
+  --rf-border-strong: 58 77 110;
+  --rf-control: 97 119 149;
+  --rf-focus: 94 234 212;
+  --rf-selected: 27 51 80;
+
+  /* Brand / illumination / materials */
+  --rf-accent: 94 234 212;
+  --rf-accent-strong: 45 212 191;
+  --rf-accent-soft: 19 78 74;
+  --rf-accent-contrast: 4 18 26;
+  --rf-lapis: 96 165 250;
+  --rf-lapis-soft: 30 58 138;
+  --rf-jade: 110 231 183;
+  --rf-terracotta: 232 160 140;
+  --rf-gold: 184 149 90;
+  --rf-gold-bright: 230 201 143;
+  --rf-parchment: 231 220 192;
+  --rf-aged-leaf: 216 200 164;
+  --rf-ink-brown: 42 37 32;
+  --rf-cloth: 36 52 74;
+
+  /* Status */
+  --rf-danger: 253 164 175;
+  --rf-danger-deep: 254 205 211;
+  --rf-danger-surface: 58 18 32;
+  --rf-danger-border: 127 29 58;
+  --rf-danger-contrast: 4 18 26;
+  --rf-success: 134 239 172;
+  --rf-success-deep: 187 247 208;
+  --rf-success-surface: 11 43 29;
+  --rf-success-border: 22 101 52;
+  --rf-success-contrast: 4 18 26;
+  --rf-warning: 252 211 77;
+  --rf-warning-surface: 51 36 10;
+  --rf-warning-border: 120 53 15;
+  --rf-warning-contrast: 26 18 4;
+
+  /* Atmosphere and elevation */
+  --rf-atlas-line: 148 180 220;
+  --rf-body-bg:
+    radial-gradient(1100px 620px at 12% -8%, rgba(45, 212, 191, 0.08), transparent 62%),
+    radial-gradient(900px 520px at 96% -4%, rgba(96, 165, 250, 0.09), transparent 60%),
+    linear-gradient(180deg, #08101d 0%, rgb(var(--rf-canvas)) 52%);
+  --rf-lattice-bg:
+    repeating-linear-gradient(60deg, rgba(94, 234, 212, 0.045) 0 1px, transparent 1px 38px),
+    repeating-linear-gradient(-60deg, rgba(96, 165, 250, 0.04) 0 1px, transparent 1px 38px);
+  --rf-selection-bg: rgba(94, 234, 212, 0.28);
+  --rf-selection-ink: #f8fdff;
+  --rf-scrollbar-thumb: #2b3c58;
+  --rf-scrollbar-thumb-hover: #3a5075;
+  --rf-calendar-filter: invert(0.85);
+  --rf-glass-bg: linear-gradient(180deg, rgba(16, 27, 46, 0.92), rgba(9, 16, 28, 0.92));
+  --rf-glass-border: rgba(148, 180, 220, 0.14);
+  --rf-glass-inset: rgba(148, 180, 220, 0.06);
+  --rf-glass-shadow: rgba(0, 0, 0, 0.98);
+  --rf-grid-line: rgba(148, 180, 220, 0.06);
+  --rf-prose-ink: #d7e3f3;
+  --rf-shadow-card: 0 1px 0 0 rgba(148, 180, 220, 0.04) inset, 0 10px 30px -18px rgba(0, 0, 0, 0.9);
+  --rf-shadow-raised: 0 1px 0 0 rgba(148, 180, 220, 0.06) inset, 0 18px 50px -24px rgba(0, 0, 0, 0.95);
+  --rf-shadow-overlay: 0 2px 0 0 rgba(148, 180, 220, 0.06) inset, 0 30px 80px -32px rgba(0, 0, 0, 0.98);
+  --rf-shadow-focus: 0 0 0 1px rgba(94, 234, 212, 0.55), 0 0 24px -4px rgba(94, 234, 212, 0.45);
+
+  /* Path ownership (canonical dark palette) */
+  --rf-path-indigo: 142 168 255;
+  --rf-path-teal: 66 214 200;
+  --rf-path-rose: 242 155 176;
+  --rf-path-amber: 233 191 126;
+  --rf-path-violet: 195 166 245;
+  --rf-path-cyan: 128 215 240;
+  --rf-path-olive: 159 211 168;
+  --rf-path-slate: 169 182 201;
+  --rf-path-stitch: 6 18 38;
+
+  /* Galaxy chrome material layer */
+  --rf-galaxy-bg: #040812;
+  --rf-galaxy-bg-image:
+    radial-gradient(1100px 620px at 18% -8%, rgba(184, 149, 90, 0.06), transparent 60%),
+    radial-gradient(900px 540px at 92% 0%, rgba(96, 165, 250, 0.07), transparent 62%),
+    linear-gradient(180deg, #07101e 0%, #040812 58%);
+  --rf-galaxy-panel-bg: linear-gradient(180deg, rgba(11, 20, 35, 0.94), rgba(5, 10, 20, 0.96));
+  --rf-galaxy-panel-border: rgba(184, 149, 90, 0.24);
+  --rf-galaxy-plate-bg: radial-gradient(circle at 50% 42%, #1a2c4a 0%, #0a1526 58%, #040812 100%);
+  --rf-galaxy-plate-border: rgba(184, 149, 90, 0.42);
+  --rf-galaxy-plate-shadow:
+    inset 0 0 26px rgba(184, 149, 90, 0.1),
+    0 0 26px -12px rgba(96, 165, 250, 0.42);
+  --rf-galaxy-frame-color: rgba(184, 149, 90, 0.45);
+  --rf-galaxy-label-bg: rgba(5, 11, 22, 0.9);
+  --rf-galaxy-label-border: rgba(184, 149, 90, 0.5);
+  --rf-galaxy-label-ink: #f6f0e2;
+  --rf-galaxy-plate-glow: rgba(184, 149, 90, 0.25);
+  --rf-galaxy-doc-shadow: rgba(0, 0, 0, 0.34);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces: warm ivory, pale limestone and parchment paper */
+  --rf-canvas: 242 236 223;
+  --rf-sunken: 233 225 207;
+  --rf-surface: 237 229 211;
+  --rf-raised: 251 247 237;
+  --rf-raised-hover: 246 239 226;
+  --rf-overlay: 255 252 245;
+  --rf-shimmer: 228 218 197;
+  --rf-inverse: 31 42 51;
+  --rf-inverse-ink: 255 252 245;
+  --rf-scrim: 40 32 20;
+
+  /* Type: slate/lapis ink */
+  --rf-ink: 31 42 51;
+  --rf-heading: 24 34 43;
+  --rf-muted: 85 98 112;
+  --rf-meta: 85 98 112;
+  --rf-disabled: 143 153 164;
+  --rf-link: 12 107 100;
+  --rf-ivory: 42 37 32;
+
+  /* Borders and interaction */
+  --rf-border: 216 205 183;
+  --rf-divider: 207 194 168;
+  --rf-border-strong: 168 151 121;
+  --rf-control: 125 108 81;
+  --rf-focus: 12 107 100;
+  --rf-selected: 220 235 231;
+
+  /* Brand / illumination / materials */
+  --rf-accent: 12 107 100;
+  --rf-accent-strong: 10 92 86;
+  --rf-accent-soft: 215 236 231;
+  --rf-accent-contrast: 248 255 253;
+  --rf-lapis: 31 95 158;
+  --rf-lapis-soft: 219 231 245;
+  --rf-jade: 47 125 92;
+  --rf-terracotta: 163 77 85;
+  --rf-gold: 154 119 56;
+  --rf-gold-bright: 122 92 40;
+  --rf-parchment: 244 234 210;
+  --rf-aged-leaf: 231 216 184;
+  --rf-ink-brown: 58 47 36;
+  --rf-cloth: 59 74 95;
+
+  /* Status */
+  --rf-danger: 180 35 60;
+  --rf-danger-deep: 127 29 47;
+  --rf-danger-surface: 251 230 232;
+  --rf-danger-border: 217 138 150;
+  --rf-danger-contrast: 255 247 247;
+  --rf-success: 22 101 52;
+  --rf-success-deep: 20 83 45;
+  --rf-success-surface: 227 243 232;
+  --rf-success-border: 134 199 154;
+  --rf-success-contrast: 248 255 250;
+  --rf-warning: 146 64 14;
+  --rf-warning-surface: 251 240 212;
+  --rf-warning-border: 217 178 94;
+  --rf-warning-contrast: 255 250 240;
+
+  /* Atmosphere and elevation */
+  --rf-atlas-line: 31 95 158;
+  --rf-body-bg:
+    radial-gradient(1050px 620px at 12% -10%, rgba(15, 118, 110, 0.1), transparent 62%),
+    radial-gradient(900px 540px at 96% -6%, rgba(31, 95, 158, 0.08), transparent 62%),
+    radial-gradient(1000px 680px at 50% 112%, rgba(154, 119, 56, 0.08), transparent 68%),
+    linear-gradient(180deg, #f7f2e7 0%, rgb(var(--rf-canvas)) 58%);
+  --rf-lattice-bg:
+    repeating-linear-gradient(60deg, rgba(154, 119, 56, 0.075) 0 1px, transparent 1px 38px),
+    repeating-linear-gradient(-60deg, rgba(15, 118, 110, 0.055) 0 1px, transparent 1px 38px);
+  --rf-selection-bg: rgba(15, 118, 110, 0.2);
+  --rf-selection-ink: #12222a;
+  --rf-scrollbar-thumb: #c7b99f;
+  --rf-scrollbar-thumb-hover: #b09d7f;
+  --rf-calendar-filter: none;
+  --rf-glass-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.94), rgba(248, 242, 230, 0.94));
+  --rf-glass-border: rgba(154, 119, 56, 0.26);
+  --rf-glass-inset: rgba(255, 255, 255, 0.7);
+  --rf-glass-shadow: rgba(58, 47, 36, 0.28);
+  --rf-grid-line: rgba(31, 95, 158, 0.08);
+  --rf-prose-ink: #2a3540;
+  --rf-shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.65) inset, 0 8px 22px -16px rgba(58, 47, 36, 0.28);
+  --rf-shadow-raised: 0 1px 0 0 rgba(255, 255, 255, 0.7) inset, 0 16px 40px -24px rgba(58, 47, 36, 0.32);
+  --rf-shadow-overlay: 0 2px 0 0 rgba(255, 255, 255, 0.7) inset, 0 26px 60px -28px rgba(58, 47, 36, 0.36);
+  --rf-shadow-focus: 0 0 0 1px rgba(15, 118, 110, 0.55), 0 0 20px -4px rgba(15, 118, 110, 0.3);
+
+  /* Path ownership (deeper hue-matched palette for parchment surfaces) */
+  --rf-path-indigo: 59 91 219;
+  --rf-path-teal: 13 122 112;
+  --rf-path-rose: 180 35 90;
+  --rf-path-amber: 165 90 10;
+  --rf-path-violet: 109 63 192;
+  --rf-path-cyan: 11 111 138;
+  --rf-path-olive: 77 124 15;
+  --rf-path-slate: 71 85 105;
+  --rf-path-stitch: 255 252 245;
+
+  /* Galaxy chrome material layer: daylit vellum atlas */
+  --rf-galaxy-bg: #f4eddc;
+  --rf-galaxy-bg-image:
+    radial-gradient(1100px 620px at 18% -8%, rgba(154, 119, 56, 0.1), transparent 60%),
+    radial-gradient(900px 540px at 92% 0%, rgba(15, 118, 110, 0.08), transparent 62%),
+    radial-gradient(760px 500px at 52% 108%, rgba(31, 95, 158, 0.07), transparent 68%),
+    linear-gradient(180deg, #f8f2e4 0%, #efe6d2 60%);
+  --rf-galaxy-panel-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.95), rgba(247, 240, 226, 0.96));
+  --rf-galaxy-panel-border: rgba(154, 119, 56, 0.32);
+  --rf-galaxy-plate-bg: radial-gradient(circle at 50% 42%, #e9eef0 0%, #f1e7d2 58%, #e3d5b9 100%);
+  --rf-galaxy-plate-border: rgba(154, 119, 56, 0.48);
+  --rf-galaxy-plate-shadow:
+    inset 0 0 26px rgba(154, 119, 56, 0.12),
+    0 12px 30px -18px rgba(58, 47, 36, 0.35);
+  --rf-galaxy-frame-color: rgba(154, 119, 56, 0.55);
+  --rf-galaxy-label-bg: rgba(255, 250, 240, 0.94);
+  --rf-galaxy-label-border: rgba(154, 119, 56, 0.55);
+  --rf-galaxy-label-ink: #2a2520;
+  --rf-galaxy-plate-glow: rgba(154, 119, 56, 0.3);
+  --rf-galaxy-doc-shadow: rgba(58, 47, 36, 0.22);
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: theme(colors.canvas);
-  background-image:
-    radial-gradient(1100px 620px at 12% -8%, rgba(45, 212, 191, 0.08), transparent 62%),
-    radial-gradient(900px 520px at 96% -4%, rgba(96, 165, 250, 0.09), transparent 60%),
-    linear-gradient(180deg, #08101d 0%, theme(colors.canvas) 52%);
+  background-color: rgb(var(--rf-canvas));
+  background-image: var(--rf-body-bg);
   background-attachment: fixed;
-  color: theme(colors.ink);
+  color: rgb(var(--rf-ink));
   font-family:
     Inter, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Vazirmatn, Tahoma,
     "Noto Sans Arabic", "Noto Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
@@ -49,6 +275,7 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 /* Abstract perforated plane: two crossed line families fading out from the
@@ -59,9 +286,7 @@ body::before {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-image:
-    repeating-linear-gradient(60deg, rgba(94, 234, 212, 0.045) 0 1px, transparent 1px 38px),
-    repeating-linear-gradient(-60deg, rgba(96, 165, 250, 0.04) 0 1px, transparent 1px 38px);
+  background-image: var(--rf-lattice-bg);
   -webkit-mask-image: radial-gradient(ellipse 90% 70% at 22% 0%, #000 0%, transparent 68%);
   mask-image: radial-gradient(ellipse 90% 70% at 22% 0%, #000 0%, transparent 68%);
 }
@@ -73,8 +298,8 @@ body > div {
 }
 
 ::selection {
-  background: rgba(94, 234, 212, 0.28);
-  color: #f8fdff;
+  background: var(--rf-selection-bg);
+  color: var(--rf-selection-ink);
 }
 
 a {
@@ -84,95 +309,131 @@ a {
 
 /* Keyboard-only focus indicator; mouse clicks stay outline-free. */
 :focus-visible {
-  outline: 2px solid theme(colors.accent);
+  outline: 2px solid rgb(var(--rf-focus));
   outline-offset: 2px;
 }
 
 /* Thin, low-contrast scrollbars keep dense tables from looking boxed in. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2b3c58 transparent;
+  scrollbar-color: var(--rf-scrollbar-thumb) transparent;
 }
 *::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #2b3c58;
+  background: var(--rf-scrollbar-thumb);
   border: 3px solid transparent;
   background-clip: content-box;
   border-radius: 9999px;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: #3a5075;
+  background: var(--rf-scrollbar-thumb-hover);
   background-clip: content-box;
 }
 
 /*
- * Compatibility layer for the pre-redesign surfaces.
+ * Compatibility layer for legacy raw utilities.
  *
  * The canonical application was authored against a light `bg-white` palette
  * while its semantic roles (`canvas`, `surface`, `border`, `ink`, `muted`)
- * were already tokenised. Rather than leave hundreds of bright islands in the
- * new dark environment, the small set of raw utilities still in use is mapped
- * onto the same token scale. New code must use the semantic roles; this layer
- * exists only for existing markup and is intentionally limited.
+ * were already tokenised. These mappings keep legacy markup theme-correct in
+ * both modes. New code must use the semantic roles.
  */
-.bg-white {
-  background-color: theme(colors.raised);
+.bg-white,
+.bg-background {
+  background-color: rgb(var(--rf-raised));
+}
+.bg-background {
+  background-color: rgb(var(--rf-surface));
 }
 .hover\:bg-white:hover {
-  background-color: theme(colors.raised-hover);
+  background-color: rgb(var(--rf-raised-hover));
+}
+.bg-white\/95 {
+  background-color: rgb(var(--rf-raised) / 0.95);
+}
+.bg-white\/5 {
+  background-color: rgb(var(--rf-raised-hover) / 0.5);
+}
+.hover\:bg-white\/5:hover {
+  background-color: rgb(var(--rf-raised-hover) / 0.65);
+}
+.hover\:bg-white\/30:hover {
+  background-color: rgb(var(--rf-warning) / 0.16);
 }
 .text-white {
   color: #f8fbff;
 }
-/* Luminous accent is a light material: dark type on it, not white. */
+/* Filled accent/status controls use their paired contrast token. */
 .bg-accent.text-white,
 .bg-accent-strong.text-white,
-.bg-danger.text-white,
-.bg-success.text-white {
-  color: #04121a;
+.bg-success.text-white,
+.bg-warning.text-white {
+  color: rgb(var(--rf-accent-contrast));
 }
-.bg-ink {
-  background-color: #16243b;
+.bg-warning.text-white {
+  color: rgb(var(--rf-warning-contrast));
+}
+.bg-success.text-white {
+  color: rgb(var(--rf-success-contrast));
+}
+.bg-danger.text-white {
+  color: rgb(var(--rf-danger-contrast));
 }
 .border-white {
-  border-color: theme(colors.raised-hover);
+  border-color: rgb(var(--rf-border-strong));
+}
+.fill-white {
+  fill: rgb(var(--rf-raised));
 }
 .bg-amber-50,
 .bg-amber-50\/60,
 .bg-amber-100 {
-  background-color: theme(colors.warning-surface);
+  background-color: rgb(var(--rf-warning-surface));
 }
 .border-amber-200,
 .border-amber-300 {
-  border-color: theme(colors.warning-border);
+  border-color: rgb(var(--rf-warning-border));
 }
 .text-amber-700,
 .text-amber-800,
 .text-amber-900 {
-  color: theme(colors.warning);
+  color: rgb(var(--rf-warning));
 }
 .bg-red-100 {
-  background-color: theme(colors.danger-surface);
+  background-color: rgb(var(--rf-danger-surface));
 }
 .text-red-600,
 .text-red-700 {
-  color: theme(colors.danger);
+  color: rgb(var(--rf-danger));
 }
-.bg-shell {
-  background-color: rgba(7, 12, 21, 0.86);
+.bg-emerald-100 {
+  background-color: rgb(var(--rf-success-surface));
+}
+.bg-emerald-600 {
+  background-color: rgb(var(--rf-success));
+  color: rgb(var(--rf-success-contrast));
+}
+.text-emerald-700 {
+  color: rgb(var(--rf-success));
+}
+.bg-blue-100 {
+  background-color: rgb(var(--rf-lapis-soft));
+}
+.text-blue-700 {
+  color: rgb(var(--rf-lapis));
 }
 
-/* Reading surfaces: tables and long-form body copy stay comfortable on a
-   raised navy panel. */
+/* Reading surfaces: tables and long-form body copy stay comfortable on the
+   raised panel in either environment. */
 .rf-prose {
-  color: #d7e3f3;
+  color: var(--rf-prose-ink);
   line-height: 1.7;
 }
 .rf-prose a {
-  color: theme(colors.accent);
+  color: rgb(var(--rf-link));
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -180,18 +441,18 @@ a {
 /* A restrained glass panel used by floating Workstation chrome and Journey
    overlays. Blur is the only "material" effect, and it is cheap. */
 .rf-glass {
-  background: linear-gradient(180deg, rgba(16, 27, 46, 0.92), rgba(9, 16, 28, 0.92));
-  border: 1px solid rgba(148, 180, 220, 0.14);
+  background: var(--rf-glass-bg);
+  border: 1px solid var(--rf-glass-border);
   box-shadow:
-    0 1px 0 0 rgba(148, 180, 220, 0.06) inset,
-    0 30px 80px -34px rgba(0, 0, 0, 0.98);
+    0 1px 0 0 var(--rf-glass-inset) inset,
+    0 30px 80px -34px var(--rf-glass-shadow);
   backdrop-filter: blur(14px);
 }
 
 .rf-grid-floor {
   background-image:
-    linear-gradient(rgba(148, 180, 220, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 180, 220, 0.06) 1px, transparent 1px);
+    linear-gradient(var(--rf-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--rf-grid-line) 1px, transparent 1px);
   background-size: 56px 56px;
 }
 
@@ -213,9 +474,9 @@ a {
   border-radius: theme(borderRadius.DEFAULT);
   background: linear-gradient(
     90deg,
-    theme(colors.shimmer) 25%,
-    theme(colors.raised) 50%,
-    theme(colors.shimmer) 75%
+    rgb(var(--rf-shimmer)) 25%,
+    rgb(var(--rf-raised)) 50%,
+    rgb(var(--rf-shimmer)) 75%
   );
   background-size: 200% 100%;
   animation: pv-shimmer 1.8s linear infinite;
@@ -250,6 +511,9 @@ a {
   body::before {
     opacity: 0.4;
   }
+  body {
+    transition: none;
+  }
 }
 
 /* Numerals in dense tables and metrics should align without manual tracking. */
@@ -272,46 +536,58 @@ a {
  * Native control ground.
  *
  * Tailwind preflight leaves text inputs/selects/textarea without a background,
- * so the browser's light UA field colour survives in dark mode and makes the
- * value unreadable. These are structural controls, not decorative surfaces;
- * they share the inset work-surface tone and the ivory type colour.
+ * so the browser's light UA field colour survives. These structural controls
+ * share the inset work-surface tone and the primary type colour in both themes.
  */
 input:where(
     :not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"])
   ),
 select,
 textarea {
-  background-color: theme(colors.surface);
-  color: theme(colors.ink);
-  border-color: theme(colors.control);
+  background-color: rgb(var(--rf-surface));
+  color: rgb(var(--rf-ink));
+  border-color: rgb(var(--rf-control));
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: theme(colors.muted);
+  color: rgb(var(--rf-muted));
   opacity: 1;
 }
 
 select option {
-  background-color: theme(colors.raised);
-  color: theme(colors.ink);
+  background-color: rgb(var(--rf-raised));
+  color: rgb(var(--rf-ink));
 }
 
 input[type="checkbox"],
 input[type="radio"] {
-  accent-color: theme(colors.accent-strong);
+  accent-color: rgb(var(--rf-accent-strong));
 }
 
-/* Date/time pickers invert their indicator so it remains visible. */
+/* Date/time pickers invert their indicator in dark mode only. */
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="time"]::-webkit-calendar-picker-indicator,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator {
-  filter: invert(0.85);
+  filter: var(--rf-calendar-filter);
 }
 
 /* Scrollbar tracks stay transparent so overlays never show a light gutter. */
 *::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* Forced-colors fallback: keep borders and focus meaningful when the OS
+   replaces the palette. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .rf-glass,
+  .rf-galaxy-panel,
+  .rf-journey-node-label {
+    border: 1px solid CanvasText;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -352,11 +628,9 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 /* Classical scholarly atlas material layer for Galaxy chrome. */
 .rf-galaxy-atlas {
-  background-color: #040812;
-  background-image:
-    radial-gradient(1100px 620px at 18% -8%, rgba(184, 149, 90, 0.06), transparent 60%),
-    radial-gradient(900px 540px at 92% 0%, rgba(96, 165, 250, 0.07), transparent 62%),
-    linear-gradient(180deg, #07101e 0%, #040812 58%);
+  background-color: var(--rf-galaxy-bg);
+  background-image: var(--rf-galaxy-bg-image);
+  color: rgb(var(--rf-ink));
 }
 
 .rf-galaxy-serif {
@@ -364,36 +638,45 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 }
 
 .rf-galaxy-eyebrow {
-  color: var(--rf-gold-bright);
+  color: rgb(var(--rf-gold-bright));
 }
 
 .rf-galaxy-panel {
-  background:
-    linear-gradient(180deg, rgba(11, 20, 35, 0.94), rgba(5, 10, 20, 0.96));
-  border-color: rgba(184, 149, 90, 0.24);
+  background: var(--rf-galaxy-panel-bg);
+  border-color: var(--rf-galaxy-panel-border);
 }
 
 .rf-galaxy-plate {
-  border: 1px solid rgba(184, 149, 90, 0.42);
-  background:
-    radial-gradient(circle at 50% 42%, #1a2c4a 0%, #0a1526 58%, #040812 100%);
-  box-shadow:
-    inset 0 0 26px rgba(184, 149, 90, 0.1),
-    0 0 26px -12px rgba(96, 165, 250, 0.42);
+  border: 1px solid var(--rf-galaxy-plate-border);
+  background: var(--rf-galaxy-plate-bg);
+  box-shadow: var(--rf-galaxy-plate-shadow);
+}
+
+.rf-galaxy-doc-shadow {
+  fill: var(--rf-galaxy-doc-shadow);
+}
+.rf-galaxy-label-plate-bg {
+  fill: var(--rf-galaxy-label-bg);
+}
+.rf-galaxy-label-plate-border {
+  stroke: var(--rf-galaxy-label-border);
+}
+.rf-galaxy-label-plate-ink {
+  fill: var(--rf-galaxy-label-ink);
 }
 
 /* Engraved atlas corner marks around the stage; purely atmospheric. */
 .rf-galaxy-atlas-frame {
   opacity: 0.55;
   background-image:
-    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
-    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
-    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
-    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
-    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
-    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
-    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
-    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45));
+    linear-gradient(var(--rf-galaxy-frame-color), var(--rf-galaxy-frame-color)),
+    linear-gradient(var(--rf-galaxy-frame-color), var(--rf-galaxy-frame-color)),
+    linear-gradient(var(--rf-galaxy-frame-color), var(--rf-galaxy-frame-color)),
+    linear-gradient(var(--rf-galaxy-frame-color), var(--rf-galaxy-frame-color)),
+    linear-gradient(var(--rf-galaxy-frame-color), var(--rf-galaxy-frame-color)),
+    linear-gradient(var(--rf-galaxy-frame-color), var(--rf-galaxy-frame-color)),
+    linear-gradient(var(--rf-galaxy-frame-color), var(--rf-galaxy-frame-color)),
+    linear-gradient(var(--rf-galaxy-frame-color), var(--rf-galaxy-frame-color));
   background-repeat: no-repeat;
   background-size:
     34px 1px,
@@ -424,8 +707,16 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   }
 }
 
+.rf-galaxy-portal-pulse {
+  background: radial-gradient(circle at 50% 50%, rgb(var(--rf-gold) / 0.16), transparent 64%);
+}
+
+.rf-galaxy-vignette {
+  background: radial-gradient(ellipse at center, transparent 48%, rgb(var(--rf-scrim) / 0.42) 100%);
+}
+
 .rf-galaxy-loading-mark {
-  filter: drop-shadow(0 0 16px rgba(184, 149, 90, 0.25));
+  filter: drop-shadow(0 0 16px var(--rf-galaxy-plate-glow));
 }
 
 .rf-galaxy-loading-orbit {
@@ -461,6 +752,28 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   --rf-auth-turquoise-bright: #7ff5e6;
   --rf-auth-gold: #d8b36a;
   --rf-auth-panel: rgba(5, 15, 27, 0.92);
+  --rf-auth-c-turq: 94 234 212;
+  --rf-auth-c-turq-deep: 45 212 191;
+  --rf-auth-c-turq-soft: 153 246 228;
+  --rf-auth-c-teal: 14 116 144;
+  --rf-auth-c-teal-dark: 21 94 117;
+  --rf-auth-c-tile-a: 15 118 110;
+  --rf-auth-c-lapis: 96 165 250;
+  --rf-auth-c-lapis-deep: 30 58 138;
+  --rf-auth-c-glow-warm: 246 227 180;
+  --rf-auth-c-gold-light: 243 221 176;
+  --rf-auth-c-gold: 216 179 106;
+  --rf-auth-c-gold-bright: 230 201 143;
+  --rf-auth-c-gold-dark: 155 119 56;
+  --rf-auth-c-ivory: 246 240 226;
+  --rf-auth-c-page: 3 11 20;
+  --rf-auth-c-page-deep: 4 16 29;
+  --rf-auth-c-arch-core: 4 16 28;
+  --rf-auth-c-arch-top: 10 32 52;
+  --rf-auth-c-arch-mid: 6 22 36;
+  --rf-auth-c-arch-bottom: 3 12 23;
+  --rf-auth-c-tile-ground: 5 17 31;
+  --rf-auth-c-muq-a: 13 148 136;
   position: relative;
   isolation: isolate;
   width: 100%;
@@ -1330,42 +1643,474 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 }
 
 /* ---------------------------------------------------------------------------
+ * Authentication — Day Mode: sunlit limestone threshold
+ *
+ * Same architecture, geometry and motion; the glazed tilework, arch stone and
+ * panel move to warm limestone/parchment with deep turquoise/lapis glazing and
+ * muted antique gold, keeping the form highly legible.
+ * ------------------------------------------------------------------------- */
+[data-theme="light"] .rf-auth-experience {
+  --rf-auth-ink: #1f2a33;
+  --rf-auth-muted: #556270;
+  --rf-auth-turquoise: #0f766e;
+  --rf-auth-turquoise-bright: #0c6b64;
+  --rf-auth-gold: #8a6a30;
+  --rf-auth-panel: rgba(251, 247, 237, 0.94);
+  --rf-auth-c-turq: 15 118 110;
+  --rf-auth-c-turq-deep: 13 148 136;
+  --rf-auth-c-turq-soft: 94 207 194;
+  --rf-auth-c-teal: 14 116 144;
+  --rf-auth-c-teal-dark: 21 94 117;
+  --rf-auth-c-tile-a: 15 118 110;
+  --rf-auth-c-lapis: 31 95 158;
+  --rf-auth-c-lapis-deep: 39 75 120;
+  --rf-auth-c-glow-warm: 255 243 214;
+  --rf-auth-c-gold-light: 201 162 91;
+  --rf-auth-c-gold: 154 119 56;
+  --rf-auth-c-gold-bright: 138 106 48;
+  --rf-auth-c-gold-dark: 111 83 38;
+  --rf-auth-c-ivory: 42 37 32;
+  --rf-auth-c-page: 242 236 223;
+  --rf-auth-c-page-deep: 233 220 196;
+  --rf-auth-c-arch-core: 231 217 189;
+  --rf-auth-c-arch-top: 250 243 228;
+  --rf-auth-c-arch-mid: 239 228 205;
+  --rf-auth-c-arch-bottom: 217 200 167;
+  --rf-auth-c-tile-ground: 247 240 225;
+  --rf-auth-c-muq-a: 31 138 128;
+  background-color: #f2ecdf;
+  background-image:
+    radial-gradient(900px 700px at 16% 16%, rgba(15, 118, 110, 0.16), transparent 62%),
+    radial-gradient(900px 720px at 86% 20%, rgba(31, 95, 158, 0.12), transparent 64%),
+    radial-gradient(760px 600px at 52% 102%, rgba(154, 119, 56, 0.14), transparent 68%),
+    linear-gradient(135deg, #f8f2e5 0%, #f1e8d6 44%, #e9dcc4 100%);
+}
+
+[data-theme="light"] .rf-auth-ambient-glow--turquoise {
+  background: radial-gradient(circle, rgba(15, 118, 110, 0.16), transparent 66%);
+}
+[data-theme="light"] .rf-auth-ambient-glow--lapis {
+  background: radial-gradient(circle, rgba(31, 95, 158, 0.13), transparent 68%);
+}
+[data-theme="light"] .rf-auth-ambient-glow--warm {
+  background: radial-gradient(circle, rgba(154, 119, 56, 0.13), transparent 68%);
+}
+
+[data-theme="light"] .rf-auth-stage::before {
+  background:
+    radial-gradient(58% 54% at 50% 42%, rgba(15, 118, 110, 0.1), transparent 72%),
+    linear-gradient(180deg, rgba(242, 236, 223, 0.05), rgba(228, 217, 196, 0.5) 92%);
+}
+
+[data-theme="light"] .rf-auth-brand-lockup {
+  background: linear-gradient(to top, rgba(242, 236, 223, 0.96), rgba(242, 236, 223, 0.58) 54%, transparent);
+}
+[data-theme="light"] .rf-auth-brand-mark {
+  text-shadow: 0 1px 14px rgba(154, 119, 56, 0.28);
+}
+[data-theme="light"] .rf-auth-brand {
+  color: #1f2a33;
+  text-shadow: 0 2px 18px rgba(255, 252, 245, 0.9);
+}
+[data-theme="light"] .rf-auth-tagline {
+  color: #4f5d68;
+  text-shadow: 0 1px 10px rgba(255, 252, 245, 0.92);
+}
+
+[data-theme="light"] .rf-auth-panel {
+  border-inline-start-color: rgba(154, 119, 56, 0.3);
+  background:
+    radial-gradient(520px 500px at 50% 8%, rgba(15, 118, 110, 0.075), transparent 72%),
+    linear-gradient(180deg, rgba(255, 252, 245, 0.94), rgba(246, 238, 224, 0.97));
+  box-shadow: inset 0 0 90px -60px rgba(15, 118, 110, 0.22);
+}
+[data-theme="light"] .rf-auth-panel-ornament span:nth-child(2) {
+  background: #0f766e;
+}
+[data-theme="light"] .rf-auth-eyebrow::before {
+  background: linear-gradient(90deg, transparent, rgba(138, 106, 48, 0.9));
+}
+[data-theme="light"] .rf-auth-title {
+  color: #18222b;
+}
+[data-theme="light"] .rf-auth-subtitle {
+  color: #556270;
+}
+[data-theme="light"] .rf-auth-notice--success {
+  border-color: rgba(22, 101, 52, 0.34);
+  background: linear-gradient(180deg, rgba(227, 243, 232, 0.94), rgba(214, 236, 222, 0.94));
+  color: #14532d;
+}
+[data-theme="light"] .rf-auth-label {
+  color: #243039;
+}
+[data-theme="light"] .rf-auth-inline-link {
+  color: #0b6b64;
+  text-decoration-color: rgba(15, 118, 110, 0.4);
+}
+[data-theme="light"] .rf-auth-inline-link:hover {
+  color: #084f4a;
+  text-decoration-color: rgba(8, 79, 74, 0.7);
+}
+[data-theme="light"] .rf-auth-input {
+  border-color: #7d6c51;
+  background: linear-gradient(180deg, rgba(255, 253, 248, 0.98), rgba(247, 240, 228, 0.98));
+  color: #1f2a33;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 10px 22px -20px rgba(58, 47, 36, 0.45);
+}
+[data-theme="light"] .rf-auth-input::placeholder {
+  color: #6c7a85;
+}
+[data-theme="light"] .rf-auth-input:hover {
+  border-color: rgba(15, 118, 110, 0.72);
+}
+[data-theme="light"] .rf-auth-input:focus {
+  border-color: #0f766e;
+  box-shadow:
+    0 0 0 1px rgba(15, 118, 110, 0.6),
+    0 0 0 4px rgba(15, 118, 110, 0.14);
+}
+[data-theme="light"] .rf-auth-input[aria-invalid="true"] {
+  border-color: rgba(180, 35, 60, 0.7);
+}
+[data-theme="light"] .rf-auth-password-toggle {
+  color: #5d6b78;
+}
+[data-theme="light"] .rf-auth-password-toggle:hover {
+  color: #0b6b64;
+  background: rgba(15, 118, 110, 0.08);
+}
+[data-theme="light"] .rf-auth-select-wrap::after {
+  border-right-color: #5d6b78;
+  border-bottom-color: #5d6b78;
+}
+[data-theme="light"] .rf-auth-field-hint {
+  color: #5d6b78;
+}
+[data-theme="light"] .rf-auth-alert {
+  border-color: rgba(180, 35, 60, 0.4);
+  background: linear-gradient(180deg, rgba(251, 230, 232, 0.95), rgba(246, 216, 220, 0.95));
+  color: #7f1d2f;
+}
+[data-theme="light"] .rf-auth-alert-mark {
+  border-color: rgba(180, 35, 60, 0.6);
+}
+[data-theme="light"] .rf-auth-submit {
+  border-color: rgba(15, 118, 110, 0.55);
+  background: linear-gradient(135deg, #159186 0%, #0f766e 46%, #0b5f59 100%);
+  color: #f8fffd;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 14px 30px -16px rgba(15, 118, 110, 0.55);
+}
+[data-theme="light"] .rf-auth-submit:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 18px 34px -16px rgba(15, 118, 110, 0.65);
+}
+[data-theme="light"] .rf-auth-submit:focus-visible {
+  outline-color: #18222b;
+}
+[data-theme="light"] .rf-auth-submit-mark {
+  color: #d7fff8;
+}
+[data-theme="light"] .rf-auth-alt {
+  border-top-color: rgba(154, 119, 56, 0.24);
+}
+[data-theme="light"] .rf-auth-alt-link {
+  color: #0b6b64;
+  text-decoration-color: rgba(15, 118, 110, 0.4);
+}
+[data-theme="light"] .rf-auth-alt-link:hover {
+  color: #084f4a;
+  text-decoration-color: rgba(8, 79, 74, 0.7);
+}
+[data-theme="light"] .rf-auth-success-veil {
+  background: radial-gradient(
+    46% 58% at 28% 50%,
+    rgba(15, 118, 110, 0.26),
+    rgba(15, 118, 110, 0.08) 48%,
+    transparent 72%
+  );
+}
+[data-theme="light"] .rf-auth-success-beam {
+  background: linear-gradient(
+    105deg,
+    transparent 18%,
+    rgba(255, 252, 245, 0.42) 46%,
+    rgba(15, 118, 110, 0.12) 54%,
+    transparent 78%
+  );
+}
+[data-theme="light"] .rf-auth-experience[data-auth-phase="granted"] .rf-auth-arch-group {
+  filter: drop-shadow(0 0 22px rgba(15, 118, 110, 0.28)) brightness(1.04);
+}
+
+/* ---------------------------------------------------------------------------
  * Research Journey — living Persian research carpet
  *
- * A contemporary scholarly-carpet surface: calm lapis ground, warm parchment
- * type, antique-gold hairlines and restrained turquoise illumination. The
- * Three.js scene supplies the woven world; these rules keep the workstation
- * chrome, controls, inspector and fallback states in the same visual grammar.
+ * A contemporary scholarly-carpet surface: calm lapis ground (Night) or warm
+ * daylight parchment (Day), antique-gold hairlines and restrained turquoise
+ * illumination. The Three.js scene supplies the woven world; these rules keep
+ * the workstation chrome, controls, inspector and fallback states in the same
+ * visual grammar for both environments.
  * ------------------------------------------------------------------------- */
-.rf-journey-shell {
+.rf-journey-shell,
+.rf-journey-error,
+.rf-journey-loading {
   --rf-journey-ground: #071322;
-  --rf-journey-panel: rgba(7, 20, 35, 0.9);
-  --rf-journey-panel-strong: rgba(6, 17, 30, 0.96);
-  --rf-journey-ivory: #f0e7d0;
-  --rf-journey-parchment: #e7dcc0;
-  --rf-journey-gold: #c2a167;
-  --rf-journey-gold-soft: rgba(194, 161, 103, 0.28);
-  --rf-journey-turquoise: #5eead4;
-  --rf-journey-turquoise-soft: #8be8dc;
-  --rf-journey-lapis: #8ea8ff;
-  --rf-journey-muted: #a9b9c9;
-  color: var(--rf-journey-ivory);
-  background-color: var(--rf-journey-ground);
-  background-image:
+  --rf-journey-shell-bg:
     radial-gradient(900px 640px at 14% -6%, rgba(63, 208, 194, 0.09), transparent 64%),
     radial-gradient(900px 680px at 88% 0%, rgba(142, 168, 255, 0.08), transparent 66%),
     radial-gradient(1000px 760px at 50% 112%, rgba(194, 161, 103, 0.08), transparent 68%),
     linear-gradient(160deg, #071322 0%, #081a2d 48%, #06111f 100%);
+  --rf-journey-header-bg:
+    linear-gradient(180deg, rgba(10, 25, 43, 0.96), rgba(7, 20, 35, 0.92)),
+    radial-gradient(700px 180px at 18% 0%, rgba(63, 208, 194, 0.08), transparent 70%);
+  --rf-journey-header-border: rgba(194, 161, 103, 0.26);
+  --rf-journey-header-shadow:
+    0 16px 34px -28px rgba(0, 0, 0, 0.92),
+    inset 0 -1px 0 rgba(94, 234, 212, 0.07);
+  --rf-journey-ivory: #f0e7d0;
+  --rf-journey-title-ink: #f6f0e2;
+  --rf-journey-parchment: #e7dcc0;
+  --rf-journey-gold: #c2a167;
+  --rf-journey-gold-line: rgba(194, 161, 103, 0.5);
+  --rf-journey-gold-soft: rgba(194, 161, 103, 0.28);
+  --rf-journey-turquoise: #5eead4;
+  --rf-journey-turquoise-soft: #8be8dc;
+  --rf-journey-turquoise-line: rgba(94, 234, 212, 0.34);
+  --rf-journey-lapis: #8ea8ff;
+  --rf-journey-muted: #a9b9c9;
+  --rf-journey-stat-bg: linear-gradient(180deg, rgba(20, 40, 62, 0.78), rgba(8, 22, 38, 0.7));
+  --rf-journey-stat-border: rgba(194, 161, 103, 0.24);
+  --rf-journey-stat-value: #f4ebd6;
+  --rf-journey-stat-label: #b9c6d1;
+  --rf-journey-tab-ink: #b9c7d4;
+  --rf-journey-tab-hover-bg: rgba(194, 161, 103, 0.08);
+  --rf-journey-tab-hover-border: rgba(194, 161, 103, 0.22);
+  --rf-journey-tab-active-bg: linear-gradient(180deg, rgba(94, 234, 212, 0.15), rgba(63, 208, 194, 0.06));
+  --rf-journey-tab-active-border: rgba(94, 234, 212, 0.3);
+  --rf-journey-tab-active-ink: #9af2e5;
+  --rf-journey-tab-active-shadow:
+    inset 0 0 0 1px rgba(94, 234, 212, 0.08),
+    0 10px 22px -20px rgba(94, 234, 212, 0.7);
+  --rf-journey-rail-bg:
+    radial-gradient(260px 240px at 50% 0%, rgba(194, 161, 103, 0.07), transparent 72%),
+    linear-gradient(180deg, rgba(9, 25, 43, 0.92), rgba(6, 17, 30, 0.94));
+  --rf-journey-rail-mobile-bg: linear-gradient(180deg, rgba(7, 20, 35, 0.985), rgba(5, 15, 27, 0.985));
+  --rf-journey-rail-border: rgba(194, 161, 103, 0.18);
+  --rf-journey-rail-heading: #d9c99f;
+  --rf-journey-card-bg: rgba(12, 30, 50, 0.42);
+  --rf-journey-card-border: rgba(154, 171, 196, 0.18);
+  --rf-journey-card-hover-bg: rgba(16, 38, 60, 0.62);
+  --rf-journey-card-hover-border: rgba(194, 161, 103, 0.32);
+  --rf-journey-card-focus-shadow:
+    0 14px 28px -24px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --rf-journey-stage: #06111f;
+  --rf-journey-atlas-bg:
+    radial-gradient(70% 62% at 50% 42%, rgba(63, 208, 194, 0.08), transparent 74%),
+    #06111f;
+  --rf-journey-control-bg: linear-gradient(180deg, rgba(7, 20, 35, 0.9), rgba(5, 15, 27, 0.84));
+  --rf-journey-control-border: rgba(194, 161, 103, 0.28);
+  --rf-journey-control-shadow:
+    0 18px 34px -26px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --rf-journey-control-ink: #b9c7d4;
+  --rf-journey-control-active-bg: rgba(94, 234, 212, 0.14);
+  --rf-journey-control-active-ink: #9af2e5;
+  --rf-journey-control-active-ring: rgba(94, 234, 212, 0.3);
+  --rf-journey-hint-bg: linear-gradient(180deg, rgba(7, 20, 35, 0.82), rgba(6, 17, 30, 0.74));
+  --rf-journey-hint-border: rgba(194, 161, 103, 0.24);
+  --rf-journey-legend-bg: linear-gradient(180deg, rgba(7, 20, 35, 0.84), rgba(6, 17, 30, 0.76));
+  --rf-journey-legend-border: rgba(194, 161, 103, 0.26);
+  --rf-journey-node-label-bg: linear-gradient(180deg, rgba(7, 20, 35, 0.95), rgba(5, 15, 27, 0.91));
+  --rf-journey-node-label-border: rgba(194, 161, 103, 0.4);
+  --rf-journey-node-label-shadow:
+    0 18px 34px -22px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --rf-journey-inspector-bg:
+    radial-gradient(280px 220px at 50% 0%, rgba(194, 161, 103, 0.06), transparent 72%),
+    linear-gradient(180deg, rgba(8, 22, 38, 0.94), rgba(5, 15, 27, 0.96));
+  --rf-journey-inspector-border: rgba(194, 161, 103, 0.18);
+  --rf-journey-sheet-bg: linear-gradient(180deg, rgba(7, 20, 35, 0.98), rgba(5, 15, 27, 0.97));
+  --rf-journey-sheet-border: rgba(194, 161, 103, 0.3);
+  --rf-journey-sheet-shadow:
+    0 24px 48px -24px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --rf-journey-panel-tabs-bg: linear-gradient(180deg, rgba(9, 25, 43, 0.96), rgba(7, 20, 35, 0.92));
+  --rf-journey-panel-tabs-border: rgba(194, 161, 103, 0.22);
+  --rf-journey-panel-tabs-active-bg: rgba(94, 234, 212, 0.12);
+  --rf-journey-panel-tabs-active-ink: #9af2e5;
+  --rf-journey-panel-tabs-active-ring: rgba(94, 234, 212, 0.26);
+  --rf-journey-empty-bg: linear-gradient(180deg, rgba(7, 20, 35, 0.94), rgba(5, 15, 27, 0.9));
+  --rf-journey-empty-border: rgba(194, 161, 103, 0.34);
+  --rf-journey-fallback-bg:
+    radial-gradient(70% 64% at 50% 42%, rgba(63, 208, 194, 0.1), transparent 72%),
+    linear-gradient(160deg, #0a1d33 0%, #071426 62%, #06111f 100%);
+  --rf-journey-fallback-notice-bg: linear-gradient(180deg, rgba(7, 20, 35, 0.93), rgba(5, 15, 27, 0.88));
+  --rf-journey-fallback-border: rgba(194, 161, 103, 0.36);
+  --rf-journey-fallback-title: #f0e7d0;
+  --rf-journey-loading-card-bg: linear-gradient(180deg, rgba(12, 30, 50, 0.82), rgba(7, 20, 35, 0.76));
+  --rf-journey-loading-border: rgba(194, 161, 103, 0.22);
+  --rf-journey-loading-mark-shadow: rgba(194, 161, 103, 0.55);
+  --rf-journey-loading-ring: rgba(194, 161, 103, 0.45);
+  --rf-journey-loading-ring2: rgba(94, 234, 212, 0.42);
+  --rf-journey-loading-ring3: rgba(240, 231, 208, 0.42);
+  --rf-journey-loading-ring3-bg: rgba(194, 161, 103, 0.08);
+  --rf-journey-error-bg:
+    radial-gradient(520px 260px at 12% 0%, rgba(168, 90, 102, 0.14), transparent 72%),
+    radial-gradient(520px 280px at 92% 100%, rgba(63, 208, 194, 0.08), transparent 72%),
+    linear-gradient(160deg, #0a1d33 0%, #071426 64%, #06111f 100%);
+  --rf-journey-error-border: rgba(194, 161, 103, 0.32);
+  --rf-journey-error-shadow: 0 24px 48px -30px rgba(0, 0, 0, 0.95);
+  --rf-journey-error-emblem: rgba(194, 161, 103, 0.55);
+  --rf-journey-error-emblem2: rgba(94, 234, 212, 0.55);
+  --rf-journey-error-emblem3: rgba(194, 161, 103, 0.5);
+  --rf-journey-error-retry-bg: linear-gradient(180deg, rgba(94, 234, 212, 0.18), rgba(63, 208, 194, 0.1));
+  --rf-journey-error-retry-border: rgba(94, 234, 212, 0.45);
+  --rf-journey-error-retry-ink: #c9fbf3;
+  --rf-journey-error-retry-hover-border: rgba(139, 232, 220, 0.8);
+  --rf-journey-error-retry-hover-ink: #ffffff;
+  color: var(--rf-journey-ivory);
+  background-color: var(--rf-journey-ground);
+  background-image: var(--rf-journey-shell-bg);
+}
+
+[data-theme="light"] .rf-journey-shell,
+[data-theme="light"] .rf-journey-error,
+[data-theme="light"] .rf-journey-loading {
+  --rf-journey-ground: #efe7d5;
+  --rf-journey-shell-bg:
+    radial-gradient(900px 640px at 14% -6%, rgba(15, 118, 110, 0.09), transparent 64%),
+    radial-gradient(900px 680px at 88% 0%, rgba(31, 95, 158, 0.07), transparent 66%),
+    radial-gradient(1000px 760px at 50% 112%, rgba(154, 119, 56, 0.12), transparent 68%),
+    linear-gradient(160deg, #f6efe0 0%, #efe5d1 48%, #e7dcc4 100%);
+  --rf-journey-header-bg:
+    linear-gradient(180deg, rgba(255, 252, 245, 0.95), rgba(247, 240, 228, 0.92)),
+    radial-gradient(700px 180px at 18% 0%, rgba(15, 118, 110, 0.07), transparent 70%);
+  --rf-journey-header-border: rgba(154, 119, 56, 0.3);
+  --rf-journey-header-shadow:
+    0 16px 34px -28px rgba(58, 47, 36, 0.34),
+    inset 0 -1px 0 rgba(15, 118, 110, 0.08);
+  --rf-journey-ivory: #1f2a33;
+  --rf-journey-title-ink: #18222b;
+  --rf-journey-parchment: #2a2520;
+  --rf-journey-gold: #7a5c28;
+  --rf-journey-gold-line: rgba(138, 106, 48, 0.52);
+  --rf-journey-gold-soft: rgba(138, 106, 48, 0.24);
+  --rf-journey-turquoise: #0c6b64;
+  --rf-journey-turquoise-soft: #0c6b64;
+  --rf-journey-turquoise-line: rgba(15, 118, 110, 0.36);
+  --rf-journey-lapis: #1f5f9e;
+  --rf-journey-muted: #556270;
+  --rf-journey-stat-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.9), rgba(244, 236, 221, 0.82));
+  --rf-journey-stat-border: rgba(154, 119, 56, 0.26);
+  --rf-journey-stat-value: #1f2a33;
+  --rf-journey-stat-label: #556270;
+  --rf-journey-tab-ink: #4f5d68;
+  --rf-journey-tab-hover-bg: rgba(154, 119, 56, 0.1);
+  --rf-journey-tab-hover-border: rgba(154, 119, 56, 0.26);
+  --rf-journey-tab-active-bg: linear-gradient(180deg, rgba(15, 118, 110, 0.14), rgba(15, 118, 110, 0.06));
+  --rf-journey-tab-active-border: rgba(15, 118, 110, 0.34);
+  --rf-journey-tab-active-ink: #0a5a54;
+  --rf-journey-tab-active-shadow:
+    inset 0 0 0 1px rgba(15, 118, 110, 0.1),
+    0 10px 22px -20px rgba(15, 118, 110, 0.45);
+  --rf-journey-rail-bg:
+    radial-gradient(260px 240px at 50% 0%, rgba(154, 119, 56, 0.1), transparent 72%),
+    linear-gradient(180deg, rgba(252, 248, 239, 0.94), rgba(243, 235, 220, 0.95));
+  --rf-journey-rail-mobile-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.99), rgba(245, 238, 224, 0.99));
+  --rf-journey-rail-border: rgba(154, 119, 56, 0.22);
+  --rf-journey-rail-heading: #6d5326;
+  --rf-journey-card-bg: rgba(255, 252, 245, 0.62);
+  --rf-journey-card-border: rgba(154, 119, 56, 0.2);
+  --rf-journey-card-hover-bg: rgba(255, 252, 245, 0.94);
+  --rf-journey-card-hover-border: rgba(154, 119, 56, 0.36);
+  --rf-journey-card-focus-shadow:
+    0 14px 28px -24px rgba(58, 47, 36, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  --rf-journey-stage: #e7dcc6;
+  --rf-journey-atlas-bg:
+    radial-gradient(70% 62% at 50% 42%, rgba(15, 118, 110, 0.08), transparent 74%),
+    #e7dcc6;
+  --rf-journey-control-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.94), rgba(246, 239, 226, 0.9));
+  --rf-journey-control-border: rgba(154, 119, 56, 0.32);
+  --rf-journey-control-shadow:
+    0 18px 34px -26px rgba(58, 47, 36, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --rf-journey-control-ink: #4f5d68;
+  --rf-journey-control-active-bg: rgba(15, 118, 110, 0.14);
+  --rf-journey-control-active-ink: #0a5a54;
+  --rf-journey-control-active-ring: rgba(15, 118, 110, 0.34);
+  --rf-journey-hint-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.9), rgba(246, 239, 226, 0.84));
+  --rf-journey-hint-border: rgba(154, 119, 56, 0.28);
+  --rf-journey-legend-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.92), rgba(246, 239, 226, 0.86));
+  --rf-journey-legend-border: rgba(154, 119, 56, 0.3);
+  --rf-journey-node-label-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.97), rgba(246, 239, 226, 0.94));
+  --rf-journey-node-label-border: rgba(154, 119, 56, 0.46);
+  --rf-journey-node-label-shadow:
+    0 18px 34px -22px rgba(58, 47, 36, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --rf-journey-inspector-bg:
+    radial-gradient(280px 220px at 50% 0%, rgba(154, 119, 56, 0.08), transparent 72%),
+    linear-gradient(180deg, rgba(252, 248, 239, 0.96), rgba(243, 235, 220, 0.97));
+  --rf-journey-inspector-border: rgba(154, 119, 56, 0.24);
+  --rf-journey-sheet-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.99), rgba(245, 238, 224, 0.98));
+  --rf-journey-sheet-border: rgba(154, 119, 56, 0.34);
+  --rf-journey-sheet-shadow:
+    0 24px 48px -24px rgba(58, 47, 36, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --rf-journey-panel-tabs-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.97), rgba(246, 239, 226, 0.93));
+  --rf-journey-panel-tabs-border: rgba(154, 119, 56, 0.26);
+  --rf-journey-panel-tabs-active-bg: rgba(15, 118, 110, 0.12);
+  --rf-journey-panel-tabs-active-ink: #0a5a54;
+  --rf-journey-panel-tabs-active-ring: rgba(15, 118, 110, 0.3);
+  --rf-journey-empty-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.96), rgba(245, 238, 224, 0.92));
+  --rf-journey-empty-border: rgba(154, 119, 56, 0.38);
+  --rf-journey-fallback-bg:
+    radial-gradient(70% 64% at 50% 42%, rgba(15, 118, 110, 0.1), transparent 72%),
+    linear-gradient(160deg, #f7f0e1 0%, #efe4cf 62%, #e7dac0 100%);
+  --rf-journey-fallback-notice-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.95), rgba(246, 239, 226, 0.9));
+  --rf-journey-fallback-border: rgba(154, 119, 56, 0.4);
+  --rf-journey-fallback-title: #18222b;
+  --rf-journey-loading-card-bg: linear-gradient(180deg, rgba(255, 252, 245, 0.9), rgba(244, 236, 221, 0.82));
+  --rf-journey-loading-border: rgba(154, 119, 56, 0.26);
+  --rf-journey-loading-mark-shadow: rgba(154, 119, 56, 0.35);
+  --rf-journey-loading-ring: rgba(154, 119, 56, 0.5);
+  --rf-journey-loading-ring2: rgba(15, 118, 110, 0.45);
+  --rf-journey-loading-ring3: rgba(42, 37, 32, 0.4);
+  --rf-journey-loading-ring3-bg: rgba(154, 119, 56, 0.1);
+  --rf-journey-error-bg:
+    radial-gradient(520px 260px at 12% 0%, rgba(180, 35, 60, 0.1), transparent 72%),
+    radial-gradient(520px 280px at 92% 100%, rgba(15, 118, 110, 0.08), transparent 72%),
+    linear-gradient(160deg, #f7f0e1 0%, #efe4cf 64%, #e7dac0 100%);
+  --rf-journey-error-border: rgba(154, 119, 56, 0.36);
+  --rf-journey-error-shadow: 0 24px 48px -30px rgba(58, 47, 36, 0.4);
+  --rf-journey-error-emblem: rgba(154, 119, 56, 0.6);
+  --rf-journey-error-emblem2: rgba(15, 118, 110, 0.6);
+  --rf-journey-error-emblem3: rgba(154, 119, 56, 0.55);
+  --rf-journey-error-retry-bg: linear-gradient(180deg, rgba(15, 118, 110, 0.16), rgba(15, 118, 110, 0.08));
+  --rf-journey-error-retry-border: rgba(15, 118, 110, 0.45);
+  --rf-journey-error-retry-ink: #0a5a54;
+  --rf-journey-error-retry-hover-border: rgba(15, 118, 110, 0.8);
+  --rf-journey-error-retry-hover-ink: #084f4a;
+}
+
+.rf-journey-error,
+.rf-journey-loading {
+  color: rgb(var(--rf-ink));
+  background-color: transparent;
+  background-image: none;
 }
 
 .rf-journey-header {
-  background:
-    linear-gradient(180deg, rgba(10, 25, 43, 0.96), rgba(7, 20, 35, 0.92)),
-    radial-gradient(700px 180px at 18% 0%, rgba(63, 208, 194, 0.08), transparent 70%);
-  border-bottom-color: rgba(194, 161, 103, 0.26) !important;
-  box-shadow:
-    0 16px 34px -28px rgba(0, 0, 0, 0.92),
-    inset 0 -1px 0 rgba(94, 234, 212, 0.07);
+  background: var(--rf-journey-header-bg);
+  border-bottom-color: var(--rf-journey-header-border) !important;
+  box-shadow: var(--rf-journey-header-shadow);
 }
 
 .rf-journey-header::after {
@@ -1378,8 +2123,8 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   background: linear-gradient(
     90deg,
     transparent 2%,
-    rgba(194, 161, 103, 0.5) 24%,
-    rgba(94, 234, 212, 0.34) 58%,
+    var(--rf-journey-gold-line) 24%,
+    var(--rf-journey-turquoise-line) 58%,
     transparent 98%
   );
 }
@@ -1391,24 +2136,24 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 .rf-journey-title {
   font-family: Georgia, "Iowan Old Style", "Times New Roman", "Vazirmatn", Tahoma, serif;
   letter-spacing: -0.012em;
-  color: #f6f0e2;
+  color: var(--rf-journey-title-ink);
   text-wrap: balance;
 }
 
 .rf-journey-stat {
-  background: linear-gradient(180deg, rgba(20, 40, 62, 0.78), rgba(8, 22, 38, 0.7));
-  border-color: rgba(194, 161, 103, 0.24) !important;
+  background: var(--rf-journey-stat-bg);
+  border-color: var(--rf-journey-stat-border) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 10px 24px -22px rgba(0, 0, 0, 0.9);
+    0 10px 24px -22px rgba(0, 0, 0, 0.35);
 }
 
 .rf-journey-stat p:first-child {
-  color: #f4ebd6;
+  color: var(--rf-journey-stat-value);
 }
 
 .rf-journey-stat p:last-child {
-  color: #b9c6d1;
+  color: var(--rf-journey-stat-label);
 }
 
 .rf-journey-tabs {
@@ -1417,22 +2162,20 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 .rf-journey-tab {
   border: 1px solid transparent;
-  color: #b9c7d4;
+  color: var(--rf-journey-tab-ink);
 }
 
 .rf-journey-tab:hover {
-  border-color: rgba(194, 161, 103, 0.22);
-  background: rgba(194, 161, 103, 0.08);
+  border-color: var(--rf-journey-tab-hover-border);
+  background: var(--rf-journey-tab-hover-bg);
   color: var(--rf-journey-ivory);
 }
 
 .rf-journey-tab[aria-selected="true"] {
-  border-color: rgba(94, 234, 212, 0.3);
-  background: linear-gradient(180deg, rgba(94, 234, 212, 0.15), rgba(63, 208, 194, 0.06)) !important;
-  color: #9af2e5 !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(94, 234, 212, 0.08),
-    0 10px 22px -20px rgba(94, 234, 212, 0.7) !important;
+  border-color: var(--rf-journey-tab-active-border);
+  background: var(--rf-journey-tab-active-bg) !important;
+  color: var(--rf-journey-tab-active-ink) !important;
+  box-shadow: var(--rf-journey-tab-active-shadow) !important;
 }
 
 .rf-journey-shell :where(button, a, input, select, [tabindex]):focus-visible {
@@ -1441,53 +2184,45 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 }
 
 .rf-journey-rail {
-  background:
-    radial-gradient(260px 240px at 50% 0%, rgba(194, 161, 103, 0.07), transparent 72%),
-    linear-gradient(180deg, rgba(9, 25, 43, 0.92), rgba(6, 17, 30, 0.94));
-  border-color: rgba(194, 161, 103, 0.18) !important;
+  background: var(--rf-journey-rail-bg);
+  border-color: var(--rf-journey-rail-border) !important;
 }
 
 .rf-journey-rail h2 {
-  color: #d9c99f;
+  color: var(--rf-journey-rail-heading);
 }
 
 .rf-journey-path-card {
-  border-color: rgba(154, 171, 196, 0.18);
-  background-color: rgba(12, 30, 50, 0.42);
+  border-color: var(--rf-journey-card-border);
+  background-color: var(--rf-journey-card-bg);
 }
 
 .rf-journey-path-card:hover {
-  border-color: rgba(194, 161, 103, 0.32);
-  background-color: rgba(16, 38, 60, 0.62);
+  border-color: var(--rf-journey-card-hover-border);
+  background-color: var(--rf-journey-card-hover-bg);
 }
 
 .rf-journey-path-card[data-focused="true"] {
-  box-shadow:
-    0 14px 28px -24px rgba(0, 0, 0, 0.92),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  box-shadow: var(--rf-journey-card-focus-shadow);
 }
 
 .rf-journey-stage-panel {
-  background: #06111f;
+  background: var(--rf-journey-stage);
 }
 
 .rf-journey-atlas {
-  background:
-    radial-gradient(70% 62% at 50% 42%, rgba(63, 208, 194, 0.08), transparent 74%),
-    #06111f;
+  background: var(--rf-journey-atlas-bg);
 }
 
 .rf-journey-controls {
-  background: linear-gradient(180deg, rgba(7, 20, 35, 0.9), rgba(5, 15, 27, 0.84)) !important;
-  border-color: rgba(194, 161, 103, 0.28) !important;
-  box-shadow:
-    0 18px 34px -26px rgba(0, 0, 0, 0.92),
-    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  background: var(--rf-journey-control-bg) !important;
+  border-color: var(--rf-journey-control-border) !important;
+  box-shadow: var(--rf-journey-control-shadow);
   backdrop-filter: blur(10px);
 }
 
 .rf-journey-controls button {
-  color: #b9c7d4;
+  color: var(--rf-journey-control-ink);
 }
 
 .rf-journey-controls button:hover {
@@ -1495,83 +2230,73 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 }
 
 .rf-journey-controls button[aria-pressed="true"] {
-  background: rgba(94, 234, 212, 0.14) !important;
-  color: #9af2e5 !important;
-  box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.3) !important;
+  background: var(--rf-journey-control-active-bg) !important;
+  color: var(--rf-journey-control-active-ink) !important;
+  box-shadow: inset 0 0 0 1px var(--rf-journey-control-active-ring) !important;
 }
 
 .rf-journey-hint {
-  background: linear-gradient(180deg, rgba(7, 20, 35, 0.82), rgba(6, 17, 30, 0.74)) !important;
-  border-color: rgba(194, 161, 103, 0.24) !important;
-  color: #b9c7d4 !important;
+  background: var(--rf-journey-hint-bg) !important;
+  border-color: var(--rf-journey-hint-border) !important;
+  color: var(--rf-journey-control-ink) !important;
 }
 
 .rf-journey-legend {
-  background: linear-gradient(180deg, rgba(7, 20, 35, 0.84), rgba(6, 17, 30, 0.76)) !important;
-  border-color: rgba(194, 161, 103, 0.26) !important;
+  background: var(--rf-journey-legend-bg) !important;
+  border-color: var(--rf-journey-legend-border) !important;
 }
 
 .rf-journey-legend p:first-child {
-  color: #d9c99f;
+  color: var(--rf-journey-rail-heading);
 }
 
 .rf-journey-node-label {
-  background: linear-gradient(180deg, rgba(7, 20, 35, 0.95), rgba(5, 15, 27, 0.91));
-  border: 1px solid rgba(194, 161, 103, 0.4);
+  background: var(--rf-journey-node-label-bg);
+  border: 1px solid var(--rf-journey-node-label-border);
   backdrop-filter: blur(8px);
-  box-shadow:
-    0 18px 34px -22px rgba(0, 0, 0, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: var(--rf-journey-node-label-shadow);
 }
 
 .rf-journey-inspector {
-  background:
-    radial-gradient(280px 220px at 50% 0%, rgba(194, 161, 103, 0.06), transparent 72%),
-    linear-gradient(180deg, rgba(8, 22, 38, 0.94), rgba(5, 15, 27, 0.96));
-  border-color: rgba(194, 161, 103, 0.18) !important;
+  background: var(--rf-journey-inspector-bg);
+  border-color: var(--rf-journey-inspector-border) !important;
 }
 
 .rf-journey-sheet {
-  background: linear-gradient(180deg, rgba(7, 20, 35, 0.98), rgba(5, 15, 27, 0.97));
-  border-color: rgba(194, 161, 103, 0.3);
-  box-shadow:
-    0 24px 48px -24px rgba(0, 0, 0, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: var(--rf-journey-sheet-bg);
+  border-color: var(--rf-journey-sheet-border);
+  box-shadow: var(--rf-journey-sheet-shadow);
 }
 
 .rf-journey-panel-tabs {
-  background: linear-gradient(180deg, rgba(9, 25, 43, 0.96), rgba(7, 20, 35, 0.92)) !important;
-  border-color: rgba(194, 161, 103, 0.22) !important;
+  background: var(--rf-journey-panel-tabs-bg) !important;
+  border-color: var(--rf-journey-panel-tabs-border) !important;
 }
 
 .rf-journey-panel-tabs button[aria-selected="true"] {
-  background: rgba(94, 234, 212, 0.12) !important;
-  color: #9af2e5 !important;
-  box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.26) !important;
+  background: var(--rf-journey-panel-tabs-active-bg) !important;
+  color: var(--rf-journey-panel-tabs-active-ink) !important;
+  box-shadow: inset 0 0 0 1px var(--rf-journey-panel-tabs-active-ring) !important;
 }
 
 .rf-journey-node-details h2 {
   font-family: Georgia, "Iowan Old Style", "Times New Roman", "Vazirmatn", Tahoma, serif;
-  color: #f6f0e2;
+  color: var(--rf-journey-title-ink);
 }
 
 .rf-journey-empty-card {
-  background: linear-gradient(180deg, rgba(7, 20, 35, 0.94), rgba(5, 15, 27, 0.9));
-  border-color: rgba(194, 161, 103, 0.34);
-  box-shadow:
-    0 24px 48px -24px rgba(0, 0, 0, 0.95),
-    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  background: var(--rf-journey-empty-bg);
+  border-color: var(--rf-journey-empty-border);
+  box-shadow: var(--rf-journey-sheet-shadow);
 }
 
 .rf-journey-fallback {
-  background:
-    radial-gradient(70% 64% at 50% 42%, rgba(63, 208, 194, 0.1), transparent 72%),
-    linear-gradient(160deg, #0a1d33 0%, #071426 62%, #06111f 100%);
+  background: var(--rf-journey-fallback-bg);
 }
 
 .rf-journey-fallback-notice {
-  background: linear-gradient(180deg, rgba(7, 20, 35, 0.93), rgba(5, 15, 27, 0.88));
-  border: 1px solid rgba(194, 161, 103, 0.36);
+  background: var(--rf-journey-fallback-notice-bg);
+  border: 1px solid var(--rf-journey-fallback-border);
   backdrop-filter: blur(10px);
 }
 
@@ -1579,7 +2304,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   font-family: Georgia, "Iowan Old Style", "Times New Roman", "Vazirmatn", Tahoma, serif;
   font-size: 14px;
   font-weight: 600;
-  color: #f0e7d0;
+  color: var(--rf-journey-fallback-title);
   letter-spacing: 0.01em;
 }
 
@@ -1588,8 +2313,8 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 }
 
 .rf-journey-loading-card {
-  background: linear-gradient(180deg, rgba(12, 30, 50, 0.82), rgba(7, 20, 35, 0.76));
-  border-color: rgba(194, 161, 103, 0.22);
+  background: var(--rf-journey-loading-card-bg);
+  border-color: var(--rf-journey-loading-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
@@ -1599,7 +2324,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   height: 7px;
   transform: rotate(45deg);
   background: var(--rf-journey-gold);
-  box-shadow: 0 0 14px rgba(194, 161, 103, 0.55);
+  box-shadow: 0 0 14px var(--rf-journey-loading-mark-shadow);
 }
 
 .rf-journey-loading-carpet {
@@ -1617,19 +2342,19 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  border: 1px solid rgba(194, 161, 103, 0.45);
+  border: 1px solid var(--rf-journey-loading-ring);
 }
 
 .rf-journey-loading-carpet span:nth-child(2) {
   inset: 18%;
-  border-color: rgba(94, 234, 212, 0.42);
+  border-color: var(--rf-journey-loading-ring2);
   border-style: dashed;
 }
 
 .rf-journey-loading-carpet span:nth-child(3) {
   inset: 36%;
-  border-color: rgba(240, 231, 208, 0.42);
-  background: rgba(194, 161, 103, 0.08);
+  border-color: var(--rf-journey-loading-ring3);
+  background: var(--rf-journey-loading-ring3-bg);
   transform: rotate(45deg);
   border-radius: 0;
 }
@@ -1638,13 +2363,10 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   position: relative;
   overflow: hidden;
   border-radius: 14px;
-  border: 1px solid rgba(194, 161, 103, 0.32);
-  background:
-    radial-gradient(520px 260px at 12% 0%, rgba(168, 90, 102, 0.14), transparent 72%),
-    radial-gradient(520px 280px at 92% 100%, rgba(63, 208, 194, 0.08), transparent 72%),
-    linear-gradient(160deg, #0a1d33 0%, #071426 64%, #06111f 100%);
+  border: 1px solid var(--rf-journey-error-border);
+  background: var(--rf-journey-error-bg);
   padding: 1.5rem;
-  box-shadow: 0 24px 48px -30px rgba(0, 0, 0, 0.95);
+  box-shadow: var(--rf-journey-error-shadow);
 }
 
 .rf-journey-error-card {
@@ -1663,29 +2385,29 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 .rf-journey-error-emblem span {
   position: absolute;
   inset: 0;
-  border: 1px solid rgba(194, 161, 103, 0.55);
+  border: 1px solid var(--rf-journey-error-emblem);
   transform: rotate(45deg);
 }
 
 .rf-journey-error-emblem span:nth-child(2) {
   inset: 7px;
-  border-color: rgba(94, 234, 212, 0.55);
+  border-color: var(--rf-journey-error-emblem2);
 }
 
 .rf-journey-error-emblem span:nth-child(3) {
   inset: 14px;
-  background: rgba(194, 161, 103, 0.5);
+  background: var(--rf-journey-error-emblem3);
 }
 
 .rf-journey-error-retry {
-  border: 1px solid rgba(94, 234, 212, 0.45);
-  background: linear-gradient(180deg, rgba(94, 234, 212, 0.18), rgba(63, 208, 194, 0.1));
-  color: #c9fbf3;
+  border: 1px solid var(--rf-journey-error-retry-border);
+  background: var(--rf-journey-error-retry-bg);
+  color: var(--rf-journey-error-retry-ink);
 }
 
 .rf-journey-error-retry:hover {
-  border-color: rgba(139, 232, 220, 0.8);
-  color: #ffffff;
+  border-color: var(--rf-journey-error-retry-hover-border);
+  color: var(--rf-journey-error-retry-hover-ink);
 }
 
 [dir="rtl"] .rf-journey-title,
@@ -1695,7 +2417,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 @media (max-width: 1023px) {
   .rf-journey-rail {
-    background: linear-gradient(180deg, rgba(7, 20, 35, 0.985), rgba(5, 15, 27, 0.985));
+    background: var(--rf-journey-rail-mobile-bg);
   }
 }
 
@@ -1773,4 +2495,28 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   .rf-journey-fallback-notice {
     max-width: none;
   }
+}
+
+/* Shared workstation helpers -------------------------------------------------
+ * Semantic, theme-aware gradients and active navigation marker used by
+ * conventional surfaces. Kept minimal: ornament stays restrained.
+ */
+.rf-hero-panel {
+  background:
+    radial-gradient(900px 360px at 10% -20%, rgb(var(--rf-accent-strong) / 0.12), transparent 62%),
+    radial-gradient(700px 320px at 96% 0%, rgb(var(--rf-lapis) / 0.1), transparent 64%),
+    linear-gradient(135deg, rgb(var(--rf-surface)) 0%, rgb(var(--rf-raised)) 52%, rgb(var(--rf-sunken)) 100%);
+  border-color: rgb(var(--rf-border) / 0.8);
+}
+
+.rf-nav-active {
+  box-shadow: inset 2px 0 0 0 rgb(var(--rf-accent) / 0.9);
+}
+
+[dir="rtl"] .rf-nav-active {
+  box-shadow: inset -2px 0 0 0 rgb(var(--rf-accent) / 0.9);
+}
+
+.rf-journey-vignette {
+  background: radial-gradient(ellipse at center, transparent 44%, rgb(var(--rf-scrim) / 0.2) 100%);
 }

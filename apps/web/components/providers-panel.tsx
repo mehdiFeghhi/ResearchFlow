@@ -192,7 +192,7 @@ function ConnectionCard({
             <input autoComplete="off" className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm" onChange={(event) => setApiKey(event.target.value)} placeholder={connection.apiKeyMasked ?? t("apiKeyPlaceholder")} type="password" value={apiKey} />
           </label>
           <div className="sm:col-span-2">
-            <button className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-[#04121a] disabled:opacity-50" disabled={busy} onClick={() => void saveEdit()} type="button">
+            <button className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-contrast disabled:opacity-50" disabled={busy} onClick={() => void saveEdit()} type="button">
               {t("saveChanges")}
             </button>
           </div>
@@ -479,7 +479,7 @@ export function ProvidersPanel() {
           <button className="rounded border border-border px-3 py-1.5 text-sm hover:bg-raised disabled:opacity-50" data-testid="provider-test-draft" disabled={busy} onClick={() => void testDraft()} type="button">
             {busy ? t("working") : t("testConnection")}
           </button>
-          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a] disabled:opacity-50" data-testid="provider-save" disabled={busy} onClick={() => void addConnection()} type="button">
+          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast disabled:opacity-50" data-testid="provider-save" disabled={busy} onClick={() => void addConnection()} type="button">
             {t("saveConnection")}
           </button>
         </div>

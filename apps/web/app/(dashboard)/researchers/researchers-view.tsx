@@ -372,7 +372,7 @@ function Timeline({
       <div className="absolute inset-y-0 right-0 bg-accent/[0.08]" style={{ left: `${band}%` }} />
       {months.map(({ x, date }) => (
         <Fragment key={x}>
-          <div className="absolute inset-y-0 w-px bg-[#cfd7e3]" style={{ left: `${x}%` }} />
+          <div className="absolute inset-y-0 w-px bg-border" style={{ left: `${x}%` }} />
           {labels ? (
             <span className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap pl-[5px] text-[11.5px] text-muted" style={{ left: `${x}%` }}>
               {w.fmtMonth(date)}
@@ -428,7 +428,7 @@ function Timeline({
                   key={p.id}
                   type="button"
                   aria-label={`${p.title} (${w.fmtDay(p.published)})`}
-                  className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_#fff] transition-transform hover:z-10 hover:scale-[1.35] ${
+                  className={`absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-raised transition-transform hover:z-10 hover:scale-[1.35] ${
                     hits.includes(p) ? "" : "opacity-15"
                   }`}
                   style={{ left: `${x}%`, top: `calc(50% + ${offset}px)`, background: directionOf(p).color }}
@@ -452,11 +452,11 @@ function Timeline({
       {tip ? (
         <div
           role="tooltip"
-          className="pointer-events-none fixed z-50 rounded-md bg-ink px-2.5 py-1.5 text-[12.5px] leading-snug text-white shadow-overlay"
+          className="pointer-events-none fixed z-50 rounded-md bg-inverse px-2.5 py-1.5 text-[12.5px] leading-snug text-inverse-ink shadow-overlay"
           style={{ left: tip.left, top: tip.top, maxWidth: tip.width }}
         >
           <div>{tip.p.title}</div>
-          <div className="mt-0.5 text-[#aeb9c7]">
+          <div className="mt-0.5 text-muted">
             {w.fmtDay(tip.p.published)} · {w.label(directionOf(tip.p))} ·{" "}
             {tip.p.researchers.map((x) => w.role(x.position, tip.p.authors.length)).join(", ")}
           </div>

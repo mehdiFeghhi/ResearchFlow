@@ -65,7 +65,7 @@ export function GalaxyInspector({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="galaxy-inspector">
-      <div className="flex items-center justify-between gap-2 border-b border-[#b8955a]/18 px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-gold/20 px-3.5 py-2.5">
         <p className="rf-galaxy-eyebrow text-[11px] font-semibold uppercase tracking-[0.16em]">
           {t("inspectorTitle")}
         </p>
@@ -85,7 +85,7 @@ export function GalaxyInspector({
         <section>
           <div className="flex flex-wrap items-center gap-1.5">
             {isFocal ? (
-              <span className="rounded border border-[#b8955a]/50 bg-[#b8955a]/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#e6c98f]">
+              <span className="rounded border border-gold/50 bg-gold/10 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-gold-bright">
                 {t("focalBadge")}
               </span>
             ) : null}
@@ -114,7 +114,7 @@ export function GalaxyInspector({
 
         <div
           aria-hidden="true"
-          className="h-px bg-gradient-to-r from-transparent via-[#b8955a]/35 to-transparent"
+          className="h-px bg-gradient-to-r from-transparent via-gold/35 to-transparent"
         />
 
         <section className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
@@ -155,7 +155,7 @@ export function GalaxyInspector({
           <div className="mt-2 grid grid-cols-2 gap-1.5">
             {EXPAND_MODES.map((item) => (
               <button
-                className="inline-flex min-h-9 items-center justify-center rounded-md border border-border/70 px-2 py-1.5 text-[11px] text-muted transition-colors hover:border-[#b8955a]/45 hover:text-ink disabled:opacity-50"
+                className="inline-flex min-h-9 items-center justify-center rounded-md border border-border/70 px-2 py-1.5 text-[11px] text-muted transition-colors hover:border-gold/45 hover:text-ink disabled:opacity-50"
                 data-testid={`galaxy-expand-${item.mode}`}
                 disabled={!writable || expandingPaperId === paper.id}
                 key={item.mode}
@@ -187,7 +187,7 @@ export function GalaxyInspector({
 
         <section className="flex flex-wrap gap-1.5">
           <button
-            className="inline-flex min-h-9 items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-[11px] font-semibold text-[#04121a] transition-opacity hover:opacity-90"
+            className="inline-flex min-h-9 items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-[11px] font-semibold text-accent-contrast transition-opacity hover:opacity-90"
             data-testid="galaxy-inspector-center"
             onClick={() => onCameraFocus(paper.id)}
             type="button"

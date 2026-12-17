@@ -63,7 +63,16 @@
     "passwordTooShort": "新密码至少 {min} 位。",
     "passwordIncorrect": "当前密码不正确。",
     "passwordUnchanged": "新密码不能与当前密码相同。",
-    "passwordSaveFailed": "修改失败，请重试。"
+    "passwordSaveFailed": "修改失败，请重试。",
+    "appearanceHeading": "外观",
+    "appearanceDescription": "选择 ResearchFlow 在此账户下的外观。跟随系统会使用设备的浅色或深色偏好；选择会保存到您的个人资料和此浏览器。",
+    "appearanceSystemLabel": "跟随系统",
+    "appearanceSystemDescription": "跟随设备的浅色或深色外观。",
+    "appearanceLightLabel": "浅色",
+    "appearanceLightDescription": "日光羊皮纸、绿松石釉彩与青金石墨色。",
+    "appearanceDarkLabel": "深色",
+    "appearanceDarkDescription": "深青金石夜色、暖象牙与克制的光感。",
+    "appearanceCurrent": "当前外观：{theme}"
   },
   "auth": {
     "signInEyebrow": "欢迎回来",
