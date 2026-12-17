@@ -1,6 +1,6 @@
 # M1 — Hermes Production Image and Agent Runtime Readiness
 
-**Date:** 2026-12-16
+**Date:** 2026-12-16 (final-candidate revalidation added 2026-12-17)
 **Scope:** canonical Hermes/plugin/image versioning, reproducible OCI image rebuild with repository plugin 1.4.0,
 real production OCI runtime validation, Ollama 7B empty-final-answer investigation, and v0.1.0 deployment decision.
 **Related audit findings:** RB-02, RB-03, RB-04, H-01, H-02, H-03, S-03.
@@ -40,7 +40,7 @@ removed:
 - Deterministic archive SHA-256: `26bec831f585088e1fae3f22d64328f144b6465029fce134a04ad28a04595543`
 - Hermes: v1.0.0 @ `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`; Plugin: `researchflow_hermes` 1.4.0, 36 tools; Python 3.14.0; sandbox UID 10001.
 - Rootfs verification: `/opt/researchflow/hermes-plugin/researchflow_hermes/plugin.yaml` reports `version: 1.4.0` and 36 declared tools; no stale 1.1.0 implementation.
-- Manifest/digest consistency tests: `services/hermes/tests/test_runtime_manifest.py` (6 tests) verified plugin metadata, build-script validation, lock/manifest hashes, env/docs pins, Dockerfile defaults and TypeScript single-source import.
+- Runtime/manifest test suites (`services/hermes/tests`, 8 tests: 6 manifest/lock/env/docs/TypeScript checks + 2 runtime initializer tests) passed on the final candidate. The deterministic OCI lock outputs from two independent builds and the committed `services/hermes/runtime-image.lock.json` are byte-identical (SHA-256 `4fd0c9e7465d8543fabd2ffc37f3d26b9167b03c04e8479b08fee847cd35dd9b`), with archive SHA-256 `26bec831f585088e1fae3f22d64328f144b6465029fce134a04ad28a04595543`.
 
 `AGENT_OCI_IMAGE_DIGEST` in `.env.example` and `deploy/env/production.env.example`, and the operator deployment
 guides, now reference this digest/tag and plugin 1.4.0/36 tools. `docs/architecture/HERMES-OCI-OPERATIONS.md` records
@@ -133,3 +133,23 @@ identical lock, `m9b4-oci-smoke.ts`, `m12-oci-isolation.ts` (51/51 PASS), `m9b3-
 (replay/cancel PASS), `m9b3-recovery.ts` (failure/recovery PASS), `m9b3-isolation.ts` (15/15 PASS), live approval
 draft/propose/decide flow, app/worker restart persistence check, and supervisor stop cleanup check. Broader database
 suites and canonical Playwright E2E are reported in `docs/release/M1-FINAL-REGRESSION-REPORT.md`.
+
+## 7. Final-candidate revalidation (2026-12-17, integrated code `f94316a`)
+
+The merged runtime implementation is unchanged from the validated PR #37 code; revalidation ran against the final integrated `main` code candidate (`f94316aa232cdd917182b211509acb603f787a1`; application code identical to `062aae4`, PR #40 changed only the Qdrant image/workflow). The disposable agent validation database was upgraded to the final 82-migration schema before running.
+
+| Check | Final-candidate result |
+|---|---|
+| OCI smoke | `m9b4-oci-smoke.ts`: health true, unauthorized `/v1/runs/unknown` 401, authorized 404, runtime `1.0.0@fe013fdb29379de4631+ll7`, 13.2 s, stopped/cleaned |
+| Isolation (adversarial) | `m12-oci-isolation.ts` with security probe: **51/51 PASS, verdict PASS** (namespaces, Landlock ABI 7, seccomp 2, caps 0, NoNewPrivs 1, read-only rootfs, blocked host/Ollama/Postgres/internet/NAT, kill/re-provision, fail-closed) |
+| 4096-token failure reproduction | `qwen2.5:7b-instruct` default 4096 context, run `cmxqt2qnn0018i0gs6gufwves`: **FAILED** `empty_final_answer`, empty assistant message, no tool calls |
+| 16384-token resolution | `qwen2.5:7b-m1` (`num_ctx=16384`), run `cmxqt2vu0001ki0gs036v7k9e`: **SUCCEEDED**, 15 events (`tool.started` 1, `tool.completed` 1, `message.delta` 12, `run.completed` 1), `research.list_library` `SUCCEEDED`/`ALLOWED`, final answer: `The available paper in this workspace is titled "sample-paper".` |
+| User B live tool run | Run `cmxqt381b001xi0gsafqn3fq9`: **SUCCEEDED**, 21 events, `research.list_library` `SUCCEEDED`/`ALLOWED`, answer reports the B library is empty |
+| Cross-user/workspace isolation | `m9b3-isolation.ts`: **15/15 passed** (per-sandbox token separation, cross-token 401, cross-run 404, B cannot access A workspace/conversation/run, chunk isolation 2 vs 0) |
+| SSE replay / cancellation | `m9b3-lifecycle.ts`: replay 15 events, resumed from seq 5 with 9 contiguous events and 0 duplicates; live run `cmxqt42ry002fi0gso6lofqzu` saw RUNNING, cancel HTTP 200, final **CANCELLED** |
+| Crash and recovery | `m9b3-recovery.ts`: killed sandbox PID 241319 during run `cmxqt4542002si0gskmllf251`; run converged to **PAUSED** (not falsely SUCCEEDED); recovery run `cmxqt46s60031i0gscwse5q1a` **SUCCEEDED** with new PID 252987/new endpoint and conversation history retained (2 messages) |
+| Approval lifecycle | Draft `DRAFT`, staged `approval_required`, owner decision HTTP 200 `APPROVED`, artifact `EXECUTED`, canonical reading report `PUBLISHED`; run cancel HTTP 200; `pass: true` |
+| Persistence across restart | Restarted app and worker; authenticated API returned conversation `cmxqt2vta001fi0gszmvk3mmx` with USER + COMPLETE ASSISTANT messages and SUCCEEDED run; enabled Agent UI (manual browser screenshot) showed the same conversation, `Inspecting the library` activity, SUCCEEDED status, approval decisions and executed artifacts |
+| Cleanup | Supervisor stopped both user sandboxes; `AgentSandbox` rows `STOPPED`/`pid=null`; no `rf-hermes-*` scopes, no crun containers, no Hermes/socket-bridge processes |
+
+The 4096 v 16384 comparison used the same workspace/workspace-library prompt and tool configuration, confirming the documented serving-context requirement rather than a success-classification regression: the 4096 run is truthfully failed by `empty_final_answer`, while `num_ctx=16384` completes a real tool call and final answer.

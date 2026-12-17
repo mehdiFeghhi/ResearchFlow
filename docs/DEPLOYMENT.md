@@ -405,7 +405,7 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
 
 # 2. PDF objects (MinIO bucket) — mount a host directory so the copy persists
 docker compose -f docker-compose.prod.yml run --rm -v "$PWD/backups:/backup" \
-  --entrypoint /bin/sh create-bucket \
+  --entrypoint /bin/sh minio \
   -c "mc alias set b http://minio:9000 \"$MINIO_ROOT_USER\" \"$MINIO_ROOT_PASSWORD\" && mc mirror b/${S3_BUCKET:-paper-pdfs} /backup/pdfs"
 
 # 3. KEK and AUTH_SECRET: copy the relevant values from .env into an encrypted
@@ -418,7 +418,7 @@ Restore: stop the app (`docker compose -f docker-compose.prod.yml stop app`), lo
 docker compose -f docker-compose.prod.yml exec -T postgres \
   pg_restore -U "$POSTGRES_USER" -d "${POSTGRES_DB:-paper_viewer}" --clean --if-exists < db-backup.dump
 docker compose -f docker-compose.prod.yml run --rm -v "$PWD/backups:/backup" \
-  --entrypoint /bin/sh create-bucket \
+  --entrypoint /bin/sh minio \
   -c "mc alias set b http://minio:9000 \"$MINIO_ROOT_USER\" \"$MINIO_ROOT_PASSWORD\" && mc mirror /backup/pdfs b/${S3_BUCKET:-paper-pdfs}"
 docker compose -f docker-compose.prod.yml up -d app
 ```

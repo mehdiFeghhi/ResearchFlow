@@ -12,10 +12,10 @@
 | ResearchFlow app | `Dockerfile`, `docker-compose.prod.yml` | RC build tag `researchflow-app:0.1.0-rc.1`; release `ghcr.io/<owner>/researchflow-app:0.1.0` with digest | Multi-stage build: builder (full deps, Next build), prod-deps (production-only deps + Prisma generate with OpenSSL), runtime from digest-pinned `public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:bb1bfa8e…04e27070`, OS `apt-get upgrade` + runtime-only packages, npm/corepack/pnpm/yarn removed, unused `zlib1g` purged, non-root UID/GID 1001, cap_drop ALL, no-new-privileges, healthcheck, loopback published port only |
 | ResearchFlow embedding | `services/embedding-service/Dockerfile`, Compose profile `embedding` | Independent service `researchflow-embedding:1.0.0` | Python wrapper serving BGE-M3; requires model files volume and API key; base/ranges tag-pinned gaps remain |
 | ResearchFlow Hermes agent | `services/hermes/runtime-manifest.json`, `runtime-image.lock.json`, offline `build-oci-image.py`; alternative `services/hermes/Dockerfile` | Independent `researchflow/hermes-agent:1.0.0-rf.4`, manifest digest `sha256:fe013fdb…514bc0` | Pinned Hermes v1.0.0 commit, locked venv Python 3.14.0, plugin 1.4.0/36 tools, deterministic minimal rootfs, seccomp/Landlock/crun/systemd user scope, UID 10001, read-only root, no capabilities after setup; reproducible lock verified twice |
-| MinIO | `deploy/minio/Dockerfile`, Compose | `researchflow-minio:RELEASE.2025-10-15T17-29-55Z` | Source-built from pinned release; builder Debian/golang bases tag-pinned; non-root? check unit/Compose has cap_drop/no-new-privileges; used only data plane; bucket-scoped app credentials provisioned separately |
+| MinIO | `deploy/minio/Dockerfile`, Compose | `researchflow-minio:RELEASE.2025-10-15T17-29-55Z` | Source-built from pinned MinIO release tag and pinned `mc` pseudo-version; builder Debian/golang bases tag-pinned (digest gap documented); Compose applies `cap_drop: ALL` and `no-new-privileges`; used only for the data plane; bucket-scoped app/backup identities are provisioned separately by `minio-provision` |
 | SearXNG (optional) | Compose `external-search` profile | `ghcr.io/searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab…ffcd0` | Pinned tag + digest, internal-only networks/no published port, secret required via env, AGPL upstream unmodified |
 | PostgreSQL | Compose | `public.ecr.aws/docker/library/postgres:16-alpine` (official ECR mirror, tag-pinned) | Internal network only; healthcheck; persistent volume; no host port published |
-| Qdrant | Compose | `researchflow-qdrant:v1.20.3` (built from pinned Qdrant v1.20.3 release asset with verified SHA-256) (tag-pinned; digest gap) | Internal network; derived index; no host port published |
+| Qdrant | `deploy/qdrant/Dockerfile`, Compose | `researchflow-qdrant:v1.20.3` | Built from the official Qdrant v1.20.3 **static-pie musl** release asset with SHA-256 `3d0dc4b50492afa37fb4657a605211e86c8e4c9ba53f31161f72ed5c60fc24a2` verified against GitHub release metadata; `public.ecr.aws/docker/library/debian:bookworm-slim` base, non-root UID 10001, owned `/qdrant/storage` + `/qdrant/snapshots`, `cap_drop: ALL`, `no-new-privileges`; Compose healthcheck and CI `readyz` gate; internal network, no host port |
 | Dev Compose | `docker-compose.yml` | Development only | Not for production/release |
 
 ## 2. Application image hardening details
@@ -46,11 +46,12 @@
   non-empty owner, justification and unexpired `reviewBy` date. CRITICAL exceptions are invalid; invalid/expired policy
   input fails closed. CI artifact `image-scan` retains SBOM, Trivy JSON, policy summary and image ID on success/failure;
   scanned tag identity is verified against built image ID.
-- **Current disposition (M1):** 0 CRITICAL; 10 HIGH exceptions for unfixed Debian base package advisories
+- **Current disposition (M1 final candidate):** 0 CRITICAL; 10 HIGH exceptions for unfixed Debian base package advisories
   (`dpkg`, `gzip`, `libacl1`, `libncursesw6`/`libtinfo6`/`ncurses-base`/`ncurses-bin`, `libsystemd0`/`libudev1`,
   `perl-base`). All have no fixed Debian bookworm version, are outside the Node/Prisma app/worker runtime path and run
   non-root with cap_drop ALL; owner `release-manager`, reviewBy `2027-03-31`. Exceptions are visible in summary output
   (unused exceptions also reported) and expire/re-review; never silent/permanent.
+- **Final-candidate evidence (`f94316a`, Deployment smoke run `49934194604`):** Trivy 0.70.0 scan PASS with image ID `sha256:0a411d7581a89d5d36c36a73c16b56dece024c2b298e281fe2fc430055c106d9`, 0 CRITICAL / 10 accepted HIGH / 0 blocking; SPDX SBOM, Trivy JSON, policy summary and image ID retained as CI artifacts; see `docs/security/M1-CONTAINER-SECURITY-REPORT.md`.
 - **Why acceptable:** all previously reported Critical/High actionable findings (npm/corepack/pnpm bundled deps, Prisma
   tooling transitive advisories, fixed Debian packages) are eliminated; remaining base OS advisories are individually
   reviewed with explicit expiry.
@@ -65,7 +66,9 @@
   deterministic build verified by two builds; plugin tests/manifest tests run in CI. OCI rootfs executed through production
   driver for isolation/tool/runtime validation.
 - Embedding service Python requirements use version ranges and its Dockerfile base is tag-only; MinIO builder bases and
-  Postgres/Qdrant tags are not digest-pinned. These are documented reproducibility gaps for future releases (not hidden).
+  Postgres tags are not digest-pinned. Qdrant uses a pinned-source static musl release asset with verified SHA-256 and a
+  Debian point-release base tag; base-image digest pinning for these service images remains a documented reproducibility
+  gap for future releases (not hidden).
 
 ## 5. Compose and deployment assessment
 
@@ -73,9 +76,10 @@
 and optional `embedding`/`external-search` profiles; app/worker build from `Dockerfile` and use explicit
 `researchflow-app:0.1.0-rc.1` RC tag. Migration is one-shot explicit `migrate` service using Node/Prisma CLI. App depends
 on healthy Postgres + successful minio-provision/migrate; MinIO identities separate root vs bucket-scoped app/backup.
-Agent is explicitly unsupported in Compose; host-native OCI only. CI Deployment smoke exercises config validation, image
-build, MinIO scoped identity, migrations, health, bootstrap/upload/extraction/private PDF, session revocation, metrics auth,
-restart persistence, teardown.
+Agent is explicitly unsupported in Compose; host-native OCI only (`AGENT_ENABLED=false` default; Agent production profile
+validated conditionally per `docs/agents/M1-HERMES-PRODUCTION-READINESS.md`). CI Deployment smoke exercises config
+validation, image build, MinIO scoped identity, pinned Qdrant image build + health/`readyz` gate, migrations, health,
+bootstrap/upload/extraction/private PDF, session revocation, metrics auth, restart persistence, teardown.
 
 ## 6. Release requirements
 

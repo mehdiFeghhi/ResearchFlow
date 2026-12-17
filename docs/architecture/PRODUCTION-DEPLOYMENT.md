@@ -10,7 +10,7 @@ prerequisite.
 
 | Item | Value |
 |---|---|
-| Application | `main` @ `0a85107` (pre-release M1 candidate) |
+| Application | `main` @ `f94316aaa232cdd917182b211509acb603f787a1` (M1 final integrated candidate; no release tag) |
 | Hermes image | `researchflow/hermes-agent:1.0.0-rf.4` |
 | Image digest | `sha256:fe013fdb29379de463149e2bcffcf8c25d74d0c0f46167e170ac6756d6514bc0` |
 | Hermes | v1.0.0 @ `2e0157dd930767521e3f9ed1a7f61a7b59a0576d` |
@@ -187,6 +187,8 @@ Set every required value. Generate secrets with `openssl rand`. **Back up
 `LLM_KEY_ENCRYPTION_SECRET` out of band**; losing it makes stored provider keys
 unrecoverable. Never commit the filled file.
 
+`deploy/scripts/install-systemd.sh` (below) materializes missing `minio.env`, `embedding.env`, `external-search.env` and `qdrant/config.yaml` from committed templates without overwriting existing files; review and replace placeholders in each template before starting units.
+
 Install the seccomp profile and the Hermes image rootfs:
 
 ```bash
@@ -200,7 +202,8 @@ tar -C /var/lib/researchflow/hermes/rootfs -xf <verified-image-rootfs.tar>
 If using Compose:
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d postgres minio create-bucket qdrant
+docker compose -f docker-compose.prod.yml up -d postgres minio qdrant
+docker compose -f docker-compose.prod.yml up minio-provision
 docker compose -f docker-compose.prod.yml --profile embedding up -d embedding
 ```
 
@@ -218,9 +221,8 @@ under `deploy/systemd/researchflow-{minio,qdrant,embedding}.service`.
 set -a; . /var/lib/researchflow/config/production.env; set +a
 pnpm --filter @paper-viewer/db exec prisma migrate deploy --schema prisma/schema.prisma
 
-# Create the document bucket through the storage CLI (no mc dependency).
-node node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs \
-  packages/storage/scripts/storage-cli.ts ensure-bucket
+# Create the document bucket through the storage bootstrap script (no mc dependency).
+node packages/storage/scripts/create-bucket.mjs
 ```
 
 Open `https://<host>/bootstrap` and create the first owner (password ≥ 12
@@ -241,6 +243,8 @@ deploy/scripts/install-systemd.sh \
 systemctl --user start researchflow-app.service researchflow-worker.service
 systemctl --user enable researchflow-app.service researchflow-worker.service
 ```
+
+The installer installs `researchflow-external-search.service` and generates its config template; add `--with-external-search` only after configuring SearXNG and replacing the external-search token placeholder. Service config templates contain placeholder secrets and must be edited (mode 0600) before starting optional units.
 
 For a service account that is not logged in, enable lingering once as root:
 `loginctl enable-linger researchflow`.
@@ -336,8 +340,8 @@ PostgreSQL is canonical. Qdrant is derived and rebuildable.
 ### 6.1 Initial / recovery build
 
 ```bash
-node node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs \
-  --tsconfig apps/web/tsconfig.json apps/web/scripts/m9b6-reindex.ts \
+pnpm --filter @paper-viewer/db exec tsx --tsconfig ../../apps/web/tsconfig.json \
+  ../../apps/web/scripts/m9b6-reindex.ts \
   [--workspace <id>] [--dry-run]
 ```
 
@@ -349,8 +353,8 @@ dimension, metric or normalization mismatch.
 ### 6.2 Verification
 
 ```bash
-node node_modules/.pnpm/tsx@4.22.4/node_modules/tsx/dist/cli.mjs \
-  --tsconfig apps/web/tsconfig.json apps/web/scripts/m9b6-retrieval-check.ts \
+pnpm --filter @paper-viewer/db exec tsx --tsconfig ../../apps/web/tsconfig.json \
+  ../../apps/web/scripts/m9b6-retrieval-check.ts \
   --base http://127.0.0.1:3000 \
   --email <owner@example.test> --password <password> \
   --workspace <workspace-id> --other-workspace <other-id> \
@@ -515,7 +519,7 @@ PostgreSQL and SSE resumes from `Last-Event-ID`.
 | Sandbox endpoint connection refused | worker restarted, stale relay | run one Agent request to re-provision, or restart the worker |
 | `did not become healthy` | Hermes failed to bind | inspect `container.log`; a bind outside the allowlist is `EACCES` |
 | `cpu.max is not writable` | cpu controller not delegated | affinity still enforced; delegate `cpu` for quota |
-| MinIO upload 403 | bucket/credentials mismatch | re-run `ensure-bucket`; check `S3_*` |
+| MinIO upload 403 | bucket/credentials mismatch | re-run `node packages/storage/scripts/create-bucket.mjs` (or Compose `minio-provision`); check `S3_*` |
 | Worker idle but jobs pending | worker not running or DB claim failure | `systemctl --user status researchflow-worker`; check `worker.log` |
 | Backup restore count mismatch | restored over a live DB or partial dump | restore into a fresh database; re-run the drill |
 
@@ -536,8 +540,7 @@ PostgreSQL and SSE resumes from `Last-Event-ID`.
   against plain HTTP is rejected by design. Terminate TLS and run the browser
   suite against the HTTPS host. The M9-B.5 browser evidence remains valid for
   the same application build.
-- Qdrant on the validation host is 1.19.2 while the Compose pin is 1.20.3; the
-  v1 REST surface used here is stable, but confirm the deployed minor version.
+- The Compose pin `researchflow-qdrant:v1.20.3` is built from the official static musl release asset (SHA-256 verified) with a health/`readyz` gate in CI Deployment smoke; the older host-native M9 validation ran against Qdrant 1.19.2. Confirm the deployed minor version on your host.
 - Residual OS-package findings are unchanged from M9-B.5: 64 medium/low, no
   reachable path in the sandbox; see `M9-B5-VULNERABILITY-SCAN.json`.
 - **Native memory/skills approval** is a per-user native file queue, not a

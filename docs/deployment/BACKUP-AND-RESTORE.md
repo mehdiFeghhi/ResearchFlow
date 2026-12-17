@@ -10,7 +10,7 @@ ResearchFlow ships operator scripts under `deploy/scripts/`:
 
 - Host tools: `pg_dump`, `pg_dumpall`, `psql`, `createdb`, `dropdb`, `pg_restore`, `gpg`, `python3`, `curl`, and repository dependencies installed (`pnpm install --frozen-lockfile`), including the workspace `tsx` binary.
 - `RESEARCHFLOW_BACKUP_PASSPHRASE_FILE` pointing to a readable passphrase file (mode 0600) for encrypted backups. Store the passphrase **separately** from the backups.
-- `RESEARCHFLOW_BACKUP_PASSPHRASE_FILE` is not in `deploy/env/production.env.example` by accident: it must be set deliberately. `backup.sh` refuses without it unless `--allow-unencrypted` is passed for a local drill.
+- `RESEARCHFLOW_BACKUP_PASSPHRASE_FILE` is present in `deploy/env/production.env.example` as an explicit path (`/var/lib/researchflow/config/backup.pass`); create the passphrase file separately, never inside the backup destination, and keep a secure copy out of band. `backup.sh` refuses without a readable passphrase file unless `--allow-unencrypted` is passed for a local drill.
 - An env file (`--env-file`) with `DATABASE_URL`, S3 settings and optional `QDRANT_URL`/`QDRANT_API_KEY`, `AGENT_SANDBOX_ROOT`. Optional Qdrant/S3 variables may be absent; `backup.sh` handles an unset `QDRANT_URL`.
 
 ## 2. Backup
@@ -56,7 +56,7 @@ Against the disposable PostgreSQL/MinIO clean-install rehearsal (1 user, 1 works
 2. `restore-verify.sh --target-db rf_release_restore_verify --target-bucket rf-release-restore --recreate` → exit 0; `restore-report.json`: `"ok": true`; expected/restored counts equal (`users:1, workspaces:1, papers:1, documents:1, documentChunks:2, ...`); S3 verification `ok: true, expected:1, verified:1, failed:0, totalBytes:1323`; Hermes `restored:false` (no `AGENT_SANDBOX_ROOT`); `failures: []`.
 3. Guard tests: live DB target refused (exit 2), live bucket target refused (exit 2), non-isolated DB name refused (exit 2).
 
-**Limitations:** the rehearsal did not include Qdrant snapshots, Hermes homes or applying cluster globals; it used a single generated MinIO identity rather than a separate restore identity. The restore target was a fresh local PostgreSQL database; no retention deletion was exercised. Back up the passphrase and `LLM_KEY_ENCRYPTION_SECRET` separately from backup artifacts.
+**Limitations:** the rehearsal did not include Qdrant snapshots, Hermes homes or applying cluster globals; it used a single generated MinIO identity rather than a separate restore identity. The restore target was a fresh local PostgreSQL database; no retention deletion was exercised. Back up the passphrase and `LLM_KEY_ENCRYPTION_SECRET` separately from backup artifacts. On the M1 final candidate, shell syntax (`bash -n`) passed for the backup/restore scripts; an automated CI shell-script test suite was not added and remains a documented limitation (see `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md`, H-05).
 
 ## 5. Restore to a new host (disaster recovery)
 

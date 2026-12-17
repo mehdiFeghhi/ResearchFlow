@@ -5,9 +5,9 @@ This guide covers the supported production topology, security responsibilities, 
 ## 1. Topology
 
 - **Compose stack (`docker-compose.prod.yml`)** is the supported v0.1.0 production topology for **Profile A (core, `AGENT_ENABLED=false`)**: PostgreSQL 16, MinIO (built image), one-shot `minio-provision` for a bucket-scoped application identity, one-shot `migrate`, `app` (UID 1001, all capabilities dropped, `no-new-privileges`, loopback port binding `127.0.0.1:3000`), and `worker` (same image, no ports). Optional `embedding` and `external-search` profiles are operator-selected.
-- **Host-native systemd** units under `deploy/systemd/` remain documented for the long-term Agent/data-plane topology; they are not the primary v0.1.0 release path. The app unit now launches Next explicitly on `127.0.0.1:3000`. `deploy/scripts/install-systemd.sh` templates units, but operators must provision service config files (`minio.env`, `embedding.env`, Qdrant config) and review the operator environment template (`deploy/env/production.env.example`).
+- **Host-native systemd** units under `deploy/systemd/` are the supported path for the host-native Agent/data-plane topology (Profile B) and remain documented for operators who do not use Compose. The app unit launches Next explicitly on `127.0.0.1:3000`. `deploy/scripts/install-systemd.sh` templates units and materializes missing service configs (`minio.env`, `embedding.env`, `external-search.env`, `qdrant/config.yaml`) from committed `deploy/env/*.example` templates without overwriting existing files; it always installs the `researchflow-external-search` unit and enables it when passed `--with-external-search`. Operators must review and replace placeholders in `deploy/env/production.env.example` and the generated service templates before starting services. See [`../architecture/PRODUCTION-DEPLOYMENT.md`](../architecture/PRODUCTION-DEPLOYMENT.md).
 - **Legacy Vercel/web-only notes** in `docs/DEPLOYMENT.md` are historical and not exercised by v0.1.0 release validation. Do not mix them with Compose instructions.
-- **Agent runtime** is disabled by default and excluded from the v0.1.0 supported production profile; see [`../agents/V0.1.0-AGENT-RELEASE-VALIDATION.md`](../agents/V0.1.0-AGENT-RELEASE-VALIDATION.md).
+- **Agent runtime** is disabled by default (`AGENT_ENABLED=false`) and is supported conditionally in the v0.1.0 profile only on host-native OCI deployments that satisfy the documented prerequisites and use the pinned `researchflow/hermes-agent:1.0.0-rf.4` image, plugin 1.4.0 (36 tools) and a tool-capable model with adequate serving context. Compose remains a non-Agent topology. See [`../agents/M1-HERMES-PRODUCTION-READINESS.md`](../agents/M1-HERMES-PRODUCTION-READINESS.md) and [`../architecture/HERMES-OCI-OPERATIONS.md`](../architecture/HERMES-OCI-OPERATIONS.md).
 
 ## 2. Network, TLS, and reverse proxy
 
@@ -39,7 +39,7 @@ These are planning estimates, not measured benchmarks: core stack 4 CPU / 8 GB R
 - [ ] `METRICS_TOKEN` set and metrics scrape verified; 404 without token.
 - [ ] Backup timer/manual backup configured with an encryption passphrase; restore drill recorded (see `BACKUP-AND-RESTORE.md`).
 - [ ] `LLM_KEY_ENCRYPTION_SECRET` backed up out-of-band.
-- [ ] Container image scanned/SBOM reviewed (see release report for open image findings).
+- [ ] Container image scanned/SBOM reviewed (policy gate must pass; 0 CRITICAL, every HIGH owned/unexpired; see [`../security/M1-CONTAINER-SECURITY-REPORT.md`](../security/M1-CONTAINER-SECURITY-REPORT.md)).
 - [ ] Reverse proxy TLS, HSTS, `APP_URL`, `TRUST_PROXY` and firewall reviewed.
 - [ ] `digest-trigger` GitHub workflow variables (`APP_URL`, `CRON_SECRET`) configured only if you use that deployment-specific scheduled digest; otherwise ignore/disable the workflow.
 
@@ -55,10 +55,10 @@ These are planning estimates, not measured benchmarks: core stack 4 CPU / 8 GB R
 | SearXNG + external-search | Optional | No public ports; requires internal token + SearXNG secret; workspace consent still required for Agent use |
 | Docling sidecar | Optional, operator-provided | `STRUCTURED` only; OCR/VLM unsupported |
 | Website Chromium renderer | Optional | `WEBSITE_BROWSER_RENDERING=auto|require`; review risk of unsandboxed browser execution in `docs/security/V0.1.0-SECURITY-REVIEW.md` |
-| Agent/Hermes | **Not supported for v0.1.0 production** | Keep `AGENT_ENABLED=false`; host-native OCI path requires rebuild/revalidation |
+| Agent/Hermes | **Supported conditionally — host-native OCI only (not in Compose)** | Disabled by default (`AGENT_ENABLED=false`); requires host namespaces/Landlock/cgroup/crun/systemd user scopes, pinned `researchflow/hermes-agent:1.0.0-rf.4` image digest `sha256:fe013fdb…514bc0`, plugin 1.4.0/36 tools, explicit `AGENT_INTERNAL_SECRET`, and a tool-capable model with adequate context (Ollama 16384 verified; 4096 default fails truthfully). See [`../agents/M1-HERMES-PRODUCTION-READINESS.md`](../agents/M1-HERMES-PRODUCTION-READINESS.md). |
 | Email | Optional for core; required for real invites/resets | Resend or SMTP; `file` is non-production only |
 | External scholarly providers | Optional | OpenAlex/Crossref/arXiv enabled by default when reachable; Semantic Scholar off by default with license acknowledgement |
 
 ## 7. Security responsibilities
 
-The operator is responsible for host patching, TLS, reverse-proxy configuration, network exposure, backup encryption/passphrase custody, outbound network policy, secret rotation, and reviewing provider terms. See [`../security/V0.1.0-SECURITY-REVIEW.md`](../security/V0.1.0-SECURITY-REVIEW.md) for controls, residual risks (archived-workspace fixes merged; browser renderer `--no-sandbox`; per-process rate limits; CSRF relies on SameSite=Lax) and the OCI/Agent status.
+The operator is responsible for host patching, TLS, reverse-proxy configuration, network exposure, backup encryption/passphrase custody, outbound network policy, secret rotation, and reviewing provider terms. See [`../security/V0.1.0-SECURITY-REVIEW.md`](../security/V0.1.0-SECURITY-REVIEW.md) (historical pre-M1 code review), [`../security/M1-CONTAINER-SECURITY-REPORT.md`](../security/M1-CONTAINER-SECURITY-REPORT.md), [`../security/M1-DEPENDENCY-SECURITY-REPORT.md`](../security/M1-DEPENDENCY-SECURITY-REPORT.md) and [`../engineering/SECURITY_POSTURE.md`](../engineering/SECURITY_POSTURE.md) for current controls, accepted risks (bootstrap claim-before-expose; browser renderer `--no-sandbox` off by default; per-process rate limits; CSRF relies on SameSite=Lax), the 10 owned container HIGH exceptions and Agent profile evidence.

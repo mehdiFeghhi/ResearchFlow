@@ -27,11 +27,12 @@ For a small project one person may hold multiple roles, but evidence must be rec
 - The first planned version is **`v0.1.0`** (`0.x` line).
 - **No `v0.1.0` tag or GitHub Release exists** at the time of this policy review. M1 created only a prepared,
   manual release workflow and release notes draft.
-- The previous audit's blockers (`docs/release/V0.1.0-RELEASE-AUDIT.md`) are tracked to final disposition in
-  `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md`; final candidate validation is recorded in
-  `docs/release/M1-FINAL-REGRESSION-REPORT.md`.
-- The M2 visual redesign/walkthrough workstream remains tracked in `docs/release/ROADMAP.md`; it is not a completed part
-  of M1.
+- M1 release blockers are resolved and the final integrated candidate (`f94316aaa232cdd917182b211509acb603f787a1`) passed
+  final-candidate validation; evidence is in `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md` and
+  `docs/release/M1-FINAL-REGRESSION-REPORT.md`. Creating the tag/publishing the release remains a separate explicit
+  release-manager go/no-go action after all release gates pass.
+- The M2 visual redesign/walkthrough workstream remains tracked in `docs/release/ROADMAP.md` as planned/not started; it is
+  not a completed part of M1.
 
 ## 3. Release gates (all required)
 
@@ -143,7 +144,8 @@ Production deployment remains a separate operator action under the deployment gu
 - Hermes OCI artifact built with `services/hermes/build-oci-image.py` from manifest/pinned source/locked venv/plugin;
   reproducible lock/digests verified twice; `services/hermes/tests` enforce manifest/plugin/env/docs/Dockerfile alignment.
 - Python embedding service requirements remain ranges; image base tags for some external services (MinIO builder, embedding
-  Python, Postgres/Qdrant) remain tag-pinned — documented gaps to tighten in future releases.
+  Python, Postgres) remain tag-pinned; Qdrant builds from a SHA-256-pinned official release asset — documented gaps to
+  tighten in future releases.
 - Local validation host lacks Docker; Compose verification is through required CI Deployment smoke, not fabricated locally.
 
 ## 8. Evidence attached to every release

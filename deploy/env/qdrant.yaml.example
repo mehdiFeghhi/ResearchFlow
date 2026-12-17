@@ -1,0 +1,23 @@
+# ResearchFlow Qdrant configuration template (host-native systemd).
+#
+# Installed to `$DATA_ROOT/qdrant/config.yaml` (mode 0600) by
+# `deploy/scripts/install-systemd.sh` if missing, with @DATA_ROOT@ replaced
+# by the selected data root. Set `service.api_key` to the same generated key
+# used for QDRANT_API_KEY in production.env before starting Qdrant.
+# Qdrant is a derived/rebuildable index; PostgreSQL remains canonical.
+
+log_level: INFO
+
+storage:
+  storage_path: @DATA_ROOT@/qdrant/storage
+  snapshots_path: @DATA_ROOT@/qdrant/snapshots
+  on_disk_payload: true
+
+service:
+  host: 127.0.0.1
+  http_port: 6333
+  grpc_port: 6334
+  enable_cors: false
+  api_key: CHANGE_ME_QDRANT_API_KEY
+
+telemetry_disabled: true
