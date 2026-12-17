@@ -14,6 +14,15 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     const settle = async () => {
       await page.waitForLoadState("domcontentloaded").catch(() => undefined);
+      // Wait for the root client provider to commit hydration before actions
+      // that rely on client-side router transitions or refreshes.
+      await page
+        .waitForFunction(
+          () => document.documentElement.dataset.rfHydrated === "true",
+          undefined,
+          { timeout: 5000 }
+        )
+        .catch(() => undefined);
       await page.waitForTimeout(500);
     };
     const originalGoto = page.goto.bind(page);

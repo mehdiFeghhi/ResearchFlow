@@ -8,8 +8,9 @@
 **Implementation commit:** `c9796cdf37538d1e6884e0d6d5a93699617fd4ea`
 **Metric fix commit / candidate capture commit:** `8c021595c7d2c23a23e35e40b3ac4263b8d33b40`
 **Implementation brief:** [`docs/product/M2-2-JOURNEY-REDESIGN-BRIEF.md`](../../product/M2-2-JOURNEY-REDESIGN-BRIEF.md)
-**Candidate evidence:** [`m2-2-candidate/`](./m2-2-candidate/) — 32 PNG captures (20 Journey, 12 Galaxy), `manifest.json`,
-`comparison.json` (vs baseline), `comparison-vs-baseline.json`, `comparison-vs-m2-1.json`
+**Candidate evidence:** [`m2-2-candidate/`](./m2-2-candidate/) — 20 retained Journey PNG captures from the 32-capture run
+(12 unchanged-surface Galaxy captures pruned during the 2026-12-18 repository consolidation; full run recorded in
+metadata), `manifest.json`, `comparison.json` (vs baseline), `comparison-vs-baseline.json`, `comparison-vs-m2-1.json`
 
 ## 1. Executive summary
 
@@ -182,8 +183,9 @@ renderer effect starts; the server-rendered shell/controls are independent of We
 
 ## 9. Visual QA evidence and comparison
 
-**Candidate directory:** `docs/reports/m2-visual-qa/m2-2-candidate/` — 32 PNGs + `manifest.json` + `comparison.json` +
-`comparison-vs-baseline.json` + `comparison-vs-m2-1.json` (20 MB). Captured from implementation/fix commit
+**Candidate directory:** `docs/reports/m2-visual-qa/m2-2-candidate/` — 20 retained Journey PNGs (of the 32-capture run;
+the 12 unchanged-surface Galaxy PNGs were pruned during the 2026-12-18 repository consolidation) + `manifest.json` +
+`comparison.json` + `comparison-vs-baseline.json` + `comparison-vs-m2-1.json`. Captured from implementation/fix commit
 `8c021595c7d2c23a23e35e40b3ac4263b8d33b40` with the disposable `m2_visual_qa_local` fixture (2 Journeys, 4 paths, 29
 unique resources, 7 shared, 6 families, 5 statuses) and Chromium 159.
 

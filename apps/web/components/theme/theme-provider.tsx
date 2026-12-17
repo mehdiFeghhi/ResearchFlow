@@ -75,6 +75,10 @@ export function ThemeProvider({
   }, [preference, resolvedTheme]);
 
   useEffect(() => {
+    document.documentElement.dataset.rfHydrated = "true";
+  }, []);
+
+  useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const media = window.matchMedia("(prefers-color-scheme: light)");
     const update = () => {
