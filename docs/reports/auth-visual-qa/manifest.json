@@ -1,0 +1,691 @@
+{
+  "schemaVersion": 1,
+  "milestone": "M2-AUTH",
+  "purpose": "Authentication experience redesign — Persian turquoise tilework threshold",
+  "generatedAt": "2026-12-17T13:25:45.882Z",
+  "baseUrl": "http://127.0.0.1:3100",
+  "settleMs": 1900,
+  "chromium": "159.0.8154.58",
+  "reducedMotion": {
+    "animations": 0,
+    "veinAnimationName": "none",
+    "veinOpacity": "0.72",
+    "petalAnimationName": null,
+    "thresholdVisible": true,
+    "formVisible": true,
+    "immediateFormInput": "reduced@example.test"
+  },
+  "locales": [
+    {
+      "locale": "en",
+      "route": "/login",
+      "viewport": "1440x900",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "en",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Sign in",
+      "submitText": "Sign in✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "en",
+      "route": "/login",
+      "viewport": "390x844",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "en",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Sign in",
+      "submitText": "Sign in✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "en",
+      "route": "/signup",
+      "viewport": "1440x900",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "en",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Create your ResearchFlow account",
+      "submitText": "Create account✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "en",
+      "route": "/signup",
+      "viewport": "390x844",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "en",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Create your ResearchFlow account",
+      "submitText": "Create account✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "zh",
+      "route": "/login",
+      "viewport": "1440x900",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "zh",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "登录",
+      "submitText": "登录✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "zh",
+      "route": "/login",
+      "viewport": "390x844",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "zh",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "登录",
+      "submitText": "登录✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "zh",
+      "route": "/signup",
+      "viewport": "1440x900",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "zh",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "创建你的 ResearchFlow 账户",
+      "submitText": "创建账户✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "zh",
+      "route": "/signup",
+      "viewport": "390x844",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "zh",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "创建你的 ResearchFlow 账户",
+      "submitText": "创建账户✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "fa",
+      "route": "/login",
+      "viewport": "1440x900",
+      "expectedDir": "rtl",
+      "dir": "rtl",
+      "lang": "fa",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "ورود به حساب",
+      "submitText": "ورود✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "fa",
+      "route": "/login",
+      "viewport": "390x844",
+      "expectedDir": "rtl",
+      "dir": "rtl",
+      "lang": "fa",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "ورود به حساب",
+      "submitText": "ورود✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "fa",
+      "route": "/signup",
+      "viewport": "1440x900",
+      "expectedDir": "rtl",
+      "dir": "rtl",
+      "lang": "fa",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "ساخت حساب ResearchFlow خود",
+      "submitText": "ساخت حساب✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "fa",
+      "route": "/signup",
+      "viewport": "390x844",
+      "expectedDir": "rtl",
+      "dir": "rtl",
+      "lang": "fa",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "ساخت حساب ResearchFlow خود",
+      "submitText": "ساخت حساب✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "ar",
+      "route": "/login",
+      "viewport": "1440x900",
+      "expectedDir": "rtl",
+      "dir": "rtl",
+      "lang": "ar",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "تسجيل الدخول",
+      "submitText": "تسجيل الدخول✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "ar",
+      "route": "/login",
+      "viewport": "390x844",
+      "expectedDir": "rtl",
+      "dir": "rtl",
+      "lang": "ar",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "تسجيل الدخول",
+      "submitText": "تسجيل الدخول✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "ar",
+      "route": "/signup",
+      "viewport": "1440x900",
+      "expectedDir": "rtl",
+      "dir": "rtl",
+      "lang": "ar",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "أنشئ حسابك في ResearchFlow",
+      "submitText": "إنشاء حساب✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "ar",
+      "route": "/signup",
+      "viewport": "390x844",
+      "expectedDir": "rtl",
+      "dir": "rtl",
+      "lang": "ar",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "أنشئ حسابك في ResearchFlow",
+      "submitText": "إنشاء حساب✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "fr",
+      "route": "/login",
+      "viewport": "1440x900",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "fr",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Se connecter",
+      "submitText": "Se connecter✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "fr",
+      "route": "/login",
+      "viewport": "390x844",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "fr",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Se connecter",
+      "submitText": "Se connecter✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "fr",
+      "route": "/signup",
+      "viewport": "1440x900",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "fr",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Créez votre compte ResearchFlow",
+      "submitText": "Créer un compte✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "fr",
+      "route": "/signup",
+      "viewport": "390x844",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "fr",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Créez votre compte ResearchFlow",
+      "submitText": "Créer un compte✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "de",
+      "route": "/login",
+      "viewport": "1440x900",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "de",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Anmelden",
+      "submitText": "Anmelden✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "de",
+      "route": "/login",
+      "viewport": "390x844",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "de",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Anmelden",
+      "submitText": "Anmelden✦",
+      "labelCount": 2,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "de",
+      "route": "/signup",
+      "viewport": "1440x900",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "de",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Erstellen Sie Ihr ResearchFlow-Konto",
+      "submitText": "Konto erstellen✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    },
+    {
+      "locale": "de",
+      "route": "/signup",
+      "viewport": "390x844",
+      "expectedDir": "ltr",
+      "dir": "ltr",
+      "lang": "de",
+      "overflowX": false,
+      "titleClipped": false,
+      "title": "Erstellen Sie Ihr ResearchFlow-Konto",
+      "submitText": "Konto erstellen✦",
+      "labelCount": 4,
+      "thresholdPresent": true,
+      "rawKeyVisible": false
+    }
+  ],
+  "axe": {
+    "login-desktop-en": [],
+    "signup-desktop-en": [],
+    "login-desktop-fa-rtl": [],
+    "signup-desktop-fa-rtl": [],
+    "login-mobile-en": [],
+    "signup-mobile-en": []
+  },
+  "keyboard": {
+    "order": [
+      {
+        "tag": "INPUT",
+        "id": "login-email",
+        "name": "email",
+        "text": "",
+        "ariaLabel": "",
+        "outline": "solid 2px"
+      },
+      {
+        "tag": "A",
+        "id": "",
+        "name": "",
+        "text": "Forgot your password?",
+        "ariaLabel": "",
+        "outline": "solid 2px"
+      },
+      {
+        "tag": "INPUT",
+        "id": "login-password",
+        "name": "password",
+        "text": "",
+        "ariaLabel": "",
+        "outline": "solid 2px"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "text": "",
+        "ariaLabel": "Show password",
+        "outline": "solid 2px"
+      },
+      {
+        "tag": "BUTTON",
+        "id": "",
+        "name": "",
+        "text": "Sign in✦",
+        "ariaLabel": "",
+        "outline": "solid 2px"
+      },
+      {
+        "tag": "A",
+        "id": "",
+        "name": "",
+        "text": "Create an account→",
+        "ariaLabel": "",
+        "outline": "solid 2px"
+      }
+    ],
+    "passwordTypeAfterToggle": "text"
+  },
+  "performance": {
+    "formReadyMs": 115,
+    "interactiveDuringEntrance": true,
+    "domContentLoadedMs": 105.30000000074506,
+    "loadMs": 106.69999999925494,
+    "paints": [
+      {
+        "name": "first-paint",
+        "startTime": 136
+      },
+      {
+        "name": "first-contentful-paint",
+        "startTime": 136
+      }
+    ],
+    "domNodes": 295,
+    "svgNodes": 221,
+    "resourceCount": 15,
+    "transferBytes": 151466,
+    "jsTransferBytes": 131602,
+    "cssTransferBytes": 18130,
+    "activeAnimations": 21
+  },
+  "successTransition": {
+    "phaseGrantedMs": 242,
+    "successPhaseMs": 798,
+    "finalPath": "/today",
+    "expectedDestination": "/today"
+  },
+  "screenshots": [
+    {
+      "file": "login-desktop-en.png",
+      "route": "/login",
+      "locale": "en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 900
+    },
+    {
+      "file": "signup-desktop-en.png",
+      "route": "/signup",
+      "locale": "en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 900
+    },
+    {
+      "file": "login-desktop-fa.png",
+      "route": "/login",
+      "locale": "fa",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "rtl",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 900
+    },
+    {
+      "file": "signup-desktop-fa.png",
+      "route": "/signup",
+      "locale": "fa",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "rtl",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 900
+    },
+    {
+      "file": "login-tablet-en.png",
+      "route": "/login",
+      "locale": "en",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "pageHeight": 1024
+    },
+    {
+      "file": "signup-tablet-en.png",
+      "route": "/signup",
+      "locale": "en",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "pageHeight": 1132
+    },
+    {
+      "file": "login-mobile-en.png",
+      "route": "/login",
+      "locale": "en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "pageHeight": 844
+    },
+    {
+      "file": "signup-mobile-en.png",
+      "route": "/signup",
+      "locale": "en",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "pageHeight": 1061
+    },
+    {
+      "file": "login-mobile-fa.png",
+      "route": "/login",
+      "locale": "fa",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dir": "rtl",
+      "overflowX": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "pageHeight": 844
+    },
+    {
+      "file": "signup-mobile-fa.png",
+      "route": "/signup",
+      "locale": "fa",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dir": "rtl",
+      "overflowX": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "pageHeight": 1061
+    },
+    {
+      "file": "login-error-desktop-en.png",
+      "route": "/login?error=invalid",
+      "locale": "en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 900
+    },
+    {
+      "file": "signup-error-desktop-en.png",
+      "route": "/signup",
+      "locale": "en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 952
+    },
+    {
+      "file": "login-loading-desktop-en.png",
+      "route": "/login",
+      "locale": "en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 900
+    },
+    {
+      "file": "login-reduced-motion-desktop-en.png",
+      "route": "/login",
+      "locale": "en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 900
+    },
+    {
+      "file": "login-success-transition-desktop-en.png",
+      "route": "/login",
+      "locale": "en",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dir": "ltr",
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "pageHeight": 900
+    }
+  ],
+  "consoleErrors": [
+    {
+      "label": "signup-error",
+      "type": "console",
+      "text": "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    }
+  ],
+  "localeFailures": [],
+  "axeViolationCount": 0
+}
