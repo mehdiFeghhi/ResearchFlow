@@ -991,7 +991,6 @@ export function JourneyAtlas({
             host.dataset.journeyTriangles = String(info.render.triangles);
             host.dataset.journeyGeometries = String(info.memory.geometries);
             host.dataset.journeyTextures = String(info.memory.textures);
-            host.dataset.journeyInitMs = String(Math.round(performance.now() - engine.startedAt));
             host.dataset.journeyCameraElevation = cameraElevationDegrees(currentPose).toFixed(1);
             host.dataset.journeyCameraDistance = camera.position.distanceTo(controls.target).toFixed(1);
             host.dataset.journeyNodeCount = String(nodesByKeyRef.current.size);
@@ -1006,6 +1005,7 @@ export function JourneyAtlas({
           void tmpColor;
         };
         frame();
+        host.dataset.journeyInitMs = String(Math.round(performance.now() - startedAt));
         setFailed(false);
         setReady(true);
         setSceneVersion((value) => value + 1);
