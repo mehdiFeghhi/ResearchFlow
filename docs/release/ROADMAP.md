@@ -25,7 +25,7 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
 
 ## M2 — Galaxy & Journey Visual Redesign and Walkthrough Production
 
-**Status:** **IN PROGRESS — M2-0 complete; M2-A, M2-B, M2-C0, M2-C and M2-D remain planned / not started.**
+**Status:** **IN PROGRESS — M2-0 and M2-A complete; M2-B, M2-C0, M2-C and M2-D remain planned / not started.**
 **Goal:** deliver the previously requested visual-experience workstream as a dedicated integrated milestone.
 **Visual authority:** [`docs/product/M2-VISUAL-DESIGN-CONTRACT.md`](../product/M2-VISUAL-DESIGN-CONTRACT.md) and the reproducible QA workflow in
 [`docs/product/M2-VISUAL-QA-WORKFLOW.md`](../product/M2-VISUAL-QA-WORKFLOW.md). M2-0 baseline evidence is under
@@ -48,9 +48,23 @@ production visual redesign, schema, dependency or navigation change. Implementat
 
 ### M2-A Literature Discovery Galaxy redesign
 
+**Status:** **COMPLETE** — implementation milestone **M2-1** delivered and validated; verdict **PASS WITH DOCUMENTED
+LIMITATIONS** (software WebGL evidence only; no hardware-GPU FPS claim). Evidence:
+[`M2-1-GALAXY-REDESIGN-REPORT.md`](../reports/m2-visual-qa/M2-1-GALAXY-REDESIGN-REPORT.md),
+candidate captures and comparison under [`docs/reports/m2-visual-qa/m2-1-candidate/`](../reports/m2-visual-qa/m2-1-candidate/).
+
 Implementation milestone: **M2-1**. Contract acceptance IDs: **GAL-01–GAL-11**, **VIS-01–VIS-06**, **A11Y-01–A11Y-07**,
 **PERF-01–PERF-05**.
 
+- Delivered: classical folio document archetype (cloth boards, spine/gilt bands, ribbon, layered page block, hinged
+  parchment title leaf with scholarly serif typography), classical celestial-atlas environment (engraved sky plate,
+  deterministic three-layer star/dust field, warm key/cool rim lighting, fog), scholarly relationship filaments with
+  color+dash+glyph/arrow semantics, 720 ms contextual camera transitions, priority/collision-aware labels, unified
+  document glyph in Portal and 2D fallback, localized loading/empty/error/fallback states, software/low and balanced
+  quality tiers, visibility pausing and full resource/context disposal. Validated with 96 focused Vitest tests,
+  production build, 10 Galaxy/Journey E2E scenarios plus 3 Journey positioning/report scenarios, 25-image M2 visual QA
+  candidate capture/comparison, scoped axe scans (0 violations), software-WebGL performance (28 FPS average, 243 draw
+  calls, 12.4k triangles) and 10 client-side mount/unmount cycles (30 contexts created / 30 lost, no WebGL errors).
 - Rework Galaxy around **recognizable classical scholarly documents floating in a deep three-dimensional interstellar
   environment**.
 - Papers must not look like planets, spheres/moons, glowing balls, generic graph nodes or ordinary rectangular cards.

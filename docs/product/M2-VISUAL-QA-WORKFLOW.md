@@ -53,6 +53,8 @@ Required coverage dimensions (asserted by the script; it fails if any is missing
 | `M2_VISUAL_QA_BASE_URL` | Recommended (default `http://127.0.0.1:3100`, falls back to `E2E_BASE_URL`) | Running application origin. |
 | `M2_VISUAL_QA_CHROMIUM_PATH` | Recommended (fallback `E2E_CHROMIUM_PATH`, `CHROMIUM_PATH`, then system candidates) | Chromium executable path, e.g. `/snap/bin/chromium`. |
 | `M2_VISUAL_QA_OUTPUT_DIR` | Optional (default `docs/reports/m2-visual-qa/baseline`) | Capture destination. Relative paths resolve from the repository root. Use a separate candidate directory for M2 implementation evidence. |
+| `M2_VISUAL_QA_MILESTONE` | Optional (default `M2-0`) | Value written to `manifest.json` `milestone` (for example `M2-1`). |
+| `M2_VISUAL_QA_PURPOSE` | Optional | Value written to `manifest.json` `purpose` for candidate evidence runs. |
 | `M2_VISUAL_QA_WRITE_DIFFS` | Optional (`1` enables) | Comparison script writes per-image diff PNGs under `<candidate>/diffs/`. |
 | `M2_VISUAL_QA_MAX_CHANGED_RATIO` | Optional (`0..1`) | Comparison script exits non-zero when any compared image exceeds the changed-pixel ratio. |
 | `M2_VISUAL_QA_BASELINE_DIR` / `M2_VISUAL_QA_CANDIDATE_DIR` | Optional for comparison | Alternative to positional directory arguments. |

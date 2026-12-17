@@ -86,7 +86,7 @@ export function GalaxySavedPanel({
       </h2>
       {focalPaperId ? (
         <div className="mt-2 space-y-1.5 rounded-md border border-border/50 bg-surface/40 p-2">
-          <p className="text-[10px] font-medium text-muted">{t("sessionsSave")}</p>
+          <p className="text-[11px] font-medium text-muted">{t("sessionsSave")}</p>
           <div className="flex gap-1.5">
             <input
               aria-label={t("sessionsNamePlaceholder")}
@@ -96,7 +96,7 @@ export function GalaxySavedPanel({
               value={name}
             />
             <button
-              className="h-8 shrink-0 rounded-md bg-accent px-2.5 text-[10px] font-semibold text-[#04121a] disabled:opacity-50"
+              className="h-8 shrink-0 rounded-md bg-accent px-2.5 text-[11px] font-semibold text-[#04121a] disabled:opacity-50"
               data-testid="galaxy-session-save"
               disabled={busy || !name.trim()}
               onClick={() => void save()}
@@ -107,7 +107,7 @@ export function GalaxySavedPanel({
           </div>
           {message ? (
             <p
-              className={`text-[10px] ${message === "saved" ? "text-accent" : "text-danger"}`}
+              className={`text-[11px] ${message === "saved" ? "text-accent" : "text-danger"}`}
               role="status"
             >
               {message === "saved" ? t("sessionsSaved") : t("sessionsError")}
@@ -117,7 +117,7 @@ export function GalaxySavedPanel({
       ) : null}
       <div className="mt-3 space-y-1.5">
         {sessions.length === 0 ? (
-          <p className="text-[10px] text-muted/80">{t("sessionsEmpty")}</p>
+          <p className="text-[11px] text-muted/80">{t("sessionsEmpty")}</p>
         ) : (
           sessions.map((session) => (
             <div
@@ -131,13 +131,13 @@ export function GalaxySavedPanel({
                 type="button"
               >
                 <span className="block truncate text-[11px] font-medium text-ink">{session.name}</span>
-                <span className="mt-0.5 block truncate text-[10px] text-muted">
+                <span className="mt-0.5 block truncate text-[11px] text-muted">
                   {session.focalTitle ?? session.focalPaperId}
                 </span>
               </button>
               <button
                 aria-label={t("sessionsDelete")}
-                className="shrink-0 rounded border border-border/60 px-1.5 py-0.5 text-[10px] text-muted hover:border-danger-border hover:text-danger"
+                className="shrink-0 rounded border border-border/60 px-1.5 py-0.5 text-[11px] text-muted hover:border-danger-border hover:text-danger"
                 onClick={() => void remove(session.id)}
                 type="button"
               >

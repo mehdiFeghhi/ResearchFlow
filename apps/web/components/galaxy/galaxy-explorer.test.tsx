@@ -269,6 +269,13 @@ describe("GalaxyExplorer", () => {
     renderExplorer();
     await waitFor(() => expect(screen.getByTestId("galaxy-node-paper-a")).toBeTruthy());
     expect(screen.getByTestId("galaxy-fallback")).toBeTruthy();
+    const fallbackSvg = screen.getByTestId("galaxy-fallback").querySelector("svg");
+    expect(fallbackSvg?.getAttribute("role")).toBe("group");
+    expect(fallbackSvg?.getAttribute("aria-label")).toContain("Paper paper-a");
+    const focalNode = screen.getByTestId("galaxy-node-paper-a");
+    expect(focalNode.querySelector("[data-galaxy-document-glyph]")).toBeTruthy();
+    expect(focalNode.querySelector("circle")).toBeNull();
+    expect(screen.getByTestId("galaxy-node-paper-b").querySelector("[data-galaxy-document-glyph]")).toBeTruthy();
     expect(screen.getByTestId("galaxy-focal-title").textContent).toContain("Paper paper-a");
     const returnLink = screen.getByTestId("galaxy-return");
     expect(returnLink.getAttribute("href")).toBe("/library?time=month");
@@ -397,7 +404,22 @@ describe("GalaxyExplorer", () => {
     await waitFor(() =>
       expect(screen.getByText("Paper not found")).toBeTruthy()
     );
+    expect(screen.getByRole("alert").textContent).toContain("Paper not found");
     expect(screen.getByTestId("galaxy-return")).toBeTruthy();
+  });
+
+  it("announces the classical-atlas loading state while the neighborhood is pending", async () => {
+    let resolveFetch: ((value: Response) => void) | undefined;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+    renderExplorer();
+    expect(screen.getByRole("status").textContent).toContain("Charting the galaxy");
+    resolveFetch?.(jsonResponse(neighborhood(paperA, paperB)));
+    await waitFor(() => expect(screen.getByTestId("galaxy-node-paper-a")).toBeTruthy());
   });
 
   it("starts from search when entered directly without a paper", async () => {

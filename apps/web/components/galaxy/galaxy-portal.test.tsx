@@ -136,6 +136,10 @@ describe("GalaxyPortal", () => {
     expect(screen.getByTestId("galaxy-portal")).toBeTruthy();
     const focal = await screen.findByTestId("portal-focal-node");
     const neighbor = screen.getByTestId("portal-neighbor-node");
+    expect(focal.querySelector("[data-galaxy-document-glyph]")).toBeTruthy();
+    expect(focal.querySelector("circle")).toBeNull();
+    expect(neighbor.querySelector("[data-galaxy-document-glyph]")).toBeTruthy();
+    expect(neighbor.querySelector("circle")).toBeNull();
     expect(neighbor.getAttribute("aria-label")).toContain("Related Paper B");
     // Hover reveals paper info.
     fireEvent.mouseEnter(neighbor);
