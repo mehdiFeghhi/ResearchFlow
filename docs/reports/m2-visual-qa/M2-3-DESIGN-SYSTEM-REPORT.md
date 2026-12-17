@@ -351,9 +351,12 @@ runs were available. Galaxy's historical visual-screenshot spec was excluded loc
 - **Starting commit:** `e603c14200f44a30271190e0b75cb553404bc64c` (verified `origin/main`; remote had not advanced)
 - **Branch:** `feat/m2-3-unified-design-system`
 - **Implementation commit / candidate capture commit:** `e445cf188f27499208481f0b187d4cab910d2ecd`
-- **Evidence/report commit:** recorded in the PR branch after this report and candidate evidence are staged
-- **PR:** to be opened against `main`; all required checks recorded before merge
-- **Final remote `main` / final-main checks:** verified after merge in the delivery follow-up
+- **Evidence/report commit:** `6c572e0` (full SHA recorded in PR #47)
+- **PR:** [#47](https://github.com/mehdiFeghhi/ResearchFlow/pull/47) — all required checks passed before merge:
+  Static checks and standard tests, Production build, PostgreSQL migrations and DB-gated tests, Python service contract
+  tests, Start the Compose stack and exercise first use, Build/SBOM/scan application image, CodeQL
+  (JavaScript/TypeScript + Python) and GitGuardian Security Checks.
+- **Final remote `main` / final-main checks:** verified after merge (recorded in the delivery follow-up)
 - **Worktree:** `/home/mehd/Researcher_Lab/worktrees/active/m2-3-design-system` — clean after delivery
 - **Preservation:** primary worktree untouched; consolidation report SHA-256 unchanged
   (`8fca43e77f8adc351f3658eae3d9fbb61acb7949118fbf544dad4f2cf5ade87a`); `wip-m2` 14 dirty entries and `feat-m10c1`
