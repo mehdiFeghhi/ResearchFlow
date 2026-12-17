@@ -72,8 +72,17 @@ export function JourneyConceptStudio({
   const [quality, setQuality] = useState<Quality>(initialQuality);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [resetSignal, setResetSignal] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const model = useMemo(() => buildJourneyModel(initialSnapshot), [initialSnapshot]);
   const selected = useMemo(() => nodeByKey(model, selectedKey), [model, selectedKey]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   const select = useCallback((key: string | null) => {
     setSelectedKey(key);
@@ -192,10 +201,12 @@ export function JourneyConceptStudio({
             edges={model.edges}
             environmentNodes={model.nodes}
             fallback={tAtlas("webglUnavailable")}
+            fallbackHint={tAtlas("fallbackHint")}
+            fallbackTitle={tAtlas("fallbackTitle")}
             nodes={model.nodes}
             onSelect={select}
             quality={quality}
-            reducedMotion={false}
+            reducedMotion={reducedMotion}
             regionLabels={{
               TOPIC: tType("TOPIC"),
               PAPER: tType("PAPER"),
@@ -206,6 +217,13 @@ export function JourneyConceptStudio({
             }}
             resetSignal={resetSignal}
             selectedKey={selectedKey}
+            statusLabels={{
+              ACTIVE: tStatus("ACTIVE"),
+              PLANNED: tStatus("PLANNED"),
+              BLOCKED: tStatus("BLOCKED"),
+              COMPLETED: tStatus("COMPLETED"),
+              ABANDONED: tStatus("ABANDONED")
+            }}
           />
           <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(4,12,26,0.2)_100%)]" />
           <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-[#08162b]/60 to-transparent" />

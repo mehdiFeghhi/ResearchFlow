@@ -1328,3 +1328,449 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
     padding-top: 16px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Research Journey — living Persian research carpet
+ *
+ * A contemporary scholarly-carpet surface: calm lapis ground, warm parchment
+ * type, antique-gold hairlines and restrained turquoise illumination. The
+ * Three.js scene supplies the woven world; these rules keep the workstation
+ * chrome, controls, inspector and fallback states in the same visual grammar.
+ * ------------------------------------------------------------------------- */
+.rf-journey-shell {
+  --rf-journey-ground: #071322;
+  --rf-journey-panel: rgba(7, 20, 35, 0.9);
+  --rf-journey-panel-strong: rgba(6, 17, 30, 0.96);
+  --rf-journey-ivory: #f0e7d0;
+  --rf-journey-parchment: #e7dcc0;
+  --rf-journey-gold: #c2a167;
+  --rf-journey-gold-soft: rgba(194, 161, 103, 0.28);
+  --rf-journey-turquoise: #5eead4;
+  --rf-journey-turquoise-soft: #8be8dc;
+  --rf-journey-lapis: #8ea8ff;
+  --rf-journey-muted: #a9b9c9;
+  color: var(--rf-journey-ivory);
+  background-color: var(--rf-journey-ground);
+  background-image:
+    radial-gradient(900px 640px at 14% -6%, rgba(63, 208, 194, 0.09), transparent 64%),
+    radial-gradient(900px 680px at 88% 0%, rgba(142, 168, 255, 0.08), transparent 66%),
+    radial-gradient(1000px 760px at 50% 112%, rgba(194, 161, 103, 0.08), transparent 68%),
+    linear-gradient(160deg, #071322 0%, #081a2d 48%, #06111f 100%);
+}
+
+.rf-journey-header {
+  background:
+    linear-gradient(180deg, rgba(10, 25, 43, 0.96), rgba(7, 20, 35, 0.92)),
+    radial-gradient(700px 180px at 18% 0%, rgba(63, 208, 194, 0.08), transparent 70%);
+  border-bottom-color: rgba(194, 161, 103, 0.26) !important;
+  box-shadow:
+    0 16px 34px -28px rgba(0, 0, 0, 0.92),
+    inset 0 -1px 0 rgba(94, 234, 212, 0.07);
+}
+
+.rf-journey-header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 2%,
+    rgba(194, 161, 103, 0.5) 24%,
+    rgba(94, 234, 212, 0.34) 58%,
+    transparent 98%
+  );
+}
+
+.rf-journey-eyebrow {
+  color: var(--rf-journey-gold);
+}
+
+.rf-journey-title {
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", "Vazirmatn", Tahoma, serif;
+  letter-spacing: -0.012em;
+  color: #f6f0e2;
+  text-wrap: balance;
+}
+
+.rf-journey-stat {
+  background: linear-gradient(180deg, rgba(20, 40, 62, 0.78), rgba(8, 22, 38, 0.7));
+  border-color: rgba(194, 161, 103, 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 24px -22px rgba(0, 0, 0, 0.9);
+}
+
+.rf-journey-stat p:first-child {
+  color: #f4ebd6;
+}
+
+.rf-journey-stat p:last-child {
+  color: #b9c6d1;
+}
+
+.rf-journey-tabs {
+  row-gap: 0.25rem;
+}
+
+.rf-journey-tab {
+  border: 1px solid transparent;
+  color: #b9c7d4;
+}
+
+.rf-journey-tab:hover {
+  border-color: rgba(194, 161, 103, 0.22);
+  background: rgba(194, 161, 103, 0.08);
+  color: var(--rf-journey-ivory);
+}
+
+.rf-journey-tab[aria-selected="true"] {
+  border-color: rgba(94, 234, 212, 0.3);
+  background: linear-gradient(180deg, rgba(94, 234, 212, 0.15), rgba(63, 208, 194, 0.06)) !important;
+  color: #9af2e5 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(94, 234, 212, 0.08),
+    0 10px 22px -20px rgba(94, 234, 212, 0.7) !important;
+}
+
+.rf-journey-shell :where(button, a, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--rf-journey-turquoise-soft);
+  outline-offset: 2px;
+}
+
+.rf-journey-rail {
+  background:
+    radial-gradient(260px 240px at 50% 0%, rgba(194, 161, 103, 0.07), transparent 72%),
+    linear-gradient(180deg, rgba(9, 25, 43, 0.92), rgba(6, 17, 30, 0.94));
+  border-color: rgba(194, 161, 103, 0.18) !important;
+}
+
+.rf-journey-rail h2 {
+  color: #d9c99f;
+}
+
+.rf-journey-path-card {
+  border-color: rgba(154, 171, 196, 0.18);
+  background-color: rgba(12, 30, 50, 0.42);
+}
+
+.rf-journey-path-card:hover {
+  border-color: rgba(194, 161, 103, 0.32);
+  background-color: rgba(16, 38, 60, 0.62);
+}
+
+.rf-journey-path-card[data-focused="true"] {
+  box-shadow:
+    0 14px 28px -24px rgba(0, 0, 0, 0.92),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+.rf-journey-stage-panel {
+  background: #06111f;
+}
+
+.rf-journey-atlas {
+  background:
+    radial-gradient(70% 62% at 50% 42%, rgba(63, 208, 194, 0.08), transparent 74%),
+    #06111f;
+}
+
+.rf-journey-controls {
+  background: linear-gradient(180deg, rgba(7, 20, 35, 0.9), rgba(5, 15, 27, 0.84)) !important;
+  border-color: rgba(194, 161, 103, 0.28) !important;
+  box-shadow:
+    0 18px 34px -26px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(10px);
+}
+
+.rf-journey-controls button {
+  color: #b9c7d4;
+}
+
+.rf-journey-controls button:hover {
+  color: var(--rf-journey-ivory);
+}
+
+.rf-journey-controls button[aria-pressed="true"] {
+  background: rgba(94, 234, 212, 0.14) !important;
+  color: #9af2e5 !important;
+  box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.3) !important;
+}
+
+.rf-journey-hint {
+  background: linear-gradient(180deg, rgba(7, 20, 35, 0.82), rgba(6, 17, 30, 0.74)) !important;
+  border-color: rgba(194, 161, 103, 0.24) !important;
+  color: #b9c7d4 !important;
+}
+
+.rf-journey-legend {
+  background: linear-gradient(180deg, rgba(7, 20, 35, 0.84), rgba(6, 17, 30, 0.76)) !important;
+  border-color: rgba(194, 161, 103, 0.26) !important;
+}
+
+.rf-journey-legend p:first-child {
+  color: #d9c99f;
+}
+
+.rf-journey-node-label {
+  background: linear-gradient(180deg, rgba(7, 20, 35, 0.95), rgba(5, 15, 27, 0.91));
+  border: 1px solid rgba(194, 161, 103, 0.4);
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 18px 34px -22px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.rf-journey-inspector {
+  background:
+    radial-gradient(280px 220px at 50% 0%, rgba(194, 161, 103, 0.06), transparent 72%),
+    linear-gradient(180deg, rgba(8, 22, 38, 0.94), rgba(5, 15, 27, 0.96));
+  border-color: rgba(194, 161, 103, 0.18) !important;
+}
+
+.rf-journey-sheet {
+  background: linear-gradient(180deg, rgba(7, 20, 35, 0.98), rgba(5, 15, 27, 0.97));
+  border-color: rgba(194, 161, 103, 0.3);
+  box-shadow:
+    0 24px 48px -24px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.rf-journey-panel-tabs {
+  background: linear-gradient(180deg, rgba(9, 25, 43, 0.96), rgba(7, 20, 35, 0.92)) !important;
+  border-color: rgba(194, 161, 103, 0.22) !important;
+}
+
+.rf-journey-panel-tabs button[aria-selected="true"] {
+  background: rgba(94, 234, 212, 0.12) !important;
+  color: #9af2e5 !important;
+  box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.26) !important;
+}
+
+.rf-journey-node-details h2 {
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", "Vazirmatn", Tahoma, serif;
+  color: #f6f0e2;
+}
+
+.rf-journey-empty-card {
+  background: linear-gradient(180deg, rgba(7, 20, 35, 0.94), rgba(5, 15, 27, 0.9));
+  border-color: rgba(194, 161, 103, 0.34);
+  box-shadow:
+    0 24px 48px -24px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+.rf-journey-fallback {
+  background:
+    radial-gradient(70% 64% at 50% 42%, rgba(63, 208, 194, 0.1), transparent 72%),
+    linear-gradient(160deg, #0a1d33 0%, #071426 62%, #06111f 100%);
+}
+
+.rf-journey-fallback-notice {
+  background: linear-gradient(180deg, rgba(7, 20, 35, 0.93), rgba(5, 15, 27, 0.88));
+  border: 1px solid rgba(194, 161, 103, 0.36);
+  backdrop-filter: blur(10px);
+}
+
+.rf-journey-fallback-title {
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", "Vazirmatn", Tahoma, serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f0e7d0;
+  letter-spacing: 0.01em;
+}
+
+.rf-journey-loading {
+  padding: 0.25rem 0;
+}
+
+.rf-journey-loading-card {
+  background: linear-gradient(180deg, rgba(12, 30, 50, 0.82), rgba(7, 20, 35, 0.76));
+  border-color: rgba(194, 161, 103, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.rf-journey-loading-mark {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--rf-journey-gold);
+  box-shadow: 0 0 14px rgba(194, 161, 103, 0.55);
+}
+
+.rf-journey-loading-carpet {
+  position: absolute;
+  inset-inline-end: 8%;
+  top: 50%;
+  width: 168px;
+  height: 168px;
+  transform: translateY(-50%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.rf-journey-loading-carpet span {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(194, 161, 103, 0.45);
+}
+
+.rf-journey-loading-carpet span:nth-child(2) {
+  inset: 18%;
+  border-color: rgba(94, 234, 212, 0.42);
+  border-style: dashed;
+}
+
+.rf-journey-loading-carpet span:nth-child(3) {
+  inset: 36%;
+  border-color: rgba(240, 231, 208, 0.42);
+  background: rgba(194, 161, 103, 0.08);
+  transform: rotate(45deg);
+  border-radius: 0;
+}
+
+.rf-journey-error {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid rgba(194, 161, 103, 0.32);
+  background:
+    radial-gradient(520px 260px at 12% 0%, rgba(168, 90, 102, 0.14), transparent 72%),
+    radial-gradient(520px 280px at 92% 100%, rgba(63, 208, 194, 0.08), transparent 72%),
+    linear-gradient(160deg, #0a1d33 0%, #071426 64%, #06111f 100%);
+  padding: 1.5rem;
+  box-shadow: 0 24px 48px -30px rgba(0, 0, 0, 0.95);
+}
+
+.rf-journey-error-card {
+  position: relative;
+  z-index: 1;
+  max-width: 42rem;
+}
+
+.rf-journey-error-emblem {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 0.9rem;
+}
+
+.rf-journey-error-emblem span {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(194, 161, 103, 0.55);
+  transform: rotate(45deg);
+}
+
+.rf-journey-error-emblem span:nth-child(2) {
+  inset: 7px;
+  border-color: rgba(94, 234, 212, 0.55);
+}
+
+.rf-journey-error-emblem span:nth-child(3) {
+  inset: 14px;
+  background: rgba(194, 161, 103, 0.5);
+}
+
+.rf-journey-error-retry {
+  border: 1px solid rgba(94, 234, 212, 0.45);
+  background: linear-gradient(180deg, rgba(94, 234, 212, 0.18), rgba(63, 208, 194, 0.1));
+  color: #c9fbf3;
+}
+
+.rf-journey-error-retry:hover {
+  border-color: rgba(139, 232, 220, 0.8);
+  color: #ffffff;
+}
+
+[dir="rtl"] .rf-journey-title,
+[dir="rtl"] .rf-journey-eyebrow {
+  letter-spacing: 0;
+}
+
+@media (max-width: 1023px) {
+  .rf-journey-rail {
+    background: linear-gradient(180deg, rgba(7, 20, 35, 0.985), rgba(5, 15, 27, 0.985));
+  }
+}
+
+@media (max-width: 639px) {
+  .rf-journey-shell {
+    min-height: 100svh;
+  }
+
+  .rf-journey-shell .rf-journey-header > div:first-child {
+    padding-top: 0.55rem;
+    padding-bottom: 0.45rem;
+  }
+
+  .rf-journey-shell .rf-journey-header > div:last-child {
+    padding-bottom: 0.45rem;
+  }
+
+  .rf-journey-title {
+    font-size: 1.18rem;
+  }
+
+  .rf-journey-stat {
+    min-width: 62px;
+    padding: 0.3rem 0.45rem;
+  }
+
+  .rf-journey-stat p:first-child {
+    font-size: 0.82rem;
+  }
+
+  .rf-journey-stat p:last-child {
+    font-size: 8px;
+  }
+
+  .rf-journey-tab,
+  .rf-journey-tap {
+    min-height: 40px;
+  }
+
+  .rf-journey-tab {
+    padding-inline: 0.42rem;
+    font-size: 11px;
+  }
+
+  .rf-journey-shell .rf-journey-tabs {
+    max-width: 100%;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    gap: 2px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .rf-journey-shell .rf-journey-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rf-journey-shell .rf-journey-tabs > button {
+    flex: 0 0 auto;
+  }
+
+  .rf-journey-legend {
+    display: none;
+  }
+
+  .rf-journey-hint {
+    display: none;
+  }
+
+  .rf-journey-node-label {
+    max-width: 210px;
+  }
+
+  .rf-journey-fallback-notice {
+    max-width: none;
+  }
+}

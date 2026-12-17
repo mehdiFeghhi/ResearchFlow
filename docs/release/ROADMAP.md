@@ -25,7 +25,7 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
 
 ## M2 — Galaxy & Journey Visual Redesign and Walkthrough Production
 
-**Status:** **IN PROGRESS — M2-0, M2-A and M2-AUTH complete; M2-B, M2-C0, M2-C and M2-D remain planned / not started.**
+**Status:** **IN PROGRESS — M2-0, M2-A, M2-AUTH and M2-B complete; M2-C0, M2-C and M2-D remain planned / not started.**
 **Goal:** deliver the previously requested visual-experience workstream as a dedicated integrated milestone.
 **Visual authority:** [`docs/product/M2-VISUAL-DESIGN-CONTRACT.md`](../product/M2-VISUAL-DESIGN-CONTRACT.md) and the reproducible QA workflow in
 [`docs/product/M2-VISUAL-QA-WORKFLOW.md`](../product/M2-VISUAL-QA-WORKFLOW.md). M2-0 baseline evidence is under
@@ -107,24 +107,36 @@ the M2-B, M2-C0, M2-C or M2-D commitments below.
 
 ### M2-B Research Journey elevated presentation
 
+**Status:** **COMPLETE** — implementation milestone **M2-2** delivered and validated; verdict **PASS WITH DOCUMENTED
+LIMITATIONS** (software WebGL evidence only; no hardware-GPU FPS claim; no manual screen-reader/touch or Firefox/WebKit
+session). Evidence: [`M2-2-JOURNEY-REDESIGN-REPORT.md`](../reports/m2-visual-qa/M2-2-JOURNEY-REDESIGN-REPORT.md),
+implementation brief [`M2-2-JOURNEY-REDESIGN-BRIEF.md`](../product/M2-2-JOURNEY-REDESIGN-BRIEF.md), candidate captures,
+`manifest.json` and `comparison.json` under
+[`docs/reports/m2-visual-qa/m2-2-candidate/`](../reports/m2-visual-qa/m2-2-candidate/).
+
 Implementation milestone: **M2-2**. Contract acceptance IDs: **JRN-01–JRN-12**, **VIS-01–VIS-06**, **A11Y-01–A11Y-07**,
 **PERF-01–PERF-05**.
 
-- Present Research Journey from a wide elevated top-down/isometric establishing camera showing a substantial portion of
-  the Persian Carpet, then smooth camera approach along the active research path, focused node inspection, path-following
-  movement and return to the elevated overview (no immediate ground-level close-up or abrupt jumps).
-- Explicitly show multiple actual research nodes distributed across the carpet, appropriate node types, connections/
-  paths, an active researcher's path, how selecting a node reveals details/activity, and how shared resources participate
-  in multiple researchers' paths.
-- Demonstrate a coherent research scenario/workflow: enter Journey → elevated overview → identify active path → observe
-  multiple connected nodes → select paper node/details → show relationship to other resources → navigate along path →
-  preserve broader context → return to wider overview.
-- Preserve the Persian Carpet as the actual spatial foundation (depth, patterns/geometry, texture/material, spatial
-  organization, Persian/West Asian identity); avoid generic fantasy map/city/graph/sci-fi landscape.
-- Maintain distinct identity from Galaxy (Persian carpet/elevated researcher paths/collaborative activity vs
-  interstellar classical-paper exploration) within one workstation.
-- Required browser visual QA: elevated carpet overview, multiple nodes, active paths, selection/inspection, camera
-  perspectives, path navigation, responsive layouts, Persian RTL and English LTR.
+- Delivered a calmer, elevated Persian research carpet: refined lapis/parchment/turquoise/gold palette, readable main
+  cartouche border and guard bands, woven field/relief, medallion/rosette, glazed muqarnas illumination crown replacing
+  generic glass crystals, deterministic seeded atmosphere dust, and explicit WEBSITE diamond-cartouche family plus
+  non-color status seals.
+- Added deterministic camera helpers and eased 900 ms establishing/path/node transitions with latest-command-wins,
+  reduced-motion instant landing, smooth Recenter/Home, Escape return, and path-focus framing; establishing overview is
+  50° elevation with 29/29 fixture nodes visible (100%) on desktop/tablet and compact mobile framing with ≥4 nodes.
+- Preserved canonical shared resources (one node per `(entityType, entityId)`, multiple path participants/ports with
+  pattern-shaped non-color port beads), eight ownership colors/stitch patterns, overlapping/diverging paths, multiple
+  Journeys, path rail, inspector/report, Galaxy portal, layout editing and all 2D views.
+- Added an interactive 2D SVG carpet fallback map for WebGL-unavailable/context-loss states, real context-loss/restore
+  recovery (114 draw calls / 174,558 triangles / 29 visible nodes restored), localized loading/error states and six-locale
+  fallback copy.
+- Validated with focused camera/model/fallback tests, new 7-test Journey browser regression spec, existing Journey
+  bounded-read/positioning/report specs (8 passed), Galaxy context specs (5 passed), production build, 32-capture
+  candidate matrix, 5 axe scans (0 violations), software-WebGL frame statistics (~19 FPS average low tier on the
+  validation host; not a hardware benchmark) and comparison against the persistent baseline.
+- Original M2-B acceptance requirements (elevated establishing camera, multiple nodes/paths, selection/inspection,
+  shared-resource participation, path navigation/return, Persian Carpet foundation, distinct identity from Galaxy and
+  browser visual QA across responsive/RTL/LTR states) are all satisfied by the above delivery.
 
 ### M2-C0 Product-wide visual consistency integration (scope expansion)
 

@@ -144,7 +144,7 @@ All states are produced by the committed harness; no manual fixture edits are re
 | Journey loading | Init script delays client RSC fetches containing `/journey` by 3 s; navigate from `/today` via the shell Journey link and capture `loading.tsx` skeleton. |
 | Journey empty | Route `/w/{emptyWorkspaceId}/journey`; capture `No research paths yet` overlay. |
 | Journey error | Route `/w/{workspaceId}/journey?journeyId=missing-{run}`; capture route error boundary with retry. |
-| Journey fallback | Init script disables WebGL; capture the localized spatial fallback message (2D views remain available). |
+| Journey fallback | Init script disables WebGL; capture the localized notice and interactive 2D SVG carpet map (2D views remain available). |
 | Mobile / RTL / reduced motion | New Playwright context at 390×844; `NEXT_LOCALE=fa` cookie + `html[dir=rtl]`; `reducedMotion: "reduce"` context option. |
 
 ## 5. Naming, storage and comparison
@@ -168,7 +168,7 @@ The comparison script loads both images in Playwright Chromium, computes the fra
 Record and account for these when reviewing comparison results:
 
 1. **Software WebGL:** the validation host uses Chromium SwiftShader/llvmpipe (`ANGLE ... SwiftShader`). Frame timing, antialiasing, and transient camera-transition screenshots (`*-camera-transition-*`) vary between runs and hosts. Hardware-GPU rendering differs and must be validated separately.
-2. **Journey dust positions:** `apps/web/components/journey/journey-universe.ts` currently uses `Math.random()` for the dust `Points` positions in `addAtmosphere`, so star/dust placement differs on every scene load. M2-2 should replace this with deterministic seeded placement for reproducible visual QA.
+2. **Journey dust positions (resolved in M2-2):** `apps/web/components/journey/journey-universe.ts` now uses a fixed-seed deterministic PRNG (`createSeededRandom`) for atmosphere dust. Placement is stable for a given quality tier; software-WebGL frame timing, timestamps and transition offsets remain nondeterministic as documented below.
 3. **Timestamps:** the Journey path-rail footer renders `model.generatedAt` (snapshot time) in the current locale; this text changes between runs. The baseline fixture uses deterministic path creation timestamps for stable ordering, but snapshot generation time is runtime-derived.
 4. **Transient animation frames:** camera-transition captures are taken at fixed time offsets after a trigger; easing progress depends on frame scheduling and software renderer speed. Use the settled states for structural comparisons and treat transition frames as qualitative evidence.
 5. **Fonts/system rendering:** no web fonts are downloaded; system font rasterization and Chromium version affect pixel diffs. Keep the same Chromium executable and flags for before/after runs.
@@ -184,4 +184,27 @@ Record and account for these when reviewing comparison results:
 - Baseline commit: `ca744d6cd94f05485209dfc251ceb0e99aca2f03`.
 - Comparison tool smoke check: copying the baseline to a separate directory and running `compare-m2-visual-qa.ts` compared 25/25 files, 0 changed pixels, 0 missing files, 0 dimension mismatches, and wrote `comparison.json`.
 - Expected console/page errors recorded: 4 entries across the three injected failure scenarios (HTTP 500 Galaxy error, invalid Journey route error, disabled-WebGL context creation warning).
-- Limitations: no hardware-GPU FPS claim; manual screen-reader sessions and physical touch devices were not available; loading skeleton/transition timing is host-dependent; Journey dust/timestamp nondeterminism is documented above.
+- Limitations: no hardware-GPU FPS claim; manual screen-reader sessions and physical touch devices were not available; loading skeleton/transition timing is host-dependent; runtime timestamp/transition-frame nondeterminism is documented above.
+
+## 8. M2-2 Journey candidate extension
+
+Setting `M2_VISUAL_QA_MILESTONE=M2-2` (or `M2_VISUAL_QA_JOURNEY_EXTENDED=1`) enables the M2-2 Journey evidence extension in
+`apps/web/scripts/m2-visual-qa.ts`. It keeps the 25-image matrix and adds:
+
+- `journey-path-focused-desktop-en.png` — focused researcher path with surrounding context and path-scope pill.
+- `journey-shared-resource-selected-desktop-en.png` — shared canonical report with all participant paths in the inspector.
+- `journey-context-loss-fallback-desktop-en.png` / `journey-context-restored-desktop-en.png` — real
+  `WEBGL_lose_context` loss and restore over the interactive 2D fallback map.
+- `journey-tablet-overview-en.png` / `journey-tablet-focused-selected-en.png` — 768×1024 tablet layouts.
+- `journey-reduced-motion-focused-desktop-en.png` — reduced-motion focused landing.
+
+`manifest.json` additionally records `journeyEvidence`: establishing/focused/path-focus/shared/tablet/reduced-motion
+metrics from `data-journey-*` attributes (camera elevation/distance, visible node ratio, draw calls, triangles,
+geometries, textures, scene init time, context state), 5-second local rAF frame statistics, Escape-return and
+context-loss/restore measurements, and axe-core scans for desktop EN overview/focus, mobile EN, Persian RTL and
+WebGL fallback. In extended mode the harness fails if establishing elevation is below 45°, fewer than 65% / 6 nodes are
+visible, shared selection lists fewer than two participants, path focus does not use the eased transition, context
+restore fails to re-render, or axe reports a violation. Performance numbers are local headless Chromium software WebGL
+(SwiftShader/llvmpipe), never hardware-GPU claims.
+
+M2-2 candidate output: `docs/reports/m2-visual-qa/m2-2-candidate/` (32 captures + `manifest.json` + `comparison.json`).

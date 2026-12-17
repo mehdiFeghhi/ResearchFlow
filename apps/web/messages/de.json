@@ -1931,6 +1931,8 @@
     "qualityHigh": "Hohe Qualität",
     "qualityLow": "Leistung",
     "webglUnavailable": "3D-Darstellung ist auf diesem Gerät nicht verfügbar. Graph, Baum, Zeitleiste und Gliederung zeigen dieselben kanonischen Daten.",
+    "fallbackTitle": "Gewebte Übersicht",
+    "fallbackHint": "Wählen Sie eine Ressource in der flachen Teppichkarte aus, um sie zu prüfen; jeder Knoten stammt aus denselben kanonischen Daten.",
     "emptyJourney": "Auf den gewählten Pfaden sind noch keine Ressourcen sichtbar.",
     "timelineHeading": "Forschungszeitleiste",
     "timelineDescription": "Ressourcen nach dem Zeitpunkt ihrer Aufnahme in einen Pfad. Wiederholungen werden zusammengeführt.",

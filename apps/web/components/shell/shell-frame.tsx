@@ -193,6 +193,7 @@ export function ShellFrame({
                 <span className="hidden min-w-0 flex-1 truncate text-start sm:block">
                   {t("commandOpen")}
                 </span>
+                <span className="sr-only sm:hidden">{t("commandOpen")}</span>
                 <kbd className="hidden shrink-0 rounded border border-border bg-raised px-1.5 py-0.5 font-mono text-[10px] text-muted sm:inline">
                   {t("commandHint")}
                 </kbd>

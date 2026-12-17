@@ -1,0 +1,1255 @@
+{
+  "schemaVersion": 1,
+  "milestone": "M2-2",
+  "purpose": "Research Journey elevated Persian carpet redesign candidate",
+  "commit": "8c021595c7d2c23a23e35e40b3ac4263b8d33b40",
+  "capturedAt": "2026-12-17T16:22:57.504Z",
+  "baseUrl": "http://127.0.0.1:3100",
+  "outputDir": "docs/reports/m2-visual-qa/m2-2-candidate",
+  "chromium": {
+    "version": "159.0.8154.58",
+    "executablePath": "/snap/bin/chromium",
+    "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "headless": true
+  },
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    },
+    "deviceScaleFactor": 1
+  },
+  "fixture": {
+    "workspace": "M2 Visual QA Research Collective (disposable)",
+    "emptyWorkspace": "M2 Visual QA Empty Workspace (disposable)",
+    "passwordPolicy": "synthetic fixture password; deleted after capture",
+    "counts": {
+      "papers": 20,
+      "seededRelationships": 54,
+      "journeys": 2,
+      "primaryPaths": 4,
+      "primaryUniqueResources": 29,
+      "sharedResources": 7
+    }
+  },
+  "requiredDimensions": [
+    "initial",
+    "overview",
+    "focused-selected",
+    "dense",
+    "camera-transition",
+    "desktop",
+    "mobile",
+    "ltr-en",
+    "rtl-fa",
+    "loading",
+    "empty",
+    "error",
+    "fallback"
+  ],
+  "coverage": {
+    "galaxy": {
+      "initial": [
+        "galaxy-initial-desktop-en.png",
+        "galaxy-mobile-initial-en.png",
+        "galaxy-mobile-panel-en.png"
+      ],
+      "overview": [
+        "galaxy-overview-dense-desktop-en.png",
+        "galaxy-reduced-motion-overview-desktop-en.png",
+        "galaxy-rtl-overview-desktop-fa.png"
+      ],
+      "focused-selected": [
+        "galaxy-camera-transition-desktop-en.png",
+        "galaxy-focused-selected-desktop-en.png"
+      ],
+      "dense": [
+        "galaxy-overview-dense-desktop-en.png"
+      ],
+      "camera-transition": [
+        "galaxy-camera-transition-desktop-en.png"
+      ],
+      "desktop": [
+        "galaxy-initial-desktop-en.png",
+        "galaxy-camera-transition-desktop-en.png",
+        "galaxy-focused-selected-desktop-en.png",
+        "galaxy-overview-dense-desktop-en.png",
+        "galaxy-loading-desktop-en.png",
+        "galaxy-empty-desktop-en.png",
+        "galaxy-error-desktop-en.png",
+        "galaxy-fallback-2d-desktop-en.png",
+        "galaxy-reduced-motion-overview-desktop-en.png",
+        "galaxy-rtl-overview-desktop-fa.png"
+      ],
+      "mobile": [
+        "galaxy-mobile-initial-en.png",
+        "galaxy-mobile-panel-en.png"
+      ],
+      "ltr-en": [
+        "galaxy-initial-desktop-en.png",
+        "galaxy-camera-transition-desktop-en.png",
+        "galaxy-focused-selected-desktop-en.png",
+        "galaxy-overview-dense-desktop-en.png",
+        "galaxy-loading-desktop-en.png",
+        "galaxy-empty-desktop-en.png",
+        "galaxy-error-desktop-en.png",
+        "galaxy-fallback-2d-desktop-en.png",
+        "galaxy-reduced-motion-overview-desktop-en.png",
+        "galaxy-mobile-initial-en.png",
+        "galaxy-mobile-panel-en.png"
+      ],
+      "rtl-fa": [
+        "galaxy-rtl-overview-desktop-fa.png"
+      ],
+      "loading": [
+        "galaxy-loading-desktop-en.png"
+      ],
+      "empty": [
+        "galaxy-empty-desktop-en.png"
+      ],
+      "error": [
+        "galaxy-error-desktop-en.png"
+      ],
+      "fallback": [
+        "galaxy-fallback-2d-desktop-en.png"
+      ]
+    },
+    "journey": {
+      "initial": [
+        "journey-initial-overview-desktop-en.png"
+      ],
+      "overview": [
+        "journey-initial-overview-desktop-en.png",
+        "journey-camera-top-overview-desktop-en.png",
+        "journey-camera-angled-overview-desktop-en.png",
+        "journey-path-focused-desktop-en.png",
+        "journey-context-restored-desktop-en.png",
+        "journey-tablet-overview-en.png",
+        "journey-reduced-motion-overview-desktop-en.png",
+        "journey-mobile-overview-en.png",
+        "journey-rtl-overview-desktop-fa.png"
+      ],
+      "focused-selected": [
+        "journey-focused-selected-desktop-en.png",
+        "journey-shared-resource-selected-desktop-en.png",
+        "journey-tablet-focused-selected-en.png",
+        "journey-reduced-motion-focused-desktop-en.png",
+        "journey-mobile-focused-selected-en.png"
+      ],
+      "dense": [
+        "journey-initial-overview-desktop-en.png"
+      ],
+      "camera-transition": [
+        "journey-camera-transition-desktop-en.png"
+      ],
+      "desktop": [
+        "journey-initial-overview-desktop-en.png",
+        "journey-camera-transition-desktop-en.png",
+        "journey-focused-selected-desktop-en.png",
+        "journey-camera-top-overview-desktop-en.png",
+        "journey-camera-angled-overview-desktop-en.png",
+        "journey-path-focused-desktop-en.png",
+        "journey-shared-resource-selected-desktop-en.png",
+        "journey-context-loss-fallback-desktop-en.png",
+        "journey-context-restored-desktop-en.png",
+        "journey-reduced-motion-focused-desktop-en.png",
+        "journey-loading-desktop-en.png",
+        "journey-empty-desktop-en.png",
+        "journey-error-desktop-en.png",
+        "journey-fallback-webgl-desktop-en.png",
+        "journey-reduced-motion-overview-desktop-en.png",
+        "journey-rtl-overview-desktop-fa.png"
+      ],
+      "mobile": [
+        "journey-mobile-overview-en.png",
+        "journey-mobile-focused-selected-en.png"
+      ],
+      "ltr-en": [
+        "journey-initial-overview-desktop-en.png",
+        "journey-camera-transition-desktop-en.png",
+        "journey-focused-selected-desktop-en.png",
+        "journey-camera-top-overview-desktop-en.png",
+        "journey-camera-angled-overview-desktop-en.png",
+        "journey-path-focused-desktop-en.png",
+        "journey-shared-resource-selected-desktop-en.png",
+        "journey-context-loss-fallback-desktop-en.png",
+        "journey-context-restored-desktop-en.png",
+        "journey-tablet-overview-en.png",
+        "journey-tablet-focused-selected-en.png",
+        "journey-reduced-motion-focused-desktop-en.png",
+        "journey-loading-desktop-en.png",
+        "journey-empty-desktop-en.png",
+        "journey-error-desktop-en.png",
+        "journey-fallback-webgl-desktop-en.png",
+        "journey-reduced-motion-overview-desktop-en.png",
+        "journey-mobile-overview-en.png",
+        "journey-mobile-focused-selected-en.png"
+      ],
+      "rtl-fa": [
+        "journey-rtl-overview-desktop-fa.png"
+      ],
+      "loading": [
+        "journey-loading-desktop-en.png"
+      ],
+      "empty": [
+        "journey-empty-desktop-en.png"
+      ],
+      "error": [
+        "journey-error-desktop-en.png"
+      ],
+      "fallback": [
+        "journey-context-loss-fallback-desktop-en.png",
+        "journey-fallback-webgl-desktop-en.png"
+      ]
+    }
+  },
+  "captures": [
+    {
+      "surface": "galaxy",
+      "state": "initial",
+      "dimensions": [
+        "initial",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Initial Literature Galaxy with dense canonical neighborhood, focal paper selected, inspector and paper list open.",
+      "file": "galaxy-initial-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "camera-transition",
+      "dimensions": [
+        "camera-transition",
+        "focused-selected",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Mid-transition capture while the camera approaches the selected neighbor paper; transient by design.",
+      "notes": "Captured at a fixed 220 ms offset after the focus command; frame timing varies under software WebGL.",
+      "file": "galaxy-camera-transition-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "focused-selected",
+      "dimensions": [
+        "focused-selected",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Focused neighbor paper after camera settle, with updated inspector metadata and provenance.",
+      "file": "galaxy-focused-selected-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "overview",
+      "dimensions": [
+        "overview",
+        "dense",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Dense overview with 20 canonical papers, all relationship families, and inspector closed after camera reset.",
+      "file": "galaxy-overview-dense-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "initial-overview",
+      "dimensions": [
+        "initial",
+        "overview",
+        "dense",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Initial elevated Research Journey with 4 researcher paths, 29 unique canonical resources, and 7 shared resources.",
+      "file": "journey-initial-overview-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "camera-transition",
+      "dimensions": [
+        "camera-transition",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Mid-approach capture after selecting the shared focal paper on the active researcher path.",
+      "notes": "Captured at a fixed 300 ms offset after selection; easing progress varies under software WebGL.",
+      "file": "journey-camera-transition-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared&entityType=PAPER&entityId=cmxrrmwli000li0mcnr1omq3z",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "focused-selected",
+      "dimensions": [
+        "focused-selected",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Focused shared paper after camera settle, with selected node label, connection context and details panel.",
+      "file": "journey-focused-selected-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared&entityType=PAPER&entityId=cmxrrmwli000li0mcnr1omq3z",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "camera-top-overview",
+      "dimensions": [
+        "overview",
+        "camera-perspective",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Top-down camera preset showing the carpet's radial structure and researcher paths.",
+      "file": "journey-camera-top-overview-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "camera-angled-overview",
+      "dimensions": [
+        "overview",
+        "camera-perspective",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Angled camera preset showing woven depth and the active path network.",
+      "file": "journey-camera-angled-overview-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "path-focused",
+      "dimensions": [
+        "overview",
+        "path-focus",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Focused individual researcher path with surrounding overlapping and diverging paths kept in context.",
+      "file": "journey-path-focused-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared&entityType=PAPER&entityId=cmxrrmwli000li0mcnr1omq3z",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "shared-resource-selected",
+      "dimensions": [
+        "focused-selected",
+        "shared-resource",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Shared canonical report selected with one object, multiple path ports and all participants listed in the inspector.",
+      "file": "journey-shared-resource-selected-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared&entityType=REPORT&entityId=cmxrrmwvw006ai0mc96ywk90u",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "context-loss",
+      "dimensions": [
+        "fallback",
+        "context-loss",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "WebGL context-loss fallback showing the interactive 2D carpet map over the same canonical data.",
+      "file": "journey-context-loss-fallback-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "context-restored",
+      "dimensions": [
+        "overview",
+        "context-restored",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Three.js scene restored after WebGL context return, with canonical nodes and paths re-rendered.",
+      "file": "journey-context-restored-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "overview",
+      "dimensions": [
+        "overview",
+        "tablet",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "description": "Tablet 768×1024 Research Journey elevated overview.",
+      "file": "journey-tablet-overview-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "focused-selected",
+      "dimensions": [
+        "focused-selected",
+        "tablet",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "description": "Tablet 768×1024 Journey with the shared focal paper selected and details open.",
+      "file": "journey-tablet-focused-selected-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared&entityType=PAPER&entityId=cmxrrmwli000li0mcnr1omq3z",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "focused-selected",
+      "dimensions": [
+        "focused-selected",
+        "reduced-motion",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Focused selection under prefers-reduced-motion: reduce; framing lands immediately without camera travel.",
+      "file": "journey-reduced-motion-focused-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared&entityType=PAPER&entityId=cmxrrmwli000li0mcnr1omq3z",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "loading",
+      "dimensions": [
+        "loading",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Galaxy loading state while the canonical neighborhood request is pending.",
+      "file": "galaxy-loading-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "empty",
+      "dimensions": [
+        "empty",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Direct Galaxy entry without a focal paper in an empty Workspace.",
+      "file": "galaxy-empty-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkr000ci0mc3cykrh5p/galaxy",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "error",
+      "dimensions": [
+        "error",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Galaxy error state with retry affordance after an injected neighborhood failure.",
+      "notes": "The HTTP 500 response is deliberately injected by this harness.",
+      "file": "galaxy-error-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "fallback-2d",
+      "dimensions": [
+        "fallback",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Accessible 2D SVG Galaxy fallback when WebGL context creation is unavailable.",
+      "file": "galaxy-fallback-2d-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "overview",
+      "dimensions": [
+        "overview",
+        "reduced-motion",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Galaxy overview under prefers-reduced-motion: reduce.",
+      "file": "galaxy-reduced-motion-overview-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "loading",
+      "dimensions": [
+        "loading",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Journey route loading skeleton while the client navigation request is pending.",
+      "file": "journey-loading-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "empty",
+      "dimensions": [
+        "empty",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Research Journey in an empty Workspace with no research paths.",
+      "file": "journey-empty-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkr000ci0mc3cykrh5p/journey",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "error",
+      "dimensions": [
+        "error",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Journey route error boundary with retry after a deliberately invalid Journey id.",
+      "file": "journey-error-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=missing-a2eaceee",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "fallback-webgl",
+      "dimensions": [
+        "fallback",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Journey spatial view fallback message when WebGL context creation is unavailable; the 2D views remain available.",
+      "file": "journey-fallback-webgl-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "overview",
+      "dimensions": [
+        "overview",
+        "reduced-motion",
+        "desktop",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "description": "Journey elevated overview under prefers-reduced-motion: reduce.",
+      "file": "journey-reduced-motion-overview-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "initial",
+      "dimensions": [
+        "initial",
+        "mobile",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "description": "Mobile 390×844 Galaxy initial view with on-canvas controls and bottom panel navigation.",
+      "file": "galaxy-mobile-initial-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "initial",
+      "dimensions": [
+        "initial",
+        "mobile",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "description": "Mobile Galaxy paper-list panel opened over the scene.",
+      "file": "galaxy-mobile-panel-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "overview",
+      "dimensions": [
+        "overview",
+        "mobile",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "description": "Mobile 390×844 Research Journey elevated overview.",
+      "file": "journey-mobile-overview-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "focused-selected",
+      "dimensions": [
+        "focused-selected",
+        "mobile",
+        "ltr-en"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "description": "Mobile Journey with the shared focal paper selected and the details sheet open.",
+      "file": "journey-mobile-focused-selected-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared&entityType=PAPER&entityId=cmxrrmwli000li0mcnr1omq3z",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "overview",
+      "dimensions": [
+        "overview",
+        "desktop",
+        "rtl-fa"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "description": "Persian RTL Literature Galaxy overview at 1440×900.",
+      "file": "galaxy-rtl-overview-desktop-fa.png",
+      "dir": "rtl",
+      "lang": "fa",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/galaxy?paperId=cmxrrmwli000li0mcnr1omq3z&origin=library",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "overview",
+      "dimensions": [
+        "overview",
+        "desktop",
+        "rtl-fa"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "description": "Persian RTL Research Journey elevated overview at 1440×900.",
+      "file": "journey-rtl-overview-desktop-fa.png",
+      "dir": "rtl",
+      "lang": "fa",
+      "url": "/w/cmxrrmwkm0005i0mclhazc6xy/journey?journeyId=cmxrrmwx1006qi0mcts31df0q&layout=shared",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    }
+  ],
+  "consoleErrors": [
+    {
+      "scenario": "axe-journey-fallback-desktop-en",
+      "message": "console: THREE.WebGLRenderer: Error creating WebGL context."
+    },
+    {
+      "scenario": "galaxy-error",
+      "message": "console: Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+      "scenario": "journey-error",
+      "message": "console: Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error."
+    },
+    {
+      "scenario": "journey-error",
+      "message": "console: Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error."
+    },
+    {
+      "scenario": "journey-fallback",
+      "message": "console: THREE.WebGLRenderer: Error creating WebGL context."
+    }
+  ],
+  "journeyEvidence": {
+    "captures": {
+      "pathFocused": "journey-path-focused-desktop-en.png",
+      "sharedResourceSelected": "journey-shared-resource-selected-desktop-en.png",
+      "contextLossFallback": "journey-context-loss-fallback-desktop-en.png",
+      "contextRestored": "journey-context-restored-desktop-en.png",
+      "tabletOverview": "journey-tablet-overview-en.png",
+      "tabletFocused": "journey-tablet-focused-selected-en.png",
+      "reducedMotionFocused": "journey-reduced-motion-focused-desktop-en.png"
+    },
+    "axe": {
+      "journey-overview-desktop-en": [],
+      "journey-focused-desktop-en": [],
+      "journey-overview-mobile-en": [],
+      "journey-overview-desktop-fa": [],
+      "journey-fallback-desktop-en": []
+    },
+    "initial": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 114,
+      "triangles": 174558,
+      "geometries": 106,
+      "textures": 10,
+      "initMs": 372,
+      "cameraElevation": 50,
+      "cameraDistance": 154.6,
+      "nodeCount": 29,
+      "visibleNodes": 29,
+      "visibleRatio": 1,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      }
+    },
+    "focused": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 120,
+      "triangles": 209392,
+      "geometries": 119,
+      "textures": 10,
+      "initMs": 372,
+      "cameraElevation": 50,
+      "cameraDistance": 34,
+      "nodeCount": 29,
+      "visibleNodes": 13,
+      "visibleRatio": 0.448,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      }
+    },
+    "performance": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 114,
+      "triangles": 174558,
+      "geometries": 106,
+      "textures": 10,
+      "initMs": 402,
+      "cameraElevation": 50,
+      "cameraDistance": 154.6,
+      "nodeCount": 29,
+      "visibleNodes": 29,
+      "visibleRatio": 1,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      },
+      "frameStats": {
+        "frames": 111,
+        "durationMs": 5036,
+        "avgFrameMs": 45.04,
+        "fps": 22.2,
+        "p95FrameMs": 50.1,
+        "maxFrameMs": 50.1
+      },
+      "note": "Local headless Chromium software WebGL (SwiftShader/llvmpipe); not a hardware-GPU benchmark."
+    },
+    "escapeReturn": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 114,
+      "triangles": 174558,
+      "geometries": 118,
+      "textures": 10,
+      "initMs": 402,
+      "cameraElevation": 50,
+      "cameraDistance": 154.6,
+      "nodeCount": 29,
+      "visibleNodes": 29,
+      "visibleRatio": 1,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      },
+      "selectionCleared": true
+    },
+    "pathFocus": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 123,
+      "triangles": 204702,
+      "geometries": 118,
+      "textures": 10,
+      "initMs": 402,
+      "cameraElevation": 50,
+      "cameraDistance": 101.9,
+      "nodeCount": 29,
+      "visibleNodes": 29,
+      "visibleRatio": 1,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      },
+      "transitionObserved": "active",
+      "focusedPathCount": 1
+    },
+    "sharedResource": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 109,
+      "triangles": 197888,
+      "geometries": 119,
+      "textures": 10,
+      "initMs": 341,
+      "cameraElevation": 50,
+      "cameraDistance": 34,
+      "nodeCount": 29,
+      "visibleNodes": 5,
+      "visibleRatio": 0.172,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      },
+      "participantCount": 3
+    },
+    "contextLoss": {
+      "supported": true,
+      "lossMetrics": {
+        "state": "ready",
+        "quality": "low",
+        "renderer": "software",
+        "drawCalls": 114,
+        "triangles": 174558,
+        "geometries": 106,
+        "textures": 10,
+        "initMs": 326,
+        "cameraElevation": 50,
+        "cameraDistance": 154.6,
+        "nodeCount": 29,
+        "visibleNodes": 29,
+        "visibleRatio": 1,
+        "transition": "idle",
+        "context": "lost",
+        "canvas": {
+          "width": 596,
+          "height": 680
+        }
+      },
+      "restored": {
+        "state": "ready",
+        "quality": "low",
+        "renderer": "software",
+        "drawCalls": 114,
+        "triangles": 174558,
+        "geometries": 106,
+        "textures": 10,
+        "initMs": 274,
+        "cameraElevation": 50,
+        "cameraDistance": 154.6,
+        "nodeCount": 29,
+        "visibleNodes": 29,
+        "visibleRatio": 1,
+        "transition": "idle",
+        "context": "ok",
+        "canvas": {
+          "width": 596,
+          "height": 680
+        }
+      }
+    },
+    "tabletOverview": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 120,
+      "triangles": 195710,
+      "geometries": 111,
+      "textures": 10,
+      "initMs": 360,
+      "cameraElevation": 50,
+      "cameraDistance": 126,
+      "nodeCount": 29,
+      "visibleNodes": 29,
+      "visibleRatio": 1,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 768,
+        "height": 714
+      }
+    },
+    "tabletFocused": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 121,
+      "triangles": 209394,
+      "geometries": 119,
+      "textures": 10,
+      "initMs": 310,
+      "cameraElevation": 50,
+      "cameraDistance": 34,
+      "nodeCount": 29,
+      "visibleNodes": 15,
+      "visibleRatio": 0.517,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 768,
+        "height": 714
+      }
+    },
+    "reducedMotionFocused": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 120,
+      "triangles": 209392,
+      "geometries": 112,
+      "textures": 10,
+      "initMs": 405,
+      "cameraElevation": 50,
+      "cameraDistance": 34,
+      "nodeCount": 29,
+      "visibleNodes": 13,
+      "visibleRatio": 0.448,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      }
+    }
+  }
+}
