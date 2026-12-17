@@ -258,7 +258,7 @@ export function ActivityStartDialog({
           <label className="flex items-center gap-2 text-[11px] text-muted">
             <input
               checked={useContext}
-              className="accent-[#5eead4]"
+              className="accent-accent"
               onChange={(event) => setUseContext(event.target.checked)}
               type="checkbox"
             />
@@ -279,7 +279,7 @@ export function ActivityStartDialog({
             {t("cancel")}
           </button>
           <button
-            className="rounded-md bg-accent px-3 py-2 text-xs font-semibold text-[#04121a] hover:opacity-90 disabled:opacity-60"
+            className="rounded-md bg-accent px-3 py-2 text-xs font-semibold text-accent-contrast hover:opacity-90 disabled:opacity-60"
             data-testid="activity-start-submit"
             disabled={busy || Boolean(session)}
             type="submit"
@@ -424,7 +424,7 @@ export function ActivityTimerBar() {
           <p>{t("idlePrompt")}</p>
           <div className="mt-2 flex gap-2">
             <button
-              className="rounded-md bg-warning px-2.5 py-1 font-semibold text-[#1a1204]"
+              className="rounded-md bg-warning px-2.5 py-1 font-semibold text-warning-contrast"
               onClick={() => void run(pause).then(dismissIdle)}
               type="button"
             >
@@ -467,7 +467,7 @@ export function ActivityTimerBar() {
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
-              className="rounded-md bg-accent px-2.5 py-1 font-semibold text-[#04121a]"
+              className="rounded-md bg-accent px-2.5 py-1 font-semibold text-accent-contrast"
               onClick={() => void run(() => switchContext(contextSuggestion))}
               type="button"
             >

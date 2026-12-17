@@ -10,6 +10,8 @@ import type * as ThreeNS from "three";
 import type { GalaxyEdgeDto, GalaxyPaperDto } from "@/lib/galaxy/dto";
 import { hashStringToUnit, nodeRadius, type GalaxyPosition } from "@/lib/galaxy/model";
 import type { Vec3Tuple } from "./galaxy-camera";
+import { GALAXY_THEMES, galaxyTheme, type GalaxyThemePalette } from "./galaxy-theme";
+import type { ResolvedTheme } from "@/lib/theme";
 
 export const DOCUMENT_GEOMETRY = {
   width: 1.36,
@@ -487,7 +489,8 @@ export function labelLayoutForTitle(title: string): LabelLayout {
 export function makeLabelTexture(
   THREE: typeof ThreeNS,
   title: string,
-  accent: string
+  accent: string,
+  plate: GalaxyThemePalette["labelPlate"] = GALAXY_THEMES.dark.labelPlate
 ): ThreeNS.CanvasTexture {
   const width = DOCUMENT_GEOMETRY.labelCanvasWidth;
   const layout = labelLayoutForTitle(title);
@@ -498,20 +501,20 @@ export function makeLabelTexture(
   const context = canvas.getContext("2d");
   if (context) {
     context.clearRect(0, 0, width, height);
-    const plate = context.createLinearGradient(0, 0, 0, height);
-    plate.addColorStop(0, "rgba(8, 16, 30, 0.92)");
-    plate.addColorStop(1, "rgba(4, 9, 18, 0.88)");
-    context.fillStyle = plate;
+    const plateFill = context.createLinearGradient(0, 0, 0, height);
+    plateFill.addColorStop(0, plate.bgTop);
+    plateFill.addColorStop(1, plate.bgBottom);
+    context.fillStyle = plateFill;
     context.beginPath();
     if (typeof context.roundRect === "function") context.roundRect(3, 6, width - 6, height - 12, 8);
     else context.rect(3, 6, width - 6, height - 12);
     context.fill();
-    context.strokeStyle = "rgba(184, 149, 90, 0.55)";
+    context.strokeStyle = plate.border;
     context.lineWidth = 1.4;
     context.stroke();
     context.fillStyle = accent;
     context.fillRect(12, 16, 4, height - 32);
-    context.fillStyle = DOCUMENT_PALETTE.ivory;
+    context.fillStyle = plate.text;
     context.font = `600 ${layout.fontSize}px Georgia, "Iowan Old Style", "Times New Roman", serif`;
     context.textBaseline = "middle";
     const lineHeight = layout.fontSize + 5;
@@ -529,7 +532,8 @@ export function makeLabelTexture(
 /** Relationship glyph texture, shared by type and tinted through sprite material color. */
 export function makeGlyphTexture(
   THREE: typeof ThreeNS,
-  glyph: string
+  glyph: string,
+  plate: GalaxyThemePalette["glyphPlate"] = GALAXY_THEMES.dark.glyphPlate
 ): ThreeNS.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 64;
@@ -537,12 +541,12 @@ export function makeGlyphTexture(
   const context = canvas.getContext("2d");
   if (context) {
     context.clearRect(0, 0, 64, 64);
-    context.fillStyle = "rgba(4, 9, 18, 0.72)";
+    context.fillStyle = plate.bg;
     context.beginPath();
     if (typeof context.roundRect === "function") context.roundRect(8, 12, 48, 40, 8);
     else context.rect(8, 12, 48, 40);
     context.fill();
-    context.strokeStyle = "rgba(246, 240, 226, 0.28)";
+    context.strokeStyle = plate.border;
     context.lineWidth = 1;
     context.stroke();
     context.fillStyle = "#ffffff";
@@ -654,7 +658,8 @@ function buildDocumentBodyGeometry(THREE: typeof ThreeNS): ThreeNS.BufferGeometr
 /** Shared geometries/materials for one graph build (disposed on rebuild/unmount). */
 export function createDocumentResources(
   THREE: typeof ThreeNS,
-  quality: "low" | "balanced"
+  quality: "low" | "balanced",
+  theme: ResolvedTheme = "dark"
 ): DocumentResources {
   const { width, height, pageThickness, boardThickness, spineWidth, leafInset } =
     DOCUMENT_GEOMETRY;
@@ -711,8 +716,9 @@ export function createDocumentResources(
     roughness: 0.92,
     metalness: 0
   });
+  const palette = galaxyTheme(theme);
   const focusFrameMaterial = new THREE.LineBasicMaterial({
-    color: DOCUMENT_PALETTE.goldBright,
+    color: palette.frames.focus,
     transparent: true,
     opacity: 0.9,
     depthTest: false,
@@ -720,7 +726,7 @@ export function createDocumentResources(
     toneMapped: false
   });
   const hoverFrameMaterial = new THREE.LineBasicMaterial({
-    color: DOCUMENT_PALETTE.turquoise,
+    color: palette.frames.hover,
     transparent: true,
     opacity: 0.82,
     depthTest: false,
@@ -728,7 +734,7 @@ export function createDocumentResources(
     toneMapped: false
   });
   const arrowMaterial = new THREE.MeshBasicMaterial({
-    color: 0x60a5fa,
+    color: palette.frames.arrow,
     transparent: true,
     opacity: 0.9,
     depthWrite: false,

@@ -613,7 +613,7 @@ export function WebsiteBrowser({
               onChange={(event) => setAddress(event.target.value)}
               value={address}
             />
-            <button className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-[#04121a] disabled:opacity-50" data-testid="browser-go" disabled={Boolean(busyAction) || !writable} type="submit">
+            <button className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-contrast disabled:opacity-50" data-testid="browser-go" disabled={Boolean(busyAction) || !writable} type="submit">
               {busyAction === "navigate" ? t("opening") : t("open")}
             </button>
           </form>
@@ -881,7 +881,7 @@ export function WebsiteBrowser({
                   <option value="WORKSPACE">{t("visibilityWorkspace")}</option>
                 </select>
               </label>
-              <button className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-[#04121a] disabled:opacity-50" data-testid="annotation-save" disabled={savingAnnotation || !quote.trim() || !writable} type="submit">
+              <button className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-contrast disabled:opacity-50" data-testid="annotation-save" disabled={savingAnnotation || !quote.trim() || !writable} type="submit">
                 {savingAnnotation ? t("savingAnnotation") : t("saveAnnotation")}
               </button>
               {annotationError ? <p className="text-xs text-danger" role="alert">{annotationError}</p> : null}
@@ -972,7 +972,7 @@ export function WebsiteBrowser({
                 ) : null}
                 <div className="flex flex-wrap gap-2">
                   <button
-                    className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-[#04121a] disabled:opacity-50"
+                    className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-contrast disabled:opacity-50"
                     data-testid="website-session-save"
                     disabled={sessionBusy || sessionValue.trim().length < 8}
                     onClick={() => void saveSession()}
@@ -1075,7 +1075,7 @@ export function WebsiteBrowser({
                 </label>
                 {reportError ? <p className="text-[11px] text-danger" role="alert">{reportError}</p> : null}
                 <button
-                  className="justify-self-start rounded bg-accent px-3 py-1.5 text-xs font-medium text-[#04121a] disabled:opacity-50"
+                  className="justify-self-start rounded bg-accent px-3 py-1.5 text-xs font-medium text-accent-contrast disabled:opacity-50"
                   data-testid="website-report-save"
                   disabled={creatingReport || !reportTitle.trim()}
                   type="submit"

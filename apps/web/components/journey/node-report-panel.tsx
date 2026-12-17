@@ -316,7 +316,7 @@ export function NodeReportPanel({
               <p className="text-xs leading-relaxed text-muted">{t("empty")}</p>
               {bundle?.canCreate && node.entityType !== "REPORT" ? (
                 <button
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-[#04121a] hover:opacity-90"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-accent-contrast hover:opacity-90"
                   data-testid="node-report-create-empty"
                   onClick={startNew}
                   type="button"
@@ -442,10 +442,10 @@ export function NodeReportPanel({
                 </p>
               ) : null}
 
-              <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-2 border-t border-border/60 bg-[#0a182d]/95 px-1 pt-3 backdrop-blur">
+              <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-2 border-t border-border/60 bg-surface/95 px-1 pt-3 backdrop-blur">
                 {canEdit ? (
                   <button
-                    className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-[#04121a] hover:opacity-90 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-accent-contrast hover:opacity-90 disabled:opacity-50"
                     data-testid="node-report-save"
                     disabled={saving || !dirty}
                     onClick={() => void save()}

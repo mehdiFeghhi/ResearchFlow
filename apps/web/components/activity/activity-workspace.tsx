@@ -419,7 +419,7 @@ export function ActivityWorkspace({
             </span>
           ) : (
             <button
-              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-[#04121a] hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-contrast hover:opacity-90"
               data-testid="activity-open-start"
               onClick={() => setStartDialogOpen(true)}
               type="button"
@@ -581,7 +581,7 @@ export function ActivityWorkspace({
                 </button>
               )}
               <button
-                className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-[#04121a] disabled:opacity-60"
+                className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast disabled:opacity-60"
                 disabled={busy}
                 data-testid="activity-workspace-stop"
                 onClick={() => void run(() => stop())}
@@ -859,7 +859,7 @@ export function ActivityWorkspace({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-warning">{t("reviewHeading")}</h2>
             <button
-              className="rounded-md bg-warning px-2.5 py-1 text-xs font-semibold text-[#1a1204]"
+              className="rounded-md bg-warning px-2.5 py-1 text-xs font-semibold text-warning-contrast"
               disabled={busy}
               onClick={() => void confirmAllPending()}
               type="button"
@@ -1226,7 +1226,7 @@ export function ActivityWorkspace({
       </section>
 
       {editTarget ? (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 p-4 pt-16" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim/35 p-4 pt-16" role="dialog" aria-modal="true">
           <form
             className="w-full max-w-lg space-y-2 rounded-lg border border-border bg-white p-4 shadow-overlay"
             onSubmit={saveEdit}
@@ -1337,7 +1337,7 @@ export function ActivityWorkspace({
       ) : null}
 
       {splitTarget ? (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/20 p-4 pt-16" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim/35 p-4 pt-16" role="dialog" aria-modal="true">
           <form
             className="w-full max-w-sm space-y-2 rounded-lg border border-border bg-white p-4 shadow-overlay"
             onSubmit={doSplit}

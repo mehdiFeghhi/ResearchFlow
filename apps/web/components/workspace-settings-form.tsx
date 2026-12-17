@@ -168,7 +168,7 @@ export function WorkspaceSettingsForm({
                 />
               </label>
               <button
-                className="rounded bg-accent px-3 py-2 text-sm font-medium text-[#04121a] disabled:opacity-50"
+                className="rounded bg-accent px-3 py-2 text-sm font-medium text-accent-contrast disabled:opacity-50"
                 data-testid="workspace-rename-submit"
                 disabled={archived || Boolean(busy) || !name.trim() || name.trim() === savedName}
                 type="submit"

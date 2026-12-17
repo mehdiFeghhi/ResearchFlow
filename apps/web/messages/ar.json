@@ -63,7 +63,16 @@
     "passwordTooShort": "يجب أن تكون كلمة المرور الجديدة على الأقل {min} حرف.",
     "passwordIncorrect": "هذا ليس كلمة المرور الحالية الخاصة بك.",
     "passwordUnchanged": "كلمة المرور الجديدة يجب أن تختلف عن الكلمة المرور الحالية.",
-    "passwordSaveFailed": "لم يتم تغييرها. يرجى المحاولة مرة أخرى."
+    "passwordSaveFailed": "لم يتم تغييرها. يرجى المحاولة مرة أخرى.",
+    "appearanceHeading": "المظهر",
+    "appearanceDescription": "اختر مظهر ResearchFlow لهذا الحساب. يتبع وضع النظام تفضيل جهازك للوضع الفاتح أو الداكن؛ يُحفظ الاختيار في ملفك الشخصي وهذا المتصفح.",
+    "appearanceSystemLabel": "النظام",
+    "appearanceSystemDescription": "يتبع مظهر جهازك الفاتح أو الداكن.",
+    "appearanceLightLabel": "فاتح",
+    "appearanceLightDescription": "ورق رَقّي نهاري، خزف فيروزي وحبر لازوردي.",
+    "appearanceDarkLabel": "داكن",
+    "appearanceDarkDescription": "ليل لازوردي عميق، عاج دافئ وإضاءة هادئة.",
+    "appearanceCurrent": "المظهر الحالي: {theme}"
   },
   "auth": {
     "signInEyebrow": "مرحبًا بعودتك",

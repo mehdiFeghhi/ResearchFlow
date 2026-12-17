@@ -7,6 +7,8 @@ import {
   type AtlasEdge,
   type AtlasNode
 } from "./journey-model";
+import { journeyNodeTheme, journeyPathColor, type JourneyNodeTheme } from "./journey-theme";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
 
 type Point = { x: number; z: number };
 
@@ -45,25 +47,31 @@ function polygonPoints(points: number, outer: number, inner: number, rotation = 
 
 function FallbackNodeGlyph({
   entityType,
-  fill
+  fill,
+  nodeTheme,
+  dark
 }: {
   entityType: JourneyEntityTypeValue;
   fill: string;
+  nodeTheme: JourneyNodeTheme;
+  dark: boolean;
 }) {
+  const underlay = dark ? "rgba(8,22,38,0.86)" : "rgba(255,250,240,0.9)";
+  const highlight = dark ? "#f0e7d0" : nodeTheme.topicInner;
   switch (entityType) {
     case "TOPIC":
-      return <polygon fill={fill} points={polygonPoints(12, 2.5, 1.72, -Math.PI / 2)} stroke="#c2a167" strokeWidth={0.16} />;
+      return <polygon fill={fill} points={polygonPoints(12, 2.5, 1.72, -Math.PI / 2)} stroke={nodeTheme.gold} strokeWidth={0.16} />;
     case "PAPER":
       return (
-        <g fill={fill} stroke="#c2a167" strokeWidth={0.14}>
-          <polygon points="0,-1.75 1.85,0 0,1.75 -1.85,0" fill="rgba(8,22,38,0.86)" />
+        <g fill={fill} stroke={nodeTheme.gold} strokeWidth={0.14}>
+          <polygon points="0,-1.75 1.85,0 0,1.75 -1.85,0" fill={underlay} />
           <path d="M -1.05 -0.55 L -0.08 -0.7 L -0.08 0.72 L -1.05 0.56 Z" />
           <path d="M 0.08 -0.7 L 1.05 -0.55 L 1.05 0.56 L 0.08 0.72 Z" />
         </g>
       );
     case "FINDING":
       return (
-        <g fill={fill} stroke="#c2a167" strokeWidth={0.13}>
+        <g fill={fill} stroke={nodeTheme.gold} strokeWidth={0.13}>
           {Array.from({ length: 8 }, (_, index) => {
             const angle = (index / 8) * Math.PI * 2;
             return (
@@ -77,27 +85,27 @@ function FallbackNodeGlyph({
               />
             );
           })}
-          <circle cx={0} cy={0} r={0.54} fill="#f0e7d0" />
+          <circle cx={0} cy={0} r={0.54} fill={highlight} />
         </g>
       );
     case "REPORT":
       return (
-        <g fill={fill} stroke="#c2a167" strokeWidth={0.16}>
+        <g fill={fill} stroke={nodeTheme.gold} strokeWidth={0.16}>
           <polygon points={polygonPoints(8, 2.35, 1.32, -Math.PI / 8)} />
-          <polygon points={polygonPoints(8, 1.36, 0.78, -Math.PI / 8)} fill="#f0e7d0" stroke="#b8955a" />
+          <polygon points={polygonPoints(8, 1.36, 0.78, -Math.PI / 8)} fill={highlight} stroke={nodeTheme.gold} />
         </g>
       );
     case "TASK":
       return (
-        <g fill={fill} stroke="#c2a167" strokeWidth={0.15}>
-          <polygon points={polygonPoints(6, 1.75, 1.75, -Math.PI / 2)} fill="rgba(8,22,38,0.82)" />
+        <g fill={fill} stroke={nodeTheme.gold} strokeWidth={0.15}>
+          <polygon points={polygonPoints(6, 1.75, 1.75, -Math.PI / 2)} fill={underlay} />
           <polygon points={polygonPoints(6, 1.12, 1.12, -Math.PI / 2)} />
         </g>
       );
     case "WEBSITE":
       return (
-        <g fill={fill} stroke="#c2a167" strokeWidth={0.15}>
-          <polygon points={polygonPoints(4, 2.15, 2.15, 0)} fill="rgba(8,22,38,0.82)" />
+        <g fill={fill} stroke={nodeTheme.gold} strokeWidth={0.15}>
+          <polygon points={polygonPoints(4, 2.15, 2.15, 0)} fill={underlay} />
           <polygon points={polygonPoints(4, 1.32, 1.32, 0)} />
           {[0, 1, 2, 3].map((corner) => {
             const angle = (corner / 4) * Math.PI * 2 + Math.PI / 4;
@@ -107,7 +115,7 @@ function FallbackNodeGlyph({
                 cy={Math.sin(angle) * 1.85}
                 key={corner}
                 r={0.28}
-                fill="#f0e7d0"
+                fill={highlight}
               />
             );
           })}
@@ -147,6 +155,9 @@ export function JourneyFallback({
   statusLabels?: Partial<Record<JourneyNodeStatusValue, string>> | undefined;
   ariaLabel: string;
 }) {
+  const resolvedTheme = useResolvedTheme();
+  const dark = resolvedTheme !== "light";
+  const nodeTheme = journeyNodeTheme(resolvedTheme);
   const bounds = nodeBounds(nodes);
   const viewBox = `${bounds.centerX - bounds.span / 2} ${bounds.centerZ - bounds.span / 2} ${bounds.span} ${bounds.span}`;
   const byKey = new Map(nodes.map((node) => [node.key, node]));
@@ -168,14 +179,14 @@ export function JourneyFallback({
       >
         <defs>
           <radialGradient id="rf-journey-fallback-ground" cx="50%" cy="48%" r="68%">
-            <stop offset="0%" stopColor="#1a3d5e" />
-            <stop offset="48%" stopColor="#102b48" />
-            <stop offset="100%" stopColor="#071426" />
+            <stop offset="0%" stopColor={dark ? "#1a3d5e" : "#f8f2e4"} />
+            <stop offset="48%" stopColor={dark ? "#102b48" : "#efe6d2"} />
+            <stop offset="100%" stopColor={dark ? "#071426" : "#e3d5b9"} />
           </radialGradient>
           <radialGradient id="rf-journey-fallback-aura" cx="50%" cy="48%" r="52%">
-            <stop offset="0%" stopColor="#c2a167" stopOpacity="0.16" />
-            <stop offset="46%" stopColor="#3fd0c2" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="#071426" stopOpacity="0" />
+            <stop offset="0%" stopColor={dark ? "#c2a167" : "#9a7738"} stopOpacity={dark ? "0.16" : "0.18"} />
+            <stop offset="46%" stopColor={dark ? "#3fd0c2" : "#0f766e"} stopOpacity={dark ? "0.08" : "0.1"} />
+            <stop offset="100%" stopColor={dark ? "#071426" : "#e3d5b9"} stopOpacity="0" />
           </radialGradient>
         </defs>
         <rect
@@ -201,27 +212,27 @@ export function JourneyFallback({
               cy={0}
               key={radius}
               r={radius}
-              stroke="rgba(236,226,200,0.18)"
+              stroke={dark ? "rgba(236,226,200,0.18)" : "rgba(42,37,32,0.22)"}
               strokeWidth={0.22}
               vectorEffect="non-scaling-stroke"
             />
           ))}
-          <circle cx={0} cy={0} r={34} stroke="rgba(63,208,194,0.28)" strokeWidth={0.34} vectorEffect="non-scaling-stroke" />
-          <circle cx={0} cy={0} r={54} stroke="rgba(194,161,103,0.68)" strokeWidth={0.52} vectorEffect="non-scaling-stroke" />
-          <circle cx={0} cy={0} r={55.2} stroke="rgba(63,208,194,0.42)" strokeWidth={0.22} vectorEffect="non-scaling-stroke" />
-          <circle cx={0} cy={0} r={65.4} stroke="rgba(236,226,200,0.38)" strokeWidth={0.24} vectorEffect="non-scaling-stroke" />
-          <circle cx={0} cy={0} r={66.6} stroke="rgba(194,161,103,0.62)" strokeWidth={0.48} vectorEffect="non-scaling-stroke" />
+          <circle cx={0} cy={0} r={34} stroke={dark ? "rgba(63,208,194,0.28)" : "rgba(15,118,110,0.42)"} strokeWidth={0.34} vectorEffect="non-scaling-stroke" />
+          <circle cx={0} cy={0} r={54} stroke={dark ? "rgba(194,161,103,0.68)" : "rgba(138,106,48,0.78)"} strokeWidth={0.52} vectorEffect="non-scaling-stroke" />
+          <circle cx={0} cy={0} r={55.2} stroke={dark ? "rgba(63,208,194,0.42)" : "rgba(15,118,110,0.5)"} strokeWidth={0.22} vectorEffect="non-scaling-stroke" />
+          <circle cx={0} cy={0} r={65.4} stroke={dark ? "rgba(236,226,200,0.38)" : "rgba(42,37,32,0.42)"} strokeWidth={0.24} vectorEffect="non-scaling-stroke" />
+          <circle cx={0} cy={0} r={66.6} stroke={dark ? "rgba(194,161,103,0.62)" : "rgba(138,106,48,0.72)"} strokeWidth={0.48} vectorEffect="non-scaling-stroke" />
           <polygon
-            fill="rgba(194,161,103,0.07)"
+            fill={dark ? "rgba(194,161,103,0.07)" : "rgba(154,119,56,0.12)"}
             points={polygonPoints(16, 33, 21, -Math.PI / 2)}
-            stroke="rgba(194,161,103,0.5)"
+            stroke={dark ? "rgba(194,161,103,0.5)" : "rgba(138,106,48,0.6)"}
             strokeWidth={0.36}
             vectorEffect="non-scaling-stroke"
           />
           <polygon
-            fill="rgba(63,208,194,0.08)"
+            fill={dark ? "rgba(63,208,194,0.08)" : "rgba(15,118,110,0.12)"}
             points={polygonPoints(8, 14, 7, -Math.PI / 2)}
-            stroke="rgba(236,226,200,0.46)"
+            stroke={dark ? "rgba(236,226,200,0.46)" : "rgba(42,37,32,0.5)"}
             strokeWidth={0.24}
             vectorEffect="non-scaling-stroke"
           />
@@ -231,10 +242,10 @@ export function JourneyFallback({
             const y = Math.sin(angle) * 60.2;
             return (
               <polygon
-                fill={index % 2 === 0 ? "rgba(63,208,194,0.24)" : "rgba(194,161,103,0.22)"}
+                fill={dark ? (index % 2 === 0 ? "rgba(63,208,194,0.24)" : "rgba(194,161,103,0.22)") : (index % 2 === 0 ? "rgba(15,118,110,0.22)" : "rgba(154,119,56,0.24)")}
                 key={index}
                 points={polygonPoints(8, 2.5, 1.6, angle)}
-                stroke={index % 2 === 0 ? "rgba(236,226,200,0.48)" : "rgba(194,161,103,0.55)"}
+                stroke={dark ? (index % 2 === 0 ? "rgba(236,226,200,0.48)" : "rgba(194,161,103,0.55)") : (index % 2 === 0 ? "rgba(42,37,32,0.5)" : "rgba(138,106,48,0.6)")}
                 strokeWidth={0.18}
                 transform={`translate(${x} ${y})`}
                 vectorEffect="non-scaling-stroke"
@@ -257,7 +268,7 @@ export function JourneyFallback({
                 d={`M ${from.position.x} ${from.position.z} Q ${midX} ${midZ} ${to.position.x} ${to.position.z}`}
                 key={edge.id}
                 opacity={focused ? 0.9 : 0.26}
-                stroke={edge.color}
+                stroke={journeyPathColor(edge.colorKey, resolvedTheme)}
                 strokeDasharray={pathThreadDash(edge.colorKey)}
                 strokeLinecap="round"
                 strokeWidth={focused ? 2.1 : 1.4}
@@ -296,16 +307,26 @@ export function JourneyFallback({
               >
                 <title>{node.title}</title>
                 <circle
-                  fill="rgba(4,12,22,0.78)"
+                  fill={dark ? "rgba(4,12,22,0.78)" : "rgba(255,252,245,0.86)"}
                   r={node.shared ? 4.1 : 3.45}
-                  stroke={selected ? "#8be8dc" : node.shared ? "rgba(240,231,208,0.9)" : "rgba(194,161,103,0.35)"}
+                  stroke={
+                    selected
+                      ? nodeTheme.selection.ring
+                      : node.shared
+                        ? dark
+                          ? "rgba(240,231,208,0.9)"
+                          : "rgba(42,37,32,0.78)"
+                        : dark
+                          ? "rgba(194,161,103,0.35)"
+                          : "rgba(138,106,48,0.48)"
+                  }
                   strokeWidth={selected ? 0.42 : 0.24}
                 />
                 {node.shared ? (
                   <circle
                     fill="none"
                     r={3.45}
-                    stroke="rgba(240,231,208,0.68)"
+                    stroke={dark ? "rgba(240,231,208,0.68)" : "rgba(42,37,32,0.55)"}
                     strokeDasharray="2 3"
                     strokeWidth={0.2}
                   />
@@ -314,7 +335,7 @@ export function JourneyFallback({
                   <circle
                     fill="none"
                     r={5.15}
-                    stroke="#8be8dc"
+                    stroke={nodeTheme.selection.ring}
                     strokeDasharray="3 2"
                     strokeWidth={0.38}
                   />
@@ -326,18 +347,24 @@ export function JourneyFallback({
                     <circle
                       cx={Math.cos(angle) * portRadius}
                       cy={Math.sin(angle) * portRadius}
-                      fill={participant.color}
+                      fill={journeyPathColor(participant.colorKey, resolvedTheme)}
                       key={participant.pathId}
                       r={node.shared ? 0.56 : 0.34}
-                      stroke="rgba(4,12,22,0.9)"
+                      stroke={dark ? "rgba(4,12,22,0.9)" : "rgba(255,252,245,0.95)"}
                       strokeWidth={0.14}
                     />
                   );
                 })}
                 <g transform="scale(0.9)">
                   <FallbackNodeGlyph
+                    dark={dark}
                     entityType={node.entityType}
-                    fill={primary ? primary.color : "#a9b6c9"}
+                    fill={
+                      primary
+                        ? journeyPathColor(primary.colorKey, resolvedTheme)
+                        : journeyPathColor("slate", resolvedTheme)
+                    }
+                    nodeTheme={nodeTheme}
                   />
                 </g>
               </g>

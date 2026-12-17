@@ -23,12 +23,16 @@ import {
   computeZoomCamera
 } from "./galaxy-camera";
 import {
-  GALAXY_SKY,
+  applyGalaxyLightTheme,
+  applyGalaxyStarTheme,
   createGalaxyLights,
   createGalaxySkyTexture,
   createGalaxyStarLayers,
   type GalaxyStarLayers
 } from "./galaxy-environment";
+import { galaxyTheme } from "./galaxy-theme";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
+import type { ResolvedTheme } from "@/lib/theme";
 import {
   DOCUMENT_GEOMETRY,
   DOCUMENT_PALETTE,
@@ -55,7 +59,9 @@ type NodeObject = {
   readonly frame: ThreeNS.LineSegments;
   readonly label: ThreeNS.Sprite;
   readonly labelMaterial: ThreeNS.SpriteMaterial;
-  readonly labelTexture: ThreeNS.CanvasTexture;
+  labelTexture: ThreeNS.CanvasTexture;
+  readonly labelTitle: string;
+  readonly labelAccent: string;
   readonly labelAspect: number;
   readonly labelBaseWidthPx: number;
   readonly baseScale: number;
@@ -120,8 +126,10 @@ type Engine = {
   resources: DocumentResources | null;
   readonly glyphTextures: Map<string, ThreeNS.CanvasTexture>;
   readonly glyphMaterials: Map<string, ThreeNS.SpriteMaterial>;
-  readonly skyTexture: ThreeNS.CanvasTexture;
+  skyTexture: ThreeNS.CanvasTexture;
   readonly starLayers: GalaxyStarLayers;
+  readonly lights: ThreeNS.Light[];
+  theme: ResolvedTheme;
   fitFactor: number;
   readonly software: boolean;
   readonly quality: "low" | "balanced";
@@ -242,6 +250,9 @@ export function GalaxyCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<Engine | null>(null);
+  const resolvedTheme = useResolvedTheme();
+  const themeRef = useRef<ResolvedTheme>(resolvedTheme);
+  themeRef.current = resolvedTheme;
   const [engineTick, setEngineTick] = useState(0);
   const callbacksRef = useRef({ onSelect, onHover, onCameraState, onWebGLUnavailable });
   callbacksRef.current = { onSelect, onHover, onCameraState, onWebGLUnavailable };
@@ -282,17 +293,19 @@ export function GalaxyCanvas({
         }
         const software = detectSoftwareRenderer(renderer);
         const quality: "low" | "balanced" = software ? "low" : "balanced";
+        const initialTheme = themeRef.current;
+        const initialPalette = galaxyTheme(initialTheme);
         renderer.setPixelRatio(
           Math.min(window.devicePixelRatio || 1, quality === "low" ? 1 : 1.75)
         );
-        renderer.setClearColor(GALAXY_SKY.clearColor, 1);
+        renderer.setClearColor(initialPalette.clearColor, 1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.06;
+        renderer.toneMappingExposure = initialPalette.exposure;
 
         const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(GALAXY_SKY.fogColor, GALAXY_SKY.fogDensity);
-        const skyTexture = createGalaxySkyTexture(THREE, quality);
+        scene.fog = new THREE.FogExp2(initialPalette.fogColor, initialPalette.fogDensity);
+        const skyTexture = createGalaxySkyTexture(THREE, quality, initialPalette);
         scene.background = skyTexture;
 
         const width = Math.max(1, container.clientWidth);
@@ -316,8 +329,8 @@ export function GalaxyCanvas({
         controls.maxDistance = GALAXY_CAMERA.maxDistance;
         controls.target.set(...overview.target);
 
-        createGalaxyLights(THREE, scene);
-        const starLayers = createGalaxyStarLayers(THREE, quality);
+        const lights = createGalaxyLights(THREE, scene, initialPalette);
+        const starLayers = createGalaxyStarLayers(THREE, quality, initialPalette);
         scene.add(starLayers.group);
 
         const nodeGroup = new THREE.Group();
@@ -331,13 +344,13 @@ export function GalaxyCanvas({
         const glyphMaterials = new Map<string, ThreeNS.SpriteMaterial>();
         for (const type of ALL_RELATIONSHIP_TYPES) {
           const style = RELATIONSHIP_STYLE[type];
-          const texture = makeGlyphTexture(THREE, style.glyph);
+          const texture = makeGlyphTexture(THREE, style.glyph, initialPalette.glyphPlate);
           glyphTextures.set(type, texture);
           glyphMaterials.set(
             type,
             new THREE.SpriteMaterial({
               map: texture,
-              color: style.color,
+              color: initialPalette.relationshipColors[type],
               transparent: true,
               opacity: 0.92,
               depthTest: false,
@@ -370,6 +383,8 @@ export function GalaxyCanvas({
           glyphMaterials,
           skyTexture,
           starLayers,
+          lights,
+          theme: initialTheme,
           fitFactor: overview.fitFactor,
           software,
           quality,
@@ -747,12 +762,56 @@ export function GalaxyCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Graph objects update: rebuild only when the canonical graph/focal changes.
+  // Appearance change: update the scene environment in place (renderer,
+  // sky, fog, lights, stars, glyph plates) without rebuilding the engine or
+  // resetting camera position/selection/history. The graph layer rebuilds its
+  // materials/textures below with the new palette.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (engine.theme === resolvedTheme) return;
+    const THREE = engine.three;
+    const palette = galaxyTheme(resolvedTheme);
+    engine.theme = resolvedTheme;
+    engine.renderer.setClearColor(palette.clearColor, 1);
+    engine.renderer.toneMappingExposure = palette.exposure;
+    engine.scene.fog = new THREE.FogExp2(palette.fogColor, palette.fogDensity);
+    engine.skyTexture.dispose();
+    const nextSky = createGalaxySkyTexture(THREE, engine.quality, palette);
+    engine.skyTexture = nextSky;
+    engine.scene.background = nextSky;
+    applyGalaxyLightTheme(engine.lights, palette);
+    applyGalaxyStarTheme(THREE, engine.starLayers, palette);
+    for (const type of ALL_RELATIONSHIP_TYPES) {
+      const previous = engine.glyphTextures.get(type);
+      previous?.dispose();
+      const texture = makeGlyphTexture(THREE, RELATIONSHIP_STYLE[type].glyph, palette.glyphPlate);
+      engine.glyphTextures.set(type, texture);
+      const material = engine.glyphMaterials.get(type);
+      if (material) {
+        material.map = texture;
+        material.color.set(palette.relationshipColors[type]);
+        material.needsUpdate = true;
+      }
+    }
+    for (const edge of engine.edges) {
+      edge.material.color.set(palette.relationshipColors[edge.edge.type]);
+    }
+    if (engine.resources) {
+      engine.resources.materials.focusFrame.color.set(palette.frames.focus);
+      engine.resources.materials.hoverFrame.color.set(palette.frames.hover);
+      engine.resources.materials.arrow.color.set(palette.frames.arrow);
+    }
+  }, [resolvedTheme, engineTick]);
+
+  // Graph objects update: rebuild only when the canonical graph/focal or
+  // appearance changes. Camera, controls and selection live outside this layer.
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
     const THREE = engine.three;
-    const resources = createDocumentResources(THREE, engine.quality);
+    const palette = galaxyTheme(resolvedTheme);
+    const resources = createDocumentResources(THREE, engine.quality, resolvedTheme);
 
     // Dispose previous build.
     for (const node of engine.nodes.values()) {
@@ -790,11 +849,11 @@ export function GalaxyCanvas({
     }
 
     const colorByNode = new Map<string, string>();
-    for (const node of nodeById.values()) colorByNode.set(node.id, DOCUMENT_PALETTE.lapis);
+    for (const node of nodeById.values()) colorByNode.set(node.id, palette.relationshipColors.CITES);
     for (const edge of edges) {
-      const style = RELATIONSHIP_STYLE[edge.type];
-      if (edge.sourcePaperId === focalId) colorByNode.set(edge.targetPaperId, style.color);
-      if (edge.targetPaperId === focalId) colorByNode.set(edge.sourcePaperId, style.color);
+      const color = palette.relationshipColors[edge.type];
+      if (edge.sourcePaperId === focalId) colorByNode.set(edge.targetPaperId, color);
+      if (edge.targetPaperId === focalId) colorByNode.set(edge.sourcePaperId, color);
     }
 
     const {
@@ -856,8 +915,8 @@ export function GalaxyCanvas({
         color: 0xffffff,
         roughness: 0.8,
         metalness: 0.02,
-        emissive: new THREE.Color("#1c1408"),
-        emissiveIntensity: 0.2,
+        emissive: new THREE.Color(palette.leafEmissive),
+        emissiveIntensity: palette.leafEmissiveIntensity,
         side: THREE.DoubleSide
       });
       const leaf = new THREE.Mesh(resources.geometries.leaf, leafMaterial);
@@ -875,9 +934,13 @@ export function GalaxyCanvas({
       frame.raycast = () => undefined;
       group.add(frame);
 
-      const accent = isFocal ? DOCUMENT_PALETTE.ivory : colorByNode.get(node.id) ?? DOCUMENT_PALETTE.lapis;
+      const accent = isFocal
+        ? resolvedTheme === "light"
+          ? palette.relationshipColors.CITES
+          : DOCUMENT_PALETTE.ivory
+        : colorByNode.get(node.id) ?? palette.relationshipColors.CITES;
       const labelLayout = labelLayoutForTitle(node.title);
-      const labelTexture = makeLabelTexture(THREE, node.title, accent);
+      const labelTexture = makeLabelTexture(THREE, node.title, accent, palette.labelPlate);
       const labelMaterial = new THREE.SpriteMaterial({
         map: labelTexture,
         transparent: true,
@@ -902,6 +965,8 @@ export function GalaxyCanvas({
         label,
         labelMaterial,
         labelTexture,
+        labelTitle: node.title,
+        labelAccent: accent,
         labelAspect: labelLayout.aspect,
         labelBaseWidthPx: isFocal ? 300 : depth === 1 ? 215 : 180,
         baseScale,
@@ -966,7 +1031,7 @@ export function GalaxyCanvas({
       const style = RELATIONSHIP_STYLE[edge.type];
       const dash = relationshipDash(style.dash);
       const material = new engine.line.LineMaterial({
-        color: new THREE.Color(style.color),
+        color: new THREE.Color(palette.relationshipColors[edge.type]),
         linewidth: engine.quality === "low" ? 1.1 : 1.55,
         transparent: true,
         opacity: 0.55,
@@ -1050,7 +1115,7 @@ export function GalaxyCanvas({
     engine.nodeList = nodes;
     engine.edgeList = edges;
     engine.positionMap = positions;
-  }, [nodes, edges, positions, focalId, engineTick]);
+  }, [nodes, edges, positions, focalId, resolvedTheme, engineTick]);
 
   // Highlight state updates without rebuilding geometry.
   useEffect(() => {

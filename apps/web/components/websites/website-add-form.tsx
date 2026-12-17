@@ -52,7 +52,7 @@ export function WebsiteAddForm({ workspaceId }: { workspaceId: string }) {
           value={url}
         />
         <button
-          className="rounded bg-accent px-4 py-2 text-sm font-medium text-[#04121a] disabled:opacity-60"
+          className="rounded bg-accent px-4 py-2 text-sm font-medium text-accent-contrast disabled:opacity-60"
           data-testid="website-add-submit"
           disabled={busy || !url.trim()}
           type="submit"

@@ -113,7 +113,7 @@ export function GalaxySearchPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="galaxy-search-panel">
-      <div className="border-b border-[#b8955a]/18 p-3">
+      <div className="border-b border-gold/20 p-3">
         <div aria-label={t("searchOpen")} className="flex gap-1 rounded-md border border-border/60 bg-surface/60 p-1" role="tablist">
           {(["graph", "library", "scholarly"] as const).map((item) => (
             <button
@@ -160,7 +160,7 @@ export function GalaxySearchPanel({
           />
           {scope !== "graph" ? (
             <button
-              className="h-9 shrink-0 rounded-md bg-accent px-3 text-[11px] font-semibold text-[#04121a] disabled:opacity-50"
+              className="h-9 shrink-0 rounded-md bg-accent px-3 text-[11px] font-semibold text-accent-contrast disabled:opacity-50"
               data-testid="galaxy-search-submit"
               disabled={loading || trimmed.length < 2}
               type="submit"

@@ -5,6 +5,8 @@ import type { GalaxyEdgeDto, GalaxyPaperDto } from "@/lib/galaxy/dto";
 import { RELATIONSHIP_STYLE } from "@/lib/galaxy/model";
 import { DocumentGlyph } from "./galaxy-motif";
 import { DOCUMENT_PALETTE } from "./galaxy-paper";
+import { galaxyTheme } from "./galaxy-theme";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
 
 export function GalaxyPaperList({
   visibleNodes,
@@ -26,18 +28,22 @@ export function GalaxyPaperList({
   onHover: (paperId: string | null) => void;
 }) {
   const t = useTranslations("galaxy");
+  const resolvedTheme = useResolvedTheme();
+  const palette = galaxyTheme(resolvedTheme);
   const colorFor = (paperId: string): string => {
-    if (paperId === focalId) return DOCUMENT_PALETTE.ivory;
+    if (paperId === focalId) {
+      return resolvedTheme === "light" ? palette.relationshipColors.CITES : DOCUMENT_PALETTE.ivory;
+    }
     const edge = edges.find(
       (candidate) =>
         (candidate.sourcePaperId === focalId && candidate.targetPaperId === paperId) ||
         (candidate.targetPaperId === focalId && candidate.sourcePaperId === paperId)
     );
-    return edge ? RELATIONSHIP_STYLE[edge.type].color : DOCUMENT_PALETTE.lapis;
+    return edge ? palette.relationshipColors[edge.type] : palette.relationshipColors.CITES;
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="galaxy-paper-list">
-      <div className="border-b border-[#b8955a]/15 px-3 py-2.5">
+      <div className="border-b border-gold/15 px-3 py-2.5">
         <p className="rf-galaxy-eyebrow text-[11px] font-semibold uppercase tracking-[0.16em]">
           {t("nodeListLabel")}
         </p>
@@ -57,10 +63,10 @@ export function GalaxyPaperList({
                 aria-pressed={active}
                 className={`flex w-full items-start gap-2.5 rounded-md border px-2.5 py-2 text-start transition-colors ${
                   active
-                    ? "border-[#b8955a]/50 bg-[#b8955a]/10"
+                    ? "border-gold/50 bg-gold/10"
                     : hovered
                       ? "border-border bg-raised/70"
-                      : "border-transparent hover:border-[#b8955a]/25 hover:bg-raised/50"
+                      : "border-transparent hover:border-gold/25 hover:bg-raised/50"
                 }`}
                 data-testid={`galaxy-list-node-${node.id}`}
                 onClick={() => onSelect(node.id)}
@@ -95,7 +101,7 @@ export function GalaxyPaperList({
                     {node.venue ? ` · ${node.venue}` : ""}
                   </span>
                   {isFocal ? (
-                    <span className="mt-1 inline-flex rounded border border-[#b8955a]/45 bg-[#b8955a]/10 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#e6c98f]">
+                    <span className="mt-1 inline-flex rounded border border-gold/45 bg-gold/10 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-gold-bright">
                       {t("focalBadge")}
                     </span>
                   ) : null}

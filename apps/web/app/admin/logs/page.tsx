@@ -61,7 +61,7 @@ export default async function AdminLogsPage({
           <span className="font-medium">{t("to")}</span>
           <input className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm" defaultValue={params.to ?? ""} name="to" placeholder="2026-12-16T00:00:00Z" />
         </label>
-        <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a]" type="submit">{t("filter")}</button>
+        <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast" type="submit">{t("filter")}</button>
       </form>
       <section className="min-w-0 rounded-lg border border-border bg-white p-4 shadow-card">
         <p className="text-xs text-muted" data-testid="admin-logs-source">

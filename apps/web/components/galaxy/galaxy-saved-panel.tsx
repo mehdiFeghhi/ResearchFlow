@@ -96,7 +96,7 @@ export function GalaxySavedPanel({
               value={name}
             />
             <button
-              className="h-8 shrink-0 rounded-md bg-accent px-2.5 text-[11px] font-semibold text-[#04121a] disabled:opacity-50"
+              className="h-8 shrink-0 rounded-md bg-accent px-2.5 text-[11px] font-semibold text-accent-contrast disabled:opacity-50"
               data-testid="galaxy-session-save"
               disabled={busy || !name.trim()}
               onClick={() => void save()}

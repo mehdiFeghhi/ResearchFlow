@@ -63,7 +63,16 @@
     "passwordTooShort": "Le nouveau mot de passe doit faire au moins {min} caractères.",
     "passwordIncorrect": "Ceci n'est pas votre mot de passe actuel.",
     "passwordUnchanged": "Le nouveau mot de passe doit être différent du mot de passe actuel.",
-    "passwordSaveFailed": "Impossible de le changer. Veuillez réessayer."
+    "passwordSaveFailed": "Impossible de le changer. Veuillez réessayer.",
+    "appearanceHeading": "Apparence",
+    "appearanceDescription": "Choisissez l’apparence de ResearchFlow pour ce compte. Système suit la préférence claire ou sombre de votre appareil ; le choix est enregistré dans votre profil et ce navigateur.",
+    "appearanceSystemLabel": "Système",
+    "appearanceSystemDescription": "Suit l’apparence claire ou sombre de votre appareil.",
+    "appearanceLightLabel": "Clair",
+    "appearanceLightDescription": "Parchemin diurne, émaux turquoise et encre lapis.",
+    "appearanceDarkLabel": "Sombre",
+    "appearanceDarkDescription": "Nuit lapis profonde, ivoire chaud et illumination discrète.",
+    "appearanceCurrent": "Apparence actuelle : {theme}"
   },
   "auth": {
     "signInEyebrow": "Bon retour",

@@ -45,7 +45,7 @@ export default async function AdminUsersPage({
             <option value="unverified">{t("unverified")}</option>
           </select>
         </label>
-        <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a]" type="submit">{t("filter")}</button>
+        <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast" type="submit">{t("filter")}</button>
         <Link className="px-2 py-1.5 text-xs text-muted hover:underline" href="/admin/users">{t("reset")}</Link>
       </form>
       <section className="min-w-0 rounded-lg border border-border bg-white p-4 shadow-card">

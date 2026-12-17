@@ -11,6 +11,7 @@ import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { setSession } from "@/lib/session";
+import { isThemePreference, THEME_COOKIE_NAME } from "@/lib/theme";
 
 const log = createLogger({ category: "AUTHENTICATION", subsystem: "AUTH" });
 
@@ -69,7 +70,9 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_COST);
-  let created: { id: string; email: string; name: string | null; preferredLocale: string | null };
+  const localTheme = (await cookies()).get(THEME_COOKIE_NAME)?.value;
+  const preferredTheme = isThemePreference(localTheme) && localTheme !== "system" ? localTheme : null;
+  let created: { id: string; email: string; name: string | null; preferredLocale: string | null; preferredTheme: string | null };
   try {
     created = await prisma.user.create({
       data: {
@@ -77,9 +80,10 @@ export async function POST(request: Request) {
         name: input.name,
         passwordHash,
         emailVerifiedAt: null,
-        preferredLocale: locale
+        preferredLocale: locale,
+        preferredTheme
       },
-      select: { id: true, email: true, name: true, preferredLocale: true }
+      select: { id: true, email: true, name: true, preferredLocale: true, preferredTheme: true }
     });
   } catch (error) {
     // A concurrent signup for the same address lands on the generic response.

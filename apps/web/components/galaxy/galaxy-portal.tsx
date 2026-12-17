@@ -17,6 +17,8 @@ import {
 } from "@/lib/galaxy/navigation";
 import { DocumentGlyph, RelationshipArrowMarker } from "./galaxy-motif";
 import { DOCUMENT_PALETTE } from "./galaxy-paper";
+import { galaxyTheme } from "./galaxy-theme";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
 import { readLibraryQuery } from "./session-state";
 import { markPortalEntry } from "./session-state";
 
@@ -102,6 +104,8 @@ export function GalaxyPortal({
   onBeforeEnter?: () => void;
 }) {
   const t = useTranslations("galaxy");
+  const resolvedTheme = useResolvedTheme();
+  const palette = galaxyTheme(resolvedTheme);
   const tType = useTranslations("galaxy");
   const router = useRouter();
   const markerId = `portal-arrow-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -167,7 +171,7 @@ export function GalaxyPortal({
           </p>
           <p className="truncate text-[11px] text-muted">{t("portalSubtitle")}</p>
         </div>
-        <span className="rounded-full border border-[#b8955a]/35 px-2 py-0.5 text-[11px] tabular-nums text-muted">
+        <span className="rounded-full border border-gold/35 px-2 py-0.5 text-[11px] tabular-nums text-muted">
           {data ? t("portalNeighborCount", { count: Math.max(nodes.length - 1, 0) }) : "…"}
         </span>
       </div>
@@ -180,7 +184,7 @@ export function GalaxyPortal({
           {status === "loading" ? (
             <div
               aria-label={t("portalLoading")}
-              className="absolute inset-0 animate-pulse bg-[radial-gradient(circle_at_50%_50%,rgba(184,149,90,0.14),transparent_64%)]"
+              className="absolute inset-0 animate-pulse rf-galaxy-portal-pulse"
               role="status"
             />
           ) : null}
@@ -193,18 +197,18 @@ export function GalaxyPortal({
             >
               <defs>
                 <radialGradient id={`portal-nebula-${paperId}`} cx="50%" cy="50%" r="55%">
-                  <stop offset="0%" stopColor="#2b4a7a" stopOpacity="0.34" />
-                  <stop offset="55%" stopColor="#12233f" stopOpacity="0.2" />
-                  <stop offset="100%" stopColor="#040812" stopOpacity="0" />
+                  <stop offset="0%" stopColor={resolvedTheme === "light" ? "#2b5f7a" : "#2b4a7a"} stopOpacity={resolvedTheme === "light" ? "0.28" : "0.34"} />
+                  <stop offset="55%" stopColor={resolvedTheme === "light" ? "#e7dcc2" : "#12233f"} stopOpacity={resolvedTheme === "light" ? "0.22" : "0.2"} />
+                  <stop offset="100%" stopColor={resolvedTheme === "light" ? "#efe6d2" : "#040812"} stopOpacity="0" />
                 </radialGradient>
-                <RelationshipArrowMarker color={RELATIONSHIP_STYLE.CITES.color} id={markerId} />
+                <RelationshipArrowMarker color={palette.relationshipColors.CITES} id={markerId} />
               </defs>
               <rect fill={`url(#portal-nebula-${paperId})`} height={VIEW} width={VIEW} />
               <g
                 aria-hidden="true"
                 className="galaxy-portal-stars motion-reduce:animate-none"
                 fill="none"
-                stroke={DOCUMENT_PALETTE.gold}
+                stroke={resolvedTheme === "light" ? "#8a6a30" : DOCUMENT_PALETTE.gold}
                 strokeWidth="0.35"
               >
                 <circle cx={CENTER} cy={CENTER} opacity="0.34" r="47" />
@@ -212,7 +216,7 @@ export function GalaxyPortal({
                 <path d={`M${CENTER} 6 V14 M${CENTER} 106 V114 M6 ${CENTER} H14 M106 ${CENTER} H114`} opacity="0.4" />
                 <path
                   d={`M${CENTER} 13 L${CENTER + 2.4} ${CENTER} L${CENTER} ${CENTER - 2.4} L${CENTER - 2.4} ${CENTER} Z`}
-                  fill={DOCUMENT_PALETTE.gold}
+                  fill={resolvedTheme === "light" ? "#8a6a30" : DOCUMENT_PALETTE.gold}
                   fillOpacity="0.4"
                   stroke="none"
                 />
@@ -222,7 +226,7 @@ export function GalaxyPortal({
                   <circle
                     cx={star.x}
                     cy={star.y}
-                    fill="#dbeafe"
+                    fill={resolvedTheme === "light" ? "#2b4b6b" : "#dbeafe"}
                     key={index}
                     opacity={star.o}
                     r={star.r}
@@ -256,7 +260,7 @@ export function GalaxyPortal({
                         d={`M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}`}
                         fill="none"
                         markerEnd={node.edge.type === "CITES" ? `url(#${markerId})` : undefined}
-                        stroke={style.color}
+                        stroke={palette.relationshipColors[node.edge.type]}
                         strokeDasharray={style.dash.length ? style.dash.join(" ") : undefined}
                         strokeLinecap="round"
                         strokeOpacity={active ? 0.95 : 0.46}
@@ -266,7 +270,7 @@ export function GalaxyPortal({
                         <text
                           direction="ltr"
                           dominantBaseline="central"
-                          fill={style.color}
+                          fill={palette.relationshipColors[node.edge.type]}
                           fontFamily='Georgia, "Iowan Old Style", "Times New Roman", serif'
                           fontSize="6"
                           fontWeight="600"
@@ -284,7 +288,11 @@ export function GalaxyPortal({
               {nodes.map((node) => {
                 const isFocal = node.paper.id === data.focalPaperId;
                 const active = inspected?.paper.id === node.paper.id;
-                const color = node.edge ? RELATIONSHIP_STYLE[node.edge.type].color : DOCUMENT_PALETTE.ivory;
+                const color = node.edge
+                  ? palette.relationshipColors[node.edge.type]
+                  : resolvedTheme === "light"
+                    ? palette.relationshipColors.CITES
+                    : DOCUMENT_PALETTE.ivory;
                 return (
                   <g
                     aria-label={t("selectPaperLabel", { title: node.paper.title })}
@@ -322,7 +330,7 @@ export function GalaxyPortal({
                       fill="none"
                       height={node.height + 6}
                       rx="3"
-                      stroke={DOCUMENT_PALETTE.turquoise}
+                      stroke={palette.frames.hover}
                       strokeDasharray="2.4 1.8"
                       strokeWidth="0.8"
                       width={node.width + 6}
@@ -333,7 +341,13 @@ export function GalaxyPortal({
                       transform={`translate(${node.x - node.width / 2} ${node.y - node.height / 2}) scale(${node.width / 52})`}
                     >
                       <DocumentGlyph
-                        accent={isFocal ? DOCUMENT_PALETTE.ivory : color}
+                        accent={
+                          isFocal
+                            ? resolvedTheme === "light"
+                              ? palette.relationshipColors.CITES
+                              : DOCUMENT_PALETTE.ivory
+                            : color
+                        }
                         active={active}
                         focal={isFocal}
                         glyphState={
@@ -351,7 +365,7 @@ export function GalaxyPortal({
           {status === "error" ? (
             <div className="flex h-full items-center justify-center p-4 text-center">
               <button
-                className="rounded-md border border-[#b8955a]/35 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:border-accent/40 hover:text-ink"
+                className="rounded-md border border-gold/35 px-2.5 py-1.5 text-[11px] text-muted transition-colors hover:border-accent/40 hover:text-ink"
                 onClick={() => setReloadTick((value) => value + 1)}
                 type="button"
               >
@@ -399,7 +413,7 @@ export function GalaxyPortal({
 
       <div className="flex w-full flex-wrap items-center justify-center gap-1.5">
         <Link
-          className="inline-flex min-h-9 items-center justify-center rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-[#04121a] transition-opacity hover:opacity-90"
+          className="inline-flex min-h-9 items-center justify-center rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast transition-opacity hover:opacity-90"
           data-testid="portal-enter"
           href={enterHref}
           onClick={handleBeforeEnter}
@@ -407,7 +421,7 @@ export function GalaxyPortal({
           {t("portalEnter")}
         </Link>
         <Link
-          className="inline-flex min-h-9 items-center justify-center rounded-md border border-[#b8955a]/35 px-3 py-1.5 text-xs text-muted transition-colors hover:border-accent/40 hover:text-ink"
+          className="inline-flex min-h-9 items-center justify-center rounded-md border border-gold/35 px-3 py-1.5 text-xs text-muted transition-colors hover:border-accent/40 hover:text-ink"
           data-testid="portal-expand"
           href={expandHref}
           onClick={handleBeforeEnter}

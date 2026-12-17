@@ -122,7 +122,7 @@ export function ProfileEditForm({
       </div>
       {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
       <div className="flex flex-wrap items-center gap-2">
-        <button className="rounded bg-accent px-4 py-2 text-sm font-medium text-[#04121a] disabled:opacity-50" data-testid="profile-save" disabled={busy || !dirty} type="submit">
+        <button className="rounded bg-accent px-4 py-2 text-sm font-medium text-accent-contrast disabled:opacity-50" data-testid="profile-save" disabled={busy || !dirty} type="submit">
           {busy ? t("saving") : t("save")}
         </button>
         <button className="rounded border border-border px-4 py-2 text-sm text-muted disabled:opacity-50" disabled={busy || !dirty} onClick={cancel} type="button">

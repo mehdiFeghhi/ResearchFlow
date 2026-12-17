@@ -115,14 +115,14 @@ export function ShellFrame({
     <InspectorProvider workspaceId={workspace.id}>
       <div className="min-h-screen text-ink">
         <a
-          className="sr-only focus:not-sr-only focus:absolute focus:start-3 focus:top-3 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#04121a]"
+          className="sr-only focus:not-sr-only focus:absolute focus:start-3 focus:top-3 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-accent-contrast"
           href="#rf-main"
         >
           {t("skipToContent")}
         </a>
 
         {/* Desktop structural rail */}
-        <aside className="fixed inset-y-0 start-0 z-40 hidden w-[272px] flex-col border-e border-border/60 bg-[#08101c]/95 lg:flex">
+        <aside className="fixed inset-y-0 start-0 z-40 hidden w-[272px] flex-col border-e border-border/60 bg-canvas/95 lg:flex">
           <Rail
             activeOverride={paperOrigin}
             groups={groups}
@@ -157,7 +157,7 @@ export function ShellFrame({
         ) : null}
 
         <div className="lg:ms-[272px]">
-          <header className="sticky top-0 z-30 border-b border-border/60 bg-[#08101c]/82 backdrop-blur-xl">
+          <header className="sticky top-0 z-30 border-b border-border/60 bg-canvas/82 backdrop-blur-xl">
             <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6">
               <button
                 aria-expanded={mobileOpen}
@@ -347,7 +347,7 @@ function Rail({
                         aria-current={active ? "page" : undefined}
                         className={`group flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
                           active
-                            ? "bg-raised text-ink shadow-[inset_2px_0_0_0_rgba(94,234,212,0.9)]"
+                            ? "rf-nav-active bg-raised text-ink"
                             : "text-muted hover:bg-raised/60 hover:text-ink"
                         }`}
                         href={item.href}
@@ -381,7 +381,7 @@ function Rail({
           {t("workspace")}
         </p>
         <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_rgba(94,234,212,0.7)]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_8px_rgb(var(--rf-accent)/0.6)]" />
           <span className="truncate">{workspace.name}</span>
         </p>
       </div>

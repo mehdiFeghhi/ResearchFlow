@@ -128,7 +128,7 @@ export function AdminInvitationManager({
             </select>
           </label>
         </div>
-        <button className="mt-3 rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a] disabled:opacity-50" data-testid="admin-create-invitation" disabled={Boolean(busy) || !workspaceId || !email.trim()} onClick={() => void create()} type="button">
+        <button className="mt-3 rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast disabled:opacity-50" data-testid="admin-create-invitation" disabled={Boolean(busy) || !workspaceId || !email.trim()} onClick={() => void create()} type="button">
           {busy === "create" ? t("working") : t("createInvitation")}
         </button>
         {message ? <p className={message.kind === "ok" ? "mt-3 text-xs text-success" : "mt-3 text-xs text-danger"} role="status">{message.text}</p> : null}

@@ -125,7 +125,7 @@ export function TaskTimerControl({
               </button>
             )}
             <button
-              className="rounded-md bg-accent px-2.5 py-1.5 text-xs font-semibold text-[#04121a] disabled:opacity-50"
+              className="rounded-md bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-contrast disabled:opacity-50"
               disabled={busy}
               onClick={() => void run(() => stop())}
               type="button"
@@ -158,7 +158,7 @@ export function TaskTimerControl({
         <div className="space-y-1.5">
           <p className="text-[11px] text-muted">{t("taskTimerHint")}</p>
           <button
-            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-xs font-semibold text-[#04121a] hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-contrast hover:opacity-90 disabled:opacity-50"
             data-testid="task-start-timer"
             disabled={busy}
             onClick={() =>

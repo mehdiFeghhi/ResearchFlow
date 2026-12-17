@@ -201,7 +201,7 @@ function ProviderCard({
           <label className="flex items-center gap-2 text-[11px] text-ink">
             <input
               checked={enabled}
-              className="h-3.5 w-3.5 accent-[#5eead4]"
+              className="h-3.5 w-3.5 accent-accent"
               data-testid={`provider-${provider.slug}-enabled`}
               onChange={(event) => setEnabled(event.target.checked)}
               type="checkbox"
@@ -212,7 +212,7 @@ function ProviderCard({
             <label className="flex items-start gap-2 text-[11px] leading-snug text-muted">
               <input
                 checked={licenseAck}
-                className="mt-0.5 h-3.5 w-3.5 accent-[#5eead4]"
+                className="mt-0.5 h-3.5 w-3.5 accent-accent"
                 data-testid={`provider-${provider.slug}-license`}
                 onChange={(event) => setLicenseAck(event.target.checked)}
                 type="checkbox"
@@ -223,7 +223,7 @@ function ProviderCard({
           <label className="flex items-center gap-2 text-[11px] text-muted">
             <input
               checked={cacheEnabled}
-              className="h-3.5 w-3.5 accent-[#5eead4]"
+              className="h-3.5 w-3.5 accent-accent"
               disabled={!provider.cache.persistentAllowed}
               onChange={(event) => setCacheEnabled(event.target.checked)}
               type="checkbox"
@@ -252,7 +252,7 @@ function ProviderCard({
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <button
-              className="inline-flex min-h-8 items-center rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-[#04121a] disabled:opacity-50"
+              className="inline-flex min-h-8 items-center rounded-md bg-accent px-2.5 py-1.5 text-[11px] font-semibold text-accent-contrast disabled:opacity-50"
               data-testid={`provider-${provider.slug}-save`}
               disabled={saving}
               onClick={() => void save()}

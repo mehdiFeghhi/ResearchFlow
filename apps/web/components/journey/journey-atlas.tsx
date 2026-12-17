@@ -31,6 +31,13 @@ import {
   type EffectiveQuality,
   type UniverseEnvironment
 } from "@/components/journey/journey-universe";
+import {
+  journeyNodeTheme,
+  journeyPathColor,
+  type JourneyNodeTheme
+} from "@/components/journey/journey-theme";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
+import type { ResolvedTheme } from "@/lib/theme";
 
 type Quality = "auto" | "high" | "low";
 
@@ -68,6 +75,7 @@ type Engine = {
   visible: boolean;
   software: boolean;
   effectiveQuality: EffectiveQuality;
+  theme: ResolvedTheme;
   contextLost: boolean;
   startedAt: number;
   lastMetricsAt: number;
@@ -158,6 +166,9 @@ export function JourneyAtlas({
   const regionLabelsRef = useRef(regionLabels);
   const environmentNodesRef = useRef(environmentNodes);
   const reducedMotionRef = useRef(reducedMotion);
+  const resolvedTheme = useResolvedTheme();
+  const themeRef = useRef<ResolvedTheme>(resolvedTheme);
+  themeRef.current = resolvedTheme;
   const edgeUniformsRef = useRef<EdgeUniforms | null>(null);
   const edgePickMeshRef = useRef<ThreeNS.Mesh | null>(null);
   const pathOrderRef = useRef<Map<string, number>>(new Map());
@@ -264,10 +275,13 @@ export function JourneyAtlas({
           antialias: quality === "high" || !probeSoftwareWebGL(),
           powerPreference: "high-performance"
         });
-        renderer.setClearColor(0x10294d, 1);
+        const initialTheme = themeRef.current;
+        const initialNodeTheme = journeyNodeTheme(initialTheme);
+        renderer.setClearColor(initialTheme === "light" ? 0xe7dcc6 : 0x10294d, 1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = directionExposure(artDirection) * 1.08;
+        renderer.toneMappingExposure =
+          directionExposure(artDirection) * (initialTheme === "light" ? 1.0 : 1.08);
         renderer.domElement.className = "block h-full w-full touch-none";
         renderer.domElement.setAttribute("aria-label", ariaLabelRef.current);
         renderer.domElement.setAttribute("role", "img");
@@ -305,7 +319,8 @@ export function JourneyAtlas({
           effective,
           regionLabelsRef.current,
           glowTexture,
-          environmentNodesRef.current
+          environmentNodesRef.current,
+          initialTheme
         );
         scene.add(environment.group);
         scene.fog = new THREE.FogExp2(environment.fogColor, environment.fogDensity);
@@ -337,11 +352,15 @@ export function JourneyAtlas({
         const overlayRoot = new THREE.Group();
         scene.add(overlayRoot);
 
+        const initialBlending =
+          initialNodeTheme.selection.blending === "additive"
+            ? THREE.AdditiveBlending
+            : THREE.NormalBlending;
         const selectionRingMaterial = new THREE.MeshBasicMaterial({
-          color: 0x5eead4,
+          color: initialNodeTheme.selection.ring,
           transparent: true,
           opacity: 0.9,
-          blending: THREE.AdditiveBlending,
+          blending: initialBlending,
           depthWrite: false,
           toneMapped: false
         });
@@ -356,10 +375,10 @@ export function JourneyAtlas({
         const outerRing = new THREE.Mesh(
           new THREE.TorusGeometry(3.38, 0.016, 6, 100),
           new THREE.MeshBasicMaterial({
-            color: 0xf6f0e2,
+            color: initialNodeTheme.selection.outer,
             transparent: true,
             opacity: 0.55,
-            blending: THREE.AdditiveBlending,
+            blending: initialBlending,
             depthWrite: false,
             toneMapped: false
           })
@@ -371,10 +390,10 @@ export function JourneyAtlas({
         const beam = new THREE.Mesh(
           new THREE.CylinderGeometry(0.045, 0.045, 1, 8, 1, true),
           new THREE.MeshBasicMaterial({
-            color: 0x5eead4,
+            color: initialNodeTheme.selection.beam,
             transparent: true,
             opacity: 0.42,
-            blending: THREE.AdditiveBlending,
+            blending: initialBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
             toneMapped: false
@@ -387,10 +406,10 @@ export function JourneyAtlas({
           new THREE.PlaneGeometry(10.2, 10.2),
           new THREE.MeshBasicMaterial({
             map: glowTexture,
-            color: 0x2dd4bf,
+            color: initialNodeTheme.selection.glyph,
             transparent: true,
             opacity: 0.35,
-            blending: THREE.AdditiveBlending,
+            blending: initialBlending,
             depthWrite: false,
             toneMapped: false
           })
@@ -402,10 +421,10 @@ export function JourneyAtlas({
         const halo = new THREE.Sprite(
           new THREE.SpriteMaterial({
             map: glowTexture,
-            color: 0x5eead4,
+            color: initialNodeTheme.selection.halo,
             transparent: true,
             opacity: 0.55,
-            blending: THREE.AdditiveBlending,
+            blending: initialBlending,
             depthWrite: false,
             toneMapped: false
           })
@@ -417,10 +436,10 @@ export function JourneyAtlas({
         const hover = new THREE.Mesh(
           new THREE.TorusGeometry(2.68, 0.022, 6, 72),
           new THREE.MeshBasicMaterial({
-            color: 0xd9cba8,
+            color: initialNodeTheme.selection.hover,
             transparent: true,
             opacity: 0.6,
-            blending: THREE.AdditiveBlending,
+            blending: initialBlending,
             depthWrite: false,
             toneMapped: false
           })
@@ -447,6 +466,7 @@ export function JourneyAtlas({
           visible: true,
           software,
           effectiveQuality: effective,
+          theme: initialTheme,
           contextLost: false,
           startedAt,
           lastMetricsAt: 0,
@@ -458,6 +478,7 @@ export function JourneyAtlas({
           controls.target.set(...pose.target);
           controls.update();
           engine.transition = null;
+          host.dataset.journeyTransition = "idle";
         };
         engine.startTransition = (
           pose: CameraPose,
@@ -481,6 +502,7 @@ export function JourneyAtlas({
               Math.max(JOURNEY_CAMERA.minTransitionMs, duration)
             )
           };
+          host.dataset.journeyTransition = "active";
         };
         engineRef.current = engine;
         host.dataset.journeyState = "ready";
@@ -836,7 +858,10 @@ export function JourneyAtlas({
               const pose = interpolatePose(engine.transition.from, engine.transition.to, progress);
               camera.position.set(...pose.position);
               controls.target.set(...pose.target);
-              if (progress >= 1) engine.transition = null;
+              if (progress >= 1) {
+                engine.transition = null;
+                host.dataset.journeyTransition = "idle";
+              }
             }
           }
           controls.update();
@@ -1063,6 +1088,52 @@ export function JourneyAtlas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [artDirection, quality, renderEpoch]);
 
+  // Appearance change: rebuild only the carpet environment in place and
+  // restyle selection visuals. Renderer, controls, camera pose, selected
+  // resource, focused path and layout state are preserved; the data layer
+  // effect below rebuilds node/thread materials with the new palette.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || !ready) return;
+    if (engine.theme === resolvedTheme) return;
+    const THREE = engine.three;
+    const nodeTheme = journeyNodeTheme(resolvedTheme);
+    engine.theme = resolvedTheme;
+    disposeGroup(THREE, engine.environment.group);
+    engine.scene.remove(engine.environment.group);
+    const environment = buildEnvironment(
+      THREE,
+      artDirection,
+      engine.effectiveQuality,
+      regionLabelsRef.current,
+      engine.glowTexture,
+      environmentNodesRef.current,
+      resolvedTheme
+    );
+    engine.scene.add(environment.group);
+    engine.environment = environment;
+    engine.scene.fog = new THREE.FogExp2(environment.fogColor, environment.fogDensity);
+    engine.renderer.setClearColor(environment.skyColor, 1);
+    engine.renderer.toneMappingExposure =
+      directionExposure(artDirection) * (resolvedTheme === "light" ? 1.0 : 1.08);
+    const blending =
+      nodeTheme.selection.blending === "additive"
+        ? THREE.AdditiveBlending
+        : THREE.NormalBlending;
+    const restyle = (object: ThreeNS.Mesh | ThreeNS.Sprite, color: string) => {
+      const material = object.material as ThreeNS.Material & { color?: ThreeNS.Color };
+      if (material.color) material.color.set(color);
+      material.blending = blending;
+      material.needsUpdate = true;
+    };
+    restyle(engine.selection.ring, nodeTheme.selection.ring);
+    restyle(engine.selection.outerRing, nodeTheme.selection.outer);
+    restyle(engine.selection.beam, nodeTheme.selection.beam);
+    restyle(engine.selection.glyph, nodeTheme.selection.glyph);
+    restyle(engine.selection.halo, nodeTheme.selection.halo);
+    restyle(engine.selection.hover, nodeTheme.selection.hover);
+  }, [resolvedTheme, ready, artDirection]);
+
   // Data lifecycle: canonical resources and researcher threads are rebuilt when
   // the filtered dataset, focus path, or camera-ready state changes. Every node
   // family is an instanced ornamental object; no resource is duplicated.
@@ -1070,6 +1141,7 @@ export function JourneyAtlas({
     const engine = engineRef.current;
     if (!ready || !engine) return;
     const { three: THREE, dataRoot, environment } = engine;
+    const nodeTheme = journeyNodeTheme(resolvedTheme);
     disposeGroup(THREE, dataRoot);
     dataRoot.clear();
     edgeUniformsRef.current = null;
@@ -1083,8 +1155,8 @@ export function JourneyAtlas({
     const nodeMap = new Map(nodes.map((node) => [node.key, node]));
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
-    const ivory = new THREE.Color("#f1e8d0");
-    const gold = new THREE.Color("#c3a05e");
+    const ivory = new THREE.Color(nodeTheme.ivory);
+    const gold = new THREE.Color(nodeTheme.gold);
     const floorPoint = nodes[0] ?? environmentNodes[0] ?? null;
     const baseFloor = floorPoint ? environment.floorY(floorPoint) : 0.32;
 
@@ -1092,38 +1164,38 @@ export function JourneyAtlas({
       color: 0xffffff,
       roughness: 0.38,
       metalness: 0.52,
-      emissive: new THREE.Color("#2a2113"),
-      emissiveIntensity: 0.38,
+      emissive: new THREE.Color(nodeTheme.frameEmissive),
+      emissiveIntensity: nodeTheme.frameEmissiveIntensity,
       side: THREE.DoubleSide
     });
     const gemMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.12,
       metalness: 0.28,
-      emissive: new THREE.Color("#10243a"),
-      emissiveIntensity: 0.88,
+      emissive: new THREE.Color(nodeTheme.gemEmissive),
+      emissiveIntensity: nodeTheme.gemEmissiveIntensity,
       flatShading: true
     });
     const silkMaterial = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.32,
       metalness: 0.44,
-      emissive: new THREE.Color("#17283d"),
-      emissiveIntensity: 0.46,
+      emissive: new THREE.Color(nodeTheme.silkEmissive),
+      emissiveIntensity: nodeTheme.silkEmissiveIntensity,
       side: THREE.DoubleSide
     });
 
-    const muted = new THREE.Color("#55677f");
+    const muted = new THREE.Color(nodeTheme.muted);
     const focusMatches = (node: AtlasNode) =>
       focusedPathId == null ||
       node.participants.some((participant) => participant.pathId === focusedPathId);
     const frameTint = (node: AtlasNode) => {
-      if (node.targetArchived) return "#77808c";
-      if (node.status === "COMPLETED") return "#dcc48d";
-      if (node.status === "ACTIVE") return "#d2c5a5";
-      if (node.status === "BLOCKED") return "#b9a8a2";
-      if (node.status === "ABANDONED") return "#7d858f";
-      return "#b9b2a2";
+      if (node.targetArchived) return nodeTheme.frameTint.archived;
+      if (node.status === "COMPLETED") return nodeTheme.frameTint.completed;
+      if (node.status === "ACTIVE") return nodeTheme.frameTint.active;
+      if (node.status === "BLOCKED") return nodeTheme.frameTint.blocked;
+      if (node.status === "ABANDONED") return nodeTheme.frameTint.abandoned;
+      return nodeTheme.frameTint.fallback;
     };
     const applyNodeTone = (node: AtlasNode, base: string) => {
       color.set(base);
@@ -1152,9 +1224,9 @@ export function JourneyAtlas({
         new THREE.PlaneGeometry(1, 1),
         new THREE.MeshBasicMaterial({
           map: engine.glowTexture,
-          color: 0x020814,
+          color: nodeTheme.plinthHaloColor,
           transparent: true,
-          opacity: 0.68,
+          opacity: nodeTheme.plinthHaloOpacity,
           depthWrite: false
         }),
         nodes.length
@@ -1197,7 +1269,7 @@ export function JourneyAtlas({
         );
         dummy.updateMatrix();
         statusRing.setMatrixAt(index, dummy.matrix);
-        statusRing.setColorAt(index, applyNodeTone(node, STATUS_ACCENT[node.status]));
+        statusRing.setColorAt(index, applyNodeTone(node, nodeTheme.statusAccent[node.status]));
       });
       bases.instanceMatrix.needsUpdate = true;
       if (bases.instanceColor) bases.instanceColor.needsUpdate = true;
@@ -1260,7 +1332,7 @@ export function JourneyAtlas({
       extrudeFlat(THREE, starShape2(THREE, 12, 1.72, 1.1, Math.PI / 12), 0.08),
       frameMaterial,
       topics,
-      () => "#efe5cb",
+      () => nodeTheme.topicInner,
       { y: (node) => bodyY(node) + 0.15, scale: 0.98, rotationY: Math.PI / 12 }
     );
 
@@ -1291,7 +1363,7 @@ export function JourneyAtlas({
           crown.setMatrixAt(instance, dummy.matrix);
           crown.setColorAt(
             instance,
-            applyNodeTone(node, petal % 2 === 0 ? "#e8d7af" : "#c3a05e")
+            applyNodeTone(node, petal % 2 === 0 ? nodeTheme.reportCrownA : nodeTheme.reportCrownB)
           );
           instance += 1;
         }
@@ -1306,7 +1378,7 @@ export function JourneyAtlas({
       extrudeFlat(THREE, ringShape2(THREE, 8, 1.86, 1.38), 0.1),
       frameMaterial,
       papers,
-      () => "#cdb681",
+      () => nodeTheme.paperTint,
       { rotationY: Math.PI / 8 }
     );
     if (papers.length > 0) {
@@ -1317,8 +1389,8 @@ export function JourneyAtlas({
         color: 0xffffff,
         roughness: 0.42,
         metalness: 0.08,
-        emissive: new THREE.Color("#2a281f"),
-        emissiveIntensity: 0.34,
+        emissive: new THREE.Color(nodeTheme.silkEmissive),
+        emissiveIntensity: nodeTheme.silkEmissiveIntensity,
         side: THREE.DoubleSide
       });
       const pages = new THREE.InstancedMesh(pageGeometry, pageMaterial, papers.length);
@@ -1353,7 +1425,9 @@ export function JourneyAtlas({
       const flatQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
       const spin = new THREE.Quaternion();
       for (const node of findings) {
-        const baseColor = new THREE.Color(node.participants[0]?.color ?? "#a9b6c9").lerp(ivory, 0.25);
+        const baseColor = new THREE.Color(
+          journeyPathColor(node.participants[0]?.colorKey ?? "slate", resolvedTheme)
+        ).lerp(ivory, 0.25);
         for (let petal = 0; petal < 8; petal += 1) {
           const angle = (petal / 8) * Math.PI * 2;
           dummy.position.set(
@@ -1390,7 +1464,7 @@ export function JourneyAtlas({
       extrudeFlat(THREE, polygonShape2(THREE, 6, 0.86), 0.06),
       frameMaterial,
       tasks,
-      (node) => (node.status === "COMPLETED" ? "#e4cd96" : "#d6c7a5"),
+      (node) => (node.status === "COMPLETED" ? nodeTheme.taskCompleted : nodeTheme.taskOther),
       { y: (node) => bodyY(node) + 0.14, scale: 0.94, rotationY: 0 }
     );
     const taskStatuses: JourneyNodeStatusValue[] = [
@@ -1418,8 +1492,8 @@ export function JourneyAtlas({
         color: 0xffffff,
         roughness: 0.32,
         metalness: 0.32,
-        emissive: new THREE.Color("#16283a"),
-        emissiveIntensity: 0.62,
+        emissive: new THREE.Color(nodeTheme.frameEmissive),
+        emissiveIntensity: nodeTheme.frameEmissiveIntensity * 1.4,
         side: THREE.DoubleSide
       });
       const glyphs = new THREE.InstancedMesh(glyphGeometry, glyphMaterial, list.length);
@@ -1429,7 +1503,7 @@ export function JourneyAtlas({
         dummy.scale.setScalar((node.shared ? 1.04 : 1) * NODE_SCALE);
         dummy.updateMatrix();
         glyphs.setMatrixAt(index, dummy.matrix);
-        glyphs.setColorAt(index, applyNodeTone(node, STATUS_ACCENT[status]));
+        glyphs.setColorAt(index, applyNodeTone(node, nodeTheme.statusAccent[status]));
       });
       glyphs.instanceMatrix.needsUpdate = true;
       if (glyphs.instanceColor) glyphs.instanceColor.needsUpdate = true;
@@ -1449,7 +1523,7 @@ export function JourneyAtlas({
       extrudeFlat(THREE, polygonShape2(THREE, 4, 1.12), 0.07),
       frameMaterial,
       websites,
-      () => "#e8d8b2",
+      () => nodeTheme.websiteInner,
       { y: (node) => bodyY(node) + 0.14, scale: 0.94, rotationY: 0 }
     );
     if (websites.length > 0) {
@@ -1472,7 +1546,7 @@ export function JourneyAtlas({
           dummy.scale.setScalar(NODE_SCALE * 0.9);
           dummy.updateMatrix();
           websiteStuds.setMatrixAt(instance, dummy.matrix);
-          color.set(corner % 2 === 0 ? "#f0e7d0" : "#3fd0c2");
+          color.set(corner % 2 === 0 ? nodeTheme.websiteStudA : nodeTheme.websiteStudB);
           if (node.targetArchived) color.lerp(muted, 0.42);
           if (!focusMatches(node)) color.lerp(muted, 0.42);
           websiteStuds.setColorAt(instance, color);
@@ -1491,8 +1565,8 @@ export function JourneyAtlas({
       color: 0xffffff,
       roughness: 0.34,
       metalness: 0.34,
-      emissive: new THREE.Color("#16283a"),
-      emissiveIntensity: 0.56,
+      emissive: new THREE.Color(nodeTheme.frameEmissive),
+      emissiveIntensity: nodeTheme.frameEmissiveIntensity * 1.2,
       side: THREE.DoubleSide
     });
     for (const status of taskStatuses) {
@@ -1524,7 +1598,7 @@ export function JourneyAtlas({
         dummy.scale.setScalar(sealScale * NODE_SCALE);
         dummy.updateMatrix();
         seals.setMatrixAt(index, dummy.matrix);
-        seals.setColorAt(index, applyNodeTone(node, STATUS_ACCENT[status]));
+        seals.setColorAt(index, applyNodeTone(node, nodeTheme.statusAccent[status]));
       });
       seals.instanceMatrix.needsUpdate = true;
       if (seals.instanceColor) seals.instanceColor.needsUpdate = true;
@@ -1562,9 +1636,11 @@ export function JourneyAtlas({
       );
       dummy.updateMatrix();
       gems.setMatrixAt(index, dummy.matrix);
-      color.set(node.participants[0]?.color ?? "#a9b6c9");
+      color.set(
+        journeyPathColor(node.participants[0]?.colorKey ?? "slate", resolvedTheme)
+      );
       if (node.shared) color.lerp(ivory, 0.26);
-      if (node.status === "ABANDONED") color.lerp(new THREE.Color("#657286"), 0.58);
+      if (node.status === "ABANDONED") color.lerp(muted, 0.58);
       if (node.targetArchived) color.lerp(muted, 0.55);
       if (!focusMatches(node)) color.lerp(muted, 0.5);
       gems.setColorAt(index, color);
@@ -1658,8 +1734,8 @@ export function JourneyAtlas({
     const sharedNodes = nodes.filter((node) => node.shared);
     if (sharedNodes.length > 0) {
       const sharedMaterial = new THREE.MeshStandardMaterial({
-        color: 0xf1e8d0,
-        emissive: new THREE.Color("#6b5d3f"),
+        color: new THREE.Color(nodeTheme.ivory),
+        emissive: new THREE.Color(nodeTheme.frameEmissive),
         emissiveIntensity: 0.42,
         roughness: 0.36,
         metalness: 0.5
@@ -1700,7 +1776,7 @@ export function JourneyAtlas({
           portEntries.push({
             node,
             angle,
-            color: participant.color,
+            color: journeyPathColor(participant.colorKey, resolvedTheme),
             colorKey: participant.colorKey
           });
         });
@@ -1710,7 +1786,7 @@ export function JourneyAtlas({
           color: 0xffffff,
           roughness: 0.26,
           metalness: 0.38,
-          emissive: new THREE.Color("#1a2d40"),
+          emissive: new THREE.Color(nodeTheme.silkEmissive),
           emissiveIntensity: 0.72,
           flatShading: true
         });
@@ -1795,8 +1871,9 @@ export function JourneyAtlas({
       const microRingMaterial = new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.34,
-        blending: THREE.AdditiveBlending,
+        opacity: resolvedTheme === "light" ? 0.5 : 0.34,
+        blending:
+          resolvedTheme === "light" ? THREE.NormalBlending : THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false
       });
@@ -1805,10 +1882,10 @@ export function JourneyAtlas({
       microBeadMaterial.transparent = true;
       microBeadMaterial.depthWrite = false;
       const microGoldMaterial = new THREE.MeshStandardMaterial({
-        color: 0xdcbf83,
+        color: nodeTheme.gold,
         roughness: 0.3,
         metalness: 0.58,
-        emissive: new THREE.Color("#3a2a10"),
+        emissive: new THREE.Color(nodeTheme.frameEmissive),
         emissiveIntensity: 0.42,
         transparent: true,
         depthWrite: false
@@ -1842,7 +1919,9 @@ export function JourneyAtlas({
         dummy.scale.setScalar(radius);
         dummy.updateMatrix();
         microRings.setMatrixAt(index, dummy.matrix);
-        color.set(node.participants[0]?.color ?? "#a9b6c9");
+        color.set(
+          journeyPathColor(node.participants[0]?.colorKey ?? "slate", resolvedTheme)
+        );
         if (!focusMatches(node)) color.lerp(muted, 0.55);
         if (node.targetArchived) color.lerp(muted, 0.55);
         microRings.setColorAt(index, color);
@@ -1860,7 +1939,11 @@ export function JourneyAtlas({
           dummy.scale.y *= 1.8;
           dummy.updateMatrix();
           microBeads.setMatrixAt(beadInstance, dummy.matrix);
-          color.set(bead % 3 === 0 ? "#e8d7af" : node.participants[0]?.color ?? "#a9b6c9");
+          color.set(
+            bead % 3 === 0
+              ? nodeTheme.reportCrownA
+              : journeyPathColor(node.participants[0]?.colorKey ?? "slate", resolvedTheme)
+          );
           if (!focusMatches(node)) color.lerp(muted, 0.5);
           microBeads.setColorAt(beadInstance, color);
           beadInstance += 1;
@@ -1894,7 +1977,7 @@ export function JourneyAtlas({
             dummy.scale.setScalar(NODE_SCALE);
             dummy.updateMatrix();
             topicBeads.setMatrixAt(instance, dummy.matrix);
-            color.set(bead % 2 === 0 ? "#e8d7af" : "#b8955a");
+            color.set(bead % 2 === 0 ? nodeTheme.reportCrownA : nodeTheme.gold);
             topicBeads.setColorAt(instance, color);
             instance += 1;
           }
@@ -1923,7 +2006,7 @@ export function JourneyAtlas({
             dummy.scale.setScalar(NODE_SCALE);
             dummy.updateMatrix();
             finials.setMatrixAt(instance, dummy.matrix);
-            color.set(point % 2 === 0 ? "#e8d7af" : "#b8955a");
+            color.set(point % 2 === 0 ? nodeTheme.reportCrownA : nodeTheme.gold);
             finials.setColorAt(instance, color);
             instance += 1;
           }
@@ -1994,7 +2077,7 @@ export function JourneyAtlas({
           LIFE_BY_STATUS[toNode.status] ?? 0.8
         );
         const focus = focusedPathId == null || focusedPathId === edge.pathId ? 1 : 0;
-        color.set(edge.color);
+        color.set(journeyPathColor(edge.colorKey, resolvedTheme));
 
         // Dark cloth underlay keeps each thread delicate but legible, and is
         // also the invisible-width hit target for path hover / selection.
@@ -2196,9 +2279,9 @@ export function JourneyAtlas({
         const underlay = new THREE.Mesh(
           underGeometry,
           new THREE.MeshBasicMaterial({
-            color: 0x03101f,
+            color: nodeTheme.threadUnderlayColor,
             transparent: true,
-            opacity: 0.62,
+            opacity: nodeTheme.threadUnderlayOpacity,
             depthWrite: false,
             side: THREE.DoubleSide
           })
@@ -2216,7 +2299,7 @@ export function JourneyAtlas({
     }
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edges, focusedPathId, nodes, ready, sceneVersion]);
+  }, [edges, focusedPathId, nodes, ready, resolvedTheme, sceneVersion]);
 
   // Selection focus: ease the camera toward the selected resource over the
   // contract's 700–1100 ms window. Position updates during a drag must not
@@ -2295,11 +2378,15 @@ export function JourneyAtlas({
       .filter((node): node is AtlasNode => Boolean(node))
       .slice(0, 64);
     if (neighbours.length === 0) return;
+    const nodeTheme = journeyNodeTheme(resolvedTheme);
     const material = new THREE.MeshBasicMaterial({
-      color: 0xf0e2bf,
+      color: nodeTheme.selection.outer,
       transparent: true,
       opacity: 0.46,
-      blending: THREE.AdditiveBlending,
+      blending:
+        nodeTheme.selection.blending === "additive"
+          ? THREE.AdditiveBlending
+          : THREE.NormalBlending,
       depthWrite: false,
       toneMapped: false
     });
@@ -2335,7 +2422,7 @@ export function JourneyAtlas({
       overlayRoot.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edges, nodes, ready, sceneVersion, selectedKey]);
+  }, [edges, nodes, ready, resolvedTheme, sceneVersion, selectedKey]);
 
   // Reset signal restores the establishing composition in one smooth move.
   useEffect(() => {

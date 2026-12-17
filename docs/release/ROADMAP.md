@@ -25,7 +25,7 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
 
 ## M2 — Galaxy & Journey Visual Redesign and Walkthrough Production
 
-**Status:** **IN PROGRESS — M2-0, M2-A, M2-AUTH and M2-B complete; M2-C0, M2-C and M2-D remain planned / not started.**
+**Status:** **IN PROGRESS — M2-0, M2-A, M2-AUTH, M2-B and M2-C0 complete; M2-C and M2-D remain planned / not started.**
 **Goal:** deliver the previously requested visual-experience workstream as a dedicated integrated milestone.
 **Visual authority:** [`docs/product/M2-VISUAL-DESIGN-CONTRACT.md`](../product/M2-VISUAL-DESIGN-CONTRACT.md) and the reproducible QA workflow in
 [`docs/product/M2-VISUAL-QA-WORKFLOW.md`](../product/M2-VISUAL-QA-WORKFLOW.md). M2-0 baseline evidence is under
@@ -140,16 +140,31 @@ Implementation milestone: **M2-2**. Contract acceptance IDs: **JRN-01–JRN-12**
 
 ### M2-C0 Product-wide visual consistency integration (scope expansion)
 
-**Status:** **PLANNED / NOT STARTED** (added by the M2-0 visual design contract; implementation milestone **M2-3**).
+**Status:** **COMPLETE** — implementation milestone **M2-3** delivered and validated; verdict **PASS WITH DOCUMENTED
+LIMITATIONS** (software-WebGL-only visualization evidence; no manual screen-reader/touch/Firefox/WebKit session).
+Evidence: [`M2-3-DESIGN-SYSTEM-REPORT.md`](../reports/m2-visual-qa/M2-3-DESIGN-SYSTEM-REPORT.md), implementation brief
+[`M2-3-DESIGN-SYSTEM-BRIEF.md`](../product/M2-3-DESIGN-SYSTEM-BRIEF.md), architecture
+[`DESIGN-SYSTEM.md`](../product/DESIGN-SYSTEM.md), candidate captures and manifest under
+[`docs/reports/m2-visual-qa/m2-3-candidate/`](../reports/m2-visual-qa/m2-3-candidate/).
 Contract acceptance IDs: **UX-01–UX-06**, **INV-01–INV-09**, **VIS-01–VIS-06**, **A11Y-01–A11Y-07**.
 
-- Evaluate and align shared visual tokens, typography, focus states, panels, loading/empty/error/status patterns and
-  responsive/localized behavior across the Workstation shell/navigation, Library, Document Intelligence/evidence search,
-  Agent, research resources/websites, tasks/assignments/activity, and reports/deliverables.
-- Keep the existing Workspace-authoritative routing and domain models authoritative; do not introduce duplicate Paper,
-  Task, Document, Report, Finding or Journey models or a competing navigation architecture.
-- Verify all six locales (English, Simplified Chinese, Persian, Arabic, French, German), Persian/Arabic RTL, and
-  desktop/mobile layouts; provide browser visual, accessibility and automated regression evidence for changed surfaces.
+- Delivered one centralized semantic token system (`globals.css` RGB channel variables + Tailwind semantic mapping) with
+  complete Night and Day token sets, typography/spacing/geometry continuity, theme-aware status/contrast/elevation roles,
+  shared component migration, and an accessible Settings → General appearance control (Light / Dark / System).
+- Implemented Light, Dark and System modes with OS-preference following, explicit-choice stability, anti-flash SSR
+  initialization (cookie + nonce head script + hydration-safe provider), local cookie persistence and account-level
+  `User.preferredTheme` persistence through the existing profile API (minimal additive migration).
+- Delivered a first-class Persianate daylight environment (parchment/ivory/limestone, turquoise glazing, lapis ink,
+  muted gold, restrained ornament) while preserving and refining the existing Night identity across shell, Library,
+  Document viewer chrome, Agent, tasks, reports, websites, settings, admin, authentication, Galaxy and Journey.
+- Added theme-aware Three.js/SVG adapters: Galaxy night atlas / daylit vellum atlas with in-place environment/graph
+  material updates; Journey night lapis carpet / daylight garden carpet with in-place environment rebuild and node/thread
+  theming; authentication sunlit limestone threshold; themed SVG fallbacks/2D views; camera/selection/focus/inspector
+  state preserved across OS theme changes.
+- Validated with theme token/contrast/state/provider/component/visualization unit tests, browser theme-system spec
+  (SSR theme, System/OS changes, persistence/reload/login sync, Journey/Galaxy state preservation), existing Journey/
+  Galaxy/auth regressions, production build, 43-capture Light/Dark/System matrix, 12 axe scans (0 violations), theme
+  comparison/luminance evidence and measured theme-switch latency with no reload.
 
 ### M2-C Full walkthrough re-record and GitHub publication
 

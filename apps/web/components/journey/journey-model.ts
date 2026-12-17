@@ -10,6 +10,7 @@ import type {
   JourneyPathDto,
   JourneySnapshotDto
 } from "@/lib/journey";
+import type { ResolvedTheme } from "@/lib/theme";
 
 /**
  * Rendering model for the Research Journey.
@@ -37,6 +38,27 @@ export const PATH_COLORS: Record<JourneyColorKeyValue, string> = {
 };
 
 /**
+ * Day Mode ownership palette: the same eight hue families deepened for
+ * parchment/ivory surfaces. Ownership semantics never change; color still
+ * encodes the researcher path only, paired with the same stitch pattern.
+ */
+export const PATH_COLORS_LIGHT: Record<JourneyColorKeyValue, string> = {
+  indigo: "#3b5bdb",
+  teal: "#0d7a70",
+  rose: "#b4235a",
+  amber: "#a55a0a",
+  violet: "#6d3fc0",
+  cyan: "#0b6f8a",
+  olive: "#4d7c0f",
+  slate: "#475569"
+};
+
+export function pathColor(colorKey: JourneyColorKeyValue, theme: ResolvedTheme = "dark"): string {
+  const palette = theme === "light" ? PATH_COLORS_LIGHT : PATH_COLORS;
+  return palette[colorKey] ?? palette.slate;
+}
+
+/**
  * Each researcher path also has a stitch pattern, so a Journey with more than
  * six collaborators never relies on colour alone. The renderer uses the same
  * index in its thread shader and the UI uses it for swatches.
@@ -54,17 +76,17 @@ export const PATH_THREAD_PATTERNS: Record<JourneyColorKeyValue, number> = {
 
 const PATH_THREAD_CSS: Record<JourneyColorKeyValue, string> = {
   indigo:
-    "repeating-linear-gradient(90deg, rgba(6,18,38,0.88) 0 2px, transparent 2px 6px), linear-gradient(90deg, transparent, transparent)",
-  teal: "repeating-linear-gradient(90deg, rgba(6,18,38,0.88) 0 3px, transparent 3px 9px)",
-  rose: "radial-gradient(circle at 3px 50%, rgba(6,18,38,0.9) 0 1.4px, transparent 1.7px)",
+    "repeating-linear-gradient(90deg, rgb(var(--rf-path-stitch) / 0.88) 0 2px, transparent 2px 6px), linear-gradient(90deg, transparent, transparent)",
+  teal: "repeating-linear-gradient(90deg, rgb(var(--rf-path-stitch) / 0.88) 0 3px, transparent 3px 9px)",
+  rose: "radial-gradient(circle at 3px 50%, rgb(var(--rf-path-stitch) / 0.9) 0 1.4px, transparent 1.7px)",
   amber:
-    "repeating-linear-gradient(120deg, rgba(6,18,38,0.82) 0 2px, transparent 2px 7px)",
+    "repeating-linear-gradient(120deg, rgb(var(--rf-path-stitch) / 0.82) 0 2px, transparent 2px 7px)",
   violet:
-    "repeating-linear-gradient(90deg, transparent 0 4px, rgba(6,18,38,0.85) 4px 6px, transparent 6px 8px)",
-  cyan: "radial-gradient(circle at 2px 50%, rgba(6,18,38,0.86) 0 1.1px, transparent 1.4px)",
+    "repeating-linear-gradient(90deg, transparent 0 4px, rgb(var(--rf-path-stitch) / 0.85) 4px 6px, transparent 6px 8px)",
+  cyan: "radial-gradient(circle at 2px 50%, rgb(var(--rf-path-stitch) / 0.86) 0 1.1px, transparent 1.4px)",
   olive:
-    "repeating-linear-gradient(90deg, transparent 0 2px, rgba(6,18,38,0.82) 2px 4px, transparent 4px 8px)",
-  slate: "repeating-linear-gradient(45deg, rgba(6,18,38,0.8) 0 1.5px, transparent 1.5px 6px)"
+    "repeating-linear-gradient(90deg, transparent 0 2px, rgb(var(--rf-path-stitch) / 0.82) 2px 4px, transparent 4px 8px)",
+  slate: "repeating-linear-gradient(45deg, rgb(var(--rf-path-stitch) / 0.8) 0 1.5px, transparent 1.5px 6px)"
 };
 
 export function pathThreadSwatchStyle(colorKey: JourneyColorKeyValue): {
@@ -73,7 +95,7 @@ export function pathThreadSwatchStyle(colorKey: JourneyColorKeyValue): {
   backgroundSize: string;
 } {
   return {
-    backgroundColor: PATH_COLORS[colorKey] ?? PATH_COLORS.slate,
+    backgroundColor: `var(--rf-path-${colorKey})`,
     backgroundImage: PATH_THREAD_CSS[colorKey] ?? PATH_THREAD_CSS.slate,
     backgroundSize: colorKey === "rose" || colorKey === "cyan" ? "6px 100%" : "auto"
   };

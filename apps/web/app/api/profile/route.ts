@@ -1,6 +1,11 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { isAppLocale, LOCALE_COOKIE_NAME } from "@/i18n/config";
+import {
+  isThemePreference,
+  THEME_COOKIE_MAX_AGE_SECONDS,
+  THEME_COOKIE_NAME
+} from "@/lib/theme";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { getProfileOverview, updateProfile } from "@/lib/profile";
@@ -14,6 +19,7 @@ const patchSchema = z
     bio: z.string().max(500).optional(),
     avatarUrl: z.string().max(500).nullable().optional(),
     preferredLocale: z.string().nullable().optional(),
+    preferredTheme: z.string().nullable().optional(),
     timezone: z.string().max(64).optional(),
     weekStartsOn: z.union([z.number().int(), z.literal("0"), z.literal("1")]).optional()
   })
@@ -50,6 +56,25 @@ export async function PATCH(request: Request) {
       sameSite: "lax",
       httpOnly: false
     });
+  }
+  if (parsed.data.preferredTheme !== undefined) {
+    const store = await cookies();
+    const preferredTheme = result.profile.user.preferredTheme;
+    if (isThemePreference(preferredTheme) && preferredTheme !== "system") {
+      store.set(THEME_COOKIE_NAME, preferredTheme, {
+        path: "/",
+        maxAge: THEME_COOKIE_MAX_AGE_SECONDS,
+        sameSite: "lax",
+        httpOnly: false
+      });
+    } else {
+      store.set(THEME_COOKIE_NAME, "system", {
+        path: "/",
+        maxAge: THEME_COOKIE_MAX_AGE_SECONDS,
+        sameSite: "lax",
+        httpOnly: false
+      });
+    }
   }
   log.info(LOG_EVENTS.ACCOUNT_PROFILE_UPDATED, {
     message: "Account profile updated",

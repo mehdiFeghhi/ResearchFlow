@@ -208,3 +208,74 @@ restore fails to re-render, or axe reports a violation. Performance numbers are 
 (SwiftShader/llvmpipe), never hardware-GPU claims.
 
 M2-2 candidate output: `docs/reports/m2-visual-qa/m2-2-candidate/` (32 captures + `manifest.json` + `comparison.json`).
+
+## 9. M2-3 Light/Dark/System theme matrix
+
+Setting `M2_VISUAL_QA_MILESTONE=M2-3` runs the product-wide appearance matrix instead of the legacy 25-image
+Galaxy/Journey baseline matrix. It keeps the same disposable fixture (`m2_visual_qa_local`) and production build, and
+writes `manifest.json` with `themeEvidence`.
+
+### 9.1 Capture command
+
+```bash
+M2_VISUAL_QA_DATABASE_URL="postgresql://$(whoami)@127.0.0.1:5432/m2_visual_qa_local" \
+M2_VISUAL_QA_BASE_URL="http://127.0.0.1:3100" \
+M2_VISUAL_QA_CHROMIUM_PATH="/snap/bin/chromium" \
+M2_VISUAL_QA_OUTPUT_DIR="docs/reports/m2-visual-qa/m2-3-candidate" \
+M2_VISUAL_QA_MILESTONE="M2-3" \
+M2_VISUAL_QA_PURPOSE="Unified design system Light/Dark/System candidate" \
+  corepack pnpm --filter @paper-viewer/web exec tsx scripts/m2-visual-qa.ts
+```
+
+The harness sets the `RF_THEME` cookie per context (and Playwright `colorScheme` for System/OS cases), seeds the canonical
+fixture, captures both themes, and deletes the fixture in `finally`.
+
+### 9.2 Matrix (43 captures)
+
+- **Authentication:** `auth-signin-desktop-en-{light,dark}.png`, `auth-signup-desktop-en-{light,dark}.png` (unauthenticated).
+- **Workstation/settings:** `workstation-overview-desktop-en-{light,dark}.png`,
+  `command-dialog-desktop-en-{light,dark}.png` (Ctrl+K dialog), `settings-general-desktop-en-{light,dark}.png`
+  (appearance control), `tasks-desktop-en-{light,dark}.png`, `library-desktop-en-{light,dark}.png`,
+  `reports-desktop-en-{light,dark}.png`, `agent-desktop-en-{light,dark}.png`,
+  `document-viewer-desktop-en-{light,dark}.png` (transient no-LLM toast dismissed before capture).
+- **Galaxy:** `galaxy-overview-desktop-en-{light,dark}.png`, `galaxy-focused-selected-desktop-en-{light,dark}.png`.
+- **Journey:** `journey-overview-desktop-en-{light,dark}.png`, `journey-focused-path-desktop-en-{light,dark}.png`,
+  `journey-shared-resource-desktop-en-{light,dark}.png`, `journey-empty-desktop-en-{light,dark}.png`,
+  `journey-error-desktop-en-{light,dark}.png`.
+- **Responsive/RTL:** `mobile-navigation-mobile-en-{light,dark}.png` (390×844 slide-over),
+  `workstation-rtl-desktop-fa-{light,dark}.png`, `journey-rtl-desktop-fa-{light,dark}.png`.
+- **System:** `workstation-system-os-{light,dark}-desktop-en.png` (cookie `system` + OS light/dark),
+  `journey-os-switch-dark-desktop-en.png` (OS light→dark change while System is active, preserving Journey selection and
+  camera distance).
+
+`manifest.json` records `theme`, `resolvedTheme`, overflow, URL, viewport, locale and description per capture, plus
+`themeEvidence`:
+
+- `themeSwitch`: measured latency and no-reload state for clicking Light/Dark in Settings → General.
+- `osThemeSwitch`: Journey and Galaxy before/after OS preference changes while System is selected (camera distance,
+  selected label, selected paper, inspector title, canvas visibility, theme/preference attributes).
+- `axe`: six representative states per theme (`auth-signin`, `workstation`, `settings`, `galaxy`, `journey`,
+  `journey-fallback`) scanned with axe-core WCAG 2 A/AA + 2.1/2.2 AA tags. Any violation fails the harness.
+- `captures`: total/theme summary and Journey metrics per theme.
+
+### 9.3 Theme comparison
+
+```bash
+M2_VISUAL_QA_CHROMIUM_PATH="/snap/bin/chromium" \
+  corepack pnpm --filter @paper-viewer/web exec tsx scripts/compare-m2-3-themes.ts \
+  docs/reports/m2-visual-qa/m2-3-candidate
+```
+
+`compare-m2-3-themes.ts` pairs every `*-light.png` with `*-dark.png` (plus the System OS pair), computes changed-pixel
+ratio, mean absolute difference and mean luminance using Playwright Chromium canvas access, and writes
+`theme-comparison.json`. High changed ratios are expected because Day and Night are intentionally distinct
+art-directed environments; mean luminance confirms Day Mode is lighter for every paired surface.
+
+### 9.4 Known M2-3 nondeterminism / expected console entries
+
+- Software WebGL, fixture IDs, transition frames and runtime snapshot timestamps remain nondeterministic as documented in
+  §6; settled-state pairs are compared, not transition frames.
+- Expected console entries in M2-3 mode: 502 from the fixture's no-LLM on-demand paper analysis (document viewer, per
+  theme), Server Components error boundary logs from the deliberate invalid Journey route (per theme), and the
+  disabled-WebGL context warning in the two fallback axe scans. Normal surfaces produce none.
+

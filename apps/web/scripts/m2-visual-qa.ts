@@ -51,7 +51,17 @@ const REQUIRED_DIMENSIONS = [
 
 type LocaleCode = "en" | "fa";
 type Viewport = { readonly width: number; readonly height: number };
-type Surface = "galaxy" | "journey";
+type Surface =
+  | "galaxy"
+  | "journey"
+  | "auth"
+  | "workstation"
+  | "settings"
+  | "library"
+  | "agent"
+  | "viewer"
+  | "reports"
+  | "tasks";
 
 type CaptureMeta = {
   surface: Surface;
@@ -61,6 +71,7 @@ type CaptureMeta = {
   locale: LocaleCode;
   description: string;
   notes?: string | undefined;
+  theme?: "light" | "dark" | "system" | undefined;
 };
 
 type CaptureRecord = CaptureMeta & {
@@ -68,6 +79,7 @@ type CaptureRecord = CaptureMeta & {
   dir: string;
   lang: string;
   url: string;
+  resolvedTheme?: string | null;
   overflow: { scrollWidth: number; innerWidth: number };
 };
 
@@ -1153,6 +1165,9 @@ type PageOptions = {
   scenario: string;
   reducedMotion?: "reduce" | "no-preference" | undefined;
   initScript?: string | undefined;
+  colorScheme?: "light" | "dark";
+  theme?: "light" | "dark" | "system";
+  authenticated?: boolean;
 };
 
 type PageSession = {
@@ -1173,15 +1188,19 @@ async function withPage(
   const context = await browser.newContext({
     viewport: options.viewport,
     locale: options.locale === "fa" ? "fa-IR" : "en-US",
-    colorScheme: "dark",
-    storageState,
+    colorScheme: options.colorScheme ?? "dark",
+    storageState: options.authenticated === false ? { cookies: [], origins: [] } : storageState,
     ...(options.reducedMotion ? { reducedMotion: options.reducedMotion } : {})
   });
   const errors: string[] = [];
   try {
-    await context.addCookies([
+    const cookies: Array<{ name: string; value: string; domain: string; path: string }> = [
       { name: "NEXT_LOCALE", value: options.locale, domain: cookieDomain, path: "/" }
-    ]);
+    ];
+    if (options.theme) {
+      cookies.push({ name: "RF_THEME", value: options.theme, domain: cookieDomain, path: "/" });
+    }
+    await context.addCookies(cookies);
     const page = await context.newPage();
     await page.addInitScript("window.__name = window.__name || ((fn) => fn);");
     page.on("console", (message) => {
@@ -1251,6 +1270,7 @@ async function capture(
     dir: document.documentElement.dir || "ltr",
     lang: document.documentElement.lang || "",
     url: `${window.location.pathname}${window.location.search}`,
+    resolvedTheme: document.documentElement.getAttribute("data-theme"),
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth
   }));
@@ -1260,6 +1280,7 @@ async function capture(
     dir: info.dir,
     lang: info.lang,
     url: info.url,
+    resolvedTheme: info.resolvedTheme,
     overflow: { scrollWidth: info.scrollWidth, innerWidth: info.innerWidth }
   };
   records.push(record);
@@ -1401,6 +1422,7 @@ async function runJourneyAxe(
   console.log(`AXE ${label}: ${violations.length} violation type(s)`);
   for (const violation of violations) {
     console.log(`  - ${violation.id} [${violation.impact}] ${violation.help}`);
+    for (const node of violation.nodes) console.log(`      ${node}`);
   }
   return violations;
 }
@@ -1433,6 +1455,9 @@ async function main(): Promise<void> {
   const extendedJourney =
     process.env.M2_VISUAL_QA_JOURNEY_EXTENDED === "1" ||
     process.env.M2_VISUAL_QA_MILESTONE === "M2-2";
+  const themeMilestone = process.env.M2_VISUAL_QA_MILESTONE === "M2-3";
+  const themeEvidence: Record<string, unknown> = { captures: {}, axe: {}, themeSwitch: {} };
+  const coverage: Record<string, Record<string, string[]>> = { galaxy: {}, journey: {} };
   let rendererInfo = "unknown";
 
   try {
@@ -1468,6 +1493,7 @@ async function main(): Promise<void> {
       `${journeyUrl}&entityType=PAPER&entityId=${encodeURIComponent(seededFixture.focalPaperId)}`;
     const emptyJourneyUrl = `/w/${encodeURIComponent(seededFixture.emptyWorkspaceId)}/journey`;
 
+    if (!themeMilestone) {
     // Desktop English LTR: primary visual states and camera choreography.
     await withPage(
       browser,
@@ -2455,7 +2481,6 @@ async function main(): Promise<void> {
       allErrors
     );
 
-    const coverage: Record<string, Record<string, string[]>> = { galaxy: {}, journey: {} };
     for (const surface of ["galaxy", "journey"] as const) {
       for (const dimension of REQUIRED_DIMENSIONS) {
         coverage[surface]![dimension] = records
@@ -2517,6 +2542,756 @@ async function main(): Promise<void> {
       );
       if (axeCount > 0) fail(`Journey axe scans reported ${axeCount} violation type(s).`);
     }
+    } // end legacy (non-M2-3) capture matrix
+
+    if (themeMilestone) {
+      const themes: Array<"light" | "dark"> = ["light", "dark"];
+      const workspaceId = encodeURIComponent(seededFixture.workspaceId);
+      const emptyWorkspaceId = encodeURIComponent(seededFixture.emptyWorkspaceId);
+      const todayUrl = `${baseUrl}/today`;
+      const settingsUrl = `${baseUrl}/settings/general`;
+      const tasksUrl = `${baseUrl}/w/${workspaceId}/work/tasks`;
+      const libraryUrl = `${baseUrl}/library`;
+      const reportsUrl = `${baseUrl}/reports?workspaceId=${workspaceId}`;
+      const agentUrl = `${baseUrl}/w/${workspaceId}/agent`;
+      const viewerUrl = `${baseUrl}/papers/${encodeURIComponent(seededFixture.focalPaperId)}?workspaceId=${workspaceId}`;
+      const sharedJourneyUrl = `${journeyUrl}&entityType=REPORT&entityId=${encodeURIComponent(seededFixture.sharedReportId)}`;
+      const errorJourneyUrl = `${baseUrl}/w/${workspaceId}/journey?journeyId=missing-${seededFixture.run}`;
+
+      // Authentication: unauthenticated sign-in and sign-up in both themes.
+      for (const theme of themes) {
+        await withPage(
+          browser,
+          baseUrl,
+          storageState,
+          cookieDomain,
+          {
+            viewport: DESKTOP,
+            locale: "en",
+            scenario: `m2-3-auth-${theme}`,
+            theme,
+            colorScheme: theme,
+            authenticated: false
+          },
+          async ({ page }) => {
+            await page.goto(`${baseUrl}/login`, { waitUntil: "domcontentloaded" });
+            await page.locator('[data-testid="auth-experience"]').waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForTimeout(1700);
+            await capture(
+              page,
+              outputDir,
+              `auth-signin-desktop-en-${theme}.png`,
+              {
+                surface: "auth",
+                state: "signin",
+                dimensions: ["auth", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Authentication sign-in threshold and form in ${theme} mode.`
+              },
+              records
+            );
+            await page.goto(`${baseUrl}/signup`, { waitUntil: "domcontentloaded" });
+            await page.locator('[data-testid="auth-experience"]').waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForTimeout(1700);
+            await capture(
+              page,
+              outputDir,
+              `auth-signup-desktop-en-${theme}.png`,
+              {
+                surface: "auth",
+                state: "signup",
+                dimensions: ["auth", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Authentication sign-up threshold and form in ${theme} mode.`
+              },
+              records
+            );
+          },
+          allErrors
+        );
+      }
+
+      // Authenticated product-wide surfaces in both themes.
+      for (const theme of themes) {
+        await withPage(
+          browser,
+          baseUrl,
+          storageState,
+          cookieDomain,
+          {
+            viewport: DESKTOP,
+            locale: "en",
+            scenario: `m2-3-desktop-${theme}`,
+            theme,
+            colorScheme: theme
+          },
+          async ({ page }) => {
+            await page.goto(todayUrl, { waitUntil: "domcontentloaded" });
+            await page.locator("h1").first().waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForLoadState("networkidle").catch(() => undefined);
+            await page.waitForTimeout(500);
+            await capture(
+              page,
+              outputDir,
+              `workstation-overview-desktop-en-${theme}.png`,
+              {
+                surface: "workstation",
+                state: "overview",
+                dimensions: ["workstation", "overview", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Main application shell and workspace overview in ${theme} mode.`
+              },
+              records
+            );
+
+            await page.keyboard.press("Control+k");
+            await page.locator('[role="dialog"]').first().waitFor({ state: "visible", timeout: 10_000 });
+            await page.waitForTimeout(300);
+            await capture(
+              page,
+              outputDir,
+              `command-dialog-desktop-en-${theme}.png`,
+              {
+                surface: "workstation",
+                state: "command-dialog",
+                dimensions: ["workstation", "dialog", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Global command dialog and form controls in ${theme} mode.`
+              },
+              records
+            );
+            await page.keyboard.press("Escape");
+
+            await page.goto(settingsUrl, { waitUntil: "domcontentloaded" });
+            await page.locator('[data-testid="appearance-settings"]').waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForTimeout(500);
+            await capture(
+              page,
+              outputDir,
+              `settings-general-desktop-en-${theme}.png`,
+              {
+                surface: "settings",
+                state: "general-appearance",
+                dimensions: ["settings", "appearance", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Settings → General with the authoritative Light/Dark/System appearance control in ${theme} mode.`
+              },
+              records
+            );
+
+            // Theme switch latency / no-reload check through the real control.
+            const targetTheme = theme === "dark" ? "light" : "dark";
+            const navigationBefore = await page.evaluate(
+              () => performance.getEntriesByType("navigation").length
+            );
+            const switchStart = Date.now();
+            await page.locator(`[data-testid="appearance-option-${targetTheme}"]`).check();
+            await page.waitForFunction(
+              (target) => document.documentElement.getAttribute("data-theme") === target,
+              targetTheme,
+              { timeout: 5_000 }
+            );
+            const switchMs = Date.now() - switchStart;
+            await page.waitForTimeout(150);
+            const switchState = await page.evaluate(() => ({
+              theme: document.documentElement.getAttribute("data-theme"),
+              preference: document.documentElement.getAttribute("data-theme-preference"),
+              navigationEntries: performance.getEntriesByType("navigation").length,
+              currentText:
+                document.querySelector('[data-testid="appearance-current"]')?.textContent?.trim() ?? ""
+            }));
+            (themeEvidence.themeSwitch as Record<string, unknown>)[theme] = {
+              targetTheme,
+              elapsedMs: switchMs,
+              ...switchState,
+              reloaded: switchState.navigationEntries !== navigationBefore
+            };
+            // Return to the capture theme before the remaining surfaces.
+            await page.locator(`[data-testid="appearance-option-${theme}"]`).check();
+            await page.waitForFunction(
+              (target) => document.documentElement.getAttribute("data-theme") === target,
+              theme,
+              { timeout: 5_000 }
+            );
+            await page.waitForTimeout(200);
+
+            const simpleSurfaces: Array<{
+              key: string;
+              url: string;
+              file: string;
+              surface: Surface;
+              state: string;
+              waitSelector?: string;
+              description: string;
+            }> = [
+              {
+                key: "tasks",
+                url: tasksUrl,
+                file: `tasks-desktop-en-${theme}.png`,
+                surface: "tasks",
+                state: "management",
+                description: `Project/task management surface in ${theme} mode.`
+              },
+              {
+                key: "library",
+                url: libraryUrl,
+                file: `library-desktop-en-${theme}.png`,
+                surface: "library",
+                state: "overview",
+                description: `Library overview in ${theme} mode.`
+              },
+              {
+                key: "reports",
+                url: reportsUrl,
+                file: `reports-desktop-en-${theme}.png`,
+                surface: "reports",
+                state: "overview",
+                description: `Reports and deliverables surface in ${theme} mode.`
+              },
+              {
+                key: "agent",
+                url: agentUrl,
+                file: `agent-desktop-en-${theme}.png`,
+                surface: "agent",
+                state: "console",
+                description: `Agent interface in ${theme} mode.`
+              },
+              {
+                key: "document-viewer",
+                url: viewerUrl,
+                file: `document-viewer-desktop-en-${theme}.png`,
+                surface: "viewer",
+                state: "document",
+                description: `Document viewer and research content surface in ${theme} mode.`
+              }
+            ];
+            for (const item of simpleSurfaces) {
+              await page.goto(item.url, { waitUntil: "domcontentloaded" });
+              await page.waitForLoadState("networkidle").catch(() => undefined);
+              await page.locator("h1, main").first().waitFor({ state: "visible", timeout: 30_000 });
+              await page.waitForTimeout(700);
+              if (item.key === "document-viewer") {
+                // The fixture has no LLM configured, so on-demand intro
+                // generation can surface a transient error toast; dismiss it
+                // before capturing the viewer chrome itself.
+                const dismiss = page.getByRole("button", { name: "Dismiss" });
+                if ((await dismiss.count()) > 0) {
+                  await dismiss.first().click().catch(() => undefined);
+                  await page.waitForTimeout(200);
+                }
+              }
+              await capture(
+                page,
+                outputDir,
+                item.file,
+                {
+                  surface: item.surface,
+                  state: item.state,
+                  dimensions: [item.surface, "desktop", "ltr-en", `theme-${theme}`],
+                  viewport: DESKTOP,
+                  locale: "en",
+                  theme,
+                  description: item.description
+                },
+                records
+              );
+            }
+
+            // Galaxy overview and focused selection.
+            await page.goto(`${baseUrl}${galaxyUrl}`, { waitUntil: "domcontentloaded" });
+            await waitForGalaxy(page);
+            rendererInfo = await probeWebGLRenderer(page);
+            await capture(
+              page,
+              outputDir,
+              `galaxy-overview-desktop-en-${theme}.png`,
+              {
+                surface: "galaxy",
+                state: "overview",
+                dimensions: ["galaxy", "overview", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Galaxy classical atlas overview in ${theme} mode.`
+              },
+              records
+            );
+            await page
+              .locator(`[data-testid="galaxy-list-node-${seededFixture.focusNeighborId}"]`)
+              .click();
+            await page
+              .locator('[data-testid="galaxy-inspector-title"]', {
+                hasText: seededFixture.focusNeighborTitle
+              })
+              .waitFor({ state: "visible", timeout: 10_000 });
+            await page.waitForTimeout(200);
+            await page.locator('[data-testid="galaxy-inspector-center"]').click();
+            await page.waitForTimeout(1000);
+            await capture(
+              page,
+              outputDir,
+              `galaxy-focused-selected-desktop-en-${theme}.png`,
+              {
+                surface: "galaxy",
+                state: "focused-selected",
+                dimensions: ["galaxy", "focused-selected", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Galaxy focused paper selection and inspector in ${theme} mode.`
+              },
+              records
+            );
+
+            // Journey overview, focused path and shared-resource intersection.
+            await page.goto(`${baseUrl}${journeyUrl}`, { waitUntil: "domcontentloaded" });
+            await waitForJourney(page);
+            await capture(
+              page,
+              outputDir,
+              `journey-overview-desktop-en-${theme}.png`,
+              {
+                surface: "journey",
+                state: "overview",
+                dimensions: ["journey", "overview", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Research Journey living carpet overview in ${theme} mode.`
+              },
+              records
+            );
+            (themeEvidence.captures as Record<string, unknown>)[`journey-${theme}`] =
+              await readJourneyMetrics(page);
+
+            await page.locator("[data-path-id] button[aria-pressed]").first().click();
+            await page.waitForTimeout(1300);
+            await capture(
+              page,
+              outputDir,
+              `journey-focused-path-desktop-en-${theme}.png`,
+              {
+                surface: "journey",
+                state: "focused-path",
+                dimensions: ["journey", "focused-path", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Research Journey focused researcher path in ${theme} mode.`
+              },
+              records
+            );
+            await page.goto(`${baseUrl}${sharedJourneyUrl}`, { waitUntil: "domcontentloaded" });
+            await waitForJourney(page);
+            await page.waitForTimeout(1300);
+            await capture(
+              page,
+              outputDir,
+              `journey-shared-resource-desktop-en-${theme}.png`,
+              {
+                surface: "journey",
+                state: "shared-resource",
+                dimensions: ["journey", "shared-resource", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Research Journey shared canonical resource intersection in ${theme} mode.`
+              },
+              records
+            );
+
+            // Empty and error states.
+            await page.goto(`${baseUrl}/w/${emptyWorkspaceId}/journey`, { waitUntil: "domcontentloaded" });
+            await page.locator('[data-testid="journey-experience"]').first().waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForTimeout(900);
+            await capture(
+              page,
+              outputDir,
+              `journey-empty-desktop-en-${theme}.png`,
+              {
+                surface: "journey",
+                state: "empty",
+                dimensions: ["journey", "empty", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Research Journey empty state in ${theme} mode.`
+              },
+              records
+            );
+            await page.goto(errorJourneyUrl, { waitUntil: "domcontentloaded" });
+            await page.locator('[role="alert"]').first().waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForTimeout(500);
+            await capture(
+              page,
+              outputDir,
+              `journey-error-desktop-en-${theme}.png`,
+              {
+                surface: "journey",
+                state: "error",
+                dimensions: ["journey", "error", "desktop", "ltr-en", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme,
+                description: `Research Journey route error state in ${theme} mode.`
+              },
+              records
+            );
+          },
+          allErrors
+        );
+      }
+
+      // Mobile navigation and RTL layouts in both themes.
+      for (const theme of themes) {
+        await withPage(
+          browser,
+          baseUrl,
+          storageState,
+          cookieDomain,
+          { viewport: MOBILE, locale: "en", scenario: `m2-3-mobile-${theme}`, theme, colorScheme: theme },
+          async ({ page }) => {
+            await page.goto(todayUrl, { waitUntil: "domcontentloaded" });
+            await page.locator("h1").first().waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForTimeout(500);
+            await page.locator('button[aria-label="Navigation"]:visible').click();
+            await page.waitForTimeout(350);
+            await capture(
+              page,
+              outputDir,
+              `mobile-navigation-mobile-en-${theme}.png`,
+              {
+                surface: "workstation",
+                state: "mobile-navigation",
+                dimensions: ["workstation", "mobile", "ltr-en", `theme-${theme}`],
+                viewport: MOBILE,
+                locale: "en",
+                theme,
+                description: `Mobile navigation slide-over in ${theme} mode.`
+              },
+              records
+            );
+          },
+          allErrors
+        );
+
+        await withPage(
+          browser,
+          baseUrl,
+          storageState,
+          cookieDomain,
+          { viewport: DESKTOP, locale: "fa", scenario: `m2-3-rtl-${theme}`, theme, colorScheme: theme },
+          async ({ page }) => {
+            await page.goto(todayUrl, { waitUntil: "domcontentloaded" });
+            await page.locator('html[dir="rtl"]').waitFor({ state: "attached", timeout: 30_000 });
+            await page.locator("h1").first().waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForLoadState("networkidle").catch(() => undefined);
+            await page.waitForTimeout(500);
+            await capture(
+              page,
+              outputDir,
+              `workstation-rtl-desktop-fa-${theme}.png`,
+              {
+                surface: "workstation",
+                state: "overview-rtl",
+                dimensions: ["workstation", "rtl-fa", "desktop", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "fa",
+                theme,
+                description: `Persian RTL workstation overview in ${theme} mode.`
+              },
+              records
+            );
+            await page.goto(`${baseUrl}${journeyUrl}`, { waitUntil: "domcontentloaded" });
+            await page.locator('html[dir="rtl"]').waitFor({ state: "attached", timeout: 30_000 });
+            await waitForJourney(page);
+            await capture(
+              page,
+              outputDir,
+              `journey-rtl-desktop-fa-${theme}.png`,
+              {
+                surface: "journey",
+                state: "overview-rtl",
+                dimensions: ["journey", "rtl-fa", "desktop", `theme-${theme}`],
+                viewport: DESKTOP,
+                locale: "fa",
+                theme,
+                description: `Persian RTL Research Journey overview in ${theme} mode.`
+              },
+              records
+            );
+          },
+          allErrors
+        );
+      }
+
+      // System mode under light and dark OS preferences.
+      for (const osTheme of ["light", "dark"] as const) {
+        await withPage(
+          browser,
+          baseUrl,
+          storageState,
+          cookieDomain,
+          {
+            viewport: DESKTOP,
+            locale: "en",
+            scenario: `m2-3-system-${osTheme}`,
+            theme: "system",
+            colorScheme: osTheme
+          },
+          async ({ page }) => {
+            await page.goto(todayUrl, { waitUntil: "domcontentloaded" });
+            await page.locator("h1").first().waitFor({ state: "visible", timeout: 30_000 });
+            await page.waitForLoadState("networkidle").catch(() => undefined);
+            await page.waitForTimeout(500);
+            await capture(
+              page,
+              outputDir,
+              `workstation-system-os-${osTheme}-desktop-en.png`,
+              {
+                surface: "workstation",
+                state: `system-os-${osTheme}`,
+                dimensions: ["workstation", "system", "desktop", "ltr-en", `theme-${osTheme}`],
+                viewport: DESKTOP,
+                locale: "en",
+                theme: "system",
+                description: `System appearance preference resolving from ${osTheme} OS preference.`
+              },
+              records
+            );
+          },
+          allErrors
+        );
+      }
+
+      // OS preference change while System is selected must update visualizations
+      // in place without losing camera/selection state or reloading.
+      await withPage(
+        browser,
+        baseUrl,
+        storageState,
+        cookieDomain,
+        {
+          viewport: DESKTOP,
+          locale: "en",
+          scenario: "m2-3-system-os-change",
+          theme: "system",
+          colorScheme: "light"
+        },
+        async ({ page }) => {
+          await page.goto(`${baseUrl}${journeySelectedUrl}`, { waitUntil: "domcontentloaded" });
+          await waitForJourney(page);
+          await page.waitForTimeout(1400);
+          const readJourneyState = () =>
+            page.evaluate(() => {
+              const host = document.querySelector('[data-testid="journey-atlas-host"]') as HTMLElement | null;
+              const label = document.querySelector('[data-testid="journey-selected-label"]') as HTMLElement | null;
+              return {
+                theme: document.documentElement.getAttribute("data-theme"),
+                preference: document.documentElement.getAttribute("data-theme-preference"),
+                cameraDistance: host?.dataset.journeyCameraDistance ?? null,
+                context: host?.dataset.journeyContext ?? null,
+                state: host?.dataset.journeyState ?? null,
+                selectedLabelOpacity: label?.style.opacity ?? null,
+                selectedLabelText: label?.textContent?.trim() ?? "",
+                url: window.location.href
+              };
+            });
+          const journeyBefore = await readJourneyState();
+          await page.emulateMedia({ colorScheme: "dark" });
+          await page.waitForFunction(
+            () => document.documentElement.getAttribute("data-theme") === "dark",
+            undefined,
+            { timeout: 10_000 }
+          );
+          await page.waitForTimeout(1400);
+          const journeyAfter = await readJourneyState();
+          await capture(
+            page,
+            outputDir,
+            "journey-os-switch-dark-desktop-en.png",
+            {
+              surface: "journey",
+              state: "system-os-switch",
+              dimensions: ["journey", "system", "desktop", "ltr-en", "theme-dark"],
+              viewport: DESKTOP,
+              locale: "en",
+              theme: "system",
+              description:
+                "Journey after System mode followed an OS light→dark change without reload, preserving the selected resource and camera pose."
+            },
+            records
+          );
+
+          await page.goto(`${baseUrl}${galaxyUrl}`, { waitUntil: "domcontentloaded" });
+          await waitForGalaxy(page);
+          await page
+            .locator(`[data-testid="galaxy-list-node-${seededFixture.focusNeighborId}"]`)
+            .click();
+          await page
+            .locator('[data-testid="galaxy-inspector-title"]', {
+              hasText: seededFixture.focusNeighborTitle
+            })
+            .waitFor({ state: "visible", timeout: 10_000 });
+          await page.locator('[data-testid="galaxy-inspector-center"]').click();
+          await page.waitForTimeout(900);
+          const readGalaxyState = () =>
+            page.evaluate(() => ({
+              theme: document.documentElement.getAttribute("data-theme"),
+              preference: document.documentElement.getAttribute("data-theme-preference"),
+              paperId:
+                document.querySelector('[data-testid="galaxy-explorer"]')?.getAttribute("data-paper-id") ?? null,
+              inspectorTitle:
+                document.querySelector('[data-testid="galaxy-inspector-title"]')?.textContent?.trim() ?? "",
+              canvasVisible: Boolean(document.querySelector('[data-testid="galaxy-canvas"] canvas')),
+              url: window.location.href
+            }));
+          const galaxyBefore = await readGalaxyState();
+          await page.emulateMedia({ colorScheme: "light" });
+          await page.waitForFunction(
+            () => document.documentElement.getAttribute("data-theme") === "light",
+            undefined,
+            { timeout: 10_000 }
+          );
+          await page.waitForTimeout(1100);
+          const galaxyAfter = await readGalaxyState();
+          themeEvidence.osThemeSwitch = { journeyBefore, journeyAfter, galaxyBefore, galaxyAfter };
+        },
+        allErrors
+      );
+
+      // Accessibility scans independently in both themes.
+      const axeCases: Array<{
+        key: string;
+        url: string;
+        authenticated: boolean;
+        disableWebGL?: boolean;
+      }> = [
+        { key: "auth-signin", url: `${baseUrl}/login`, authenticated: false },
+        { key: "workstation", url: todayUrl, authenticated: true },
+        { key: "settings", url: settingsUrl, authenticated: true },
+        { key: "galaxy", url: `${baseUrl}${galaxyUrl}`, authenticated: true },
+        { key: "journey", url: `${baseUrl}${journeyUrl}`, authenticated: true },
+        {
+          key: "journey-fallback",
+          url: `${baseUrl}${journeyUrl}`,
+          authenticated: true,
+          disableWebGL: true
+        }
+      ];
+      for (const theme of themes) {
+        for (const testCase of axeCases) {
+          await withPage(
+            browser,
+            baseUrl,
+            storageState,
+            cookieDomain,
+            {
+              viewport: DESKTOP,
+              locale: "en",
+              scenario: `axe-m2-3-${theme}-${testCase.key}`,
+              theme,
+              colorScheme: theme,
+              authenticated: testCase.authenticated,
+              ...(testCase.disableWebGL ? { initScript: DISABLE_WEBGL_SCRIPT } : {})
+            },
+            async ({ page }) => {
+              await page.goto(testCase.url, { waitUntil: "domcontentloaded" });
+              if (testCase.key === "auth-signin") {
+                await page.locator('[data-testid="auth-experience"]').waitFor({ state: "visible", timeout: 30_000 });
+                await page.waitForTimeout(1700);
+              } else if (testCase.key === "galaxy") {
+                await waitForGalaxy(page);
+              } else if (testCase.key === "journey") {
+                await waitForJourney(page);
+              } else if (testCase.key === "journey-fallback") {
+                await page.locator('[data-testid="journey-experience"]').first().waitFor({ state: "visible", timeout: 30_000 });
+                await page.locator('[data-testid="journey-fallback"]').waitFor({ state: "visible", timeout: 30_000 });
+                await page.waitForTimeout(500);
+              } else if (testCase.key === "settings") {
+                await page.locator('[data-testid="appearance-settings"]').waitFor({ state: "visible", timeout: 30_000 });
+                await page.waitForTimeout(400);
+              } else {
+                await page.locator("h1").first().waitFor({ state: "visible", timeout: 30_000 });
+                await page.waitForLoadState("networkidle").catch(() => undefined);
+                await page.waitForTimeout(400);
+              }
+              const result = await runJourneyAxe(page, `M2-3 ${theme} ${testCase.key}`);
+              ((themeEvidence.axe as Record<string, Record<string, unknown>>)[theme] ??= {})[
+                testCase.key
+              ] = result;
+            },
+            allErrors
+          );
+        }
+      }
+
+      themeEvidence.captures = {
+        ...(themeEvidence.captures as Record<string, unknown>),
+        total: records.length,
+        themes: themes,
+        matrix: "M2-3 product-wide Light/Dark + System coverage"
+      };
+
+      // Assertions: both themes present, system resolution, state preservation, axe clean.
+      for (const theme of themes) {
+        const themeCaptures = records.filter((record) => record.theme === theme);
+        if (themeCaptures.length < 15) {
+          fail(`M2-3 ${theme} capture matrix incomplete (${themeCaptures.length} captures).`);
+        }
+        if (themeCaptures.some((record) => record.resolvedTheme !== theme)) {
+          fail(`M2-3 ${theme} captures did not resolve to data-theme="${theme}".`);
+        }
+      }
+      const systemLight = records.find((record) => record.state === "system-os-light");
+      const systemDark = records.find((record) => record.state === "system-os-dark");
+      if (systemLight?.resolvedTheme !== "light" || systemDark?.resolvedTheme !== "dark") {
+        fail("M2-3 System mode did not resolve from the OS color scheme.");
+      }
+      const osSwitch = themeEvidence.osThemeSwitch as
+        | {
+            journeyBefore?: { cameraDistance?: string | null; selectedLabelOpacity?: string | null };
+            journeyAfter?: { cameraDistance?: string | null; selectedLabelOpacity?: string | null; theme?: string | null };
+            galaxyBefore?: { paperId?: string | null; inspectorTitle?: string };
+            galaxyAfter?: { paperId?: string | null; inspectorTitle?: string; theme?: string | null };
+          }
+        | undefined;
+      if (
+        osSwitch?.journeyAfter?.theme !== "dark" ||
+        osSwitch.journeyAfter.selectedLabelOpacity === "0" ||
+        osSwitch.journeyBefore?.cameraDistance !== osSwitch.journeyAfter?.cameraDistance
+      ) {
+        fail("M2-3 Journey theme change did not preserve selection/camera state.");
+      }
+      if (
+        osSwitch?.galaxyAfter?.theme !== "light" ||
+        osSwitch.galaxyBefore?.paperId !== osSwitch.galaxyAfter?.paperId ||
+        osSwitch.galaxyBefore?.inspectorTitle !== osSwitch.galaxyAfter?.inspectorTitle
+      ) {
+        fail("M2-3 Galaxy theme change did not preserve selected paper/inspector state.");
+      }
+      const axeByTheme = themeEvidence.axe as Record<string, Record<string, Array<{ id: string }>>>;
+      for (const theme of themes) {
+        for (const [caseKey, violations] of Object.entries(axeByTheme[theme] ?? {})) {
+          if (violations.length > 0) {
+            fail(
+              `M2-3 axe (${theme}/${caseKey}) reported ${violations.length} violation type(s): ` +
+                violations.map((violation) => violation.id).join(", ")
+            );
+          }
+        }
+      }
+    }
 
     const manifest = {
       schemaVersion: 1,
@@ -2545,7 +3320,8 @@ async function main(): Promise<void> {
       coverage,
       captures: records,
       consoleErrors: allErrors,
-      journeyEvidence
+      journeyEvidence,
+      themeEvidence
     };
     await writeFile(
       path.join(outputDir, "manifest.json"),

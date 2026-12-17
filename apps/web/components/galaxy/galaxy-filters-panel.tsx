@@ -1,6 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useResolvedTheme } from "@/components/theme/theme-provider";
+import { galaxyTheme } from "./galaxy-theme";
 import {
   ALL_RELATIONSHIP_TYPES,
   RELATIONSHIP_STYLE,
@@ -17,6 +19,7 @@ export function GalaxyFiltersPanel({
   providerOptions: readonly { slug: string; label: string }[];
 }) {
   const t = useTranslations("galaxy");
+  const palette = galaxyTheme(useResolvedTheme());
   const toggleType = (type: (typeof ALL_RELATIONSHIP_TYPES)[number]) => {
     const next = new Set(filters.types);
     if (next.has(type)) next.delete(type);
@@ -60,6 +63,7 @@ export function GalaxyFiltersPanel({
         <div className="mt-1.5 space-y-1">
           {ALL_RELATIONSHIP_TYPES.map((type) => {
             const style = RELATIONSHIP_STYLE[type];
+          const color = palette.relationshipColors[type];
             const checked = filters.types.has(type);
             return (
               <label
@@ -68,14 +72,14 @@ export function GalaxyFiltersPanel({
               >
                 <input
                   checked={checked}
-                  className="h-3.5 w-3.5 accent-[#5eead4]"
+                  className="h-3.5 w-3.5 accent-accent"
                   data-testid={`galaxy-filter-type-${type}`}
                   onChange={() => toggleType(type)}
                   type="checkbox"
                 />
                 <svg aria-hidden="true" className="h-2.5 w-5 shrink-0" viewBox="0 0 20 8">
                   <line
-                    stroke={style.color}
+                    stroke={color}
                     strokeDasharray={style.dash.length ? style.dash.join(" ") : undefined}
                     strokeWidth="2"
                     x1="1"
@@ -87,7 +91,7 @@ export function GalaxyFiltersPanel({
                 <span
                   aria-hidden="true"
                   className="rf-directional w-3 shrink-0 text-center font-serif text-[11px]"
-                  style={{ color: style.color }}
+                  style={{ color }}
                 >
                   {style.glyph}
                 </span>

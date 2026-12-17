@@ -54,7 +54,7 @@ export default async function AdminInvitationsPage({
               <option value="revoked">{t("state_revoked")}</option>
             </select>
           </label>
-          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-[#04121a]" type="submit">{t("filter")}</button>
+          <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast" type="submit">{t("filter")}</button>
         </form>
         <p className="mt-3 text-xs text-muted">{t("resultCount", { count: data.total })}</p>
         <AdminPagination baseHref="/admin/invitations" page={data.page} params={{ query: params.query, state: params.state }} totalPages={data.totalPages} />
