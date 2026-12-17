@@ -62,20 +62,26 @@ This directory retains the persistent before-state visual QA baseline for the M2
 
 ## M2-1 candidate evidence
 
-The M2-1 Galaxy redesign candidate captures (same 25-image matrix and fixture as the baseline) are stored in
-[`m2-1-candidate/`](./m2-1-candidate/) with `manifest.json` and `comparison.json`. The implementation report is
+The M2-1 Galaxy redesign candidate captures are stored in [`m2-1-candidate/`](./m2-1-candidate/) with `manifest.json`
+and `comparison.json`. The full M2-1 capture run used the same 25-image matrix and fixture as the baseline; **12 Galaxy
+redesign PNGs are retained**, while the 13 Journey captures from that run (the surface M2-1 did not redesign) were
+pruned during the 2026-12-18 repository consolidation as intermediate evidence. `manifest.json` and `comparison.json`
+remain intact as the machine-readable record of the complete 25-capture run. The implementation report is
 [`M2-1-GALAXY-REDESIGN-REPORT.md`](./M2-1-GALAXY-REDESIGN-REPORT.md). The baseline directory remains unchanged as the
 before-state reference.
 
 ## M2-2 Journey candidate evidence
 
 The M2-2 Research Journey redesign candidate is stored in [`m2-2-candidate/`](./m2-2-candidate/) with `manifest.json`
-and `comparison.json`. It preserves the same canonical fixture and 25-image matrix and adds seven Journey-focused
-captures (path focus, shared-resource selection, tablet overview/focused, reduced-motion focused, context-loss fallback
-and context-restored scene). The manifest adds `journeyEvidence` metrics, frame statistics, axe scans and
-context-loss/restore results. The implementation report is
-[`M2-2-JOURNEY-REDESIGN-REPORT.md`](./M2-2-JOURNEY-REDESIGN-REPORT.md). The M2-0 baseline, M2-1 Galaxy candidate and
-authentication evidence remain unchanged as historical references.
+and `comparison.json`. The full M2-2 capture run preserved the same canonical fixture and 25-image matrix and added
+seven Journey-focused captures (path focus, shared-resource selection, tablet overview/focused, reduced-motion focused,
+context-loss fallback and context-restored scene). **20 Journey redesign PNGs are retained**, while the 12 Galaxy
+captures from that run (the surface M2-2 did not redesign) were pruned during the 2026-12-18 repository consolidation
+as intermediate evidence; `manifest.json`, `comparison.json`, `comparison-vs-baseline.json` and
+`comparison-vs-m2-1.json` remain intact as the machine-readable record of the complete 32-capture run. The manifest
+adds `journeyEvidence` metrics, frame statistics, axe scans and context-loss/restore results. The implementation report
+is [`M2-2-JOURNEY-REDESIGN-REPORT.md`](./M2-2-JOURNEY-REDESIGN-REPORT.md). The M2-0 baseline, M2-1 Galaxy candidate
+and authentication evidence remain unchanged as historical references.
 
 ## M2-3 design-system theme candidate evidence
 
@@ -84,7 +90,8 @@ The M2-3 unified design-system candidate is stored in [`m2-3-candidate/`](./m2-3
 library, reports, Agent, document viewer, Galaxy, Journey, mobile navigation, Persian RTL, empty/error and System mode).
 The manifest includes `themeEvidence` (theme-switch latency, OS-change state preservation, per-theme Journey metrics and
 12 axe scans). Implementation report: [`M2-3-DESIGN-SYSTEM-REPORT.md`](./M2-3-DESIGN-SYSTEM-REPORT.md). Historical
-M2-0 baseline, M2-1 Galaxy candidate, M2-2 Journey candidate and authentication evidence remain unchanged.
+M2-0 baseline, retained M2-1 Galaxy candidate, retained M2-2 Journey candidate and authentication evidence remain
+unchanged apart from the documented pruning of non-milestone intermediate captures.
 
 ## Comparison and limitations
 

@@ -6,7 +6,7 @@
 **Branch:** `feat/m2-1-galaxy-redesign`
 **Design authority:** [`M2-VISUAL-DESIGN-CONTRACT.md`](../../product/M2-VISUAL-DESIGN-CONTRACT.md), [`M2-1-GALAXY-REDESIGN-BRIEF.md`](../../product/M2-1-GALAXY-REDESIGN-BRIEF.md)
 **QA workflow:** [`M2-VISUAL-QA-WORKFLOW.md`](../../product/M2-VISUAL-QA-WORKFLOW.md)
-**Candidate evidence:** [`m2-1-candidate/`](./m2-1-candidate/) (25 PNGs, `manifest.json`, `comparison.json`)
+**Candidate evidence:** [`m2-1-candidate/`](./m2-1-candidate/) (12 retained Galaxy PNGs from the 25-capture run, `manifest.json`, `comparison.json`; the 13 unchanged-surface Journey PNGs were pruned during the 2026-12-18 repository consolidation and remain recorded in the manifest/comparison metadata)
 
 ## Executive summary
 

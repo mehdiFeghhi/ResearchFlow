@@ -184,9 +184,10 @@ export function ResearchTaskPanel({
     setHydrated(true);
   }, [defaultView]);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    const params = new URLSearchParams(buildResearchTaskListSearch({ view, filters }));
+  function syncListUrl(nextView: ResearchTaskView, nextFilters: ResearchTaskListFilters) {
+    const params = new URLSearchParams(
+      buildResearchTaskListSearch({ view: nextView, filters: nextFilters })
+    );
     // WF-3A: a filter change must not drop the selected task deep link.
     const task = new URLSearchParams(window.location.search).get("task");
     if (task) params.set("task", task);
@@ -196,7 +197,12 @@ export function ResearchTaskPanel({
       "",
       `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`
     );
-  }, [filters, hydrated, view]);
+  }
+
+  function changeView(nextView: ResearchTaskView) {
+    setView(nextView);
+    syncListUrl(nextView, filters);
+  }
 
   useEffect(() => {
     if (!hydrated) return;
@@ -248,7 +254,9 @@ export function ResearchTaskPanel({
     key: K,
     value: ResearchTaskListFilters[K]
   ) {
-    setFilters((previous) => ({ ...previous, [key]: value }));
+    const nextFilters = { ...filters, [key]: value };
+    setFilters(nextFilters);
+    syncListUrl(view, nextFilters);
   }
 
   async function createTask(event: React.FormEvent<HTMLFormElement>) {
@@ -678,7 +686,7 @@ export function ResearchTaskPanel({
           <button
             type="button"
             aria-pressed={view === "list"}
-            onClick={() => setView("list")}
+            onClick={() => changeView("list")}
             className={`px-2 py-1 text-xs transition-colors ${
               view === "list" ? "bg-surface text-ink" : "bg-white text-muted hover:bg-surface"
             }`}
@@ -688,7 +696,7 @@ export function ResearchTaskPanel({
           <button
             type="button"
             aria-pressed={view === "table"}
-            onClick={() => setView("table")}
+            onClick={() => changeView("table")}
             className={`border-l border-control px-2 py-1 text-xs transition-colors ${
               view === "table" ? "bg-surface text-ink" : "bg-white text-muted hover:bg-surface"
             }`}
@@ -698,7 +706,7 @@ export function ResearchTaskPanel({
           <button
             type="button"
             aria-pressed={view === "board"}
-            onClick={() => setView("board")}
+            onClick={() => changeView("board")}
             className={`border-l border-control px-2 py-1 text-xs transition-colors ${
               view === "board" ? "bg-surface text-ink" : "bg-white text-muted hover:bg-surface"
             }`}
