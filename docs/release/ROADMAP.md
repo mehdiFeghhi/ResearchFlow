@@ -25,7 +25,7 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
 
 ## M2 — Galaxy & Journey Visual Redesign and Walkthrough Production
 
-**Status:** **IN PROGRESS — M2-0 and M2-A complete; M2-B, M2-C0, M2-C and M2-D remain planned / not started.**
+**Status:** **IN PROGRESS — M2-0, M2-A and M2-AUTH complete; M2-B, M2-C0, M2-C and M2-D remain planned / not started.**
 **Goal:** deliver the previously requested visual-experience workstream as a dedicated integrated milestone.
 **Visual authority:** [`docs/product/M2-VISUAL-DESIGN-CONTRACT.md`](../product/M2-VISUAL-DESIGN-CONTRACT.md) and the reproducible QA workflow in
 [`docs/product/M2-VISUAL-QA-WORKFLOW.md`](../product/M2-VISUAL-QA-WORKFLOW.md). M2-0 baseline evidence is under
@@ -80,6 +80,30 @@ Implementation milestone: **M2-1**. Contract acceptance IDs: **GAL-01–GAL-11**
 - Required browser visual QA: initial view, classical papers in space, dense clusters, selected paper/inspector,
   zoom/depth variations, paper relationships, camera transitions, responsive layouts; papers that still read as
   planets/nodes/cards fail acceptance.
+
+### M2-AUTH Authentication experience redesign
+
+**Status:** **COMPLETE** — delivered and validated as an additional M2 visual scope; verdict **PASS WITH DOCUMENTED
+LIMITATIONS** (no manual screen-reader/touch/Firefox/WebKit session; performance measured in local headless Chromium).
+Evidence: [`AUTH-EXPERIENCE-REDESIGN-REPORT.md`](../reports/auth-visual-qa/AUTH-EXPERIENCE-REDESIGN-REPORT.md),
+captures and manifest under [`docs/reports/auth-visual-qa/`](../reports/auth-visual-qa/). This scope does not replace
+the M2-B, M2-C0, M2-C or M2-D commitments below.
+
+- Redesigned `/login` and `/signup` as a Persianate architectural threshold: procedural turquoise girih tilework,
+  four-centred pointed arch with muqarnas vault lines, radial rosette geometry, flowing turquoise veins, restrained
+  gold/lapis accents and integrated ResearchFlow branding; no raster background, external font or Three.js scene.
+- Sign in presents an already-open warm threshold with door leaves and calm rosette; sign up unfolds a larger radial
+  composition with an ascending illuminated path. Both share tokens, typography, form-control design, localization,
+  RTL behavior and motion principles.
+- Added CSS-only staged entrance with complete base-state fallback, localized copy across all six locales, password
+  visibility toggle, and a 520 ms confirmed-success threshold transition (immediate under reduced motion) with
+  progressive-enhancement sign-in fetch and native POST fallback.
+- Preserved authentication API routes, session/cookie behavior, validation, rate limiting, redirects, middleware and
+  security headers, schema and dependencies; no OAuth provider flow exists in the current auth surface.
+- Validated with 51 focused Vitest tests, full web Vitest suite (220 files / 1,859 tests passed), production build,
+  auth/password-reset/auth-experience/product-milestone Playwright suites, 15 QA captures plus 3 entrance frames,
+  24 six-locale layout checks (0 failures), 6 axe scans (0 violations), keyboard/reduced-motion checks and local
+  performance metrics (form ready 115 ms, FCP 136 ms, 151 KB transfer).
 
 ### M2-B Research Journey elevated presentation
 
