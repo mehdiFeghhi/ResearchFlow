@@ -168,7 +168,7 @@ The Agent is a **personal research collaborator inside a Workspace**, not a gene
 - **Server-side boundaries** — agent sandboxes never receive model provider keys. They call the ResearchFlow LLM proxy, which resolves the Workspace's configured provider and attaches credentials upstream. Tool calls pass through the authenticated Tool Gateway, which revalidates user, Workspace, active run and authorization.
 - **Evidence-grounded tools** — paper search/lookup, extracted evidence retrieval, tasks, reports, findings, memory/skills and six website research tools with untrusted-content boundaries.
 - **Approvals** — consequential actions (for example publishing a report or creating a task update) require exact-payload approval; the approval is claimed atomically before execution.
-- **Production deployment** — `AGENT_ENABLED=false` is the default. Compose is supported for a non-Agent deployment only. Enabling the Agent requires the host-native OCI sandbox path (per-user Hermes runtime with namespaces, read-only rootfs, seccomp and restricted capabilities); see [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`AGENT_RUNTIME_ARCHITECTURE.md`](./docs/architecture/AGENT_RUNTIME_ARCHITECTURE.md). The process sandbox driver is a local development harness only and is refused as a production boundary.
+- **Production deployment** — `AGENT_ENABLED=false` is the default. Compose is supported for a non-Agent deployment only. The Agent production profile is validated for **host-native OCI** deployment with documented prerequisites/limitations and is included in the v0.1.0 supported profile conditionally: enabling it requires the OCI sandbox driver, pinned `researchflow/hermes-agent:1.0.0-rf.4` image/plugin 1.4.0 (36 tools), per-user Hermes runtime with namespaces, read-only rootfs, seccomp, Landlock and restricted capabilities. See [`docs/agents/M1-HERMES-PRODUCTION-READINESS.md`](./docs/agents/M1-HERMES-PRODUCTION-READINESS.md), [`docs/deployment/PRODUCTION-DEPLOYMENT.md`](./docs/deployment/PRODUCTION-DEPLOYMENT.md) and [`HERMES-OCI-OPERATIONS.md`](./docs/architecture/HERMES-OCI-OPERATIONS.md). The process sandbox driver is a local development harness only and is refused as a production boundary.
 
 ---
 
@@ -469,7 +469,7 @@ All configuration is environment-driven. [`.env.example`](./.env.example) is the
 
 - **Fresh database (Compose):** the `migrate` service runs `prisma migrate deploy`; `docker compose -f docker-compose.prod.yml run --rm migrate` is idempotent.
 - **Production rule:** never run `prisma migrate dev` or `db push` against production. Migrations are additive/forward-only where practical; destructive changes require an explicit runbook (see [`P1-LEGACY-MIGRATION-RUNBOOK.md`](./docs/P1-LEGACY-MIGRATION-RUNBOOK.md)).
-- **Validation:** a fresh PostgreSQL 16 database applies **81 migrations**; an upgrade rehearsal from the previous `main` baseline (80 migrations) applies the Galaxy migration and reports no schema drift with `prisma migrate diff --exit-code`. Schema, migration-related and tenancy tests are DB-gated and run in CI against disposable databases whose names contain `test`.
+- **Validation:** a fresh PostgreSQL 16 database applies **82 migrations** with zero failed migrations and zero schema drift (`prisma migrate diff --exit-code`). The required CI database job also runs the general upgrade rehearsal from the supported previous baseline (`pre-galaxy-main`, 80 migrations) through `deploy/scripts/upgrade-rehearsal.sh`, verifying fixture preservation and zero drift. Schema, migration-related and tenancy tests are DB-gated and run in CI against disposable databases whose names contain `test`; disposable-database guards remain enforced.
 - **Recovery:** `deploy/scripts/backup.sh` produces encrypted database/object/vector/sandbox artefacts; `deploy/scripts/restore-verify.sh` restores into a separate database and bucket and verifies hashes before any production switch.
 
 ---
@@ -601,26 +601,32 @@ pnpm --filter @paper-viewer/web exec playwright test \
 
 Never point DB-gated tests at a production database; the suites refuse non-disposable database names.
 
-### Verification snapshot (2026-12-16, integrated `main`)
+### Verification snapshot (2026-12-17, M1 final candidate `f94316a`)
+
+Validated final integrated candidate: `f94316aaa232cdd917182b211509acb603f787a1` (application code identical to `062aae44af4a05e8c7eda91f6d234eb656378bdb`; the follow-up PR changed only the pinned Qdrant image/workflow). Full evidence is in [`M1-FINAL-REGRESSION-REPORT.md`](./docs/release/M1-FINAL-REGRESSION-REPORT.md) and the resolution audit in [`M1-BLOCKER-RESOLUTION-REPORT.md`](./docs/release/M1-BLOCKER-RESOLUTION-REPORT.md).
 
 | Check | Result |
 | --- | --- |
+| `pnpm install --frozen-lockfile`, `pnpm db:generate`, `prisma validate` | **PASS** |
 | `pnpm -r lint` (4 workspaces) | **PASS** |
-| Standard unit/component tests (`pnpm -r test`) | **2,165 passed / 744 skipped** across 260 passed and 69 skipped files |
-| PostgreSQL migrations on fresh disposable database | **PASS** — 81 migrations applied; schema diff clean |
-| Upgrade rehearsal from previous `main` baseline | **PASS** (manual rehearsal, not yet a CI job) — 80 → 81 migrations; `prisma migrate diff` reports no difference |
+| Standard unit/component tests (`pnpm -r test`) | **PASS** — 2,189 passed / 754 skipped across 262 passed and 70 skipped files |
+| `pnpm audit --prod --audit-level high` | **PASS** — 0 advisories (353 production dependencies; overrides `deepmerge-ts` 8.0.2, `effect` 3.22.1) |
+| PostgreSQL migrations on fresh disposable databases | **PASS** — 82 migrations applied, 0 failed; schema diff clean |
+| Upgrade rehearsal from supported baseline | **PASS** — 80 → 82 migrations in local disposable PostgreSQL 16 and required CI; fixture preserved, 0 failed, no drift; upgraded DB booted production build `/api/health` ok |
 | DB-gated `packages/db` suite | **PASS** — 315 passed (33 files) |
-| DB-gated `apps/web` suite (including Galaxy real-PostgreSQL suite) | **PASS** — 2,325 passed / 21 skipped (263 passed, 6 skipped files) |
-| Python contract tests | **PASS** — Hermes plugin 11 tests OK (1 skipped); embedding service 25 tests OK (4 skipped) |
+| DB-gated `apps/web` suite (including Galaxy real-PostgreSQL suite) | **PASS** — 2,359 passed / 21 skipped (266 passed, 6 skipped files) |
+| Python contract tests | **PASS** — Hermes plugin 11 tests OK (1 skipped); Hermes runtime manifest/initializer 8 tests OK; image policy 6 tests OK; embedding service 25 tests OK (4 skipped) |
 | Production Next.js build | **PASS** |
-| Playwright Chromium E2E on production build + fresh PostgreSQL + MinIO | **PASS** — 47/47 (41 canonical product specs + 6 Galaxy scenarios) in ~1.3 min |
-| GitHub Actions on `main` (CI, CodeQL, Deployment smoke) | **PASS** on commit `46ab6ea` (before docs-only changes); all eight required checks green |
-| Docker Compose deployment smoke | **PASS in CI** — image build, SBOM/Trivy scan, stack startup, scoped MinIO, migrations and first use; Docker CLI was not available on the local validation host |
-| Live external scholarly providers / live paid LLM APIs / live email delivery | **Not exercised** — deterministic adapter tests and local fixtures only |
-| Real Agent run | **Exercised with local Hermes + Ollama via the development process driver** (run `SUCCEEDED`); the 7B model returned an empty final message in tool-only turns. Production OCI sandbox validation was not re-executed in this milestone. |
-| WebKit E2E, physical mobile/tablet and manual screen-reader certification | **Not verified** (prior WebKit launch was blocked by a missing host library; responsive/RTL checks use Chromium/automation) |
+| Playwright Chromium E2E on production build + fresh PostgreSQL + MinIO | **PASS** — 47/47 (41 canonical product specs + 6 Galaxy scenarios) in ~1.2 min |
+| GitHub Actions on final `main` (CI, CodeQL, Deployment smoke) | **PASS** on `f94316a`; all eight required checks green; image scan policy PASS |
+| Container security scan (Trivy 0.70.0) | **PASS policy** — CRITICAL=0, HIGH=10 individually owned, unexpired exceptions (`reviewBy` 2027-03-31); SBOM/image ID retained; see [`M1-CONTAINER-SECURITY-REPORT.md`](./docs/security/M1-CONTAINER-SECURITY-REPORT.md) |
+| Docker Compose deployment smoke | **PASS in CI** — multi-stage image build, SBOM/Trivy scan, pinned MinIO/Qdrant (static musl asset + health/readiness gate), bucket-scoped MinIO, 82 migrations and first-use smoke; Docker CLI was not available on the local validation host |
+| Hermes production OCI profile | **PASS on final code** — `1.0.0-rf.4` / plugin 1.4.0 / 36 tools; production OCI smoke, isolation 51/51, cross-user 15/15, live tool runs, SSE replay, cancellation, recovery, approval lifecycle, restart persistence and cleanup verified; 4096-token Ollama run fails truthfully `empty_final_answer`, 16384-token run succeeds; see [`M1-HERMES-PRODUCTION-READINESS.md`](./docs/agents/M1-HERMES-PRODUCTION-READINESS.md) |
+| Manual browser QA | **PASS (Chromium)** — English LTR, Persian RTL, 390 px mobile, Library, Journey, Galaxy, Agent disabled/enabled interface, empty/error states, keyboard focus/command palette and critical accessibility interactions inspected; screenshots captured locally; no release-blocking defect found |
+| Live external scholarly providers / live paid LLM APIs / live email delivery / SearXNG / real BGE-M3 inference | **Not exercised live in M1** — deterministic adapter/contract tests cover failure handling; local Ollama OCI runs were exercised; accepted limitation documented |
+| WebKit E2E, physical mobile/tablet and manual screen-reader certification | **Not verified** (responsive/RTL checks use Chromium; no manual screen-reader or WebKit/Firefox certification claimed) |
 
-Known test-harness notes: legacy Playwright specs outside the canonical set still contain older fixture/selector assumptions and are not part of the release-critical suite; the scheduled `digest-trigger` workflow is operational automation and fails unless `APP_URL` and `CRON_SECRET` are configured as repository variables (it is not a required check).
+Known test-harness notes: legacy Playwright specs outside the canonical set still contain older fixture/selector assumptions and are not part of the release-critical suite; the scheduled `digest-trigger` workflow is operational automation and fails unless `APP_URL` and `CRON_SECRET` are configured as repository variables (it is not a required check). The M2 visual redesign/walkthrough workstream remains tracked in [`docs/release/ROADMAP.md`](./docs/release/ROADMAP.md) and is not part of M1.
 
 ---
 

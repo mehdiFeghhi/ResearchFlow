@@ -1,6 +1,6 @@
 # Operations Guide
 
-Operator guide for running ResearchFlow Profile A (core) in production. Agent production deployment is excluded from the v0.1.0 supported profile (see `docs/agents/V0.1.0-AGENT-RELEASE-VALIDATION.md`).
+Operator guide for running ResearchFlow Profile A (core) in production. Profile B (Agent) is supported conditionally on host-native OCI deployments with documented prerequisites and pinned `researchflow/hermes-agent:1.0.0-rf.4`/plugin 1.4.0; `AGENT_ENABLED=false` remains the default and Compose is non-Agent (see [`docs/agents/M1-HERMES-PRODUCTION-READINESS.md`](../agents/M1-HERMES-PRODUCTION-READINESS.md) and [`docs/architecture/HERMES-OCI-OPERATIONS.md`](../architecture/HERMES-OCI-OPERATIONS.md)).
 
 ## 1. Health and observability
 
@@ -14,9 +14,8 @@ Operator guide for running ResearchFlow Profile A (core) in production. Agent pr
 
 - Run one or more `worker` processes (Compose service or `pnpm tasks:worker`). Same image/code as web; startup validates production secrets.
 - Handles: `document.extract`, `document.chunk`, `document.backfill`, `embedding.generate`, `embedding.index`, `embedding.reconcile`, `galaxy.expand`, `agent.run`, `infrastructure.noop`. Scheduled digests and website sync run through their own HTTP/routes, not the worker.
-- Tasks are claimed atomically from PostgreSQL `BackgroundTask` rows with leases/heartbeats (`lockedAt`), retries with backoff up to `maxAttempts`, stale recovery, workspace validation, and sanitized logs. `SIGTERM`/`SIGINT` stop claiming and requeue unfinished work after grace period (`TASK_SHUTDOWN_GRACE_MS`).
-- **Known engine limitations** (audit H-08): no lock-owner fencing predicate on completion/failure; stale requeue ignores `maxAttempts` (poison-pill tasks can requeue indefinitely); shutdown does not abort in-flight handlers and may requeue work still running after grace (at-least-once semantics). Monitor repeated failures/poison tasks; scale replicas and inspect `BackgroundTask` states. A bug/regression in a job does not corrupt canonical records beyond its own transaction; retry/recovery via re-upload/reprocess.
-- Worker crash recovery: restart worker; stale `RUNNING` tasks are requeued after `staleAfterMs` (120s default). Agent runs are paused on uncertain loss and require explicit recovery.
+- Tasks are claimed atomically from PostgreSQL `BackgroundTask` rows with leases/heartbeats and a per-claim UUID `lockToken`; completion/failure/retry/progress transitions require the matching token/owner, so a stale worker cannot overwrite a reclaimed task. Retries use capped exponential backoff up to `maxAttempts`; stale recovery marks tasks at/over `maxAttempts` terminal `FAILED` with a diagnostic instead of requeueing forever. `SIGTERM`/`SIGINT` stop claiming and release unfinished work after grace (`TASK_SHUTDOWN_GRACE_MS`, default 25s), preserving at-least-once semantics; handlers must remain idempotent.
+- Late results/failures from a fenced-out worker are discarded (`task_result_discarded`) without activity/completion records. Inspect `BackgroundTask` rows (`FAILED`, `lastError`, `attempts`, `maxAttempts`) and worker logs; a terminal poison task needs a fix plus a new task/reprocess. Agent runs are paused on uncertain loss and require explicit recovery. Full implementation/test evidence: [`M1-WORKER-RELIABILITY.md`](./M1-WORKER-RELIABILITY.md).
 
 ## 3. Database operations
 
@@ -28,7 +27,7 @@ Operator guide for running ResearchFlow Profile A (core) in production. Agent pr
     'select count(*) filter (where finished_at is not null) as applied, count(*) filter (where finished_at is null) as failed from "_prisma_migrations";'
   ```
 - Prisma uses its default connection pool; no PgBouncer configuration is shipped. Use direct URLs for migrations and a pooler only with review.
-- Common recovery: if DB unavailable, audit events spool locally (`AUDIT_SPOOL_DIR`, fsynced JSONL) and can be drained when DB returns with `pnpm audit:spool:drain` (manual; no automatic timer — add cron/systemd unit if desired). The drain is at-least-once.
+- Common recovery: if PostgreSQL is unavailable, audit events spool locally (`AUDIT_SPOOL_DIR`, fsynced JSONL with per-entry `spoolId`). The task worker drains on startup and periodically (`AUDIT_SPOOL_DRAIN_INTERVAL_MS`, default 60,000 ms; minimum enabled 5,000; `0` disables) with file/global locks, P2002 deduplication and corrupt/failed-line preservation; operators can also run `pnpm audit:spool:drain` as the same service account. `/api/health` reports `auditSpoolPending`/`degraded`, and `/api/metrics` exposes the backlog. Legacy spool lines without `spoolId` retain at-least-once semantics; new entries are effectively once.
 
 ## 4. Storage operations
 
@@ -56,12 +55,12 @@ Measured validation environment: 12 CPU / 30 GB RAM host; core app+worker+Postgr
 | Login fails with valid credentials | Reverse-proxy TLS/`APP_URL`/cookies; logs | Ensure HTTPS or consistent local HTTP cookie setting, clock sync, rate limits. |
 | 404 on optional features | Env flags/config | Optional integrations disabled; check provider settings/env. |
 | Metrics 404 | `METRICS_TOKEN` length/config | Set ≥16-char token and restart app. |
-| Audit spool grows | `/api/health` degraded, metrics counter | Restore DB then run `pnpm audit:spool:drain`; monitor disk. |
+| Audit spool grows | `/api/health` degraded, metrics counter, worker drain logs | Restore DB; the worker drains automatically each interval (or run `pnpm audit:spool:drain` as the service account). A stale drain lock clears automatically (≤120s). Monitor disk. |
 | Disk usage high | Docker volumes, backups, logs, embeddings model | Prune old backups only after verified restore; rotate logs per retention. |
 
 ## 8. Security operations
 
 - Keep host and base images patched; review container scan/SBOM (tracked by release process).
 - Rotate `AUTH_SECRET` (invalidates sessions), provider KEKs (versioned envelope rotation), storage credentials, `CRON_SECRET`, `METRICS_TOKEN`; keep old KEK until envelopes are migrated.
-- Reverse proxy should overwrite `X-Forwarded-For`; limit `/bootstrap` exposure until claimed; keep `AGENT_ENABLED=false` for v0.1.0 production; keep browser rendering off unless isolated by host/container policy.
+- Reverse proxy should overwrite `X-Forwarded-For`; limit `/bootstrap` exposure until claimed; keep `AGENT_ENABLED=false` unless the host satisfies the host-native OCI prerequisites and uses the pinned Agent image/digest; keep browser rendering off unless isolated by host/container policy. Review container scan exceptions and SBOM per [`docs/security/M1-CONTAINER-SECURITY-REPORT.md`](../security/M1-CONTAINER-SECURITY-REPORT.md).
 - Report vulnerabilities privately per `SECURITY.md`.

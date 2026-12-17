@@ -62,17 +62,21 @@ review diff, merge with normal merge/squash policy; do not force-push or delete 
   Critical exceptions are rejected by validation. Policy input/errors fail the job.
 - Artifact `image-scan` retains `researchflow-app.spdx.json`, `trivy-image.json`, `image-scan-summary.txt`, `image-id.txt`
   (on failure too); the job verifies `docker image inspect` for the scanned tag equals `image-id.txt`.
-- Current disposition: 0 CRITICAL, 10 owned HIGH exceptions (review by 2027-03-31) for unfixed Debian base package
-  advisories; no scanner suppression/broad family hiding. See `docs/security/M1-CONTAINER-SECURITY-REPORT.md`.
+- Current disposition on final `main` `f94316a` (Deployment smoke run `49934194604`): Trivy 0.70.0, 0 CRITICAL, 10
+  owned HIGH exceptions (review by 2027-03-31) for unfixed Debian base package advisories, 0 blocking findings; image ID
+  `sha256:0a411d7581a89d5d36c36a73c16b56dece024c2b298e281fe2fc430055c106d9`; no scanner suppression/broad family hiding.
+  See `docs/security/M1-CONTAINER-SECURITY-REPORT.md`.
 
 ## 5. Deployment smoke (`deploy-smoke.yml` compose job)
 
 Builds the image, validates `docker compose -f docker-compose.prod.yml config --quiet`, starts PostgreSQL, MinIO (source
 build with pinned version), `minio-provision` (bucket + bucket-scoped app identity verified with `mc` admin/bucket-create
-negation), Qdrant, one-shot `migrate`, then `app` and `worker`. Exercises `/api/health`, first-user bootstrap, sample PDF
-upload/extraction/private PDF SHA-256 download, session revocation via password change/logout, metrics auth (404
-unauthenticated, bearer scrape, no secret-shaped output), restart persistence, and tears down. Failure diagnostics are
-bounded/truncated before posting a check-run. Agent is intentionally disabled in Compose.
+negation), Qdrant (built from the pinned official static-pie musl v1.20.3 release asset with verified SHA-256), one-shot
+`migrate`, then `app` and `worker`. An explicit Qdrant health gate waits for the container healthcheck and probes
+authenticated `/readyz` (failing with bounded Qdrant logs if unhealthy) before migrations. Exercises `/api/health`,
+first-user bootstrap, sample PDF upload/extraction/private PDF SHA-256 download, session revocation via password
+change/logout, metrics auth (404 unauthenticated, bearer scrape, no secret-shaped output), restart persistence, and tears
+down. Failure diagnostics are bounded/truncated before posting a check-run. Agent is intentionally disabled in Compose.
 
 ## 6. Release workflow (`release.yml`, prepared not published in M1)
 

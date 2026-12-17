@@ -46,10 +46,7 @@
 }
 ```
 
-Previously two High advisories entered via Prisma CLI tooling underneath `@prisma/client` (`deepmerge-ts` 7.1.5
-CVE-2026-40345; `effect` 3.21.0 CVE-2026-121707). M1 upgrades both via pnpm overrides to patched versions (`8.0.2`,
-`3.22.1`) that are compatible with Prisma6.19.3; verified `prisma validate`, `prisma generate`, fresh migration deploy,
-schema status/drift, production build and CI. CI static job enforces `pnpm audit --prod --audit-level high`.
+The merged `package.json` overrides and `pnpm-lock.yaml` resolve `deepmerge-ts@8.0.2` and `effect@3.22.1` (actual merged lockfile version verified; `effect` 3.22.1, not 3.22.2) under `@prisma/config@6.19.3` / Prisma 6.19.3 tooling. Previously two High advisories entered via Prisma CLI tooling underneath `@prisma/client` (`deepmerge-ts` 7.1.5 CVE-2026-40345; `effect` 3.21.0 CVE-2026-121707). M1 upgrades both via pnpm overrides to patched versions (`8.0.2`, `3.22.1`) that are compatible with Prisma 6.19.3; verified `prisma validate`, `prisma generate`, fresh migration deploy, schema status/drift, production build, DB-gated suites and CI. On the final candidate, `pnpm audit --prod --audit-level high` returned `No known vulnerabilities found` and `pnpm audit --prod --json` reported 353 production dependencies with 0 advisories. CI static job enforces `pnpm audit --prod --audit-level high`. See `docs/security/M1-DEPENDENCY-SECURITY-REPORT.md`.
 
 ### Container scan
 App image reduced from 3 CRITICAL / 94 HIGH findings (single-stage with devDependencies + npm/corepack/pnpm + stale base) to
@@ -106,8 +103,8 @@ python3 -m unittest services/hermes/tests/test_runtime_manifest.py -v
 
 ## 5. Remaining gaps / follow-ups
 
-- Add pinned requirements + base digest for embedding service and digest pins for MinIO/Postgres/Qdrant/Hermes Docker base
-  images in a future release cycle.
-- Optional paid hosted LLM/email/SearXNG/real embedding live validation remains operator/environment dependent.
+- Add pinned requirements + base digest for embedding service and digest pins for MinIO/Postgres/Hermes Docker base
+  images in a future release cycle (Qdrant's official release asset is already SHA-256 pinned).
+- Optional paid hosted LLM/email/SearXNG/real embedding live validation remains operator/environment dependent; local Ollama production OCI tool runs were exercised in M1 final-candidate validation with adequate model context (see `docs/agents/M1-HERMES-PRODUCTION-READINESS.md`).
 - Re-review the ten Debian base HIGH exceptions by 2027-03-31 or sooner when Debian publishes fixes/base update.
 - Consider repository Dependabot config and secret scanning non-provider/validity checks as future hardening.

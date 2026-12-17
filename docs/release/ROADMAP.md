@@ -6,7 +6,7 @@ It is a planning aid; authoritative release criteria live in
 
 ## M1 — Release Blocker Resolution and Production Hardening
 
-**Status:** in progress — final candidate regression/evidence recorded in
+**Status:** **COMPLETE — release blockers resolved; final candidate validated** on integrated code candidate `f94316aaa232cdd917182b211509acb603f787a1` (no `v0.1.0` tag or release created). Final evidence:
 [`M1-FINAL-REGRESSION-REPORT.md`](./M1-FINAL-REGRESSION-REPORT.md) and
 [`M1-BLOCKER-RESOLUTION-REPORT.md`](./M1-BLOCKER-RESOLUTION-REPORT.md).
 **Goal:** reach `RELEASE BLOCKERS RESOLVED — READY FOR FINAL CANDIDATE VALIDATION` without creating a tag/release.

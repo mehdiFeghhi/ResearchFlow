@@ -98,15 +98,15 @@ of completed penetration testing or manual screen-reader/WebKit certification.
 |---|---|
 | S-01 archived-workspace mutations | Fixed (PR #30); Agent cancel safety exception documented |
 | S-02 unverified-user provider-test loopback probing | Fixed (PR #30); verified active OWNER/ADMIN required |
-| S-03 external sandbox driver implicit production default | Fixed default `oci` (PR #30); external explicit operator-trust; Agent profile host-native only |
+| S-03 external sandbox driver implicit production default | Fixed default `oci` (PR #30); external explicit operator-trust; Agent production profile is host-native OCI only, validated and included conditionally (`AGENT_ENABLED=false` default, Compose non-Agent) |
 | S-04 unauthenticated first-run bootstrap | **Accepted operator control:** claim before public exposure; documented in install/production guides; future setup-secret gate recommended |
 | S-05 optional Chromium website rendering `--no-sandbox` | **Accepted limitation:** off by default; require host/container isolation if enabled; future sandboxed renderer |
 | S-06 in-process rate limits / XFF trust / forgot-password/verify/proxy map limitations | **Accepted single-node v0.1.0 limitation:** proxy must overwrite `X-Forwarded-For`; multi-replica shared limiter future work |
 | S-07 legacy `/api/settings/*` session-default workspace | **Accepted low-risk same-user ambiguity** for compatibility; route-workspace migration future |
 | S-08 CSRF SameSite=Lax; dependency advisories | CSRF accepted design; Prisma tooling High advisories fixed via overrides (`pnpm audit --prod` clean); no unaccepted critical/high runtime advisory known |
 | S-09 backup/restore blast radius, placeholder CRON_SECRET, host 0.0.0.0 bind | Fixed (PR #29/#31); restore guards/encryption/globals opt-in, CRON validation, loopback unit |
-| RB-05/H-11 container scan / Prisma tooling | Fixed: multi-stage runtime, no npm/corepack/pnpm, OS refresh, purge vulnerable zlib, 0 CRITICAL, 10 individually owned/expiring HIGH exceptions, gating CI policy; overrides clean audit |
-| RB-04/H-03 Hermes image/plugin mismatch and relay config | Fixed: manifest/lock/rebuilt `1.0.0-rf.4` plugin 1.4.0/36 tools, relay origin validation/config, real OCI validation report |
+| RB-05/H-11 container scan / Prisma tooling | Fixed: multi-stage runtime, no npm/corepack/pnpm, OS refresh, purge vulnerable zlib, final-candidate scan 0 CRITICAL / 10 individually owned/expiring HIGH exceptions (reviewBy 2027-03-31), gating CI policy; overrides clean production audit (0 advisories) |
+| RB-04/H-03 Hermes image/plugin mismatch and relay config | Fixed: manifest/lock/rebuilt `1.0.0-rf.4` plugin 1.4.0/36 tools, relay origin validation/config; real OCI validation report and final-candidate revalidation (smoke, 51/51 isolation, live tool runs with 16384 context, lifecycle/recovery/approval/persistence/cleanup) passed |
 
 See `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md` for final per-item evidence/PR references.
 

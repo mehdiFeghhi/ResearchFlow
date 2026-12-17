@@ -146,3 +146,11 @@ an ownership boundary.
   (up to 120s for the global drain lock; 30s for a file lock), then the next pass recovers.
 - AuditEvent rows with legacy spool entries (pre-M1, no `spoolId`) can duplicate on an
   ambiguous commit; new entries are deduplicated by primary key.
+
+## 7. Final-candidate verification (2026-12-17, `f94316a`)
+
+- Targeted worker/spool suites on a fresh disposable PostgreSQL database with all 82 migrations: `store.test.ts`, `worker.test.ts`, `audit-spool.test.ts`, `store.db.test.ts` — **4 files / 34 tests passed** (31 unit tests including fencing/dedupe/corrupt-line/lock/interval parsing + 3 real-DB concurrency/fencing/poison tests).
+- Full DB-gated suites on the final code tree: `packages/db` **33 files / 315 tests passed**; `apps/web` **266 files passed / 6 skipped, 2,359 tests passed / 21 skipped**.
+- Fresh migration count is **82** (additive `BackgroundTask.lockToken` migration included) with 0 failed and zero drift; upgrade rehearsal **80 → 82** preserved the fixture with `failedMigrations: 0` and `drift: none`.
+- Required CI check `PostgreSQL migrations and DB-gated tests` passed on final `main` `f94316a`, including `BACKGROUND_TEST_DATABASE_URL` tests.
+- PR #39 fixed the test harness `psql` URI query-parameter incompatibility (`psqlConnectionUrl` strips Prisma-only `?schema=public` only for the `psql` subprocess); disposable-database guards and production authentication semantics are unchanged. Both previously failing migration rehearsal tests pass independently, together, and in the full `packages/db` suite.
