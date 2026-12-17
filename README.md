@@ -530,7 +530,7 @@ The worker logs structured JSON and exposes liveness through its process; inspec
 
 ## Development setup
 
-Local development does not require Docker. **Prerequisites:** Linux or macOS, Node.js 22+ (validated on Node 22 in CI and Node 24 locally), Corepack/pnpm 10, PostgreSQL 16, and optionally MinIO/S3, Qdrant and an embedding/LLM endpoint.
+Local development does not require Docker. **Prerequisites:** Linux or macOS, Node.js 22 LTS (validated in CI and the production Docker image; Node 24.x is not currently certified for the native production-server path), Corepack/pnpm 10, PostgreSQL 16, and optionally MinIO/S3, Qdrant and an embedding/LLM endpoint.
 
 ```bash
 corepack enable
