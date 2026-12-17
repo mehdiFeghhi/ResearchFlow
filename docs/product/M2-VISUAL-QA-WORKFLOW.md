@@ -1,0 +1,185 @@
+# ResearchFlow — M2 Visual QA Workflow
+
+**Status:** `M2-0 COMPLETE — REPRODUCIBLE BASELINE CAPTURE`
+**Date:** 2026-12-17
+**Design contract:** [`M2-VISUAL-DESIGN-CONTRACT.md`](./M2-VISUAL-DESIGN-CONTRACT.md)
+**Persistent baseline:** [`docs/reports/m2-visual-qa/baseline/`](../reports/m2-visual-qa/baseline/) (25 PNGs + `manifest.json`)
+**Baseline capture commit:** `ca744d6cd94f05485209dfc251ceb0e99aca2f03`
+
+This document is the operator/developer runbook for capturing and comparing M2 visual evidence. The harness is development-only and never changes application behavior, schema, dependencies, or production data.
+
+## 1. What the harness covers
+
+`apps/web/scripts/m2-visual-qa.ts` seeds a disposable Workspace into a guarded local database and drives the real running ResearchFlow production build with Playwright Chromium. It captures both surfaces from the same canonical fixture:
+
+- **Galaxy:** 20 canonical papers, 54 seeded relationships covering all eight relationship types, focal/direct/deep layout, provider provenance.
+- **Research Journey:** 2 independent Journey containers, 4 researcher-owned paths (teal, rose, violet, amber), 29 unique canonical resources, 7 shared resources across paths, all six canonical resource families (TOPIC, PAPER, FINDING, REPORT, TASK, WEBSITE), and multiple statuses.
+
+Required coverage dimensions (asserted by the script; it fails if any is missing):
+
+| Dimension | Galaxy artifact(s) | Journey artifact(s) |
+| --- | --- | --- |
+| Initial state | `galaxy-initial-desktop-en.png`, `galaxy-mobile-initial-en.png`, `galaxy-mobile-panel-en.png` | `journey-initial-overview-desktop-en.png` |
+| Overview | `galaxy-overview-dense-desktop-en.png`, `galaxy-reduced-motion-overview-desktop-en.png`, `galaxy-rtl-overview-desktop-fa.png` | `journey-initial-overview-desktop-en.png`, `journey-camera-top-overview-desktop-en.png`, `journey-camera-angled-overview-desktop-en.png`, `journey-reduced-motion-overview-desktop-en.png`, `journey-mobile-overview-en.png`, `journey-rtl-overview-desktop-fa.png` |
+| Focused / selected | `galaxy-focused-selected-desktop-en.png`, `galaxy-camera-transition-desktop-en.png` | `journey-focused-selected-desktop-en.png`, `journey-mobile-focused-selected-en.png` |
+| Dense environment | `galaxy-overview-dense-desktop-en.png` | `journey-initial-overview-desktop-en.png` |
+| Camera transition | `galaxy-camera-transition-desktop-en.png` | `journey-camera-transition-desktop-en.png` |
+| Desktop (1440×900) | All `*-desktop-*.png` Galaxy captures | All `*-desktop-*.png` Journey captures |
+| Mobile (390×844) | `galaxy-mobile-initial-en.png`, `galaxy-mobile-panel-en.png` | `journey-mobile-overview-en.png`, `journey-mobile-focused-selected-en.png` |
+| English LTR | All `*-en.png` Galaxy captures | All `*-en.png` Journey captures |
+| Persian RTL | `galaxy-rtl-overview-desktop-fa.png` | `journey-rtl-overview-desktop-fa.png` |
+| Loading | `galaxy-loading-desktop-en.png` | `journey-loading-desktop-en.png` |
+| Empty | `galaxy-empty-desktop-en.png` | `journey-empty-desktop-en.png` |
+| Error | `galaxy-error-desktop-en.png` | `journey-error-desktop-en.png` |
+| Fallback | `galaxy-fallback-2d-desktop-en.png` | `journey-fallback-webgl-desktop-en.png` |
+| Reduced motion (additional) | `galaxy-reduced-motion-overview-desktop-en.png` | `journey-reduced-motion-overview-desktop-en.png` |
+| Camera perspectives (additional) | — | `journey-camera-top-overview-desktop-en.png`, `journey-camera-angled-overview-desktop-en.png` |
+
+`manifest.json` records the authoritative per-file dimensions, viewport, locale, `dir`, URL, overflow measurements, fixture counts, Chromium/WebGL renderer information, and console/page errors. Screenshot files are persisted in the repository; `/tmp` is never used for evidence.
+
+## 2. Prerequisites
+
+- Node.js 22+ (validated with Node 24.13), `corepack pnpm` 10.30.3, installed locked dependencies.
+- PostgreSQL 16 reachable locally.
+- A Chromium executable (validated with system Chromium 159 via Playwright).
+- A production build of the current commit and a running server pointed at the same disposable database the harness seeds.
+- No new dependencies: the harness uses existing `@playwright/test`, `@prisma/client`, `bcryptjs`, and `tsx`.
+
+### Required and optional environment variables
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `M2_VISUAL_QA_DATABASE_URL` | **Yes** (capture) | Local disposable PostgreSQL URL. Must be localhost/loopback and the database name must match `^m2_visual_qa_[a-z0-9_]+$`; the harness refuses any other target. Example: `postgresql://mehd@127.0.0.1:5432/m2_visual_qa_local`. |
+| `M2_VISUAL_QA_BASE_URL` | Recommended (default `http://127.0.0.1:3100`, falls back to `E2E_BASE_URL`) | Running application origin. |
+| `M2_VISUAL_QA_CHROMIUM_PATH` | Recommended (fallback `E2E_CHROMIUM_PATH`, `CHROMIUM_PATH`, then system candidates) | Chromium executable path, e.g. `/snap/bin/chromium`. |
+| `M2_VISUAL_QA_OUTPUT_DIR` | Optional (default `docs/reports/m2-visual-qa/baseline`) | Capture destination. Relative paths resolve from the repository root. Use a separate candidate directory for M2 implementation evidence. |
+| `M2_VISUAL_QA_WRITE_DIFFS` | Optional (`1` enables) | Comparison script writes per-image diff PNGs under `<candidate>/diffs/`. |
+| `M2_VISUAL_QA_MAX_CHANGED_RATIO` | Optional (`0..1`) | Comparison script exits non-zero when any compared image exceeds the changed-pixel ratio. |
+| `M2_VISUAL_QA_BASELINE_DIR` / `M2_VISUAL_QA_CANDIDATE_DIR` | Optional for comparison | Alternative to positional directory arguments. |
+
+The capture script never reads `.env`; pass variables explicitly so the database target is unambiguous. The running server's `DATABASE_URL` must match `M2_VISUAL_QA_DATABASE_URL`; the script verifies the fixture Workspace is visible through `/api/workspaces` after login and fails with an actionable message otherwise.
+
+## 3. Exact capture commands
+
+Run from the repository root (adjust user/paths for your host). The database name below is a safe disposable example.
+
+### 3.1 Create and migrate a disposable database
+
+```bash
+DB_NAME="m2_visual_qa_local"
+DB_URL="postgresql://$(whoami)@127.0.0.1:5432/${DB_NAME}"
+dropdb -h 127.0.0.1 --if-exists "$DB_NAME"
+createdb -h 127.0.0.1 "$DB_NAME"
+
+DATABASE_URL="$DB_URL" DIRECT_URL="$DB_URL" \
+  corepack pnpm --filter @paper-viewer/db exec prisma migrate deploy \
+  --schema prisma/schema.prisma
+```
+
+### 3.2 Build and start the production application locally
+
+Generate strong local-only secrets; `SESSION_COOKIE_SECURE=false` is only for this direct-HTTP local preview, never for a reachable deployment. Do not deploy this server publicly.
+
+```bash
+DB_URL="postgresql://$(whoami)@127.0.0.1:5432/m2_visual_qa_local"
+export AUTH_SECRET="$(openssl rand -base64 48)"
+export INGEST_API_KEY="$(openssl rand -hex 32)"
+
+DATABASE_URL="$DB_URL" DIRECT_URL="$DB_URL" \
+AUTH_SECRET="$AUTH_SECRET" INGEST_API_KEY="$INGEST_API_KEY" \
+APP_URL="http://127.0.0.1:3100" NEXT_TELEMETRY_DISABLED=1 \
+  corepack pnpm --filter @paper-viewer/web build
+
+DATABASE_URL="$DB_URL" DIRECT_URL="$DB_URL" \
+AUTH_SECRET="$AUTH_SECRET" INGEST_API_KEY="$INGEST_API_KEY" \
+APP_URL="http://127.0.0.1:3100" SESSION_COOKIE_SECURE=false \
+NEXT_TELEMETRY_DISABLED=1 \
+GALAXY_OPENALEX_ENABLED=false GALAXY_CROSSREF_ENABLED=false \
+GALAXY_ARXIV_ENABLED=false GALAXY_SEMANTIC_SCHOLAR_ENABLED=false \
+  corepack pnpm --filter @paper-viewer/web exec next start -H 127.0.0.1 -p 3100
+```
+
+Wait for `http://127.0.0.1:3100/login` to return HTTP 200 in another shell.
+
+### 3.3 Capture the matrix
+
+Baseline/current run (default output `docs/reports/m2-visual-qa/baseline`):
+
+```bash
+M2_VISUAL_QA_DATABASE_URL="postgresql://$(whoami)@127.0.0.1:5432/m2_visual_qa_local" \
+M2_VISUAL_QA_BASE_URL="http://127.0.0.1:3100" \
+M2_VISUAL_QA_CHROMIUM_PATH="/snap/bin/chromium" \
+  corepack pnpm --filter @paper-viewer/web exec tsx scripts/m2-visual-qa.ts
+```
+
+A later milestone candidate run (does not overwrite the baseline):
+
+```bash
+M2_VISUAL_QA_DATABASE_URL="postgresql://$(whoami)@127.0.0.1:5432/m2_visual_qa_local" \
+M2_VISUAL_QA_BASE_URL="http://127.0.0.1:3100" \
+M2_VISUAL_QA_CHROMIUM_PATH="/snap/bin/chromium" \
+M2_VISUAL_QA_OUTPUT_DIR="docs/reports/m2-visual-qa/m2-1-candidate" \
+  corepack pnpm --filter @paper-viewer/web exec tsx scripts/m2-visual-qa.ts
+```
+
+The script logs each capture, writes `<output>/manifest.json`, asserts every required dimension for both surfaces, and deletes its synthetic Workspace/users/papers in a `finally` block. If a run is killed before cleanup, drop and recreate the disposable database; never reuse it for non-QA work. Expected injected-error console entries are recorded in `manifest.json` (`galaxy-error`, `journey-error`, and the WebGL context warning in `journey-fallback`).
+
+## 4. State reproduction
+
+All states are produced by the committed harness; no manual fixture edits are required. The deterministic mechanisms are:
+
+| State | Reproduction mechanism |
+| --- | --- |
+| Galaxy initial / overview / dense | Route `/w/{workspaceId}/galaxy?paperId={focalPaperId}&origin=library`; fixture has 20 canonical papers and 54 seeded relationships. Initial keeps focal selected; overview closes inspector (`Escape`) and resets camera. |
+| Galaxy focused / camera transition | Click list node `PAPER p1`; click `galaxy-inspector-center`; capture transition at ~220 ms and settled state after ~900 ms. |
+| Galaxy loading | Intercept `GET /api/w/{workspaceId}/galaxy?*` with a 2.5 s delay; capture the visible `role="status"` loading state. |
+| Galaxy empty | Route `/w/{emptyWorkspaceId}/galaxy` (no focal paper, empty Workspace) and capture the search-guided empty state. |
+| Galaxy error | Fulfill the neighborhood API with HTTP 500; capture the localized error/retry state. |
+| Galaxy fallback | Init script makes `getContext("webgl"/"webgl2")` return null; capture the 2D SVG fallback and notice. |
+| Journey initial / overview / dense | Route `/w/{workspaceId}/journey?journeyId={primaryJourneyId}&layout=shared`; elevated home camera with 4 paths, 29 resources, 7 shared resources. |
+| Journey focused / camera transition | Click the hidden semantic node button for `PAPER:{focalPaperId}`; capture at ~300 ms and settled after ~1300 ms. |
+| Journey camera perspectives | Fresh route load; click camera preset buttons `Top-down` then `Angled` (index 0/1 inside `camera-controls`), wait ~1.4 s each. |
+| Journey loading | Init script delays client RSC fetches containing `/journey` by 3 s; navigate from `/today` via the shell Journey link and capture `loading.tsx` skeleton. |
+| Journey empty | Route `/w/{emptyWorkspaceId}/journey`; capture `No research paths yet` overlay. |
+| Journey error | Route `/w/{workspaceId}/journey?journeyId=missing-{run}`; capture route error boundary with retry. |
+| Journey fallback | Init script disables WebGL; capture the localized spatial fallback message (2D views remain available). |
+| Mobile / RTL / reduced motion | New Playwright context at 390×844; `NEXT_LOCALE=fa` cookie + `html[dir=rtl]`; `reducedMotion: "reduce"` context option. |
+
+## 5. Naming, storage and comparison
+
+- **Location:** baseline artifacts live in `docs/reports/m2-visual-qa/baseline/`; the index/provenance note is [`docs/reports/m2-visual-qa/README.md`](../reports/m2-visual-qa/README.md). Candidate runs should use a milestone-specific directory under `docs/reports/m2-visual-qa/`.
+- **Naming:** `[surface]-[state]-[viewport]-[locale].png`, lower-case kebab, e.g. `journey-camera-transition-desktop-en.png`, `galaxy-fallback-2d-desktop-en.png`. Additional state qualifiers may be appended before the viewport only when necessary; keep names stable across runs so comparisons pair automatically.
+- **Manifest:** `manifest.json` is written with each capture directory and lists commit, timestamp, base URL, Chromium/WebGL renderer, viewport/locale/dir, overflow measurements, fixture counts, coverage mapping, and console/page errors.
+- **Comparison command:**
+
+```bash
+M2_VISUAL_QA_CHROMIUM_PATH="/snap/bin/chromium" \
+  corepack pnpm --filter @paper-viewer/web exec tsx scripts/compare-m2-visual-qa.ts \
+  docs/reports/m2-visual-qa/baseline \
+  docs/reports/m2-visual-qa/m2-1-candidate
+```
+
+The comparison script loads both images in Playwright Chromium, computes the fraction of pixels with any RGB channel delta > 8 and mean absolute difference, writes `<candidate>/comparison.json`, and reports missing files/dimension mismatches. Add `M2_VISUAL_QA_WRITE_DIFFS=1` for `diffs/*.png`; set `M2_VISUAL_QA_MAX_CHANGED_RATIO=0.15` (example) to fail on unexpected change. Comparing the baseline against itself is a useful tool smoke check and must report zero changed pixels.
+
+## 6. Known nondeterministic rendering conditions
+
+Record and account for these when reviewing comparison results:
+
+1. **Software WebGL:** the validation host uses Chromium SwiftShader/llvmpipe (`ANGLE ... SwiftShader`). Frame timing, antialiasing, and transient camera-transition screenshots (`*-camera-transition-*`) vary between runs and hosts. Hardware-GPU rendering differs and must be validated separately.
+2. **Journey dust positions:** `apps/web/components/journey/journey-universe.ts` currently uses `Math.random()` for the dust `Points` positions in `addAtmosphere`, so star/dust placement differs on every scene load. M2-2 should replace this with deterministic seeded placement for reproducible visual QA.
+3. **Timestamps:** the Journey path-rail footer renders `model.generatedAt` (snapshot time) in the current locale; this text changes between runs. The baseline fixture uses deterministic path creation timestamps for stable ordering, but snapshot generation time is runtime-derived.
+4. **Transient animation frames:** camera-transition captures are taken at fixed time offsets after a trigger; easing progress depends on frame scheduling and software renderer speed. Use the settled states for structural comparisons and treat transition frames as qualitative evidence.
+5. **Fonts/system rendering:** no web fonts are downloaded; system font rasterization and Chromium version affect pixel diffs. Keep the same Chromium executable and flags for before/after runs.
+6. **Expected injected-error console entries:** error/fallback scenarios deliberately induce failures; `manifest.json` records those messages. Normal scenes should have no unexpected console/page errors.
+7. **Random fixture identifiers:** Workspace/User/Paper IDs and URLs change per capture run and appear in `manifest.json`/URLs, not in visual composition; fixture titles and layout are stable.
+
+## 7. Current baseline validation evidence
+
+- Capture command completed with **25 PNGs**, all **13 required dimensions** for both Galaxy and Journey, `manifest.json` written, and fixture cleanup verified (`Workspace`/`Paper`/`User` counts returned to zero in the disposable database).
+- Desktop captures are 1440×900, mobile captures are 390×844, device scale factor 1. Every capture reported `scrollWidth <= innerWidth` (no horizontal overflow).
+- Chromium: `159.0.8154.58`; WebGL renderer: `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)`.
+- Baseline location: `docs/reports/m2-visual-qa/baseline/` (~11 MB total).
+- Baseline commit: `ca744d6cd94f05485209dfc251ceb0e99aca2f03`.
+- Comparison tool smoke check: copying the baseline to a separate directory and running `compare-m2-visual-qa.ts` compared 25/25 files, 0 changed pixels, 0 missing files, 0 dimension mismatches, and wrote `comparison.json`.
+- Expected console/page errors recorded: 4 entries across the three injected failure scenarios (HTTP 500 Galaxy error, invalid Journey route error, disabled-WebGL context creation warning).
+- Limitations: no hardware-GPU FPS claim; manual screen-reader sessions and physical touch devices were not available; loading skeleton/transition timing is host-dependent; Journey dust/timestamp nondeterminism is documented above.

@@ -25,10 +25,31 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
 
 ## M2 — Galaxy & Journey Visual Redesign and Walkthrough Production
 
-**Status:** **PLANNED / NOT STARTED** (tracked follow-up; not complete, not removed from release plan).
+**Status:** **IN PROGRESS — M2-0 complete; M2-A, M2-B, M2-C0, M2-C and M2-D remain planned / not started.**
 **Goal:** deliver the previously requested visual-experience workstream as a dedicated integrated milestone.
+**Visual authority:** [`docs/product/M2-VISUAL-DESIGN-CONTRACT.md`](../product/M2-VISUAL-DESIGN-CONTRACT.md) and the reproducible QA workflow in
+[`docs/product/M2-VISUAL-QA-WORKFLOW.md`](../product/M2-VISUAL-QA-WORKFLOW.md). M2-0 baseline evidence is under
+[`docs/reports/m2-visual-qa/baseline/`](../reports/m2-visual-qa/baseline/).
+
+### M2-0 Visual design contract and QA baseline
+
+**Status:** **COMPLETE** — design contract, reproducible visual-QA harness/baseline and M2-1 handoff brief delivered; no
+production visual redesign, schema, dependency or navigation change. Implementation mapping: **M2-0** (preparation).
+
+- Authoritative design and acceptance contract: [`M2-VISUAL-DESIGN-CONTRACT.md`](../product/M2-VISUAL-DESIGN-CONTRACT.md).
+- Reproducible Playwright visual-QA capture/comparison workflow, 25 persistent baseline captures across all required
+  dimensions (initial/overview/focused/dense/camera transitions/loading/empty/error/fallback/desktop/mobile/English LTR/Persian RTL/reduced motion)
+  and manifest: [`M2-VISUAL-QA-WORKFLOW.md`](../product/M2-VISUAL-QA-WORKFLOW.md), `apps/web/scripts/m2-visual-qa.ts`,
+  `apps/web/scripts/compare-m2-visual-qa.ts`.
+- M2-1 Galaxy implementation brief: [`M2-1-GALAXY-REDESIGN-BRIEF.md`](../product/M2-1-GALAXY-REDESIGN-BRIEF.md).
+- Scope expansion recorded explicitly: **M2-C0 Product-wide visual consistency integration** (implementation milestone M2-3)
+  is added below; existing M2-A/B/C/D commitments remain intact. Implementation milestone mapping: **M2-1 → M2-A**,
+  **M2-2 → M2-B**, **M2-3 → M2-C0**, **M2-4 → M2-C + M2-D**.
 
 ### M2-A Literature Discovery Galaxy redesign
+
+Implementation milestone: **M2-1**. Contract acceptance IDs: **GAL-01–GAL-11**, **VIS-01–VIS-06**, **A11Y-01–A11Y-07**,
+**PERF-01–PERF-05**.
 
 - Rework Galaxy around **recognizable classical scholarly documents floating in a deep three-dimensional interstellar
   environment**.
@@ -48,6 +69,9 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
 
 ### M2-B Research Journey elevated presentation
 
+Implementation milestone: **M2-2**. Contract acceptance IDs: **JRN-01–JRN-12**, **VIS-01–VIS-06**, **A11Y-01–A11Y-07**,
+**PERF-01–PERF-05**.
+
 - Present Research Journey from a wide elevated top-down/isometric establishing camera showing a substantial portion of
   the Persian Carpet, then smooth camera approach along the active research path, focused node inspection, path-following
   movement and return to the elevated overview (no immediate ground-level close-up or abrupt jumps).
@@ -64,7 +88,23 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
 - Required browser visual QA: elevated carpet overview, multiple nodes, active paths, selection/inspection, camera
   perspectives, path navigation, responsive layouts, Persian RTL and English LTR.
 
+### M2-C0 Product-wide visual consistency integration (scope expansion)
+
+**Status:** **PLANNED / NOT STARTED** (added by the M2-0 visual design contract; implementation milestone **M2-3**).
+Contract acceptance IDs: **UX-01–UX-06**, **INV-01–INV-09**, **VIS-01–VIS-06**, **A11Y-01–A11Y-07**.
+
+- Evaluate and align shared visual tokens, typography, focus states, panels, loading/empty/error/status patterns and
+  responsive/localized behavior across the Workstation shell/navigation, Library, Document Intelligence/evidence search,
+  Agent, research resources/websites, tasks/assignments/activity, and reports/deliverables.
+- Keep the existing Workspace-authoritative routing and domain models authoritative; do not introduce duplicate Paper,
+  Task, Document, Report, Finding or Journey models or a competing navigation architecture.
+- Verify all six locales (English, Simplified Chinese, Persian, Arabic, French, German), Persian/Arabic RTL, and
+  desktop/mobile layouts; provide browser visual, accessibility and automated regression evidence for changed surfaces.
+
 ### M2-C Full walkthrough re-record and GitHub publication
+
+Implementation milestone: **M2-4**. Depends on accepted M2-A, M2-B and M2-C0; historical media remains historical until
+replaced and verified.
 
 - Re-record the **entire** walkthrough using the final integrated application after both visual experiences are accepted;
   do not edit/append to the old video. The old 2:19.6 walkthrough at the existing docs pre-release remains historical
@@ -83,6 +123,9 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
   provenance/storyboard (`docs/media/README.md`).
 
 ### M2-D Regression and integration acceptance
+
+Implementation milestone: **M2-4** (with M2-C). Final M2 acceptance requires browser-based visual inspection, not
+build/test passes alone.
 
 - Preserve canonical Paper identity, Journey architecture, Galaxy architecture, workspace-authoritative navigation,
   context preservation, shared resources, researcher-specific paths and localization.
