@@ -285,9 +285,12 @@ PostgreSQL database `m2_auth_qa` (local-only, later dropped) and production buil
 - **Starting commit:** `bc2c24a39598d2be7d5c9b64af2913d0a70ea222` (verified `origin/main`)
 - **Branch:** `feat/m2-auth-experience`
 - **Implementation commit:** `4b06718b3c07015b9554a103d60f224319b1d7c1`
-- **Report/docs commit:** recorded in the PR branch
-- **PR:** opened against `main`; required CI/security checks recorded in the PR and verified before merge
-- **Final remote `main`:** verified after merge and required final-main checks
+- **Report/docs commit:** `0e637c9906b6a85491bc3902ea34de46b568178e`
+- **PR:** [#45](https://github.com/mehdiFeghhi/ResearchFlow/pull/45) — all required checks passed before merge:
+  Static checks and standard tests, Production build, PostgreSQL migrations and DB-gated tests, Python service
+  contract tests, Start the Compose stack and exercise first use, Build/SBOM/scan application image, CodeQL
+  (JavaScript/TypeScript + Python) and GitGuardian Security Checks.
+- **Final remote `main`:** verified after merge and required final-main checks (recorded in the delivery report)
 - **Worktree:** `/home/mehd/Researcher_Lab/worktrees/active/m2-auth-experience` — clean after delivery
 - **Preservation:** primary worktree untouched; consolidation report hash unchanged; `wip-m2` (14 dirty entries) and
   `feat-m10c1` (5 dirty entries) untouched; no tags or releases created; disposable QA database dropped after runs.
