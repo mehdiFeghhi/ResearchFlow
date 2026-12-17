@@ -404,6 +404,122 @@ test("context loss shows the interactive 2D carpet fallback and restores the sce
   expect(restored.drawCalls).toBeGreaterThan(0);
 });
 
+test("ten client-side mount/unmount cycles release WebGL contexts without errors", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {
+    const stats: {
+      created: number;
+      lost: number;
+      released: number;
+      contexts: Array<{
+        id: number;
+        type: string;
+        lost: boolean;
+        released: boolean;
+        stack: string;
+      }>;
+    } = { created: 0, lost: 0, released: 0, contexts: [] };
+    (window as unknown as { __rfWebglStats?: typeof stats }).__rfWebglStats = stats;
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...args: unknown[]
+    ) {
+      const context = (original as unknown as (...input: unknown[]) => unknown).call(
+        this,
+        type,
+        ...args
+      ) as WebGLRenderingContext | null;
+      if (
+        context &&
+        (type === "webgl" || type === "webgl2" || type === "experimental-webgl")
+      ) {
+        const record = {
+          id: stats.created,
+          type,
+          lost: false,
+          released: false,
+          stack: (new Error().stack ?? "").split("\n").slice(1, 5).join(" | ")
+        };
+        stats.created += 1;
+        stats.contexts.push(record);
+        this.addEventListener("webglcontextlost", () => {
+          if (!record.lost) {
+            record.lost = true;
+            stats.lost += 1;
+          }
+        });
+        const originalGetExtension = context.getExtension.bind(context);
+        context.getExtension = ((name: string) => {
+          const extension = originalGetExtension(name);
+          if (name === "WEBGL_lose_context" && extension) {
+            const tagged = extension as WEBGL_lose_context & { __rfWrapped?: boolean };
+            if (!tagged.__rfWrapped) {
+              tagged.__rfWrapped = true;
+              const originalLose = extension.loseContext.bind(extension);
+              extension.loseContext = () => {
+                if (!record.released) {
+                  record.released = true;
+                  stats.released += 1;
+                }
+                return originalLose();
+              };
+            }
+          }
+          return extension;
+        }) as typeof context.getExtension;
+      }
+      return context;
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  const errors: string[] = [];
+  const badResponses: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) badResponses.push(`${response.status()} ${response.url()}`);
+  });
+  await signIn(page, ownerEmail);
+  await page.goto(`/w/${workspaceId}/journey`, { waitUntil: "domcontentloaded" });
+  await waitForJourneyReady(page);
+  for (let cycle = 0; cycle < 10; cycle += 1) {
+    await page.locator('a[href="/today"]').first().click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(page.locator('[data-testid="journey-atlas-host"]')).toHaveCount(0);
+    await page.locator(`a[href="/w/${workspaceId}/journey"]`).first().click();
+    await expect(page).toHaveURL(new RegExp(`/w/${workspaceId}/journey`));
+    await waitForJourneyReady(page);
+  }
+  await page.locator('a[href="/today"]').first().click();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.waitForTimeout(1500);
+  const stats = await page.evaluate(
+    () =>
+      (window as unknown as {
+        __rfWebglStats?: {
+          created: number;
+          lost: number;
+          released: number;
+          contexts: Array<{
+            id: number;
+            type: string;
+            lost: boolean;
+            released: boolean;
+            stack: string;
+          }>;
+        };
+      }).__rfWebglStats ?? { created: 0, lost: 0, released: 0, contexts: [] }
+  );
+  const leaked = stats.contexts.filter((context) => !context.released && !context.lost);
+  expect(stats.created).toBeGreaterThanOrEqual(11);
+  expect(stats.released, JSON.stringify(leaked, null, 2)).toBe(stats.created);
+  expect(leaked, JSON.stringify(leaked, null, 2)).toEqual([]);
+  expect(errors, badResponses.join("\n")).toEqual([]);
+});
+
 test("WebGL-unavailable fallback remains meaningful and 2D views stay available", async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
