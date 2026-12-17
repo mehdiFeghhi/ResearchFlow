@@ -17,16 +17,23 @@ export default function JourneyError({
   }, [error]);
 
   return (
-    <div role="alert" className="rounded border border-danger-border bg-danger-surface p-6">
-      <h1 className="text-lg font-semibold text-danger-deep">{t("loadErrorTitle")}</h1>
-      <p className="mt-1 text-sm text-danger-deep">{t("loadErrorBody")}</p>
-      <button
-        className="mt-3 rounded border border-danger-border bg-white px-3 py-1.5 text-sm font-medium text-danger-deep"
-        onClick={reset}
-        type="button"
-      >
-        {t("retry")}
-      </button>
+    <div className="rf-journey-error" role="alert">
+      <div className="rf-journey-error-card">
+        <div aria-hidden="true" className="rf-journey-error-emblem">
+          <span />
+          <span />
+          <span />
+        </div>
+        <h1 className="rf-journey-title text-xl font-semibold">{t("loadErrorTitle")}</h1>
+        <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{t("loadErrorBody")}</p>
+        <button
+          className="rf-journey-error-retry mt-4 inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
+          onClick={reset}
+          type="button"
+        >
+          {t("retry")}
+        </button>
+      </div>
     </div>
   );
 }

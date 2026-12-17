@@ -1931,6 +1931,8 @@
     "qualityHigh": "高画质",
     "qualityLow": "性能模式",
     "webglUnavailable": "此设备无法使用 3D 渲染。图谱、树状、时间线和大纲视图显示相同的规范数据。",
+    "fallbackTitle": "编织总览",
+    "fallbackHint": "在平面地毯地图中选择资源即可查看详情；每个节点都来自同一份规范数据。",
     "emptyJourney": "所选路径上暂无可见资源。",
     "timelineHeading": "研究时间线",
     "timelineDescription": "按资源加入路径的时间排序。同一资源的重复出现会被合并。",

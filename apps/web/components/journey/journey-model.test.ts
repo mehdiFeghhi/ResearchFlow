@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { JourneySnapshotDto, JourneyPathDto, JourneyNodeDto } from "@/lib/journey";
 import {
   LAYOUT_NUDGE_STEP,
+  PATH_COLORS,
+  PATH_THREAD_DASHES,
+  PATH_THREAD_PATTERNS,
   buildJourneyModel,
   filterModel,
   nodeKey,
@@ -217,6 +220,155 @@ describe("filterModel", () => {
     expect(filterModel(model, { status: "COMPLETED" }).nodes).toHaveLength(1);
     expect(filterModel(model, { query: "resource a" }).nodes).toHaveLength(1);
     expect(filterModel(model, { query: "missing" }).nodes).toHaveLength(0);
+  });
+});
+
+describe("path ownership and collaboration semantics", () => {
+  it("keeps eight coordinated ownership colours with unique stitch patterns and SVG dashes", () => {
+    const keys = Object.keys(PATH_COLORS) as Array<keyof typeof PATH_COLORS>;
+    expect(keys).toHaveLength(8);
+    expect(new Set(Object.values(PATH_COLORS)).size).toBe(8);
+    expect(new Set(Object.values(PATH_THREAD_PATTERNS)).size).toBe(8);
+    expect(new Set(Object.values(PATH_THREAD_DASHES)).size).toBe(8);
+    for (const key of keys) {
+      expect(PATH_COLORS[key]).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(PATH_THREAD_DASHES[key].length).toBeGreaterThan(0);
+    }
+  });
+
+  it("aggregates a shared canonical resource once with every owner, colour and per-path status", () => {
+    const shared = node({
+      id: "n1",
+      pathId: "p1",
+      entityType: "REPORT",
+      entityId: "report-1",
+      position: 2,
+      status: "COMPLETED"
+    });
+    const model = buildJourneyModel(
+      snapshot([
+        path({ id: "p1", name: "Ava", colorKey: "teal", nodes: [shared], nodeCount: 1 }),
+        path({
+          id: "p2",
+          name: "Lina",
+          colorKey: "rose",
+          isOwner: false,
+          owner: { id: "owner-2", name: "Lina", formerMember: false },
+          nodes: [{ ...shared, id: "n2", pathId: "p2", status: "ACTIVE" }],
+          nodeCount: 1
+        }),
+        path({
+          id: "p3",
+          name: "Noah",
+          colorKey: "violet",
+          isOwner: false,
+          owner: { id: "owner-3", name: "Noah", formerMember: false },
+          nodes: [{ ...shared, id: "n3", pathId: "p3", status: "BLOCKED" }],
+          nodeCount: 1
+        })
+      ])
+    );
+    expect(model.nodes).toHaveLength(1);
+    const aggregate = model.nodes[0]!;
+    expect(aggregate.shared).toBe(true);
+    expect(aggregate.participants.map((participant) => participant.pathId)).toEqual([
+      "p1",
+      "p2",
+      "p3"
+    ]);
+    expect(aggregate.participants.map((participant) => participant.color)).toEqual([
+      PATH_COLORS.teal,
+      PATH_COLORS.rose,
+      PATH_COLORS.violet
+    ]);
+    expect(aggregate.participants.map((participant) => participant.nodeStatus)).toEqual([
+      "COMPLETED",
+      "ACTIVE",
+      "BLOCKED"
+    ]);
+    expect(aggregate.status).toBe("BLOCKED");
+    expect(model.stats.shared).toBe(1);
+    expect(model.stats.resources).toBe(1);
+  });
+
+  it("keeps overlapping and diverging path edges separate per researcher path", () => {
+    const sharedA = node({
+      id: "a1",
+      pathId: "p1",
+      entityType: "PAPER",
+      entityId: "shared-1",
+      position: 1
+    });
+    const sharedB = node({
+      id: "b1",
+      pathId: "p1",
+      entityType: "PAPER",
+      entityId: "shared-2",
+      position: 2
+    });
+    const model = buildJourneyModel(
+      snapshot([
+        path({
+          id: "p1",
+          name: "Ava",
+          colorKey: "teal",
+          nodes: [
+            sharedA,
+            sharedB,
+            node({ id: "a3", pathId: "p1", entityType: "FINDING", entityId: "ava-only", position: 3 })
+          ],
+          nodeCount: 3
+        }),
+        path({
+          id: "p2",
+          name: "Lina",
+          colorKey: "rose",
+          nodes: [
+            { ...sharedA, id: "b2", pathId: "p2" },
+            { ...sharedB, id: "b3", pathId: "p2" },
+            node({ id: "b4", pathId: "p2", entityType: "REPORT", entityId: "lina-only", position: 3 })
+          ],
+          nodeCount: 3
+        })
+      ])
+    );
+    const p1Edges = model.edges.filter((edge) => edge.pathId === "p1");
+    const p2Edges = model.edges.filter((edge) => edge.pathId === "p2");
+    expect(p1Edges).toHaveLength(2);
+    expect(p2Edges).toHaveLength(2);
+    expect(p1Edges[0]?.toKey).toBe(p2Edges[0]?.toKey);
+    expect(p1Edges[0]?.fromKey).toBe(p2Edges[0]?.fromKey);
+    expect(p1Edges[1]?.toKey).toBe("FINDING:ava-only");
+    expect(p2Edges[1]?.toKey).toBe("REPORT:lina-only");
+    expect(p1Edges.every((edge) => edge.color === PATH_COLORS.teal)).toBe(true);
+    expect(p2Edges.every((edge) => edge.color === PATH_COLORS.rose)).toBe(true);
+    expect(model.nodes).toHaveLength(4);
+    expect(model.nodes.find((item) => item.key === "PAPER:shared-1")?.participants).toHaveLength(2);
+  });
+
+  it("keeps all six canonical entity families distinct without using path colour for type", () => {
+    const types = ["TOPIC", "PAPER", "FINDING", "REPORT", "TASK", "WEBSITE"] as const;
+    const model = buildJourneyModel(
+      snapshot([
+        path({
+          id: "p1",
+          name: "Ava",
+          colorKey: "teal",
+          nodes: types.map((entityType, index) =>
+            node({
+              id: `n${index}`,
+              pathId: "p1",
+              entityType,
+              entityId: `${entityType.toLowerCase()}-1`,
+              position: index
+            })
+          ),
+          nodeCount: types.length
+        })
+      ])
+    );
+    expect(new Set(model.nodes.map((item) => item.entityType))).toEqual(new Set(types));
+    expect(model.edges.every((edge) => edge.color === PATH_COLORS.teal)).toBe(true);
   });
 });
 

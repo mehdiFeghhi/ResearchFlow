@@ -79,6 +79,26 @@ export function pathThreadSwatchStyle(colorKey: JourneyColorKeyValue): {
   };
 }
 
+/**
+ * SVG dash arrays mirroring the shader stitch patterns for the 2D fallback and
+ * graph projections. They are a non-colour ownership cue, not a second colour
+ * scale: every key also carries its palette colour and label.
+ */
+export const PATH_THREAD_DASHES: Record<JourneyColorKeyValue, string> = {
+  indigo: "2 5",
+  teal: "10 4",
+  rose: "1 5",
+  amber: "7 4 2 4",
+  violet: "12 4 2 4",
+  cyan: "3 4",
+  olive: "5 3",
+  slate: "6 3 2 3"
+};
+
+export function pathThreadDash(colorKey: JourneyColorKeyValue): string {
+  return PATH_THREAD_DASHES[colorKey] ?? PATH_THREAD_DASHES.slate;
+}
+
 export const ENTITY_ORDER: JourneyEntityTypeValue[] = [
   "TOPIC",
   "PAPER",

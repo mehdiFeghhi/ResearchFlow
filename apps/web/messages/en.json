@@ -1931,6 +1931,8 @@
     "qualityHigh": "High quality",
     "qualityLow": "Performance",
     "webglUnavailable": "3D rendering is unavailable on this device. The Graph, Tree, Timeline, and Outline views show the same canonical data.",
+    "fallbackTitle": "Woven overview",
+    "fallbackHint": "Select a resource in the flat carpet map to inspect it; every node comes from the same canonical data.",
     "emptyJourney": "No resources are visible on the selected paths yet.",
     "timelineHeading": "Research timeline",
     "timelineDescription": "Canonical resources ordered by when they were placed on a path. Repeated appearances of one resource are collapsed.",

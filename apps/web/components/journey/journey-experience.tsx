@@ -19,6 +19,7 @@ import { NodeReportPanel } from "@/components/journey/node-report-panel";
 import {
   ENTITY_ORDER,
   LAYOUT_NUDGE_STEP,
+  PATH_COLORS,
   STATUS_ORDER,
   buildJourneyModel,
   filterModel,
@@ -411,6 +412,9 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
         next.add(pathId);
         return next;
       });
+    } else {
+      // Clearing path focus returns to the establishing overview smoothly.
+      setCameraCommand((current) => ({ mode: "home", tick: (current?.tick ?? 0) + 1 }));
     }
   }, []);
 
@@ -423,6 +427,52 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
   const issueCamera = useCallback((mode: "home" | "top" | "angled") => {
     setCameraCommand((current) => ({ mode, tick: (current?.tick ?? 0) + 1 }));
   }, []);
+
+  const clearSelectionAndReturnHome = useCallback(() => {
+    setSelectedKey(null);
+    setDetailOpen(false);
+    setCameraCommand((current) => ({ mode: "home", tick: (current?.tick ?? 0) + 1 }));
+  }, []);
+
+  // Escape unwinds the most local layer first and never leaves the user
+  // stranded away from the overview. Focus inside text fields is respected
+  // unless a selector/search surface itself is open.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "Escape") {
+        if (selectorOpen) {
+          setSelectorOpen(false);
+          return;
+        }
+        if (mobilePathsOpen) {
+          setMobilePathsOpen(false);
+          return;
+        }
+        if (selectedKey || detailOpen) {
+          clearSelectionAndReturnHome();
+          return;
+        }
+        if (focusedPathId) {
+          setFocusedPathId(null);
+          setCameraCommand((current) => ({ mode: "home", tick: (current?.tick ?? 0) + 1 }));
+        }
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [clearSelectionAndReturnHome, detailOpen, focusedPathId, mobilePathsOpen, selectedKey, selectorOpen]);
 
   const openSelection = useCallback(() => {
     if (!selectedNode) return;
@@ -737,15 +787,15 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
     snapshot.paths.filter((path) => path.archivedAt === null).length === visiblePaths.size;
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] min-h-[620px] flex-col bg-[#08162b]" data-testid="journey-experience">
-      <header className="relative z-40 shrink-0 border-b border-border/60 bg-[#0a172b]/90 backdrop-blur">
+    <div className="rf-journey-shell flex h-[calc(100vh-4rem)] min-h-[620px] flex-col" data-testid="journey-experience">
+      <header className="rf-journey-header relative z-40 shrink-0 border-b border-border/60 backdrop-blur">
         <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 lg:px-5">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-accent">
+            <p className="rf-journey-eyebrow text-[10px] font-semibold uppercase tracking-[0.2em]">
               {t("title")}
             </p>
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight text-ink">{t("title")}</h1>
+              <h1 className="rf-journey-title text-xl font-semibold tracking-tight text-ink">{t("title")}</h1>
               <JourneyScopeSelector
                 canManage={snapshot.workspaceWritable}
                 currentJourneyId={snapshot.journey?.id ?? null}
@@ -778,11 +828,11 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
         </div>
 
         <div className="flex flex-wrap items-center gap-1 px-3 pb-2 lg:px-4">
-          <div aria-label={t("title")} className="flex flex-wrap items-center gap-1" role="tablist">
+          <div aria-label={t("title")} className="rf-journey-tabs flex flex-wrap items-center gap-1" role="tablist">
             {VIEWS.map((item) => (
               <button
                 aria-selected={view === item.key}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`rf-journey-tab rf-journey-tap inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                   view === item.key
                     ? "bg-accent/10 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.25)]"
                     : "text-muted hover:bg-raised hover:text-ink"
@@ -801,7 +851,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
           <span className="mx-1 h-5 w-px shrink-0 bg-border/70" />
           <button
             aria-pressed={view === "manage"}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`rf-journey-tap inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
               view === "manage"
                 ? "bg-lapis/15 text-lapis"
                 : "text-muted hover:bg-raised hover:text-ink"
@@ -815,7 +865,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
             {t("manage")}
           </button>
           <Link
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-ink"
+            className="rf-journey-tap inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-ink"
             href={`/w/${encodeURIComponent(snapshot.workspaceId)}/journey/art-direction`}
             title={t("studioHint")}
           >
@@ -842,7 +892,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 </div>
                 <button
                   aria-label={t("toggleFilters")}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-border/70 px-2 text-xs text-muted hover:text-ink lg:hidden"
+                  className="rf-journey-tap inline-flex h-8 items-center gap-1 rounded-md border border-border/70 px-2 text-xs text-muted hover:text-ink lg:hidden"
                   onClick={() => setMobilePathsOpen((value) => !value)}
                   type="button"
                 >
@@ -863,7 +913,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 </label>
                 {view === "spatial" ? (
                   <button
-                    className="inline-flex h-8 items-center gap-1 rounded-md border border-border/70 px-2 text-[11px] text-muted transition-colors hover:text-ink"
+                    className="rf-journey-tap inline-flex h-8 items-center gap-1 rounded-md border border-border/70 px-2 text-[11px] text-muted transition-colors hover:text-ink"
                     onClick={() => {
                       setResetSignal((value) => value + 1);
                       issueCamera("home");
@@ -898,11 +948,11 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
       ) : (
         <div className="relative flex min-h-0 flex-1">
           <aside
-            className={`${
+            className={`rf-journey-rail ${
               mobilePathsOpen
                 ? "absolute inset-y-0 start-0 z-30 flex w-[280px] flex-col border-e border-border/70 bg-[#08111e]/98 shadow-overlay"
                 : "hidden"
-            } lg:relative lg:flex lg:w-[252px] lg:flex-col lg:shrink-0 lg:border-e lg:border-border/60 lg:bg-[#09182e]/78`}
+            } lg:relative lg:flex lg:w-[252px] lg:flex-col lg:shrink-0 lg:border-e lg:border-border/60`}
           >
             <PathRail
               allActiveVisible={allActiveVisible}
@@ -930,9 +980,9 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
             />
           </aside>
 
-          <section className="relative min-w-0 flex-1">
+          <section className="rf-journey-stage-panel relative min-w-0 flex-1">
             {view === "spatial" ? (
-              <div className="absolute inset-0" data-testid="journey-atlas">
+              <div className="rf-journey-atlas absolute inset-0" data-testid="journey-atlas">
                 <JourneyAtlas
                   ariaLabel={t("interactAria")}
                   artDirection={JOURNEY_ART_DIRECTION}
@@ -942,6 +992,8 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   edges={filtered.edges}
                   environmentNodes={model.nodes}
                   fallback={t("webglUnavailable")}
+                  fallbackHint={t("fallbackHint")}
+                  fallbackTitle={t("fallbackTitle")}
                   focusedPathId={focusedPathId}
                   hoveredPathId={hoveredPathId}
                   layoutEditable={snapshot.workspaceWritable}
@@ -970,6 +1022,13 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   }}
                   resetSignal={resetSignal}
                   selectedKey={selectedKey}
+                  statusLabels={{
+                    ACTIVE: tStatus("ACTIVE"),
+                    PLANNED: tStatus("PLANNED"),
+                    BLOCKED: tStatus("BLOCKED"),
+                    COMPLETED: tStatus("COMPLETED"),
+                    ABANDONED: tStatus("ABANDONED")
+                  }}
                 />
                 {layoutStatus !== "idle" || layoutError ? (
                   <div
@@ -1005,9 +1064,9 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   </div>
                 ) : null}
                 <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_at_center,transparent_44%,rgba(4,12,26,0.22)_100%)]" />
-                <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-[#08162b]/65 to-transparent" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-[#08162b]/70 to-transparent" />
-                <div className="absolute start-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-border/60 bg-[#08111e]/80 p-1 shadow-overlay backdrop-blur" data-testid="camera-controls" role="group" aria-label={t("cameraHint")}>
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-20 bg-gradient-to-b from-[#071426]/70 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-[#071426]/78 to-transparent" />
+                <div className="rf-journey-controls absolute start-3 top-3 z-20 flex items-center gap-1 rounded-lg border border-border/60 p-1 shadow-overlay backdrop-blur" data-testid="camera-controls" role="group" aria-label={t("cameraHint")}>
                   <CameraPresetButton
                     active={cameraCommand?.mode === "top"}
                     label={t("cameraTop")}
@@ -1030,7 +1089,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 {snapshot.journey ? (
                   <div
                     aria-label={t("positionHeading")}
-                    className="absolute bottom-3 start-3 z-20 flex items-center gap-1 rounded-lg border border-border/60 bg-[#08111e]/85 p-1 shadow-overlay backdrop-blur"
+                    className="rf-journey-controls rf-journey-tap absolute bottom-3 start-3 z-20 flex items-center gap-1 rounded-lg border border-border/60 p-1 shadow-overlay backdrop-blur"
                     data-testid="layout-toolbar"
                     role="group"
                   >
@@ -1053,7 +1112,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                     </label>
                     <button
                       aria-label={t("layoutUndo")}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
+                      className="rf-journey-tap inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
                       data-testid="layout-undo"
                       disabled={layoutHistory.length === 0 || layoutStatus === "saving"}
                       onClick={() => void undoLayout()}
@@ -1064,7 +1123,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                     </button>
                     <button
                       aria-label={t("layoutRedo")}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
+                      className="rf-journey-tap inline-flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
                       data-testid="layout-redo"
                       disabled={layoutFuture.length === 0 || layoutStatus === "saving"}
                       onClick={() => void redoLayout()}
@@ -1075,7 +1134,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                     </button>
                     <span className="h-4 w-px bg-border/70" />
                     <button
-                      className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[10px] text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
+                      className="rf-journey-tap inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[10px] text-muted transition-colors hover:bg-raised/70 hover:text-ink disabled:opacity-40"
                       data-testid="layout-reset"
                       disabled={
                         !snapshot.workspaceWritable ||
@@ -1091,7 +1150,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                   </div>
                 ) : null}
                 {layoutStatus === "idle" && !layoutError ? (
-                  <div className="pointer-events-none absolute start-3 top-14 z-10 hidden max-w-[260px] rounded-md border border-border/60 bg-[#08111e]/78 px-2.5 py-2 text-[10px] leading-relaxed text-muted backdrop-blur xl:block">
+                  <div className="rf-journey-hint pointer-events-none absolute start-3 top-14 z-10 hidden max-w-[260px] rounded-md border border-border/60 px-2.5 py-2 text-[10px] leading-relaxed text-muted backdrop-blur xl:block">
                     <p>{t("atlasNote")}</p>
                     <p className="mt-1 text-muted/80">{t("interactionHint")}</p>
                     {snapshot.workspaceWritable ? (
@@ -1108,7 +1167,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
                 <Legend />
                 {model.nodes.length === 0 ? (
                   <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
-                    <div className="pointer-events-auto max-w-sm rounded-xl border border-border/70 bg-[#08111e]/92 p-4 text-center shadow-overlay backdrop-blur">
+                    <div className="rf-journey-empty-card pointer-events-auto max-w-sm rounded-xl border border-border/70 p-4 text-center shadow-overlay backdrop-blur">
                       <p className="text-sm font-semibold text-ink">
                         {snapshot.paths.length === 0 ? t("noPaths") : t("emptyJourney")}
                       </p>
@@ -1190,7 +1249,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
             ) : null}
           </section>
 
-          <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-s border-border/60 bg-[#0a182d]/78 xl:block">
+          <aside className="rf-journey-inspector hidden w-[320px] shrink-0 overflow-y-auto border-s border-border/60 xl:block">
             <NodePanel
               canEditLayout={snapshot.workspaceWritable}
               currentUserId={snapshot.viewer.id}
@@ -1216,15 +1275,12 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
           </aside>
 
           {detailOpen && selectedNode ? (
-            <div className="absolute inset-x-3 bottom-3 z-40 max-h-[52%] overflow-y-auto rounded-lg border border-border/70 bg-[#08111e]/96 shadow-overlay backdrop-blur xl:hidden">
+            <div className="rf-journey-sheet absolute inset-x-3 bottom-3 z-40 max-h-[52%] overflow-y-auto rounded-lg border border-border/70 shadow-overlay backdrop-blur xl:hidden">
               <div className="flex justify-end px-2 pt-2">
                 <button
                   aria-label={t("clearFocus")}
                   className="inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-raised hover:text-ink"
-                  onClick={() => {
-                    setDetailOpen(false);
-                    setSelectedKey(null);
-                  }}
+                  onClick={clearSelectionAndReturnHome}
                   type="button"
                 >
                   <ShellIcon name="close" size={15} />
@@ -1259,7 +1315,7 @@ export function JourneyExperience({ initialSnapshot }: { initialSnapshot: Journe
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="min-w-[74px] rounded-md border border-border/60 bg-surface/50 px-2.5 py-1.5">
+    <div className="rf-journey-stat min-w-[74px] rounded-md border border-border/60 px-2.5 py-1.5">
       <p className="rf-tabular text-sm font-semibold text-ink">{value}</p>
       <p className="truncate text-[9px] uppercase tracking-[0.12em] text-muted">{label}</p>
     </div>
@@ -1312,8 +1368,8 @@ function PathRail({
           </p>
         </div>
         <button
-          aria-label={t("manage")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-raised hover:text-ink lg:hidden"
+          aria-label={t("close")}
+          className="rf-journey-tap inline-flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-raised hover:text-ink lg:hidden"
           onClick={onCloseMobile}
           type="button"
         >
@@ -1348,7 +1404,7 @@ function PathRail({
             return (
               <li key={path.id}>
                 <div
-                  className={`flex items-start gap-2 rounded-md border px-2.5 py-2 transition-colors ${
+                  className={`rf-journey-path-card flex items-start gap-2 rounded-md border px-2.5 py-2 transition-colors ${
                     isFocused
                       ? "border-accent/55 bg-accent/[0.09]"
                       : checked
@@ -1359,6 +1415,16 @@ function PathRail({
                   data-path-id={path.id}
                   onMouseEnter={() => onHoverPath(checked ? path.id : null)}
                   onMouseLeave={() => onHoverPath(null)}
+                  style={
+                    isFocused
+                      ? {
+                          borderInlineStartColor: PATH_COLORS[path.colorKey],
+                          backgroundColor: `${PATH_COLORS[path.colorKey]}1c`
+                        }
+                      : checked
+                        ? { backgroundColor: `${PATH_COLORS[path.colorKey]}0b` }
+                        : undefined
+                  }
                 >
                   <input
                     aria-label={t("pathToggle", { name: path.name })}
@@ -1498,8 +1564,9 @@ function CameraPresetButton({
 }) {
   return (
     <button
+      aria-label={label}
       aria-pressed={active}
-      className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] font-medium transition-colors ${
+      className={`rf-journey-tap inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] font-medium transition-colors ${
         active
           ? "bg-accent/15 text-accent shadow-[inset_0_0_0_1px_rgba(94,234,212,0.3)]"
           : "text-muted hover:bg-raised/70 hover:text-ink"
@@ -2089,7 +2156,7 @@ function PathScopePill({
   const pathActive = shown.nodes.some((node) => node.status === "ACTIVE");
   return (
     <div
-      className="pointer-events-auto absolute bottom-3 end-3 z-20 hidden max-w-[230px] items-center gap-2 rounded-full border border-border/70 bg-[#08111e]/90 py-1 pe-1.5 ps-2.5 text-[10px] shadow-overlay backdrop-blur sm:flex"
+      className="rf-journey-controls pointer-events-auto absolute bottom-3 end-3 z-20 hidden max-w-[230px] items-center gap-2 rounded-full border border-border/70 py-1 pe-1.5 ps-2.5 text-[10px] shadow-overlay backdrop-blur sm:flex"
       data-testid="path-scope-pill"
     >
       <span
@@ -2126,7 +2193,7 @@ function Legend() {
   const t = useTranslations("journeyAtlas");
   const tStatus = useTranslations("journeyNodeStatus");
   return (
-    <div className="pointer-events-none absolute end-3 top-3 z-10 hidden w-[196px] rounded-md border border-border/60 bg-[#08111e]/76 px-2.5 py-2 backdrop-blur md:block">
+    <div className="rf-journey-legend pointer-events-none absolute end-3 top-3 z-10 hidden w-[196px] rounded-md border border-border/60 px-2.5 py-2 backdrop-blur md:block">
       <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted">{t("legend")}</p>
       <ul className="mt-1 space-y-0.5 text-[10px] text-muted">
         {STATUS_ORDER.map((status) => (
@@ -2196,10 +2263,10 @@ function NodePanel({
 }) {
   const t = useTranslations("journeyAtlas");
   return (
-    <div className="flex min-h-0 flex-col">
+    <div className="rf-journey-panel flex min-h-0 flex-col">
       <div
         aria-label={t("nodeDetails")}
-        className="sticky top-0 z-10 flex gap-1 border-b border-border/60 bg-[#0a182d]/95 px-3 py-2 backdrop-blur"
+        className="rf-journey-panel-tabs sticky top-0 z-10 flex gap-1 border-b border-border/60 px-3 py-2 backdrop-blur"
         role="tablist"
       >
         <button
@@ -2300,7 +2367,7 @@ function NodeDetails({
     );
   }
   return (
-    <div className={`${compact ? "px-4 pb-4" : "p-4"}`} data-testid="node-details">
+    <div className={`rf-journey-node-details ${compact ? "px-4 pb-4" : "p-4"}`} data-testid="node-details">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-accent">
@@ -2350,7 +2417,7 @@ function NodeDetails({
         <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
           {t("pathOwnership")}
         </h3>
-        <ul className="mt-1.5 space-y-1.5">
+        <ul className="mt-1.5 space-y-1.5" data-testid="node-participants">
           {node.participants.map((participant) => (
             <li className="flex items-start gap-2" key={participant.pathId}>
               <span

@@ -188,7 +188,7 @@ export function GalaxyPortal({
             <svg
               aria-label={t("portalTitle")}
               className="h-full w-full"
-              role="img"
+              role="group"
               viewBox={`0 0 ${VIEW} ${VIEW}`}
             >
               <defs>

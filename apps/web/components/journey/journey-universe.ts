@@ -37,8 +37,8 @@ export type UniverseEnvironment = {
   stats: { ornaments: number; stitches: number };
   /** Close-range ornament revealed by the renderer's distance LOD. */
   micro: ThreeNS.Group;
-  /** Translucent spatial crown; kept separate so quality can stay restrained. */
-  glass: ThreeNS.Group;
+  /** Muqarnas-inspired glazed illumination crown; separate for quality LOD. */
+  illumination: ThreeNS.Group;
   skyColor: number;
 };
 
@@ -74,75 +74,87 @@ type Palette = {
 
 const PALETTES: Record<ArtDirection, Palette> = {
   tabriz: {
-    skyTop: "#07142d",
-    skyMid: "#0c2144",
-    skyHorizon: "#183b66",
-    fog: "#0e2646",
-    fieldCenter: "#133a6b",
-    fieldMid: "#0f2e59",
-    fieldOuter: "#0c244a",
-    fieldDeep: "#091b38",
-    royal: "#285b9b",
-    indigo: "#101d42",
-    lapis: "#173a70",
-    gold: "#b8955a",
-    goldDark: "#7a5f34",
-    ivory: "#e7dcc0",
-    turquoise: "#35cfc4",
-    turquoiseLight: "#82e5d7",
-    amethyst: "#9b8fd6",
-    emerald: "#58b8a4",
-    accent: "#a64c62",
-    medallion: "#0d2853",
-    medallionAlt: "#0a2044"
+    skyTop: "#06101e",
+    skyMid: "#0b1c32",
+    skyHorizon: "#1a3450",
+    fog: "#0c1d32",
+    fieldCenter: "#123250",
+    fieldMid: "#0d2741",
+    fieldOuter: "#091d33",
+    fieldDeep: "#071525",
+    royal: "#1f486f",
+    indigo: "#12243f",
+    lapis: "#133254",
+    gold: "#c2a167",
+    goldDark: "#7c6138",
+    ivory: "#ece2c8",
+    turquoise: "#3fd0c2",
+    turquoiseLight: "#8be8dc",
+    amethyst: "#a294d0",
+    emerald: "#62bca9",
+    accent: "#a85a66",
+    medallion: "#112c4d",
+    medallionAlt: "#0d223d"
   },
   isfahan: {
-    skyTop: "#081831",
-    skyMid: "#102a50",
-    skyHorizon: "#204a78",
-    fog: "#122e53",
-    fieldCenter: "#194170",
-    fieldMid: "#12315b",
-    fieldOuter: "#0e264b",
-    fieldDeep: "#0a1c3b",
-    royal: "#2f67a6",
-    indigo: "#122149",
-    lapis: "#1a4179",
-    gold: "#c5ad73",
-    goldDark: "#806c43",
-    ivory: "#ebe1c8",
-    turquoise: "#49d9cf",
-    turquoiseLight: "#9bf0e4",
-    amethyst: "#a99cdd",
-    emerald: "#66c7b7",
-    accent: "#6c92cb",
-    medallion: "#164070",
-    medallionAlt: "#112f5b"
+    skyTop: "#071426",
+    skyMid: "#0d2440",
+    skyHorizon: "#20425f",
+    fog: "#10273f",
+    fieldCenter: "#173b5d",
+    fieldMid: "#112d4b",
+    fieldOuter: "#0c223b",
+    fieldDeep: "#08182b",
+    royal: "#27557f",
+    indigo: "#142747",
+    lapis: "#163a5c",
+    gold: "#cbb27a",
+    goldDark: "#826c43",
+    ivory: "#f0e7d0",
+    turquoise: "#52d9ce",
+    turquoiseLight: "#a4f1e7",
+    amethyst: "#ada1d8",
+    emerald: "#70c9b9",
+    accent: "#6f96c8",
+    medallion: "#1a456a",
+    medallionAlt: "#143557"
   },
   kashan: {
-    skyTop: "#07132a",
-    skyMid: "#0c1f40",
-    skyHorizon: "#193b67",
-    fog: "#0f2648",
-    fieldCenter: "#133764",
-    fieldMid: "#0f2b53",
-    fieldOuter: "#0b2144",
-    fieldDeep: "#081a35",
-    royal: "#24548f",
-    indigo: "#0f1c40",
-    lapis: "#153566",
-    gold: "#c4a05f",
-    goldDark: "#6d552f",
-    ivory: "#e9dfc5",
-    turquoise: "#2db8b2",
-    turquoiseLight: "#7fe0d4",
-    amethyst: "#8f86cf",
-    emerald: "#4ea999",
-    accent: "#9c3b52",
-    medallion: "#0d284f",
-    medallionAlt: "#0a2044"
+    skyTop: "#06111f",
+    skyMid: "#0a1c32",
+    skyHorizon: "#193650",
+    fog: "#0c1f36",
+    fieldCenter: "#11304d",
+    fieldMid: "#0c253e",
+    fieldOuter: "#081c30",
+    fieldDeep: "#061322",
+    royal: "#1d456b",
+    indigo: "#101f3b",
+    lapis: "#11304f",
+    gold: "#c6a263",
+    goldDark: "#6f5731",
+    ivory: "#eee4ca",
+    turquoise: "#34bdb5",
+    turquoiseLight: "#84e3d7",
+    amethyst: "#958bcb",
+    emerald: "#55ad9d",
+    accent: "#a04a5c",
+    medallion: "#10294a",
+    medallionAlt: "#0c203a"
   }
 };
+
+/** Deterministic PRNG (mulberry32) for atmosphere dust and other ambient scatter. */
+export function createSeededRandom(seed: number): () => number {
+  let state = (seed >>> 0) || 0x9e3779b9;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 export function buildEnvironment(
   THREE: typeof ThreeNS,
@@ -158,9 +170,9 @@ export function buildEnvironment(
   const palette = PALETTES[direction];
   const micro = new THREE.Group();
   micro.name = "environment-micro";
-  const glass = new THREE.Group();
-  glass.name = "environment-glass";
-  group.add(micro, glass);
+  const illumination = new THREE.Group();
+  illumination.name = "environment-illumination";
+  group.add(micro, illumination);
 
   const materials = createMaterials(THREE, palette, quality);
 
@@ -170,7 +182,8 @@ export function buildEnvironment(
   addRegionRings(THREE, group, palette, materials);
   addMedallionRelief(THREE, group, direction, palette, materials);
   addFieldRelief(THREE, group, direction, palette, materials);
-  addGlassCrown(THREE, glass, direction, palette, materials, quality, animations);
+  addMainBorder(THREE, group, direction, palette, materials);
+  addMuqarnasCrown(THREE, illumination, direction, palette, materials, quality, animations);
   addMicroOrnament(THREE, micro, direction, palette, materials);
   addRegionLabels(THREE, group, labels, direction);
   addLighting(THREE, group, palette);
@@ -188,7 +201,7 @@ export function buildEnvironment(
     shadows: { enabled: false, mapSize: 0, extent: 0 },
     stats: { ornaments: direction === "tabriz" ? 96 : direction === "isfahan" ? 72 : 64, stitches: 88 },
     micro,
-    glass,
+    illumination,
     skyColor: new THREE.Color(palette.skyHorizon).getHex()
   };
 }
@@ -206,7 +219,7 @@ type CarpetMaterials = {
   turquoise: ThreeNS.MeshStandardMaterial;
   turquoiseGlow: ThreeNS.MeshBasicMaterial;
   silk: ThreeNS.MeshStandardMaterial;
-  glass: ThreeNS.MeshPhysicalMaterial;
+  glaze: ThreeNS.MeshPhysicalMaterial;
   shadow: ThreeNS.MeshBasicMaterial;
   accent: ThreeNS.MeshStandardMaterial;
   branch: ThreeNS.MeshStandardMaterial;
@@ -253,11 +266,11 @@ function createMaterials(
     emissiveIntensity: 0.14
   });
   const branch = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(palette.goldDark).lerp(new THREE.Color(palette.gold), 0.35),
-    roughness: 0.56,
-    metalness: 0.4,
-    emissive: new THREE.Color("#1d160a"),
-    emissiveIntensity: 0.18
+    color: new THREE.Color(palette.goldDark).lerp(new THREE.Color(palette.gold), 0.24),
+    roughness: 0.58,
+    metalness: 0.38,
+    emissive: new THREE.Color("#161107"),
+    emissiveIntensity: 0.1
   });
   const turquoise = new THREE.MeshStandardMaterial({
     color: new THREE.Color("#0f5357"),
@@ -281,18 +294,18 @@ function createMaterials(
     emissive: new THREE.Color("#15253a"),
     emissiveIntensity: 0.42
   });
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(palette.turquoiseLight),
+  const glaze = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
     transparent: true,
-    opacity: 0.17,
-    roughness: 0.08,
-    metalness: 0.12,
+    opacity: 0.76,
+    roughness: 0.24,
+    metalness: 0.14,
     clearcoat: 1,
-    clearcoatRoughness: 0.1,
+    clearcoatRoughness: 0.12,
     side: THREE.DoubleSide,
     depthWrite: false,
-    emissive: new THREE.Color(palette.turquoise),
-    emissiveIntensity: 0.34
+    emissive: new THREE.Color("#0b242e"),
+    emissiveIntensity: 0.3
   });
   const shadow = new THREE.MeshBasicMaterial({
     color: 0x01030a,
@@ -317,7 +330,7 @@ function createMaterials(
     turquoise,
     turquoiseGlow,
     silk,
-    glass,
+    glaze,
     shadow,
     accent,
     branch
@@ -440,13 +453,14 @@ function addAtmosphere(
   }
 
   const count = quality === "low" ? 300 : quality === "balanced" ? 430 : 560;
+  const random = createSeededRandom(0x5eeda11 + count);
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
   const color = new THREE.Color();
   for (let index = 0; index < count; index += 1) {
-    const radius = 220 + Math.random() * 400;
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
+    const radius = 220 + random() * 400;
+    const theta = random() * Math.PI * 2;
+    const phi = Math.acos(2 * random() - 1);
     positions[index * 3] = Math.sin(phi) * Math.cos(theta) * radius;
     positions[index * 3 + 1] = Math.cos(phi) * radius * 0.55 + 44;
     positions[index * 3 + 2] = Math.sin(phi) * Math.sin(theta) * radius;
@@ -540,7 +554,7 @@ function addWovenRelief(
   const warpMaterial = new THREE.MeshBasicMaterial({
     color: new THREE.Color(palette.ivory),
     transparent: true,
-    opacity: 0.14,
+    opacity: 0.105,
     depthWrite: false
   });
   const warps = new THREE.InstancedMesh(
@@ -566,7 +580,7 @@ function addWovenRelief(
   const weftMaterial = new THREE.MeshBasicMaterial({
     color: new THREE.Color(palette.ivory),
     transparent: true,
-    opacity: 0.1,
+    opacity: 0.075,
     depthWrite: false
   });
   for (const radius of [45, 53, 62, 72, 83, 95, 108, 121, 134]) {
@@ -867,6 +881,89 @@ function buildInnerFieldTexture(
     // Outer Qashqai geometric belt (world radius 96..146).
     drawGeometricBelt(ctx, palette, c, toPx, 94, 142);
 
+    // Main border framing the active research field: dark glazed band,
+    // guard stripes, repeating eight-point cartouches and diamond studs.
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(c, c, toPx(66.4), 0, Math.PI * 2);
+    ctx.arc(c, c, toPx(54.2), 0, Math.PI * 2, true);
+    ctx.fillStyle = palette.medallionAlt;
+    ctx.globalAlpha = 0.62;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const borderLines: Array<[number, string, number, number]> = [
+      [53.8, palette.gold, 0.72, 2.2],
+      [55.0, palette.turquoise, 0.58, 1.2],
+      [65.4, palette.ivory, 0.44, 1.1],
+      [66.8, palette.gold, 0.74, 2.4]
+    ];
+    for (const [radius, color, alpha, width] of borderLines) {
+      ctx.beginPath();
+      ctx.arc(c, c, toPx(radius), 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = Math.max(1.2, toPx(width * 0.32));
+      ctx.stroke();
+    }
+    const cartoucheCount = 24;
+    for (let index = 0; index < cartoucheCount; index += 1) {
+      const angle = (index / cartoucheCount) * Math.PI * 2;
+      const cx = c + Math.cos(angle) * toPx(60.2);
+      const cy = c + Math.sin(angle) * toPx(60.2);
+      const radius = toPx(index % 2 === 0 ? 3.1 : 2.65);
+      const fill =
+        index % 4 === 0
+          ? palette.turquoise
+          : index % 4 === 1
+            ? palette.royal
+            : index % 4 === 2
+              ? palette.gold
+              : palette.lapis;
+      drawStar(
+        ctx,
+        cx,
+        cy,
+        8,
+        radius,
+        radius * 0.62,
+        Math.PI / 8,
+        fill,
+        index % 2 === 0 ? palette.gold : palette.ivory,
+        Math.max(1.1, toPx(0.24)),
+        0.84
+      );
+      drawDiamond(
+        ctx,
+        cx,
+        cy,
+        radius * 0.42,
+        palette.medallionAlt,
+        palette.ivory,
+        Math.max(0.9, toPx(0.16)),
+        0.88
+      );
+      drawFloret(ctx, cx, cy, toPx(0.82), palette.ivory, palette.gold, 0.9);
+    }
+    for (const [radius, count] of [
+      [57.1, 48],
+      [63.3, 48]
+    ] as const) {
+      for (let index = 0; index < count; index += 1) {
+        const angle = (index / count) * Math.PI * 2 + Math.PI / count;
+        drawDiamond(
+          ctx,
+          c + Math.cos(angle) * toPx(radius),
+          c + Math.sin(angle) * toPx(radius),
+          toPx(0.72),
+          index % 2 === 0 ? palette.turquoise : palette.gold,
+          palette.medallionAlt,
+          0,
+          0.86
+        );
+      }
+    }
+    ctx.restore();
+
     // Ornamental bands aligned with canonical Journey regions.
     const regionBands: Array<[number, string, number]> = [
       [8.8, palette.gold, 0.34],
@@ -932,8 +1029,8 @@ function drawFloralField(
     ctx.save();
     ctx.rotate(baseAngle);
     ctx.strokeStyle = index % 2 === 0 ? palette.gold : palette.ivory;
-    ctx.globalAlpha = index % 2 === 0 ? 0.58 : 0.46;
-    ctx.lineWidth = Math.max(1.6, toPx(0.17));
+    ctx.globalAlpha = index % 2 === 0 ? 0.38 : 0.3;
+    ctx.lineWidth = Math.max(1.3, toPx(0.13));
     ctx.beginPath();
     const steps = 42;
     for (let step = 0; step <= steps; step += 1) {
@@ -965,7 +1062,7 @@ function drawFloralField(
         angle + flutter,
         leaf % 3 === 0 ? palette.turquoise : palette.medallionAlt,
         leaf % 3 === 0 ? palette.ivory : palette.gold,
-        index < 8 ? 0.88 : 0.72
+        index < 8 ? 0.58 : 0.44
       );
       if (leaf % 2 === 0) {
         const floretAngle = angle - direction * 0.34;
@@ -978,7 +1075,7 @@ function drawFloralField(
           toPx(leaf === 2 ? 2.9 : 2.2),
           leaf === 2 ? palette.ivory : palette.gold,
           leaf === 2 ? palette.gold : palette.turquoise,
-          index < 8 ? 0.88 : 0.68
+          index < 8 ? 0.58 : 0.44
         );
       }
     }
@@ -1000,7 +1097,7 @@ function drawFloralField(
       toPx(index % 2 === 0 ? 5.0 : 3.8),
       index % 3 === 0 ? palette.turquoise : palette.gold,
       palette.medallionAlt,
-      0.56
+      0.42
     );
     ctx.restore();
   }
@@ -1668,99 +1765,299 @@ function addFieldRelief(
   void palette;
 }
 
-function addGlassCrown(
+function addMainBorder(
   THREE: typeof ThreeNS,
-  glassGroup: ThreeNS.Group,
+  group: ThreeNS.Group,
+  direction: ArtDirection,
+  palette: Palette,
+  materials: CarpetMaterials
+) {
+  const y = CARPET_SURFACE + 0.06;
+  const ringDefs: Array<[number, number, ThreeNS.Material]> = [
+    [53.4, 0.085, materials.gold],
+    [54.9, 0.042, materials.turquoise],
+    [65.1, 0.055, materials.ivory],
+    [66.7, 0.095, materials.gold]
+  ];
+  for (const [radius, tube, material] of ringDefs) {
+    const shadowRing = new THREE.Mesh(
+      new THREE.TorusGeometry(radius + 0.1, tube + 0.08, 6, 160),
+      materials.shadow
+    );
+    shadowRing.rotation.x = Math.PI / 2;
+    shadowRing.position.y = y - 0.02;
+    shadowRing.renderOrder = 2;
+    group.add(shadowRing);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 180), material);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = y + 0.04;
+    ring.renderOrder = 2;
+    group.add(ring);
+  }
+
+  const count = direction === "isfahan" ? 28 : 24;
+  const radius = 60.2;
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  const cartouches = new THREE.InstancedMesh(
+    extrudeFlatShape(THREE, starShape(THREE, 8, 2.35, 1.48, Math.PI / 8), 0.075),
+    materials.silk,
+    count
+  );
+  const inlays = new THREE.InstancedMesh(
+    extrudeFlatShape(THREE, starShape(THREE, 8, 1.4, 0.88, Math.PI / 8), 0.05),
+    materials.silk,
+    count
+  );
+  const studs = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(0.16, 0),
+    materials.gold,
+    count * 2
+  );
+  for (let index = 0; index < count; index += 1) {
+    const angle = (index / count) * Math.PI * 2 + Math.PI / count;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    const scale = index % 2 === 0 ? 1 : 0.86;
+    dummy.position.set(x, y + 0.04, z);
+    dummy.rotation.set(0, -angle + Math.PI / 8, 0);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    cartouches.setMatrixAt(index, dummy.matrix);
+    const outer =
+      index % 4 === 0
+        ? palette.turquoise
+        : index % 4 === 1
+          ? palette.royal
+          : index % 4 === 2
+            ? palette.gold
+            : palette.lapis;
+    color.set(outer).lerp(new THREE.Color(palette.fieldMid), 0.18);
+    cartouches.setColorAt(index, color);
+
+    dummy.position.set(x, y + 0.105, z);
+    dummy.rotation.set(0, -angle + Math.PI / 8, 0);
+    dummy.scale.setScalar(scale * 0.92);
+    dummy.updateMatrix();
+    inlays.setMatrixAt(index, dummy.matrix);
+    color
+      .set(index % 2 === 0 ? palette.medallionAlt : palette.ivory)
+      .lerp(new THREE.Color(palette.fieldMid), 0.12);
+    inlays.setColorAt(index, color);
+
+    for (let side = 0; side < 2; side += 1) {
+      const studAngle = angle + (side === 0 ? -1 : 1) * (Math.PI / count);
+      const studRadius = side === 0 ? 57.1 : 63.3;
+      dummy.position.set(
+        Math.cos(studAngle) * studRadius,
+        y + 0.12,
+        Math.sin(studAngle) * studRadius
+      );
+      dummy.rotation.set(0, -studAngle, Math.PI / 4);
+      dummy.scale.set(0.9, 1.45, 0.9);
+      dummy.updateMatrix();
+      studs.setMatrixAt(index * 2 + side, dummy.matrix);
+    }
+  }
+  cartouches.instanceMatrix.needsUpdate = true;
+  if (cartouches.instanceColor) cartouches.instanceColor.needsUpdate = true;
+  inlays.instanceMatrix.needsUpdate = true;
+  if (inlays.instanceColor) inlays.instanceColor.needsUpdate = true;
+  studs.instanceMatrix.needsUpdate = true;
+  cartouches.renderOrder = 2;
+  inlays.renderOrder = 2;
+  studs.renderOrder = 2;
+  group.add(cartouches, inlays, studs);
+
+  // Four larger corner medallions anchor the main border at the diagonals.
+  const cornerCount = 4;
+  const corners = new THREE.InstancedMesh(
+    extrudeFlatShape(THREE, starShape(THREE, 16, 4.1, 2.65, Math.PI / 16), 0.085),
+    materials.silk,
+    cornerCount
+  );
+  const cornerInlays = new THREE.InstancedMesh(
+    extrudeFlatShape(THREE, starShape(THREE, 16, 2.25, 1.42, Math.PI / 16), 0.055),
+    materials.silk,
+    cornerCount
+  );
+  for (let index = 0; index < cornerCount; index += 1) {
+    const angle = (index / cornerCount) * Math.PI * 2 + Math.PI / 4;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    dummy.position.set(x, y + 0.14, z);
+    dummy.rotation.set(0, -angle + Math.PI / 16, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    corners.setMatrixAt(index, dummy.matrix);
+    color
+      .set(index % 2 === 0 ? palette.gold : palette.turquoise)
+      .lerp(new THREE.Color(palette.fieldMid), 0.14);
+    corners.setColorAt(index, color);
+
+    dummy.position.set(x, y + 0.2, z);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    cornerInlays.setMatrixAt(index, dummy.matrix);
+    color
+      .set(index % 2 === 0 ? palette.medallionAlt : palette.ivory)
+      .lerp(new THREE.Color(palette.fieldMid), 0.1);
+    cornerInlays.setColorAt(index, color);
+  }
+  corners.instanceMatrix.needsUpdate = true;
+  if (corners.instanceColor) corners.instanceColor.needsUpdate = true;
+  cornerInlays.instanceMatrix.needsUpdate = true;
+  if (cornerInlays.instanceColor) cornerInlays.instanceColor.needsUpdate = true;
+  corners.renderOrder = 2;
+  cornerInlays.renderOrder = 2;
+  group.add(corners, cornerInlays);
+  void direction;
+}
+
+/**
+ * Persianate illumination crown: stepped glazed muqarnas cells and tiled
+ * finials replace the previous generic glass-petal / crystal accents. The
+ * crown is laid into the carpet like a tiled dome seen from above, with a
+ * restrained glazed pulse that is disabled under reduced motion.
+ */
+function addMuqarnasCrown(
+  THREE: typeof ThreeNS,
+  illuminationGroup: ThreeNS.Group,
   direction: ArtDirection,
   palette: Palette,
   materials: CarpetMaterials,
   quality: EffectiveQuality,
   animations: UniverseEnvironment["animations"]
 ) {
-  const count = direction === "isfahan" ? 16 : direction === "kashan" ? 8 : 12;
-  const petalShape = crownPetalShape(THREE);
-  const petals = new THREE.InstancedMesh(
-    new THREE.ShapeGeometry(petalShape),
-    materials.glass,
-    count
-  );
+  const baseY = 0.96;
+  const tiers: Array<{ count: number; radius: number; scale: number; y: number; phase: number }> =
+    direction === "isfahan"
+      ? [
+          { count: 12, radius: 20.4, scale: 0.92, y: baseY, phase: 0 },
+          { count: 8, radius: 25.6, scale: 1.14, y: baseY + 0.16, phase: Math.PI / 8 }
+        ]
+      : direction === "kashan"
+        ? [
+            { count: 8, radius: 20.8, scale: 1.02, y: baseY, phase: 0 },
+            { count: 12, radius: 26.0, scale: 1.12, y: baseY + 0.16, phase: Math.PI / 12 }
+          ]
+        : [
+            { count: 16, radius: 20.2, scale: 0.9, y: baseY, phase: 0 },
+            { count: 12, radius: 25.8, scale: 1.1, y: baseY + 0.16, phase: Math.PI / 12 }
+          ];
+  const total = tiers.reduce((sum, tier) => sum + tier.count, 0);
+  const cellGeometry = new THREE.ShapeGeometry(muqarnasCellShape(THREE));
+  const cells = new THREE.InstancedMesh(cellGeometry, materials.glaze, total);
+  const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+  const spin = new THREE.Quaternion();
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
-  const baseRadius = direction === "isfahan" ? 21.4 : 22.4;
-  for (let index = 0; index < count; index += 1) {
-    const angle = (index / count) * Math.PI * 2 + Math.PI / count;
-    const radius = baseRadius;
-    dummy.position.set(Math.cos(angle) * radius, 1.5, Math.sin(angle) * radius);
-    // Petal long axis rises vertically; leaf plane faces radially outward.
-    dummy.rotation.set(0, Math.PI / 2 - angle, 0);
-    dummy.rotation.z = -0.14;
-    dummy.scale.set(direction === "isfahan" ? 0.42 : 0.46, direction === "isfahan" ? 0.56 : 0.64, 1);
-    dummy.updateMatrix();
-    petals.setMatrixAt(index, dummy.matrix);
-    color.set(
-      index % 3 === 0
-        ? palette.turquoiseLight
-        : index % 3 === 1
-          ? palette.amethyst
-          : palette.ivory
-    );
-    petals.setColorAt(index, color);
-  }
-  petals.instanceMatrix.needsUpdate = true;
-  if (petals.instanceColor) petals.instanceColor.needsUpdate = true;
-  petals.renderOrder = 6;
-  glassGroup.add(petals);
+  let instance = 0;
+  tiers.forEach((tier, tierIndex) => {
+    for (let index = 0; index < tier.count; index += 1) {
+      const angle = (index / tier.count) * Math.PI * 2 + tier.phase;
+      dummy.position.set(
+        Math.cos(angle) * tier.radius,
+        tier.y + (index % 2) * 0.035,
+        Math.sin(angle) * tier.radius
+      );
+      spin.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -angle);
+      dummy.quaternion.copy(spin).multiply(flat);
+      dummy.scale.set(tier.scale * 0.84, tier.scale * 1.04, 1);
+      dummy.updateMatrix();
+      cells.setMatrixAt(instance, dummy.matrix);
+      const tint =
+        tierIndex === 0
+          ? index % 3 === 0
+            ? palette.turquoise
+            : index % 3 === 1
+              ? palette.lapis
+              : palette.emerald
+          : index % 3 === 0
+            ? palette.ivory
+            : index % 3 === 1
+              ? palette.gold
+              : palette.turquoiseLight;
+      color.set(tint).lerp(new THREE.Color(palette.medallionAlt), tierIndex === 0 ? 0.24 : 0.36);
+      cells.setColorAt(instance, color);
+      instance += 1;
+    }
+  });
+  cells.instanceMatrix.needsUpdate = true;
+  if (cells.instanceColor) cells.instanceColor.needsUpdate = true;
+  cells.renderOrder = 5;
+  illuminationGroup.add(cells);
 
-  // Rising faceted crystals at the four diagonals; restrained punctuation.
-  const crystalCount = 4;
-  const crystals = new THREE.InstancedMesh(
-    new THREE.OctahedronGeometry(0.52, 0),
-    materials.glass,
-    crystalCount
-  );
-  for (let index = 0; index < crystalCount; index += 1) {
-    const angle = (index / crystalCount) * Math.PI * 2 + Math.PI / 4;
-    const radius = direction === "kashan" ? 27 : 29;
-    dummy.position.set(Math.cos(angle) * radius, 0.92, Math.sin(angle) * radius);
-    dummy.rotation.set(0.2, angle, 0.1);
-    dummy.scale.set(0.34, 1.05, 0.34);
-    dummy.updateMatrix();
-    crystals.setMatrixAt(index, dummy.matrix);
-    color.set(index % 2 === 0 ? palette.turquoiseLight : palette.ivory);
-    crystals.setColorAt(index, color);
-  }
-  crystals.instanceMatrix.needsUpdate = true;
-  if (crystals.instanceColor) crystals.instanceColor.needsUpdate = true;
-  crystals.renderOrder = 6;
-  glassGroup.add(crystals);
+  // Gold and ivory ribs frame each muqarnas tier like glazed tile borders.
+  const ribs: Array<[number, number, ThreeNS.Material]> = [
+    [18.2, 0.075, materials.gold],
+    [23.2, 0.055, materials.ivory],
+    [28.6, 0.085, materials.gold]
+  ];
+  ribs.forEach(([radius, tube, material], index) => {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 6, 140), material);
+    rib.rotation.x = Math.PI / 2;
+    rib.position.y = baseY - 0.08 + index * 0.11;
+    rib.renderOrder = 5;
+    illuminationGroup.add(rib);
+  });
 
-  // Gold sockets anchor each crystal into the woven surface. Dedicated
-  // transparent material so glass-group LOD fades them with the crystals.
-  const socketMaterial = materials.gold.clone();
-  socketMaterial.transparent = true;
-  socketMaterial.depthWrite = false;
-  socketMaterial.opacity = 0.9;
-  const sockets = new THREE.InstancedMesh(
-    new THREE.TorusGeometry(0.34, 0.06, 6, 24),
-    socketMaterial,
-    crystalCount
+  // Stepped star finials at the four diagonals read as tiled muqarnas
+  // pinnacles from the elevated camera rather than faceted crystals.
+  const finialTiers = 3;
+  const finials = new THREE.InstancedMesh(
+    extrudeFlatShape(THREE, starShape(THREE, 8, 1.45, 0.9, Math.PI / 8), 0.12),
+    materials.silk,
+    finialTiers * 4
   );
-  for (let index = 0; index < crystalCount; index += 1) {
-    const angle = (index / crystalCount) * Math.PI * 2 + Math.PI / 4;
-    const radius = direction === "kashan" ? 27 : 29;
-    dummy.position.set(Math.cos(angle) * radius, CARPET_SURFACE + 0.14, Math.sin(angle) * radius);
-    dummy.rotation.set(Math.PI / 2, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    sockets.setMatrixAt(index, dummy.matrix);
+  let finialInstance = 0;
+  for (let corner = 0; corner < 4; corner += 1) {
+    const angle = (corner / 4) * Math.PI * 2 + Math.PI / 4;
+    const radius = direction === "kashan" ? 27.2 : 28.4;
+    for (let tier = 0; tier < finialTiers; tier += 1) {
+      dummy.position.set(
+        Math.cos(angle) * radius,
+        baseY + 0.04 + tier * 0.22,
+        Math.sin(angle) * radius
+      );
+      dummy.rotation.set(0, -angle + tier * 0.2, 0);
+      dummy.scale.setScalar(1 - tier * 0.24);
+      dummy.updateMatrix();
+      finials.setMatrixAt(finialInstance, dummy.matrix);
+      color
+        .set(tier === 0 ? palette.gold : tier === 1 ? palette.turquoise : palette.ivory)
+        .lerp(new THREE.Color(palette.medallionAlt), 0.14);
+      finials.setColorAt(finialInstance, color);
+      finialInstance += 1;
+    }
   }
-  sockets.instanceMatrix.needsUpdate = true;
-  glassGroup.add(sockets);
+  finials.instanceMatrix.needsUpdate = true;
+  if (finials.instanceColor) finials.instanceColor.needsUpdate = true;
+  finials.renderOrder = 5;
+  illuminationGroup.add(finials);
+
+  // Small gold tile seals between the tiers; one instanced draw.
+  const sealCount = 12;
+  const seals = new THREE.InstancedMesh(
+    extrudeFlatShape(THREE, starShape(THREE, 4, 0.34, 0.2, Math.PI / 4), 0.05),
+    materials.gold,
+    sealCount
+  );
+  for (let index = 0; index < sealCount; index += 1) {
+    const angle = (index / sealCount) * Math.PI * 2 + Math.PI / 12;
+    dummy.position.set(Math.cos(angle) * 22.4, baseY + 0.14, Math.sin(angle) * 22.4);
+    dummy.rotation.set(0, -angle + Math.PI / 4, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    seals.setMatrixAt(index, dummy.matrix);
+  }
+  seals.instanceMatrix.needsUpdate = true;
+  seals.renderOrder = 5;
+  illuminationGroup.add(seals);
 
   if (quality !== "low") {
     animations.push((time) => {
-      // Keep glass opacity stable so distance LOD can fade it smoothly.
-      materials.turquoise.emissiveIntensity = 0.98 + Math.sin(time * 0.7) * 0.1;
+      materials.glaze.emissiveIntensity = 0.28 + Math.sin(time * 0.55) * 0.05;
     });
   }
   void palette;
@@ -2269,6 +2566,17 @@ function starShape(
     if (index === 0) shape.moveTo(x, y);
     else shape.lineTo(x, y);
   }
+  shape.closePath();
+  return shape;
+}
+
+function muqarnasCellShape(THREE: typeof ThreeNS): ThreeNS.Shape {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -1.65);
+  shape.bezierCurveTo(0.72, -1.2, 1.02, -0.35, 0.94, 0.45);
+  shape.bezierCurveTo(0.86, 1.05, 0.42, 1.45, 0, 1.8);
+  shape.bezierCurveTo(-0.42, 1.45, -0.86, 1.05, -0.94, 0.45);
+  shape.bezierCurveTo(-1.02, -0.35, -0.72, -1.2, 0, -1.65);
   shape.closePath();
   return shape;
 }

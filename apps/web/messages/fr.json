@@ -1931,6 +1931,8 @@
     "qualityHigh": "Haute qualité",
     "qualityLow": "Performance",
     "webglUnavailable": "Le rendu 3D est indisponible sur cet appareil. Les vues Graphe, Arbre, Chronologie et Plan affichent les mêmes données canoniques.",
+    "fallbackTitle": "Vue tissée",
+    "fallbackHint": "Sélectionnez une ressource dans la carte plane du tapis pour l’inspecter ; chaque nœud provient des mêmes données canoniques.",
     "emptyJourney": "Aucune ressource visible sur les parcours sélectionnés.",
     "timelineHeading": "Chronologie de recherche",
     "timelineDescription": "Ressources ordonnées selon leur ajout à un parcours. Les répétitions sont fusionnées.",

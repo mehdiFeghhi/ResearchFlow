@@ -19,7 +19,7 @@
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrismaClient, type Prisma } from "@prisma/client";
@@ -30,6 +30,7 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "../../..");
 const DEFAULT_OUTPUT_DIR = path.join(REPO_ROOT, "docs/reports/m2-visual-qa/baseline");
 const DESKTOP = { width: 1440, height: 900 } as const;
+const TABLET = { width: 768, height: 1024 } as const;
 const MOBILE = { width: 390, height: 844 } as const;
 const FIXTURE_PASSWORD = "m2-visual-qa-password-123";
 const REQUIRED_DIMENSIONS = [
@@ -85,6 +86,7 @@ type Fixture = {
   primaryJourneyId: string;
   secondJourneyId: string;
   primaryPathIds: string[];
+  sharedReportId: string;
   counts: {
     papers: number;
     seededRelationships: number;
@@ -1062,6 +1064,7 @@ async function seedFixture(db: PrismaClient): Promise<Fixture> {
     primaryJourneyId: primaryJourney.id,
     secondJourneyId: secondJourney.id,
     primaryPathIds: [pathA.id, pathB.id, pathC.id, pathD.id],
+    sharedReportId: report3.id,
     counts: {
       papers: PAPER_SEEDS.length,
       seededRelationships: relationships.length,
@@ -1180,6 +1183,7 @@ async function withPage(
       { name: "NEXT_LOCALE", value: options.locale, domain: cookieDomain, path: "/" }
     ]);
     const page = await context.newPage();
+    await page.addInitScript("window.__name = window.__name || ((fn) => fn);");
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(`console: ${message.text()}`);
     });
@@ -1263,6 +1267,144 @@ async function capture(
   return record;
 }
 
+type JourneyMetrics = {
+  state: string | null;
+  quality: string | null;
+  renderer: string | null;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  initMs: number;
+  cameraElevation: number;
+  cameraDistance: number;
+  nodeCount: number;
+  visibleNodes: number;
+  visibleRatio: number;
+  transition: string | null;
+  context: string | null;
+  canvas: { width: number; height: number } | null;
+};
+
+async function readJourneyMetrics(page: Page): Promise<JourneyMetrics> {
+  return page.evaluate(() => {
+    const host = document.querySelector('[data-testid="journey-atlas-host"]') as HTMLElement | null;
+    const data = host?.dataset ?? {};
+    const canvas = host?.querySelector("canvas");
+    const rect = canvas?.getBoundingClientRect();
+    return {
+      state: data.journeyState ?? null,
+      quality: data.journeyQuality ?? null,
+      renderer: data.journeyRenderer ?? null,
+      drawCalls: Number(data.journeyDrawCalls ?? 0),
+      triangles: Number(data.journeyTriangles ?? 0),
+      geometries: Number(data.journeyGeometries ?? 0),
+      textures: Number(data.journeyTextures ?? 0),
+      initMs: Number(data.journeyInitMs ?? 0),
+      cameraElevation: Number(data.journeyCameraElevation ?? 0),
+      cameraDistance: Number(data.journeyCameraDistance ?? 0),
+      nodeCount: Number(data.journeyNodeCount ?? 0),
+      visibleNodes: Number(data.journeyVisibleNodes ?? 0),
+      visibleRatio: Number(data.journeyVisibleRatio ?? 0),
+      transition: data.journeyTransition ?? null,
+      context: data.journeyContext ?? null,
+      canvas: rect ? { width: Math.round(rect.width), height: Math.round(rect.height) } : null
+    };
+  });
+}
+
+async function measureJourneyFrames(
+  page: Page,
+  durationMs = 5000
+): Promise<{
+  frames: number;
+  durationMs: number;
+  avgFrameMs: number;
+  fps: number;
+  p95FrameMs: number;
+  maxFrameMs: number;
+}> {
+  return page.evaluate(
+    (duration) =>
+      new Promise((resolve) => {
+        const samples: number[] = [];
+        let last = performance.now();
+        const start = last;
+        const tick = (now: number) => {
+          const delta = now - last;
+          last = now;
+          if (now - start > 40) samples.push(delta);
+          if (now - start < duration) {
+            requestAnimationFrame(tick);
+            return;
+          }
+          samples.sort((a, b) => a - b);
+          const average =
+            samples.reduce((total, value) => total + value, 0) / Math.max(samples.length, 1);
+          resolve({
+            frames: samples.length,
+            durationMs: Math.round(now - start),
+            avgFrameMs: Number(average.toFixed(2)),
+            fps: Number((1000 / Math.max(average, 0.001)).toFixed(2)),
+            p95FrameMs: Number(
+              (samples[Math.floor(samples.length * 0.95)] ?? average).toFixed(2)
+            ),
+            maxFrameMs: Number((samples[samples.length - 1] ?? average).toFixed(2))
+          });
+        };
+        requestAnimationFrame(tick);
+      }),
+    durationMs
+  );
+}
+
+async function runJourneyAxe(
+  page: Page,
+  label: string
+): Promise<Array<{ id: string; impact: string | null; help: string; nodes: string[] }>> {
+  const source = await readFile(
+    path.join(REPO_ROOT, "apps/web/node_modules/axe-core/axe.min.js"),
+    "utf8"
+  );
+  await page.addScriptTag({ content: source });
+  const violations = await page.evaluate(async () => {
+    const axe = (
+      window as unknown as {
+        axe: {
+          run: (
+            context: Document,
+            options: unknown
+          ) => Promise<{
+            violations: Array<{
+              id: string;
+              impact: string | null;
+              help: string;
+              nodes: Array<{ target: string[] }>;
+            }>;
+          }>;
+        };
+      }
+    ).axe;
+    const report = await axe.run(document, {
+      runOnly: {
+        type: "tag",
+        values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+      }
+    });
+    return report.violations.map((violation) => ({
+      id: violation.id,
+      impact: violation.impact,
+      help: violation.help,
+      nodes: violation.nodes.slice(0, 5).map((node) => node.target.join(" "))
+    }));
+  });
+  console.log(`AXE ${label}: ${violations.length} violation type(s)`);
+  for (const violation of violations) {
+    console.log(`  - ${violation.id} [${violation.impact}] ${violation.help}`);
+  }
+  return violations;
+}
+
 async function main(): Promise<void> {
   const databaseUrl = process.env.M2_VISUAL_QA_DATABASE_URL;
   if (!databaseUrl) {
@@ -1287,6 +1429,10 @@ async function main(): Promise<void> {
   let fixture: Fixture | undefined;
   const records: CaptureRecord[] = [];
   const allErrors: Array<{ scenario: string; message: string }> = [];
+  const journeyEvidence: Record<string, unknown> = { captures: {}, axe: {} };
+  const extendedJourney =
+    process.env.M2_VISUAL_QA_JOURNEY_EXTENDED === "1" ||
+    process.env.M2_VISUAL_QA_MILESTONE === "M2-2";
   let rendererInfo = "unknown";
 
   try {
@@ -1429,6 +1575,7 @@ async function main(): Promise<void> {
           },
           records
         );
+        journeyEvidence.initial = await readJourneyMetrics(page);
 
         await page
           .locator(`button[data-node-key="PAPER:${seededFixture.focalPaperId}"]`)
@@ -1468,6 +1615,7 @@ async function main(): Promise<void> {
           },
           records
         );
+        journeyEvidence.focused = await readJourneyMetrics(page);
 
         await page.goto(`${baseUrl}${journeyUrl}`, { waitUntil: "domcontentloaded" });
         await waitForJourney(page);
@@ -1506,6 +1654,328 @@ async function main(): Promise<void> {
       },
       allErrors
     );
+
+    // M2-2 extended Journey evidence: path focus, shared-resource selection,
+    // Escape return, context loss/restore, tablet, reduced-motion focus and axe.
+    if (extendedJourney) {
+      const sharedSelectedUrl =
+        `${journeyUrl}&entityType=REPORT&entityId=${encodeURIComponent(seededFixture.sharedReportId)}`;
+
+      await withPage(
+        browser,
+        baseUrl,
+        storageState,
+        cookieDomain,
+        { viewport: DESKTOP, locale: "en", scenario: "journey-extended-desktop" },
+        async ({ page }) => {
+          await page.goto(`${baseUrl}${journeyUrl}`, { waitUntil: "domcontentloaded" });
+          await waitForJourney(page);
+          const initial = await readJourneyMetrics(page);
+          const frameStats = await measureJourneyFrames(page, 5000);
+          journeyEvidence.performance = {
+            ...initial,
+            frameStats,
+            note: "Local headless Chromium software WebGL (SwiftShader/llvmpipe); not a hardware-GPU benchmark."
+          };
+
+          // Escape returns from focused selection to the elevated overview.
+          await page
+            .locator(`button[data-node-key="PAPER:${seededFixture.focalPaperId}"]`)
+            .first()
+            .evaluate((element) => (element as HTMLElement).click());
+          await page.waitForTimeout(1100);
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(1100);
+          journeyEvidence.escapeReturn = {
+            ...(await readJourneyMetrics(page)),
+            selectionCleared: (await page.locator('[data-testid="journey-selected-label"]').evaluate((element) => (element as HTMLElement).style.opacity)) === "0"
+          };
+
+          // Focus one researcher-owned path.
+          const pathFocusButton = page.locator("[data-path-id] button[aria-pressed]").first();
+          await pathFocusButton.click();
+          await page.waitForTimeout(300);
+          const transitionDuringPathFocus = await page.evaluate(() => {
+            const host = document.querySelector('[data-testid="journey-atlas-host"]') as HTMLElement | null;
+            return host?.dataset.journeyTransition ?? null;
+          });
+          await page.waitForTimeout(1100);
+          await capture(
+            page,
+            outputDir,
+            "journey-path-focused-desktop-en.png",
+            {
+              surface: "journey",
+              state: "path-focused",
+              dimensions: ["overview", "path-focus", "desktop", "ltr-en"],
+              viewport: DESKTOP,
+              locale: "en",
+              description:
+                "Focused individual researcher path with surrounding overlapping and diverging paths kept in context."
+            },
+            records
+          );
+          journeyEvidence.pathFocus = {
+            ...(await readJourneyMetrics(page)),
+            transitionObserved: transitionDuringPathFocus,
+            focusedPathCount: await page.locator('[data-path-id][data-focused="true"]').count()
+          };
+
+          // Shared canonical resource selected with all participating paths.
+          await page.goto(`${baseUrl}${sharedSelectedUrl}`, { waitUntil: "domcontentloaded" });
+          await waitForJourney(page);
+          await page.waitForTimeout(1200);
+          await capture(
+            page,
+            outputDir,
+            "journey-shared-resource-selected-desktop-en.png",
+            {
+              surface: "journey",
+              state: "shared-resource-selected",
+              dimensions: ["focused-selected", "shared-resource", "desktop", "ltr-en"],
+              viewport: DESKTOP,
+              locale: "en",
+              description:
+                "Shared canonical report selected with one object, multiple path ports and all participants listed in the inspector."
+            },
+            records
+          );
+          journeyEvidence.sharedResource = {
+            ...(await readJourneyMetrics(page)),
+            participantCount: await page
+              .locator('[data-testid="node-participants"]:visible li')
+              .count()
+          };
+
+          // WebGL context loss -> interactive fallback -> context restore.
+          await page.goto(`${baseUrl}${journeyUrl}`, { waitUntil: "domcontentloaded" });
+          await waitForJourney(page);
+          const contextLossSupported = await page.evaluate(() => {
+            const canvas = document.querySelector(
+              '[data-testid="journey-atlas-host"] canvas'
+            ) as HTMLCanvasElement | null;
+            const gl = (canvas?.getContext("webgl2") ?? canvas?.getContext("webgl")) as
+              | WebGLRenderingContext
+              | null;
+            const extension = gl?.getExtension("WEBGL_lose_context");
+            if (!extension) return false;
+            (window as unknown as { __rfLoseContext?: WEBGL_lose_context }).__rfLoseContext =
+              extension;
+            extension.loseContext();
+            return true;
+          });
+          if (contextLossSupported) {
+            await page
+              .locator('[data-testid="journey-fallback"]')
+              .waitFor({ state: "visible", timeout: 10_000 });
+            await page.waitForTimeout(300);
+            await capture(
+              page,
+              outputDir,
+              "journey-context-loss-fallback-desktop-en.png",
+              {
+                surface: "journey",
+                state: "context-loss",
+                dimensions: ["fallback", "context-loss", "desktop", "ltr-en"],
+                viewport: DESKTOP,
+                locale: "en",
+                description:
+                  "WebGL context-loss fallback showing the interactive 2D carpet map over the same canonical data."
+              },
+              records
+            );
+            const lossMetrics = await readJourneyMetrics(page);
+            await page.evaluate(() => {
+              (window as unknown as { __rfLoseContext?: WEBGL_lose_context }).__rfLoseContext?.restoreContext();
+            });
+            await page.waitForFunction(
+              () => {
+                const host = document.querySelector(
+                  '[data-testid="journey-atlas-host"]'
+                ) as HTMLElement | null;
+                return (
+                  host?.dataset.journeyState === "ready" &&
+                  host?.dataset.journeyContext === "ok" &&
+                  Number(host?.dataset.journeyDrawCalls ?? "0") > 0
+                );
+              },
+              undefined,
+              { timeout: 20_000 }
+            );
+            await page.waitForTimeout(900);
+            await capture(
+              page,
+              outputDir,
+              "journey-context-restored-desktop-en.png",
+              {
+                surface: "journey",
+                state: "context-restored",
+                dimensions: ["overview", "context-restored", "desktop", "ltr-en"],
+                viewport: DESKTOP,
+                locale: "en",
+                description:
+                  "Three.js scene restored after WebGL context return, with canonical nodes and paths re-rendered."
+              },
+              records
+            );
+            journeyEvidence.contextLoss = {
+              supported: true,
+              lossMetrics,
+              restored: await readJourneyMetrics(page)
+            };
+          } else {
+            journeyEvidence.contextLoss = {
+              supported: false,
+              reason: "WEBGL_lose_context extension unavailable"
+            };
+          }
+        },
+        allErrors
+      );
+
+      await withPage(
+        browser,
+        baseUrl,
+        storageState,
+        cookieDomain,
+        { viewport: TABLET, locale: "en", scenario: "journey-tablet" },
+        async ({ page }) => {
+          await page.goto(`${baseUrl}${journeyUrl}`, { waitUntil: "domcontentloaded" });
+          await waitForJourney(page);
+          await capture(
+            page,
+            outputDir,
+            "journey-tablet-overview-en.png",
+            {
+              surface: "journey",
+              state: "overview",
+              dimensions: ["overview", "tablet", "ltr-en"],
+              viewport: TABLET,
+              locale: "en",
+              description: "Tablet 768×1024 Research Journey elevated overview."
+            },
+            records
+          );
+          journeyEvidence.tabletOverview = await readJourneyMetrics(page);
+          await page.goto(`${baseUrl}${journeySelectedUrl}`, { waitUntil: "domcontentloaded" });
+          await waitForJourney(page);
+          await page.waitForTimeout(1300);
+          await capture(
+            page,
+            outputDir,
+            "journey-tablet-focused-selected-en.png",
+            {
+              surface: "journey",
+              state: "focused-selected",
+              dimensions: ["focused-selected", "tablet", "ltr-en"],
+              viewport: TABLET,
+              locale: "en",
+              description: "Tablet 768×1024 Journey with the shared focal paper selected and details open."
+            },
+            records
+          );
+          journeyEvidence.tabletFocused = await readJourneyMetrics(page);
+        },
+        allErrors
+      );
+
+      await withPage(
+        browser,
+        baseUrl,
+        storageState,
+        cookieDomain,
+        {
+          viewport: DESKTOP,
+          locale: "en",
+          scenario: "journey-reduced-motion-focused",
+          reducedMotion: "reduce"
+        },
+        async ({ page }) => {
+          await page.goto(`${baseUrl}${journeySelectedUrl}`, { waitUntil: "domcontentloaded" });
+          await waitForJourney(page);
+          await capture(
+            page,
+            outputDir,
+            "journey-reduced-motion-focused-desktop-en.png",
+            {
+              surface: "journey",
+              state: "focused-selected",
+              dimensions: ["focused-selected", "reduced-motion", "desktop", "ltr-en"],
+              viewport: DESKTOP,
+              locale: "en",
+              description:
+                "Focused selection under prefers-reduced-motion: reduce; framing lands immediately without camera travel."
+            },
+            records
+          );
+          journeyEvidence.reducedMotionFocused = await readJourneyMetrics(page);
+        },
+        allErrors
+      );
+
+      const axeCases: Array<{
+        key: string;
+        url: string;
+        viewport: Viewport;
+        locale: LocaleCode;
+        disableWebGL?: boolean;
+      }> = [
+        { key: "journey-overview-desktop-en", url: journeyUrl, viewport: DESKTOP, locale: "en" },
+        {
+          key: "journey-focused-desktop-en",
+          url: journeySelectedUrl,
+          viewport: DESKTOP,
+          locale: "en"
+        },
+        { key: "journey-overview-mobile-en", url: journeyUrl, viewport: MOBILE, locale: "en" },
+        { key: "journey-overview-desktop-fa", url: journeyUrl, viewport: DESKTOP, locale: "fa" },
+        {
+          key: "journey-fallback-desktop-en",
+          url: journeyUrl,
+          viewport: DESKTOP,
+          locale: "en",
+          disableWebGL: true
+        }
+      ];
+      for (const testCase of axeCases) {
+        await withPage(
+          browser,
+          baseUrl,
+          storageState,
+          cookieDomain,
+          {
+            viewport: testCase.viewport,
+            locale: testCase.locale,
+            scenario: `axe-${testCase.key}`,
+            ...(testCase.disableWebGL ? { initScript: DISABLE_WEBGL_SCRIPT } : {})
+          },
+          async ({ page }) => {
+            await page.goto(`${baseUrl}${testCase.url}`, { waitUntil: "domcontentloaded" });
+            if (testCase.disableWebGL) {
+              await page.locator('[data-testid="journey-experience"]').first().waitFor({ state: "visible", timeout: 30_000 });
+              await page.locator('[data-testid="journey-fallback"]').waitFor({ state: "visible", timeout: 30_000 });
+              await page.waitForTimeout(500);
+            } else {
+              await waitForJourney(page);
+            }
+            (journeyEvidence.axe as Record<string, unknown>)[testCase.key] = await runJourneyAxe(
+              page,
+              testCase.key
+            );
+          },
+          allErrors
+        );
+      }
+      journeyEvidence.captures = {
+        pathFocused: "journey-path-focused-desktop-en.png",
+        sharedResourceSelected: "journey-shared-resource-selected-desktop-en.png",
+        contextLossFallback: "journey-context-loss-fallback-desktop-en.png",
+        contextRestored: "journey-context-restored-desktop-en.png",
+        tabletOverview: "journey-tablet-overview-en.png",
+        tabletFocused: "journey-tablet-focused-selected-en.png",
+        reducedMotionFocused: "journey-reduced-motion-focused-desktop-en.png"
+      };
+    }
 
     // Galaxy loading state (delayed neighborhood fetch).
     await withPage(
@@ -2001,6 +2471,53 @@ async function main(): Promise<void> {
       }
     }
 
+    if (extendedJourney) {
+      const initialMetrics = journeyEvidence.initial as JourneyMetrics | undefined;
+      if (!initialMetrics) fail("Journey evidence is missing the initial metrics.");
+      if (initialMetrics.cameraElevation < 45) {
+        fail(`Journey establishing elevation ${initialMetrics.cameraElevation}° is below 45°.`);
+      }
+      if (initialMetrics.visibleRatio < 0.65 || initialMetrics.visibleNodes < 6) {
+        fail(
+          `Journey establishing view shows ${initialMetrics.visibleNodes}/${initialMetrics.nodeCount} ` +
+            `nodes (${initialMetrics.visibleRatio}); expected ≥65% and ≥6.`
+        );
+      }
+      const shared = journeyEvidence.sharedResource as
+        | { participantCount?: number }
+        | undefined;
+      if ((shared?.participantCount ?? 0) < 2) {
+        fail("Journey shared-resource selection did not list multiple participants.");
+      }
+      const pathFocus = journeyEvidence.pathFocus as
+        | { transitionObserved?: string | null; focusedPathCount?: number; cameraDistance?: number }
+        | undefined;
+      if (pathFocus?.transitionObserved !== "active") {
+        fail("Journey path focus did not use the eased camera transition.");
+      }
+      if ((pathFocus?.focusedPathCount ?? 0) < 1) {
+        fail("Journey path focus did not mark the selected researcher path.");
+      }
+      if ((pathFocus?.cameraDistance ?? initialMetrics.cameraDistance) >= initialMetrics.cameraDistance) {
+        fail("Journey path focus did not approach the focused researcher path.");
+      }
+      const contextLoss = journeyEvidence.contextLoss as
+        | { supported?: boolean; restored?: { context?: string; drawCalls?: number } }
+        | undefined;
+      if (
+        contextLoss?.supported &&
+        (contextLoss.restored?.context !== "ok" || (contextLoss.restored?.drawCalls ?? 0) < 1)
+      ) {
+        fail("Journey WebGL context did not restore the canonical scene.");
+      }
+      const axeResults = journeyEvidence.axe as Record<string, Array<{ id: string }>>;
+      const axeCount = Object.values(axeResults).reduce(
+        (total, violations) => total + violations.length,
+        0
+      );
+      if (axeCount > 0) fail(`Journey axe scans reported ${axeCount} violation type(s).`);
+    }
+
     const manifest = {
       schemaVersion: 1,
       milestone: process.env.M2_VISUAL_QA_MILESTONE ?? "M2-0",
@@ -2017,7 +2534,7 @@ async function main(): Promise<void> {
         webglRenderer: rendererInfo,
         headless: true
       },
-      viewports: { desktop: DESKTOP, mobile: MOBILE, deviceScaleFactor: 1 },
+      viewports: { desktop: DESKTOP, tablet: TABLET, mobile: MOBILE, deviceScaleFactor: 1 },
       fixture: {
         workspace: "M2 Visual QA Research Collective (disposable)",
         emptyWorkspace: "M2 Visual QA Empty Workspace (disposable)",
@@ -2027,7 +2544,8 @@ async function main(): Promise<void> {
       requiredDimensions: REQUIRED_DIMENSIONS,
       coverage,
       captures: records,
-      consoleErrors: allErrors
+      consoleErrors: allErrors,
+      journeyEvidence
     };
     await writeFile(
       path.join(outputDir, "manifest.json"),
