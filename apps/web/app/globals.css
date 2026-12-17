@@ -23,6 +23,13 @@
   --rf-muted: #9aabc4;
   --rf-accent: #5eead4;
   --rf-lapis: #60a5fa;
+  /* M2 scholarly material roles (Galaxy classical folios / atlas). */
+  --rf-parchment: #e7dcc0;
+  --rf-aged-leaf: #d8c8a4;
+  --rf-ink-brown: #2a2520;
+  --rf-cloth: #24344a;
+  --rf-gold: #b8955a;
+  --rf-gold-bright: #e6c98f;
 }
 
 body {
@@ -340,7 +347,90 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 .galaxy-portal-stars {
   transform-origin: 60px 60px;
-  animation: galaxy-portal-drift 40s linear infinite;
+  animation: galaxy-portal-drift 48s linear infinite;
+}
+
+/* Classical scholarly atlas material layer for Galaxy chrome. */
+.rf-galaxy-atlas {
+  background-color: #040812;
+  background-image:
+    radial-gradient(1100px 620px at 18% -8%, rgba(184, 149, 90, 0.06), transparent 60%),
+    radial-gradient(900px 540px at 92% 0%, rgba(96, 165, 250, 0.07), transparent 62%),
+    linear-gradient(180deg, #07101e 0%, #040812 58%);
+}
+
+.rf-galaxy-serif {
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+
+.rf-galaxy-eyebrow {
+  color: var(--rf-gold-bright);
+}
+
+.rf-galaxy-panel {
+  background:
+    linear-gradient(180deg, rgba(11, 20, 35, 0.94), rgba(5, 10, 20, 0.96));
+  border-color: rgba(184, 149, 90, 0.24);
+}
+
+.rf-galaxy-plate {
+  border: 1px solid rgba(184, 149, 90, 0.42);
+  background:
+    radial-gradient(circle at 50% 42%, #1a2c4a 0%, #0a1526 58%, #040812 100%);
+  box-shadow:
+    inset 0 0 26px rgba(184, 149, 90, 0.1),
+    0 0 26px -12px rgba(96, 165, 250, 0.42);
+}
+
+/* Engraved atlas corner marks around the stage; purely atmospheric. */
+.rf-galaxy-atlas-frame {
+  opacity: 0.55;
+  background-image:
+    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
+    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
+    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
+    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
+    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
+    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
+    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45)),
+    linear-gradient(rgba(184, 149, 90, 0.45), rgba(184, 149, 90, 0.45));
+  background-repeat: no-repeat;
+  background-size:
+    34px 1px,
+    1px 34px,
+    34px 1px,
+    1px 34px,
+    34px 1px,
+    1px 34px,
+    34px 1px,
+    1px 34px;
+  background-position:
+    14px 14px,
+    14px 14px,
+    calc(100% - 48px) 14px,
+    calc(100% - 15px) 14px,
+    14px calc(100% - 15px),
+    14px calc(100% - 48px),
+    calc(100% - 48px) calc(100% - 15px),
+    calc(100% - 15px) calc(100% - 48px);
+}
+
+@keyframes galaxy-atlas-turn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rf-galaxy-loading-mark {
+  filter: drop-shadow(0 0 16px rgba(184, 149, 90, 0.25));
+}
+
+.rf-galaxy-loading-orbit {
+  transform-origin: 40px 40px;
+  animation: galaxy-atlas-turn 7s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -348,6 +438,9 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
     animation: none;
   }
   .galaxy-portal-stars {
+    animation: none;
+  }
+  .rf-galaxy-loading-orbit {
     animation: none;
   }
 }

@@ -2003,8 +2003,10 @@ async function main(): Promise<void> {
 
     const manifest = {
       schemaVersion: 1,
-      milestone: "M2-0",
-      purpose: "Persistent before-state visual QA baseline for the M2 visual redesign",
+      milestone: process.env.M2_VISUAL_QA_MILESTONE ?? "M2-0",
+      purpose:
+        process.env.M2_VISUAL_QA_PURPOSE ??
+        "Persistent before-state visual QA baseline for the M2 visual redesign",
       commit: currentCommit(),
       capturedAt: new Date().toISOString(),
       baseUrl,

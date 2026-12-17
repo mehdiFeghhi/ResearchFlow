@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import type { GalaxyEdgeDto, GalaxyPaperDto } from "@/lib/galaxy/dto";
 import { RELATIONSHIP_STYLE } from "@/lib/galaxy/model";
+import { DocumentGlyph } from "./galaxy-motif";
+import { DOCUMENT_PALETTE } from "./galaxy-paper";
 
 export function GalaxyPaperList({
   visibleNodes,
@@ -25,21 +27,21 @@ export function GalaxyPaperList({
 }) {
   const t = useTranslations("galaxy");
   const colorFor = (paperId: string): string => {
-    if (paperId === focalId) return "#f6f0e2";
+    if (paperId === focalId) return DOCUMENT_PALETTE.ivory;
     const edge = edges.find(
       (candidate) =>
         (candidate.sourcePaperId === focalId && candidate.targetPaperId === paperId) ||
         (candidate.targetPaperId === focalId && candidate.sourcePaperId === paperId)
     );
-    return edge ? RELATIONSHIP_STYLE[edge.type].color : "#8fb6e8";
+    return edge ? RELATIONSHIP_STYLE[edge.type].color : DOCUMENT_PALETTE.lapis;
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="galaxy-paper-list">
-      <div className="border-b border-border/50 px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+      <div className="border-b border-[#b8955a]/15 px-3 py-2.5">
+        <p className="rf-galaxy-eyebrow text-[11px] font-semibold uppercase tracking-[0.16em]">
           {t("nodeListLabel")}
         </p>
-        <p className="mt-0.5 text-[10px] tabular-nums text-muted/80">
+        <p className="mt-0.5 text-[11px] tabular-nums text-muted/80">
           {t("nodeListCount", { visible: visibleNodes.length, total: allNodeCount })}
         </p>
       </div>
@@ -47,17 +49,18 @@ export function GalaxyPaperList({
         {visibleNodes.map((node) => {
           const active = selectedId === node.id;
           const hovered = hoveredId === node.id;
+          const isFocal = node.id === focalId;
+          const accent = colorFor(node.id);
           return (
             <li key={node.id}>
               <button
-                aria-label={t("selectPaperLabel", { title: node.title })}
                 aria-pressed={active}
-                className={`flex w-full items-start gap-2 rounded-md border px-2.5 py-2 text-start transition-colors ${
+                className={`flex w-full items-start gap-2.5 rounded-md border px-2.5 py-2 text-start transition-colors ${
                   active
-                    ? "border-accent/45 bg-accent/10"
+                    ? "border-[#b8955a]/50 bg-[#b8955a]/10"
                     : hovered
                       ? "border-border bg-raised/70"
-                      : "border-transparent hover:border-border/70 hover:bg-raised/50"
+                      : "border-transparent hover:border-[#b8955a]/25 hover:bg-raised/50"
                 }`}
                 data-testid={`galaxy-list-node-${node.id}`}
                 onClick={() => onSelect(node.id)}
@@ -66,21 +69,33 @@ export function GalaxyPaperList({
                 onMouseLeave={() => onHover(null)}
                 type="button"
               >
-                <span
+                <svg
                   aria-hidden="true"
-                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: colorFor(node.id) }}
-                />
+                  className="mt-0.5 h-8 w-[25px] shrink-0 overflow-visible"
+                  viewBox="0 0 52 66"
+                >
+                  <DocumentGlyph
+                    accent={accent}
+                    active={active}
+                    focal={isFocal}
+                    open={isFocal || active}
+                    title={node.title}
+                  />
+                </svg>
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 text-[11px] font-medium leading-snug text-ink">
+                  <span
+                    className={`rf-galaxy-serif line-clamp-2 text-xs leading-snug ${
+                      active ? "font-semibold text-ivory" : "font-medium text-ink"
+                    }`}
+                  >
                     {node.title}
                   </span>
-                  <span className="mt-0.5 block truncate text-[10px] text-muted">
+                  <span className="mt-0.5 block truncate text-[11px] text-muted">
                     {node.year ? node.year : t("yearUnknown")}
                     {node.venue ? ` · ${node.venue}` : ""}
                   </span>
-                  {node.id === focalId ? (
-                    <span className="mt-1 inline-flex rounded bg-ivory/10 px-1.5 py-0.5 text-[9px] text-ivory">
+                  {isFocal ? (
+                    <span className="mt-1 inline-flex rounded border border-[#b8955a]/45 bg-[#b8955a]/10 px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[#e6c98f]">
                       {t("focalBadge")}
                     </span>
                   ) : null}

@@ -113,13 +113,13 @@ export function GalaxySearchPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="galaxy-search-panel">
-      <div className="border-b border-border/50 p-3">
+      <div className="border-b border-[#b8955a]/18 p-3">
         <div aria-label={t("searchOpen")} className="flex gap-1 rounded-md border border-border/60 bg-surface/60 p-1" role="tablist">
           {(["graph", "library", "scholarly"] as const).map((item) => (
             <button
               aria-selected={scope === item}
-              className={`flex-1 rounded px-1.5 py-1.5 text-[10px] font-medium transition-colors ${
-                scope === item ? "bg-accent/15 text-accent" : "text-muted hover:text-ink"
+              className={`flex-1 rounded px-1.5 py-1.5 text-[11px] font-medium transition-colors ${
+                scope === item ? "bg-accent/12 text-accent" : "text-muted hover:bg-raised/50 hover:text-ink"
               }`}
               data-testid={`galaxy-search-scope-${item}`}
               key={item}
@@ -140,7 +140,7 @@ export function GalaxySearchPanel({
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-[10px] leading-relaxed text-muted/80">{scopeHint}</p>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-muted/80">{scopeHint}</p>
         <form
           className="mt-2 flex gap-1.5"
           onSubmit={(event) => {
@@ -150,7 +150,7 @@ export function GalaxySearchPanel({
         >
           <input
             aria-label={t("searchOpen")}
-            className="h-8 min-w-0 flex-1 rounded-md border border-border/70 bg-surface/70 px-2 text-xs text-ink placeholder:text-muted/60 focus:border-accent/50"
+            className="h-9 min-w-0 flex-1 rounded-md border border-border/70 bg-surface/70 px-2 text-xs text-ink placeholder:text-muted/60 focus:border-accent/50"
             data-testid="galaxy-search-input"
             id="galaxy-search-input"
             onChange={(event) => setQuery(event.target.value)}
@@ -160,7 +160,7 @@ export function GalaxySearchPanel({
           />
           {scope !== "graph" ? (
             <button
-              className="h-8 shrink-0 rounded-md bg-accent px-2.5 text-[11px] font-semibold text-[#04121a] disabled:opacity-50"
+              className="h-9 shrink-0 rounded-md bg-accent px-3 text-[11px] font-semibold text-[#04121a] disabled:opacity-50"
               data-testid="galaxy-search-submit"
               disabled={loading || trimmed.length < 2}
               type="submit"
@@ -174,9 +174,9 @@ export function GalaxySearchPanel({
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {scope === "graph" ? (
           trimmed.length === 0 ? (
-            <p className="px-2 py-3 text-[11px] text-muted">{t("searchScopeHintGraph")}</p>
+            <p className="px-2 py-3 text-xs text-muted">{t("searchScopeHintGraph")}</p>
           ) : graphResults.length === 0 ? (
-            <p className="px-2 py-3 text-[11px] text-muted">{t("searchGraphEmpty")}</p>
+            <p className="px-2 py-3 text-xs text-muted">{t("searchGraphEmpty")}</p>
           ) : (
             <ul className="space-y-1">
               {graphResults.map((node) => (
@@ -187,8 +187,8 @@ export function GalaxySearchPanel({
                     onClick={() => onSelectGraphNode(node.id)}
                     type="button"
                   >
-                    <span className="line-clamp-2 text-[11px] font-medium text-ink">{node.title}</span>
-                    <span className="mt-0.5 block truncate text-[10px] text-muted">
+                    <span className="rf-galaxy-serif line-clamp-2 text-xs font-medium text-ink">{node.title}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-muted">
                       {node.year ?? t("yearUnknown")}
                       {node.venue ? ` · ${node.venue}` : ""}
                     </span>
@@ -198,7 +198,7 @@ export function GalaxySearchPanel({
             </ul>
           )
         ) : query.trim().length > 0 && query.trim().length < 2 ? (
-          <p className="px-2 py-3 text-[11px] text-muted">{t("searchMinChars")}</p>
+          <p className="px-2 py-3 text-xs text-muted">{t("searchMinChars")}</p>
         ) : error ? (
           <p className="px-2 py-3 text-[11px] text-danger" role="alert">
             {t("searchError")}
@@ -208,11 +208,11 @@ export function GalaxySearchPanel({
             {t("searchLoading")}
           </p>
         ) : displayedResults && displayedResults.length === 0 && trimmed.length >= 2 ? (
-          <p className="px-2 py-3 text-[11px] text-muted">{t("searchNoResults")}</p>
+          <p className="px-2 py-3 text-xs text-muted">{t("searchNoResults")}</p>
         ) : (
           <>
             {providerErrors.length > 0 ? (
-              <div className="mb-2 rounded-md border border-warning-border bg-warning-surface px-2 py-1.5 text-[10px] text-warning">
+              <div className="mb-2 rounded-md border border-warning-border bg-warning-surface px-2 py-1.5 text-[11px] text-warning">
                 <p>{t("searchProviderErrors")}</p>
                 <ul className="mt-1 space-y-0.5">
                   {providerErrors.map((err, index) => (
@@ -228,7 +228,7 @@ export function GalaxySearchPanel({
             ) : null}
             {displayedResults && displayedResults.length > 0 ? (
               <div>
-                <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                <p className="rf-galaxy-eyebrow px-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em]">
                   {t("searchResultsHeading")}
                 </p>
                 <ul className="space-y-1">
@@ -243,10 +243,10 @@ export function GalaxySearchPanel({
                           onClick={() => void selectResult(result)}
                           type="button"
                         >
-                          <span className="line-clamp-2 text-[11px] font-medium leading-snug text-ink">
+                          <span className="rf-galaxy-serif line-clamp-2 text-xs font-medium leading-snug text-ink">
                             {result.title}
                           </span>
-                          <span className="mt-0.5 block truncate text-[10px] text-muted">
+                          <span className="mt-0.5 block truncate text-[11px] text-muted">
                             {result.authors.length > 0
                               ? t("authorsMore", {
                                   first: result.authors[0] ?? "",
@@ -256,11 +256,11 @@ export function GalaxySearchPanel({
                             {result.year ? ` · ${result.year}` : ""}
                           </span>
                           {result.venue ? (
-                            <span className="mt-0.5 block truncate text-[10px] text-muted/80">
+                            <span className="mt-0.5 block truncate text-[11px] text-muted/80">
                               {result.venue}
                             </span>
                           ) : null}
-                          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[9px]">
+                          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                             <span className="rounded border border-border/70 px-1.5 py-0.5 text-muted">
                               {providerDisplayName(t, result.provider)}
                             </span>

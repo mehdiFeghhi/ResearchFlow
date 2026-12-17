@@ -60,6 +60,13 @@ This directory retains the persistent before-state visual QA baseline for the M2
 - `m2-visual-qa.ts` capture — 25 captures, all 13 required dimensions covered, manifest written, fixture cleanup verified; all captures reported `scrollWidth <= innerWidth`.
 - `compare-m2-visual-qa.ts` baseline-vs-copy self-check — 25/25 compared, 0 changed, 0 missing, 0 dimension mismatches.
 
+## M2-1 candidate evidence
+
+The M2-1 Galaxy redesign candidate captures (same 25-image matrix and fixture as the baseline) are stored in
+[`m2-1-candidate/`](./m2-1-candidate/) with `manifest.json` and `comparison.json`. The implementation report is
+[`M2-1-GALAXY-REDESIGN-REPORT.md`](./M2-1-GALAXY-REDESIGN-REPORT.md). The baseline directory remains unchanged as the
+before-state reference.
+
 ## Comparison and limitations
 
 - Run a later milestone capture into a separate directory (for example `docs/reports/m2-visual-qa/m2-1-candidate/`) and use `scripts/compare-m2-visual-qa.ts` to produce `comparison.json`; optional diff PNGs are written under `<candidate>/diffs/`.
