@@ -278,4 +278,3 @@ art-directed environments; mean luminance confirms Day Mode is lighter for every
 - Expected console entries in M2-3 mode: 502 from the fixture's no-LLM on-demand paper analysis (document viewer, per
   theme), Server Components error boundary logs from the deliberate invalid Journey route (per theme), and the
   disabled-WebGL context warning in the two fallback axe scans. Normal surfaces produce none.
-

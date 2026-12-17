@@ -1,0 +1,1371 @@
+{
+  "schemaVersion": 1,
+  "milestone": "M2-3",
+  "purpose": "Unified design system Light/Dark/System candidate",
+  "commit": "e445cf188f27499208481f0b187d4cab910d2ecd",
+  "capturedAt": "2026-12-17T19:46:40.867Z",
+  "baseUrl": "http://127.0.0.1:3100",
+  "outputDir": "docs/reports/m2-visual-qa/m2-3-candidate",
+  "chromium": {
+    "version": "159.0.8154.58",
+    "executablePath": "/snap/bin/chromium",
+    "webglRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "headless": true
+  },
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    },
+    "deviceScaleFactor": 1
+  },
+  "fixture": {
+    "workspace": "M2 Visual QA Research Collective (disposable)",
+    "emptyWorkspace": "M2 Visual QA Empty Workspace (disposable)",
+    "passwordPolicy": "synthetic fixture password; deleted after capture",
+    "counts": {
+      "papers": 20,
+      "seededRelationships": 54,
+      "journeys": 2,
+      "primaryPaths": 4,
+      "primaryUniqueResources": 29,
+      "sharedResources": 7
+    }
+  },
+  "requiredDimensions": [
+    "initial",
+    "overview",
+    "focused-selected",
+    "dense",
+    "camera-transition",
+    "desktop",
+    "mobile",
+    "ltr-en",
+    "rtl-fa",
+    "loading",
+    "empty",
+    "error",
+    "fallback"
+  ],
+  "coverage": {
+    "galaxy": {},
+    "journey": {}
+  },
+  "captures": [
+    {
+      "surface": "auth",
+      "state": "signin",
+      "dimensions": [
+        "auth",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Authentication sign-in threshold and form in light mode.",
+      "file": "auth-signin-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/login",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "auth",
+      "state": "signup",
+      "dimensions": [
+        "auth",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Authentication sign-up threshold and form in light mode.",
+      "file": "auth-signup-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/signup",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "auth",
+      "state": "signin",
+      "dimensions": [
+        "auth",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Authentication sign-in threshold and form in dark mode.",
+      "file": "auth-signin-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/login",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "auth",
+      "state": "signup",
+      "dimensions": [
+        "auth",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Authentication sign-up threshold and form in dark mode.",
+      "file": "auth-signup-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/signup",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "overview",
+      "dimensions": [
+        "workstation",
+        "overview",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Main application shell and workspace overview in light mode.",
+      "file": "workstation-overview-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/today",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "command-dialog",
+      "dimensions": [
+        "workstation",
+        "dialog",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Global command dialog and form controls in light mode.",
+      "file": "command-dialog-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/today",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "settings",
+      "state": "general-appearance",
+      "dimensions": [
+        "settings",
+        "appearance",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Settings → General with the authoritative Light/Dark/System appearance control in light mode.",
+      "file": "settings-general-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/settings/general",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "tasks",
+      "state": "management",
+      "dimensions": [
+        "tasks",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Project/task management surface in light mode.",
+      "file": "tasks-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/work/tasks?view=table",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "library",
+      "state": "overview",
+      "dimensions": [
+        "library",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Library overview in light mode.",
+      "file": "library-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/library",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "reports",
+      "state": "overview",
+      "dimensions": [
+        "reports",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Reports and deliverables surface in light mode.",
+      "file": "reports-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/reports?workspaceId=cmxrywtx30005i0p8xrqyxnqj",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "agent",
+      "state": "console",
+      "dimensions": [
+        "agent",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Agent interface in light mode.",
+      "file": "agent-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/agent",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "viewer",
+      "state": "document",
+      "dimensions": [
+        "viewer",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Document viewer and research content surface in light mode.",
+      "file": "document-viewer-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/papers/cmxrywtxt000li0p83ij5h7fg?workspaceId=cmxrywtx30005i0p8xrqyxnqj",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "overview",
+      "dimensions": [
+        "galaxy",
+        "overview",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Galaxy classical atlas overview in light mode.",
+      "file": "galaxy-overview-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/galaxy?paperId=cmxrywtxt000li0p83ij5h7fg&origin=library",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "focused-selected",
+      "dimensions": [
+        "galaxy",
+        "focused-selected",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Galaxy focused paper selection and inspector in light mode.",
+      "file": "galaxy-focused-selected-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/galaxy?paperId=cmxrywtxt000li0p83ij5h7fg&origin=library",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "overview",
+      "dimensions": [
+        "journey",
+        "overview",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Research Journey living carpet overview in light mode.",
+      "file": "journey-overview-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "focused-path",
+      "dimensions": [
+        "journey",
+        "focused-path",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Research Journey focused researcher path in light mode.",
+      "file": "journey-focused-path-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "shared-resource",
+      "dimensions": [
+        "journey",
+        "shared-resource",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Research Journey shared canonical resource intersection in light mode.",
+      "file": "journey-shared-resource-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared&entityType=REPORT&entityId=cmxrywu60006ai0p8x8iojhge",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "empty",
+      "dimensions": [
+        "journey",
+        "empty",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Research Journey empty state in light mode.",
+      "file": "journey-empty-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtxa000ci0p8549973bc/journey",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "error",
+      "dimensions": [
+        "journey",
+        "error",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Research Journey route error state in light mode.",
+      "file": "journey-error-desktop-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=missing-c98336c9",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "overview",
+      "dimensions": [
+        "workstation",
+        "overview",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Main application shell and workspace overview in dark mode.",
+      "file": "workstation-overview-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/today",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "command-dialog",
+      "dimensions": [
+        "workstation",
+        "dialog",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Global command dialog and form controls in dark mode.",
+      "file": "command-dialog-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/today",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "settings",
+      "state": "general-appearance",
+      "dimensions": [
+        "settings",
+        "appearance",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Settings → General with the authoritative Light/Dark/System appearance control in dark mode.",
+      "file": "settings-general-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/settings/general",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "tasks",
+      "state": "management",
+      "dimensions": [
+        "tasks",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Project/task management surface in dark mode.",
+      "file": "tasks-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/work/tasks?view=table",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "library",
+      "state": "overview",
+      "dimensions": [
+        "library",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Library overview in dark mode.",
+      "file": "library-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/library",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "reports",
+      "state": "overview",
+      "dimensions": [
+        "reports",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Reports and deliverables surface in dark mode.",
+      "file": "reports-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/reports?workspaceId=cmxrywtx30005i0p8xrqyxnqj",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "agent",
+      "state": "console",
+      "dimensions": [
+        "agent",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Agent interface in dark mode.",
+      "file": "agent-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/agent",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "viewer",
+      "state": "document",
+      "dimensions": [
+        "viewer",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Document viewer and research content surface in dark mode.",
+      "file": "document-viewer-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/papers/cmxrywtxt000li0p83ij5h7fg?workspaceId=cmxrywtx30005i0p8xrqyxnqj",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "overview",
+      "dimensions": [
+        "galaxy",
+        "overview",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Galaxy classical atlas overview in dark mode.",
+      "file": "galaxy-overview-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/galaxy?paperId=cmxrywtxt000li0p83ij5h7fg&origin=library",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "galaxy",
+      "state": "focused-selected",
+      "dimensions": [
+        "galaxy",
+        "focused-selected",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Galaxy focused paper selection and inspector in dark mode.",
+      "file": "galaxy-focused-selected-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/galaxy?paperId=cmxrywtxt000li0p83ij5h7fg&origin=library",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "overview",
+      "dimensions": [
+        "journey",
+        "overview",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Research Journey living carpet overview in dark mode.",
+      "file": "journey-overview-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "focused-path",
+      "dimensions": [
+        "journey",
+        "focused-path",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Research Journey focused researcher path in dark mode.",
+      "file": "journey-focused-path-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "shared-resource",
+      "dimensions": [
+        "journey",
+        "shared-resource",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Research Journey shared canonical resource intersection in dark mode.",
+      "file": "journey-shared-resource-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared&entityType=REPORT&entityId=cmxrywu60006ai0p8x8iojhge",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "empty",
+      "dimensions": [
+        "journey",
+        "empty",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Research Journey empty state in dark mode.",
+      "file": "journey-empty-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtxa000ci0p8549973bc/journey",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "error",
+      "dimensions": [
+        "journey",
+        "error",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Research Journey route error state in dark mode.",
+      "file": "journey-error-desktop-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=missing-c98336c9",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "mobile-navigation",
+      "dimensions": [
+        "workstation",
+        "mobile",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "description": "Mobile navigation slide-over in light mode.",
+      "file": "mobile-navigation-mobile-en-light.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/today",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "overview-rtl",
+      "dimensions": [
+        "workstation",
+        "rtl-fa",
+        "desktop",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "light",
+      "description": "Persian RTL workstation overview in light mode.",
+      "file": "workstation-rtl-desktop-fa-light.png",
+      "dir": "rtl",
+      "lang": "fa",
+      "url": "/today",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "overview-rtl",
+      "dimensions": [
+        "journey",
+        "rtl-fa",
+        "desktop",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "light",
+      "description": "Persian RTL Research Journey overview in light mode.",
+      "file": "journey-rtl-desktop-fa-light.png",
+      "dir": "rtl",
+      "lang": "fa",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "mobile-navigation",
+      "dimensions": [
+        "workstation",
+        "mobile",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "description": "Mobile navigation slide-over in dark mode.",
+      "file": "mobile-navigation-mobile-en-dark.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/today",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "overview-rtl",
+      "dimensions": [
+        "workstation",
+        "rtl-fa",
+        "desktop",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "dark",
+      "description": "Persian RTL workstation overview in dark mode.",
+      "file": "workstation-rtl-desktop-fa-dark.png",
+      "dir": "rtl",
+      "lang": "fa",
+      "url": "/today",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "overview-rtl",
+      "dimensions": [
+        "journey",
+        "rtl-fa",
+        "desktop",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "dark",
+      "description": "Persian RTL Research Journey overview in dark mode.",
+      "file": "journey-rtl-desktop-fa-dark.png",
+      "dir": "rtl",
+      "lang": "fa",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "system-os-light",
+      "dimensions": [
+        "workstation",
+        "system",
+        "desktop",
+        "ltr-en",
+        "theme-light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "system",
+      "description": "System appearance preference resolving from light OS preference.",
+      "file": "workstation-system-os-light-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/today",
+      "resolvedTheme": "light",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "workstation",
+      "state": "system-os-dark",
+      "dimensions": [
+        "workstation",
+        "system",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "system",
+      "description": "System appearance preference resolving from dark OS preference.",
+      "file": "workstation-system-os-dark-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/today",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    },
+    {
+      "surface": "journey",
+      "state": "system-os-switch",
+      "dimensions": [
+        "journey",
+        "system",
+        "desktop",
+        "ltr-en",
+        "theme-dark"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "system",
+      "description": "Journey after System mode followed an OS light→dark change without reload, preserving the selected resource and camera pose.",
+      "file": "journey-os-switch-dark-desktop-en.png",
+      "dir": "ltr",
+      "lang": "en",
+      "url": "/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared&entityType=PAPER&entityId=cmxrywtxt000li0p83ij5h7fg",
+      "resolvedTheme": "dark",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      }
+    }
+  ],
+  "consoleErrors": [
+    {
+      "scenario": "m2-3-desktop-light",
+      "message": "console: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "scenario": "m2-3-desktop-light",
+      "message": "console: Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error."
+    },
+    {
+      "scenario": "m2-3-desktop-light",
+      "message": "console: Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error."
+    },
+    {
+      "scenario": "m2-3-desktop-dark",
+      "message": "console: Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "scenario": "m2-3-desktop-dark",
+      "message": "console: Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error."
+    },
+    {
+      "scenario": "m2-3-desktop-dark",
+      "message": "console: Error: An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details. A digest property is included on this error instance which may provide additional details about the nature of the error."
+    },
+    {
+      "scenario": "axe-m2-3-light-journey-fallback",
+      "message": "console: THREE.WebGLRenderer: Error creating WebGL context."
+    },
+    {
+      "scenario": "axe-m2-3-dark-journey-fallback",
+      "message": "console: THREE.WebGLRenderer: Error creating WebGL context."
+    }
+  ],
+  "journeyEvidence": {
+    "captures": {},
+    "axe": {}
+  },
+  "themeEvidence": {
+    "captures": {
+      "journey-light": {
+        "state": "ready",
+        "quality": "low",
+        "renderer": "software",
+        "drawCalls": 114,
+        "triangles": 174558,
+        "geometries": 106,
+        "textures": 10,
+        "initMs": 422,
+        "cameraElevation": 50,
+        "cameraDistance": 154.6,
+        "nodeCount": 29,
+        "visibleNodes": 29,
+        "visibleRatio": 1,
+        "transition": "idle",
+        "context": "ok",
+        "canvas": {
+          "width": 596,
+          "height": 680
+        }
+      },
+      "journey-dark": {
+        "state": "ready",
+        "quality": "low",
+        "renderer": "software",
+        "drawCalls": 114,
+        "triangles": 174558,
+        "geometries": 106,
+        "textures": 10,
+        "initMs": 332,
+        "cameraElevation": 50,
+        "cameraDistance": 154.6,
+        "nodeCount": 29,
+        "visibleNodes": 29,
+        "visibleRatio": 1,
+        "transition": "idle",
+        "context": "ok",
+        "canvas": {
+          "width": 596,
+          "height": 680
+        }
+      },
+      "total": 43,
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "matrix": "M2-3 product-wide Light/Dark + System coverage"
+    },
+    "axe": {
+      "light": {
+        "auth-signin": [],
+        "workstation": [],
+        "settings": [],
+        "galaxy": [],
+        "journey": [],
+        "journey-fallback": []
+      },
+      "dark": {
+        "auth-signin": [],
+        "workstation": [],
+        "settings": [],
+        "galaxy": [],
+        "journey": [],
+        "journey-fallback": []
+      }
+    },
+    "themeSwitch": {
+      "light": {
+        "targetTheme": "dark",
+        "elapsedMs": 91,
+        "theme": "dark",
+        "preference": "dark",
+        "navigationEntries": 1,
+        "currentText": "Current appearance: Dark",
+        "reloaded": false
+      },
+      "dark": {
+        "targetTheme": "light",
+        "elapsedMs": 60,
+        "theme": "light",
+        "preference": "light",
+        "navigationEntries": 1,
+        "currentText": "Current appearance: Light",
+        "reloaded": false
+      }
+    },
+    "osThemeSwitch": {
+      "journeyBefore": {
+        "theme": "light",
+        "preference": "system",
+        "cameraDistance": "34.0",
+        "context": "ok",
+        "state": "ready",
+        "selectedLabelOpacity": "1",
+        "selectedLabelText": "Classical Scholarly Documents in Deep Space: A Visual Grammar for Scientific DiscoveryPaper·Active·2×",
+        "url": "http://127.0.0.1:3100/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared&entityType=PAPER&entityId=cmxrywtxt000li0p83ij5h7fg"
+      },
+      "journeyAfter": {
+        "theme": "dark",
+        "preference": "system",
+        "cameraDistance": "34.0",
+        "context": "ok",
+        "state": "ready",
+        "selectedLabelOpacity": "1",
+        "selectedLabelText": "Classical Scholarly Documents in Deep Space: A Visual Grammar for Scientific DiscoveryPaper·Active·2×",
+        "url": "http://127.0.0.1:3100/w/cmxrywtx30005i0p8xrqyxnqj/journey?journeyId=cmxrywu6v006qi0p8oah6vviy&layout=shared&entityType=PAPER&entityId=cmxrywtxt000li0p83ij5h7fg"
+      },
+      "galaxyBefore": {
+        "theme": "dark",
+        "preference": "system",
+        "paperId": "cmxrywtxt000li0p83ij5h7fg",
+        "inspectorTitle": "Retrieval-Augmented Generation for Scientific Discovery",
+        "canvasVisible": true,
+        "url": "http://127.0.0.1:3100/w/cmxrywtx30005i0p8xrqyxnqj/galaxy?paperId=cmxrywtxt000li0p83ij5h7fg&origin=library"
+      },
+      "galaxyAfter": {
+        "theme": "light",
+        "preference": "system",
+        "paperId": "cmxrywtxt000li0p83ij5h7fg",
+        "inspectorTitle": "Retrieval-Augmented Generation for Scientific Discovery",
+        "canvasVisible": true,
+        "url": "http://127.0.0.1:3100/w/cmxrywtx30005i0p8xrqyxnqj/galaxy?paperId=cmxrywtxt000li0p83ij5h7fg&origin=library"
+      }
+    }
+  }
+}
