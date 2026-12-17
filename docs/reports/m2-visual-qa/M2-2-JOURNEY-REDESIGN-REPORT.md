@@ -326,9 +326,12 @@ screen-reader/touch limitation; PERF-01–05 satisfied for software tier with no
 - **Branch:** `feat/m2-2-journey-redesign`
 - **Implementation commit:** `c9796cdf37538d1e6884e0d6d5a93699617fd4ea`
 - **Metric fix / candidate capture commit:** `8c021595c7d2c23a23e35e40b3ac4263b8d33b40`
-- **Report/evidence commit:** recorded in the PR branch after this report is staged
-- **PR:** to be opened against `main`; required checks recorded in the PR and verified before merge
-- **Final remote `main`:** verified after merge and final-main checks (updated in delivery follow-up)
+- **Report/evidence commit:** `e87b6cb` (full SHA recorded in PR #46)
+- **PR:** [#46](https://github.com/mehdiFeghhi/ResearchFlow/pull/46) — all required checks passed before merge:
+  Static checks and standard tests, Production build, PostgreSQL migrations and DB-gated tests, Python service
+  contract tests, Start the Compose stack and exercise first use, Build/SBOM/scan application image, CodeQL
+  (JavaScript/TypeScript + Python) and GitGuardian Security Checks.
+- **Final remote `main`:** verified after merge and required final-main checks (recorded in the delivery follow-up)
 - **Worktree:** `/home/mehd/Researcher_Lab/worktrees/active/m2-2-journey-redesign` — clean after delivery
 - **Preservation:** primary worktree untouched; consolidation report SHA-256 unchanged
   (`8fca43e77f8adc351f3658eae3d9fbb61acb7949118fbf544dad4f2cf5ade87a`); `wip-m2` 14 dirty entries and `feat-m10c1`
