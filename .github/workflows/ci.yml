@@ -35,7 +35,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -93,7 +93,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -256,7 +256,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -293,3 +293,95 @@ jobs:
           .venv-embedding/bin/pip install --quiet "numpy==2.2.6"
           cd services/embedding-service
           ../../.venv-embedding/bin/python -m unittest discover -s tests -v
+
+  browser-e2e:
+    name: Browser E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci_e2e_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci_e2e_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Disposable CI-only local browser-test database and non-secret tokens.
+      DATABASE_URL: "postgresql://ci:ci@localhost:5432/ci_e2e_test"
+      DIRECT_URL: "postgresql://ci:ci@localhost:5432/ci_e2e_test"
+      AUTH_SECRET: "8f4d9c2b7a6e1f3055c8d3b9a2e7641f0c9b5d8e3a7f2c6d4b1e9a5c8f3d7b2e"
+      INGEST_API_KEY: "6a2c9e4f7b1d8c3a5e9f2d6b4c8a1e7f3d9b5c2a6e8f1d4b7c3a9e5f2d8b1c6a"
+      APP_URL: "http://127.0.0.1:3100"
+      SESSION_COOKIE_SECURE: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_AUTO_GENERATE_INTRO: "off"
+      GALAXY_OPENALEX_ENABLED: "false"
+      GALAXY_CROSSREF_ENABLED: "false"
+      GALAXY_ARXIV_ENABLED: "false"
+      GALAXY_SEMANTIC_SCHOLAR_ENABLED: "false"
+      AGENT_ENABLED: "false"
+      WEBSITE_BROWSER_RENDERING: "off"
+      EMAIL_PROVIDER: "file"
+      EMAIL_OUTBOX_DIR: "/tmp/rf-e2e-outbox"
+      E2E_BASE_URL: "http://127.0.0.1:3100"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @paper-viewer/db prisma:generate
+
+      - name: Apply migrations to disposable database
+        run: pnpm --filter @paper-viewer/db exec prisma migrate deploy --schema prisma/schema.prisma
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @paper-viewer/web exec playwright install --with-deps chromium
+
+      - name: Build Next.js production server
+        run: pnpm --filter @paper-viewer/web build
+
+      - name: Start production server and wait for health
+        run: |
+          set -euo pipefail
+          mkdir -p "$EMAIL_OUTBOX_DIR"
+          nohup corepack pnpm --filter @paper-viewer/web exec next start -H 127.0.0.1 -p 3100 > /tmp/rf-e2e-server.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3100/api/health; then
+              echo
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/rf-e2e-server.log >&2
+          exit 1
+
+      - name: Run browser E2E release-critical suites
+        run: |
+          pnpm --filter @paper-viewer/web exec playwright test \
+            tests/auth-experience.spec.ts tests/auth.spec.ts tests/theme-system.spec.ts \
+            tests/workspace-isolation.spec.ts tests/galaxy.spec.ts tests/journey.spec.ts \
+            tests/journey-redesign.spec.ts tests/journey-positioning-report.spec.ts \
+            tests/preview-pdf.spec.ts tests/pdf-reader-completion.spec.ts tests/pdf-zoom.spec.ts \
+            tests/task-draft-safety.spec.ts tests/task-manager.spec.ts tests/research-task-board.spec.ts \
+            tests/project-manager.spec.ts tests/project-filing.spec.ts \
+            tests/activity-journal.spec.ts tests/time-tracking-ux.spec.ts tests/members-page.spec.ts \
+            tests/researchers.spec.ts tests/profile-and-nav.spec.ts tests/change-password.spec.ts \
+            tests/password-reset.spec.ts tests/topics.spec.ts tests/topics-security.spec.ts \
+            --grep-invert "Visual QA screenshots" --workers=1

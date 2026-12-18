@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="../LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square" alt="License" /></a>
-  <img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square" alt="Next.js 15" />
+  <img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/PostgreSQL-Prisma%206-336791?style=flat-square" alt="PostgreSQL + Prisma" />
   <img src="https://img.shields.io/badge/deploy-Vercel%20%2B%20Neon-000?style=flat-square" alt="Vercel + Neon" />
 </p>
@@ -172,7 +172,7 @@ Paper Viewer 可以完全跑在免费额度上：Vercel Hobby 承载应用和定
 
 ## 本地开发
 
-**前置条件：** Node 22+、pnpm 10（通过 corepack）、Docker（或自备 PostgreSQL 16 + MinIO）。
+**前置条件：** Node 24.15+ LTS、pnpm 10（通过 corepack）、Docker（或自备 PostgreSQL 16 + MinIO）。
 
 ```bash
 # 1. 起服务：PostgreSQL + MinIO
@@ -204,13 +204,13 @@ pnpm test:e2e      # Playwright，需要开发环境已启动
 ### 目录结构
 
 ```
-apps/web            Next.js 15 App Router 应用——页面、API 路由、组件
+apps/web            Next.js 16 App Router 应用——页面、API 路由、组件
 packages/core       纯领域逻辑（权限、标签、LLM 配置、上传校验）
 packages/db         Prisma schema、client、迁移
 packages/storage    S3 / 对象存储封装
 ```
 
-**技术栈：** Next.js 15（App Router）· React 19 · Prisma 6 + PostgreSQL · Vercel Blob / S3 · next-intl · react-pdf-highlighter · pnpm workspaces · vitest + Playwright。
+**技术栈：** Next.js 16（App Router）· React 19 · Prisma 6 + PostgreSQL · Vercel Blob / S3 · next-intl · react-pdf-highlighter · pnpm workspaces · vitest + Playwright。
 
 ---
 

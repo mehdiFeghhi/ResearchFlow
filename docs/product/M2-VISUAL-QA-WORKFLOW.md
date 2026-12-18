@@ -39,7 +39,7 @@ Required coverage dimensions (asserted by the script; it fails if any is missing
 
 ## 2. Prerequisites
 
-- Node.js 22+ (validated with Node 24.13), `corepack pnpm` 10.30.3, installed locked dependencies.
+- Node.js 24.15+ LTS (validated with Node 24.24.0), `corepack pnpm` 10.30.3, installed locked dependencies.
 - PostgreSQL 16 reachable locally.
 - A Chromium executable (validated with system Chromium 159 via Playwright).
 - A production build of the current commit and a running server pointed at the same disposable database the harness seeds.

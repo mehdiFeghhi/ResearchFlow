@@ -18,7 +18,7 @@ of completed penetration testing or manual screen-reader/WebKit certification.
 ## 2. GitHub and repository controls (verified 2026-12-16/17)
 
 - Ruleset `main-protection` (`29466749`, active) protects `main`: deletion/non-fast-forward blocked, PR required,
-  merge/squash allowed, strict up-to-date and 8 required checks (see `CI_CD_POLICY.md`).
+  merge/squash allowed, strict up-to-date and 9 required checks (see `CI_CD_POLICY.md`).
 - Secret scanning and push protection enabled; Dependabot security updates enabled; private vulnerability reporting
   enabled; CodeQL workflow running for JS/TS + Python on push/PR/weekly schedule. No open code-scanning or Dependabot
   alerts were reported by the API at audit time (Dependabot alert API returned none; local `pnpm audit --prod` is clean

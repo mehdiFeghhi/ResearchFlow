@@ -9,7 +9,7 @@
 
 | Image | Location | Version/tag plan | Base/runtime posture |
 |---|---|---|---|
-| ResearchFlow app | `Dockerfile`, `docker-compose.prod.yml` | RC build tag `researchflow-app:0.1.0-rc.1`; release `ghcr.io/<owner>/researchflow-app:0.1.0` with digest | Multi-stage build: builder (full deps, Next build), prod-deps (production-only deps + Prisma generate with OpenSSL), runtime from digest-pinned `public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:bb1bfa8e…04e27070`, OS `apt-get upgrade` + runtime-only packages, npm/corepack/pnpm/yarn removed, unused `zlib1g` purged, non-root UID/GID 1001, cap_drop ALL, no-new-privileges, healthcheck, loopback published port only |
+| ResearchFlow app | `Dockerfile`, `docker-compose.prod.yml` | RC build tag `researchflow-app:0.1.0-rc.1`; release `ghcr.io/<owner>/researchflow-app:0.1.0` with digest | Multi-stage build: builder (full deps, Next build), prod-deps (production-only deps + Prisma generate with OpenSSL), runtime from digest-pinned `public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:115c0283…d27b8`, OS `apt-get upgrade` + runtime-only packages, npm/corepack/pnpm/yarn removed, unused `zlib1g` purged, non-root UID/GID 1001, cap_drop ALL, no-new-privileges, healthcheck, loopback published port only |
 | ResearchFlow embedding | `services/embedding-service/Dockerfile`, Compose profile `embedding` | Independent service `researchflow-embedding:1.0.0` | Python wrapper serving BGE-M3; requires model files volume and API key; base/ranges tag-pinned gaps remain |
 | ResearchFlow Hermes agent | `services/hermes/runtime-manifest.json`, `runtime-image.lock.json`, offline `build-oci-image.py`; alternative `services/hermes/Dockerfile` | Independent `researchflow/hermes-agent:1.0.0-rf.4`, manifest digest `sha256:fe013fdb…514bc0` | Pinned Hermes v1.0.0 commit, locked venv Python 3.14.0, plugin 1.4.0/36 tools, deterministic minimal rootfs, seccomp/Landlock/crun/systemd user scope, UID 10001, read-only root, no capabilities after setup; reproducible lock verified twice |
 | MinIO | `deploy/minio/Dockerfile`, Compose | `researchflow-minio:RELEASE.2025-10-15T17-29-55Z` | Source-built from pinned MinIO release tag and pinned `mc` pseudo-version; builder Debian/golang bases tag-pinned (digest gap documented); Compose applies `cap_drop: ALL` and `no-new-privileges`; used only for the data plane; bucket-scoped app/backup identities are provisioned separately by `minio-provision` |
@@ -31,7 +31,7 @@
   built by Debian; Node/Prisma do not link libz) is purged rather than suppressed.
 - **Runtime privileges:** UID/GID `nextjs` 1001, `USER nextjs`, Compose `cap_drop: ALL`, `no-new-privileges:true`,
   `mem_limit`/`pids_limit`, app publishes `127.0.0.1:3000` only, worker no ports, stop grace period, JSON log rotation.
-- **Pinned node base:** `node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070`
+- **Pinned node base:** `node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8` (Node.js 24.24.0 LTS)
   (currently the official tag manifest digest; update deliberately).
 - **Build context exclusions:** `.dockerignore` excludes `.env*` (except `.env.example`), `.git`, node_modules, `.next`,
   logs, Compose/docs; build-time DB URLs are non-secret placeholders.

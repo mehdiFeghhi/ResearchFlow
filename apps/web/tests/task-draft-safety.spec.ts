@@ -169,6 +169,8 @@ test.describe.serial("WF-3A draft safety", () => {
     await detail.getByRole("button", { name: "编辑详情" }).click();
     await detail.getByLabel("任务标题").fill(editedSourceTitle);
     await (await dependencyLink(page, targetTitle)).click();
+    await expect(page).toHaveURL(new RegExp(`task=${targetId}`));
+    await expect(page.getByTestId("task-detail")).toHaveAttribute("data-task-id", targetId);
     await expect(page.getByTestId("task-detail")).toContainText(targetTitle);
     const sourceLink = page
       .getByTestId("task-detail")

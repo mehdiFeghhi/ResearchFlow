@@ -146,7 +146,7 @@ pnpm db:migrate:deploy
 
 ## 不用 Vercel 的自部署方式
 
-任何 Node 22 环境都可以。需要一个 Postgres，PDF 存储用 S3 兼容对象存储（`S3_*`）或 Vercel Blob 二选一：
+任何 Node 24.15+ 环境都可以。需要一个 Postgres，PDF 存储用 S3 兼容对象存储（`S3_*`）或 Vercel Blob 二选一：
 
 ```bash
 pnpm install

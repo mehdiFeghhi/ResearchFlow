@@ -113,6 +113,9 @@ test.afterAll(async () => {
 });
 
 async function signIn(page: Page): Promise<void> {
+  await page.context().addCookies([
+    { name: "NEXT_LOCALE", value: "zh", url: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000" }
+  ]);
   await page.goto("/login");
   await page.getByPlaceholder("邮箱").fill(email);
   await page.getByPlaceholder("密码").fill(password);
@@ -207,7 +210,7 @@ test("papers save from the drawer and open as previews under the Researchers tab
   await drawer.getByRole("link", { name: `Researcher Fixture two ${run}` }).click();
   await expect(page).toHaveURL(new RegExp(`/papers/${paperIds.two}\\?from=researchers`));
   await expect(page.getByText("预览模式", { exact: false })).toBeVisible();
-  await expect(page.locator("header nav").getByRole("link", { name: "研究者" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "研究者" })).toHaveAttribute("aria-current", "page");
 });
 
 test("a researcher paper opened in a new tab goes back to the Researchers page", async ({ page, context }) => {
