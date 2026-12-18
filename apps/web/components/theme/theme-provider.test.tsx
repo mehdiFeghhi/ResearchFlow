@@ -99,16 +99,23 @@ describe("ThemeProvider", () => {
         <Consumer />
       </ThemeProvider>
     );
-    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("system:light"));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    expect(document.documentElement.style.colorScheme).toBe("light");
+    await waitFor(() => {
+      expect(screen.getByTestId("state").textContent).toBe("system:light");
+      expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+      expect(document.documentElement.style.colorScheme).toBe("light");
+    });
 
     setSystemPreference(false);
-    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("system:dark"));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    await waitFor(() => {
+      expect(screen.getByTestId("state").textContent).toBe("system:dark");
+      expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    });
 
     setSystemPreference(true);
-    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("system:light"));
+    await waitFor(() => {
+      expect(screen.getByTestId("state").textContent).toBe("system:light");
+      expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    });
   });
 
   it("keeps explicit Light/Dark stable when the OS preference changes", async () => {
