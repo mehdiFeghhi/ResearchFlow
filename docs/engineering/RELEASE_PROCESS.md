@@ -35,6 +35,11 @@ For a small project one person may hold multiple roles, but evidence must be rec
   walkthrough re-record and M2-D final acceptance) is complete with documented limitations; evidence is recorded in
   `docs/reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md` and `docs/release/ROADMAP.md`. No `v0.1.0` tag,
   GitHub Release or public deployment has been created by M2; publication remains an explicit release-manager decision.
+- The Production Deployment & Operational Acceptance milestone (2026-12-19) completed independent production-oriented validation and
+  two operational fixes (SMTP STARTTLS, Compose external-search command) in PR #53. Verdict remains **READY WITH DOCUMENTED
+  LIMITATIONS**; evidence and explicit conditions are recorded in
+  `docs/reports/production-acceptance/FINAL-OPERATIONAL-ACCEPTANCE-REPORT.md`. No `v0.1.0` tag, GitHub Release, registry
+  push or public deployment was created; publication still requires explicit release-manager go/no-go authorization.
 
 ## 3. Release gates (all required)
 
@@ -148,10 +153,14 @@ Production deployment remains a separate operator action under the deployment gu
 - Python embedding service requirements remain ranges; image base tags for some external services (MinIO builder, embedding
   Python, Postgres) remain tag-pinned; Qdrant builds from a SHA-256-pinned official release asset — documented gaps to
   tighten in future releases.
-- Local validation host lacks Docker; Compose verification is through required CI Deployment smoke, not fabricated locally.
+- Local validation host lacks Docker; Compose image/stack verification is through required CI Deployment smoke, not fabricated locally.
+  Production acceptance additionally exercised native isolated PostgreSQL 16.14, MinIO, Qdrant v1.20.3, real embedding service,
+  TLS reverse proxy, SMTP TLS, local Ollama, live public scholarly providers, encrypted backup/restore and Agent OCI
+  smoke/isolation; local container execution remains a documented gap covered by required CI.
 
 ## 8. Evidence attached to every release
 
 Release commit/tag object; CI run URLs/conclusions for 9 required checks; final regression report; migration counts, fresh
 and upgrade rehearsal/drift output; image ID, GHCR digest and scan/SBOM artifacts; backup/restore evidence; Agent/provider
-validation references; known issues/accepted risks with owners/review dates; release manager go/no-go timestamp.
+validation references; production acceptance reports and final operational verdict; known issues/accepted risks with owners/review
+  dates; release manager go/no-go timestamp.

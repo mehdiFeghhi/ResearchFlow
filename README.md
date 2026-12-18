@@ -640,7 +640,20 @@ The stabilization milestone merged code PR #51 (`a38f9e2384e73b93a42ecbebe777072
 | Security / supply chain | `pnpm audit --prod` clean; Node 24.24.0 image scan policy PASS — CRITICAL=0, HIGH=10 matching owned unexpired exceptions; Compose first-use smoke PASS in required CI |
 | M2-4 final visual/walkthrough evidence | 134 captures across 21 surfaces/52 states, 27 axe scans 0 violation types, 0 horizontal overflow, 0 unexpected console errors, 61/61 Light/Dark pairs compared, six-locale/RTL and context-preservation checks; replacement 86.0 s walkthrough MP4 verified on `docs-walkthrough-2026-12` |
 | Documentation | [`FINAL-MAIN-STABILIZATION-REPORT.md`](./docs/reports/release-readiness/FINAL-MAIN-STABILIZATION-REPORT.md), [`PUBLICATION-READINESS-REPORT.md`](./docs/reports/release-readiness/PUBLICATION-READINESS-REPORT.md), [`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](./docs/reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md), security/test/performance audits, issue register, updated roadmap/release notes/media — verdict **READY WITH DOCUMENTED LIMITATIONS** |
-| Live/manual limitations | Live paid providers/email/embedding/external search, host-native Agent OCI re-run, hardware-GPU performance, manual screen-reader/touch/Firefox/WebKit sessions were not performed; see issue register and publication report |
+| Live/manual limitations | Live paid providers/email/embedding/external search, host-native Agent OCI re-run, hardware-GPU performance, manual screen-reader/touch/Firefox/WebKit sessions were not performed at that time; see issue register and publication report |
+
+### Verification snapshot (2026-12-19, Production Deployment & Operational Acceptance)
+
+The production acceptance milestone fixed two operational defects in PR #53 (SMTP STARTTLS negotiation — every real STARTTLS submission previously failed; optional Compose `external-search` command invoking removed `pnpm`) and completed isolated non-public production validation. **No `v0.1.0` tag, software GitHub Release, registry push or public deployment was created.**
+
+| Area | Result |
+| --- | --- |
+| Required checks on PR #53 code commit `6969805` | All 9 required contexts + CodeQL passed (`CI 50393176752`, `Deployment smoke 50393176492`, `CodeQL 50393176759`), including actual Docker image build/SBOM/Trivy policy (CRITICAL=0 / HIGH=10 matching owned unexpired exceptions / 0 blocking) and Compose first-use smoke. |
+| Local production rehearsal | Node 24.24 / Next.js 16.5.3 clean build, PostgreSQL 16.14 fresh 83 migrations + 80→83 upgrade, isolated MinIO bucket-scoped/private PDF, Qdrant v1.20.3 + real BGE-M3 hybrid retrieval 10/10, Apache TLS proxy HSTS/CSP/secure cookies, SMTP STARTTLS/AUTH delivery, session revocation, metrics auth, DB/MinIO/Qdrant outage recovery. |
+| Integrations | Real local Ollama provider connection/streaming/tool call; live OpenAlex/Crossref/arXiv health/search; local TLS SMTP reset/verification delivery; local embedding auth/model/input failures; optional external-search Node command auth/degraded/graceful shutdown. Hosted paid LLM/embedding APIs, external SMTP relay, live SearXNG and Agent conversational capacity remain unverified/conditional. |
+| Backup/restore & Agent | Encrypted backup + isolated restore (PostgreSQL, S3 hashes, Qdrant points, Hermes 616/616 files) and restored app login/PDF/hybrid retrieval passed; Agent OCI smoke + **51/51 isolation** passed and disabled-by-default routes return 404; local 7B Agent conversational run failed truthfully `empty_final_answer` at 16k/32k context. |
+| Browser/accessibility | Chromium 159 + Firefox 151 passed login/keyboard/dialog, Library, real PDF reader, Journey, Galaxy stage/zoom, theme persistence, Persian RTL, mobile/touch emulation, reduced motion and forced-colors emulation (Chromium) with **0 axe violations / 0 console errors**; WebKit and manual screen-reader/physical-touch sessions not performed. |
+| Verdict / reports | **READY WITH DOCUMENTED LIMITATIONS** — technically ready for supported self-hosted non-Agent Profile A deployment with operator duties/risk acknowledgment; conversational Agent requires a capable model/provider. Evidence: [`FINAL-OPERATIONAL-ACCEPTANCE-REPORT.md`](./docs/reports/production-acceptance/FINAL-OPERATIONAL-ACCEPTANCE-REPORT.md) and phase reports under `docs/reports/production-acceptance/`. |
 
 ---
 
