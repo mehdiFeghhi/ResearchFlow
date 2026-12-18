@@ -51,9 +51,13 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
+# Keep .next/node_modules in the source archive: Next.js 16 Turbopack writes
+# external-package alias symlinks there (e.g. @prisma/client-<hash>) that
+# server chunks require at runtime. Exclude only installed workspace deps.
 RUN pnpm --filter @paper-viewer/db prisma:generate \
  && pnpm --filter @paper-viewer/web build \
- && tar --exclude='./node_modules' --exclude='*/node_modules' \
+ && tar --exclude='./node_modules' --exclude='./apps/web/node_modules' \
+        --exclude='./packages/*/node_modules' \
         --exclude='./apps/web/.next/cache' \
         -cf /tmp/app-src.tar .
 
