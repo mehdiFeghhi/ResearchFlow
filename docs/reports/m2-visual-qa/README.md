@@ -93,8 +93,25 @@ The manifest includes `themeEvidence` (theme-switch latency, OS-change state pre
 M2-0 baseline, retained M2-1 Galaxy candidate, retained M2-2 Journey candidate and authentication evidence remain
 unchanged apart from the documented pruning of non-milestone intermediate captures.
 
+## M2-4 final product walkthrough candidate evidence
+
+The final M2-4 product candidate is stored in [`m2-4-candidate/`](./m2-4-candidate/) and was captured on
+`2026-12-18T03:50:23Z` from the final code merge commit `a38f9e2384e73b93a42ecbebe7770728754416b0` using
+`apps/web/scripts/m2-4-visual-qa.ts` against production Next.js 16.5.3, Node 24.24.0 and a fresh disposable
+PostgreSQL 16 demo database with all 83 migrations. It contains 134 PNG captures across 21 surfaces/52 states
+(desktop 1440×900, tablet 768×1024, mobile 390×844; Light/Dark/System; six locales and Persian/Arabic RTL), plus
+`manifest.json`, `coverage-matrix.json`, `responsive-results.json`, `accessibility-results.json` (27 axe scans,
+0 violation types) and `theme-comparison.json` (61/61 pairs compared, 0 dimension mismatches, lighter Day Mode for
+every pair). The manifest records 0 horizontal-overflow captures, 0 unexpected console errors (6 expected injected
+errors), theme persistence/OS-change state preservation, Journey→Galaxy→return context preservation, keyboard,
+reduced-motion and forced-colors evidence, and software-WebGL performance statistics (no hardware-GPU claim).
+The replacement walkthrough video was recorded with `apps/web/scripts/m2-4-walkthrough-video.ts` and published to
+the existing `docs-walkthrough-2026-12` asset (`researchflow-walkthrough.mp4`). Report:
+[`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](./M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md); media provenance:
+[`docs/media/README.md`](../../media/README.md).
+
 ## Comparison and limitations
 
 - Run a later milestone capture into a separate directory (for example `docs/reports/m2-visual-qa/m2-1-candidate/`) and use `scripts/compare-m2-visual-qa.ts` to produce `comparison.json`; optional diff PNGs are written under `<candidate>/diffs/`.
 - Nondeterministic conditions are documented in the workflow guide: software WebGL frame timing, Journey dust positions using `Math.random()`, runtime `generatedAt` timestamps, system font rasterization, and fixed-offset camera-transition captures.
-- Historical M1 visual evidence in `docs/reports/galaxy-visual-qa/` and historical product media in `docs/media/` are intentionally preserved unchanged. This baseline is the M2 comparison reference; M2-4 will replace the walkthrough/media after visual acceptance.
+- Historical M1 visual evidence in `docs/reports/galaxy-visual-qa/` and historical M1-era audit captures remain preserved in Git history/archives. The M2-4 final capture replaced the current product screenshots in `docs/media/screenshots/` (20 refreshed captures) and the `docs-walkthrough-2026-12` primary walkthrough asset; two subjects not produced by the local M2-4 fixture (`09-document-intelligence.png`, `15-agent-conversation.png`) are retained historical captures and are marked in `docs/media/README.md`.

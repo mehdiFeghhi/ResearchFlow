@@ -4,63 +4,79 @@ This directory contains the visual documentation for ResearchFlow. Every image a
 
 ## Contents
 
-- `screenshots/` — 22 PNG screenshots of the integrated product at desktop (1440×900), mobile (390×844 at 2× density) and Persian RTL.
-- Product walkthrough video (MP4, 2 min 19.6 s, 1440×900, 30 fps, H.264/AAC with burned-in English captions) is hosted as a documentation asset on the GitHub pre-release [`docs-walkthrough-2026-12`](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12):
+- `screenshots/` — 22 PNG screenshots of the integrated product (20 refreshed from the final M2-4 product capture on the stabilized main code commit; 2 historical pre-M2 captures retained and marked below) at desktop (1440×900), mobile (390×844, 1×), Persian RTL and Persian RTL Day Mode.
+- Product walkthrough video (MP4, **1 min 26.0 s**, 1440×900, 30 fps, H.264 High/yuv420p, AAC silent stereo 48 kHz with burned-in English captions) is hosted as a documentation asset on the GitHub pre-release [`docs-walkthrough-2026-12`](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12):
 
   **Direct file:** [`researchflow-walkthrough.mp4`](https://github.com/mehdiFeghhi/ResearchFlow/releases/download/docs-walkthrough-2026-12/researchflow-walkthrough.mp4)
 
-  The pre-release is a documentation asset only; it is **not** a versioned software release. The MP4 is intentionally not committed to Git history.
+  - Replaced the previous pre-M2 walkthrough asset in place (`--clobber`); the previous 2 min 19.6 s video is no longer presented as current.
+  - Final asset size: **6,432,162 bytes**; SHA-256: `f77a1e9aab77c2a3e46f82de1ca97e0db306e835d43a11572d0c746bf566ace6`.
+  - Final capture script: `apps/web/scripts/m2-4-walkthrough-video.ts`; scene manifest (19 scenes, 86,953 ms recording): final scenes are listed in the storyboard below.
+  - The pre-release is a documentation asset only; it is **not** a versioned software release. The MP4 is intentionally not committed to Git history.
 
 ## Demo data and provenance
 
 The screenshots and video show a curated, fictional demo Workspace named **Aurora Research Collective** (Dr. Ava Kian, Dr. Lina Moradi, Sam Ortega, Dr. Noah Kim). Names, papers, reports, tasks, website snapshots and conversation text are synthetic demonstration content; no private, customer or production data is shown.
 
-Capture environment:
+Final M2-4 capture environment (20 refreshed screenshots + final walkthrough video):
 
-- **Application:** production Next.js build of the integrated `main` product (includes Literature Discovery Galaxy from PR #25).
-- **Data plane:** PostgreSQL 16 with all 81 migrations, private MinIO object storage with a dedicated bucket, and a locally running production server.
-- **Browser:** system Google Chrome driven by Playwright in headless mode at 1440×900 (desktop) and 390×844 (mobile, 2× density). Persian captures use the `fa` locale with `dir="rtl"`.
-- **Demo content:** an uploaded four-page research PDF (`Adaptive Hybrid Retrieval for Collaborative Literature Review`) processed through the real upload API and background worker (page-aware extraction and chunks). The demo Workspace was enriched with venue/citation metadata, citation relationships, two website snapshots, a Today digest and a research conversation.
-- **Agent captures:** the Agent screenshot and the Agent segment of the video were recorded against a local **development** server with the Hermes process sandbox driver and a local Ollama model (`qwen2.5:7b-instruct`), because the production deployment intentionally keeps the Agent disabled by default and requires host-native OCI isolation. The Agent run and conversation surface are real; this is noted so the capture environment is not mistaken for a production sandbox.
+- **Application:** production Next.js 16.5.3 (Turbopack) build of the stabilized `main` code commit `a38f9e2384e73b93a42ecbebe7770728754416b0` (PR #51 code merge; evidence captured before the docs-only commit), React 19.2.7, Node.js 24.24.0, `NEXT_PUBLIC_AUTO_GENERATE_INTRO=off` and external providers disabled for deterministic internal capture.
+- **Data plane:** disposable local PostgreSQL 16 database `m2_visual_qa_m2_4_experience_demo` with all 83 migrations; seeded through `apps/web/scripts/seed-experience-demo.ts` by the M2-4 harness. No local MinIO/S3 service was available for this capture; the disposable fixture uses the demo Workspace data and route-intercepted PDF fixture where applicable. The database and fixture were disposable and not production data.
+- **Browser:** system Chromium `159.0.8154.58` driven by Playwright in headless mode at 1440×900 (desktop), 768×1024 (tablet) and 390×844 (mobile, 1×). WebGL renderer string recorded by the harness: `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)` — software-rendered local evidence only; no hardware-GPU claim is made.
+- **Final visual QA evidence:** [`docs/reports/m2-visual-qa/m2-4-candidate/`](../reports/m2-visual-qa/m2-4-candidate/) contains 134 captures, `manifest.json`, `coverage-matrix.json`, `responsive-results.json`, `accessibility-results.json` (27 axe scans, 0 violation types) and `theme-comparison.json` (61/61 Light/Dark pairs compared, 0 dimension mismatches, lighter Day Mode for every pair). Report: [`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](../reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md).
+- **Historical retained captures:** `09-document-intelligence.png` and `15-agent-conversation.png` are **not** regenerated by the M2-4 harness and are retained from the earlier M1-era media set for historical continuity (Agent conversation was originally recorded in a local Hermes development session; Agent remains disabled by default and excluded from the Compose production profile). All visuals of the redesigned Galaxy, Journey, paper page, task/activity/website/reports surfaces, mobile layouts and RTL Today/Journey/Galaxy in the refreshed 20-image set come from the final M2-4 capture above.
 
 ## Screenshot index
 
 | File | View |
 | --- | --- |
-| `01-workstation-today.png` | Research Workstation Today with workspace summary and daily research briefing |
-| `02-library-catalog.png` | Library catalogue with canonical papers, topics, filters and Galaxy entry links |
-| `03-library-galaxy-portal.png` | Library paper page with live Literature Galaxy Portal |
-| `04-pdf-reader.png` | Paper workspace with Galaxy Portal and integrated PDF reader |
-| `05-galaxy-exploration.png` | Full-screen Literature Discovery Galaxy entered from Library |
-| `06-galaxy-search.png` | Galaxy search scopes and graph |
-| `07-research-journey-portal.png` | Research Journey paper node with Galaxy Portal and Persian carpet (README hero) |
-| `08-research-journey-carpet.png` | Research Journey overview with researcher-owned paths |
-| `09-document-intelligence.png` | Evidence search over extracted PDF passages with lexical fallback labelled |
-| `10-task-manager.png` | Task manager with selected task, progress and time tracking |
-| `11-work-journal-time-tracking.png` | Work Journal with timers, manual entry and reporting |
-| `12-website-research.png` | Website resource with versioned snapshot, annotations and session access |
-| `13-websites-library.png` | Website research library |
-| `14-reports-deliverables.png` | Reading reports and findings |
-| `15-agent-conversation.png` | Agent conversation, run history and approval panel (local Hermes dev session) |
-| `16-mobile-today.png` | Mobile Today view |
-| `17-mobile-journey.png` | Mobile Research Journey with Persian carpet |
-| `18-mobile-galaxy.png` | Mobile Galaxy exploration |
-| `19-mobile-library.png` | Mobile Library catalogue |
-| `20-rtl-persian-journey.png` | Persian RTL Research Journey with Galaxy Portal |
-| `21-rtl-persian-today.png` | Persian RTL Today page |
-| `22-rtl-persian-galaxy.png` | Persian RTL Literature Discovery Galaxy |
+| `01-workstation-today.png` | Research Workstation Today (Night) with workspace summary and daily research briefing — refreshed M2-4 |
+| `02-library-catalog.png` | Library catalogue with canonical papers, filters, topics and Galaxy entry links — refreshed M2-4 |
+| `03-library-galaxy-portal.png` | Library paper detail with metadata, reading state and live Literature Galaxy Portal — refreshed M2-4 |
+| `04-pdf-reader.png` | Paper workspace / PDF reader surface with Galaxy Portal — refreshed M2-4 |
+| `05-galaxy-exploration.png` | Literature Discovery Galaxy overview (Night, classical documents in deep interstellar atlas) — refreshed M2-4 |
+| `06-galaxy-search.png` | Literature Discovery Galaxy overview in Day Mode (Light theme; search/list/filters visible in the Gaia-style atlas) — refreshed M2-4 |
+| `07-research-journey-portal.png` | Research Journey focused shared paper with details and embedded Galaxy Portal (Night) — refreshed M2-4 (README hero) |
+| `08-research-journey-carpet.png` | Research Journey elevated Persian carpet overview with researcher paths and shared resources — refreshed M2-4 |
+| `09-document-intelligence.png` | Historical pre-M2 evidence search over extracted PDF passages with lexical fallback labelling (retained historical capture) |
+| `10-task-manager.png` | Task manager with selected task detail, progress and time tracking — refreshed M2-4 |
+| `11-work-journal-time-tracking.png` | Work Journal with timers, manual entry and reporting — refreshed M2-4 |
+| `12-website-research.png` | Website resource with versioned snapshot, annotations and authenticated access — refreshed M2-4 |
+| `13-websites-library.png` | Website research library — refreshed M2-4 |
+| `14-reports-deliverables.png` | Reports, findings and deliverables — refreshed M2-4 |
+| `15-agent-conversation.png` | Historical Agent conversation/approval surface from a local Hermes development session (retained historical capture; Agent disabled by default) |
+| `16-mobile-today.png` | Mobile Today view (390×844) — refreshed M2-4 |
+| `17-mobile-journey.png` | Mobile Research Journey with Persian carpet — refreshed M2-4 |
+| `18-mobile-galaxy.png` | Mobile Literature Discovery Galaxy — refreshed M2-4 |
+| `19-mobile-library.png` | Mobile Library catalogue — refreshed M2-4 |
+| `20-rtl-persian-journey.png` | Persian RTL Research Journey with Galaxy Portal — refreshed M2-4 |
+| `21-rtl-persian-today.png` | Persian RTL Today page — refreshed M2-4 |
+| `22-rtl-persian-galaxy.png` | Persian RTL Literature Discovery Galaxy (Day Mode) — refreshed M2-4 |
 
 ## Video storyboard
 
-1. **Workstation** — Today briefing, Workspace summary and Library navigation.
-2. **Library → Galaxy Portal** — open a canonical paper, hover Galaxy Portal connections and enter Galaxy.
-3. **Galaxy Exploration** — inspect a connected paper, explore its neighborhood, then return to the Library context.
-4. **Research Journey** — open the Persian carpet, select a Journey paper node and open its embedded Galaxy Portal.
-5. **Journey → Galaxy → Return** — enter Galaxy from the Journey, return with the same Journey/layout/node restored.
-6. **PDF Reader and Document Intelligence** — show the integrated PDF reader and evidence search over extracted passages.
-7. **Agent** — conversation and approval surface captured in the local Hermes development session.
-8. **Tasks and Time Tracking** — selected task, timer context and Work Journal reports.
-9. **Website Research** — versioned snapshot, annotations and authenticated access panel.
-10. **Closing** — product positioning and project URL.
+Recorded in one continuous browser session against the final production build and disposable demo Workspace (86.038 s final MP4; 19 marked scenes). All captions are English, burned into the page overlay during recording. There is no spoken narration; the audio track is a silent 48 kHz stereo AAC track for player compatibility.
 
-All captions are English and burned into the video. There is no spoken narration; the audio track is silent for player compatibility.
+1. **Title / Auth** (0–10 s; title card 0–4.8 s, auth 4.8–10.3 s) — opening title card then Persianate authentication threshold with burned-in caption.
+2. **Today** (10.3–14.4 s) — Research Workstation Today briefing, summary and quick access.
+3. **Library** (14.4–18.4 s) — canonical papers, filters, topics and project context.
+4. **Library resource** (18.4–23.8 s) — canonical paper page with metadata, evidence and live Literature Galaxy Portal; reports/labels preserved.
+5. **Galaxy** (23.8–28.6 s) — Literature Discovery Galaxy establishing overview: recognizable classical documents in a deep interstellar atlas.
+6. **Galaxy zoom** (28.6–32.4 s) — smooth camera zoom/approach across the atlas via the in-product zoom controls.
+7. **Galaxy inspect** (32.4–40.0 s) — selected paper with relationship legend, provenance and evidence in the Galaxy inspector.
+8. **Journey** (40.0–45.5 s) — Research Journey elevated Persian carpet of researcher paths and shared canonical resources.
+9. **Journey focused** (45.5–50.1 s) — shared paper focus exposing participant paths, details and embedded Galaxy Portal.
+10. **Journey 2D** (50.1–53.7 s) — accessible 2D Graph view complementing the spatial atlas.
+11. **Reports** (53.7–57.8 s) — reports, findings and deliverables with publication status/provenance.
+12. **Tasks** (57.8–61.5 s) — workspace task table, progress and create form.
+13. **Task detail** (61.5–65.5 s) — task ownership, dependencies, deliverables, activity and time tracking.
+14. **Activity** (65.5–69.4 s) — Research Work Journal confirmed time, contexts and reports.
+15. **Websites** (69.4–73.2 s) — versioned website snapshots and annotations.
+16. **Website detail** (73.2–77.0 s) — snapshot browser with change history and evidence annotations.
+17. **Settings** (77.0–80.4 s) — profile, language, appearance and password controls.
+18. **Theme** (80.4–83.4 s) — switching Day/Light mode in place with no reload or state loss.
+19. **Closing** (83.4–86.0 s) — ResearchFlow positioning and self-hosted, workspace-authoritative summary card.
+
+## Historical media
+
+Earlier M1-era walkthrough and screenshot captures remain in the historical audit/preservation archive, but the `docs-walkthrough-2026-12` primary asset was replaced in place by the final M2-4 video above and the 20 refreshed screenshots replace the old Galaxy/Journey/design visuals in `docs/media/screenshots/`. Git history and preservation archives were not rewritten.

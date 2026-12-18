@@ -31,14 +31,16 @@ For a small project one person may hold multiple roles, but evidence must be rec
   final-candidate validation; evidence is in `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md` and
   `docs/release/M1-FINAL-REGRESSION-REPORT.md`. Creating the tag/publishing the release remains a separate explicit
   release-manager go/no-go action after all release gates pass.
-- The M2 visual redesign/walkthrough workstream remains tracked in `docs/release/ROADMAP.md` as planned/not started; it is
-  not a completed part of M1.
+- The M2 visual redesign/walkthrough workstream (M2-0, M2-A/Galaxy, M2-AUTH, M2-B/Journey, M2-C0 design system, M2-C
+  walkthrough re-record and M2-D final acceptance) is complete with documented limitations; evidence is recorded in
+  `docs/reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md` and `docs/release/ROADMAP.md`. No `v0.1.0` tag,
+  GitHub Release or public deployment has been created by M2; publication remains an explicit release-manager decision.
 
 ## 3. Release gates (all required)
 
 ### 3.1 Product and scope
 - [ ] Release scope and supported deployment profile recorded in release notes/report.
-- [ ] No unfinished feature/redesign is presented as complete (including the tracked M2 visual workstream).
+- [ ] No unfinished feature/redesign is presented as complete; completed M2 visual work is recorded with its documented limitations.
 - [ ] Breaking changes are identified per `VERSIONING_POLICY.md`; supported topology/limitations are explicit.
 
 ### 3.2 Code quality

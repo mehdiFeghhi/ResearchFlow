@@ -1,10 +1,10 @@
 /**
- * M2-3 theme-pair comparison helper.
+ * M2-3 / M2-4 theme-pair comparison helper.
  *
- * Reads an M2-3 candidate manifest, pairs every `*-light.png` capture with its
- * `*-dark.png` counterpart (and the System OS light/dark pair), and computes
- * pixel-difference and mean-luminance evidence using the existing Playwright
- * Chromium installation. Writes `<candidate>/theme-comparison.json`.
+ * Reads an M2-3 or M2-4 candidate manifest, pairs every `*-light.png` capture
+ * with its `*-dark.png` counterpart (and the System OS light/dark pair), and
+ * computes pixel-difference and mean-luminance evidence using the existing
+ * Playwright Chromium installation. Writes `<candidate>/theme-comparison.json`.
  *
  * No image-processing dependency is added. Usage:
  *
@@ -75,8 +75,8 @@ async function main(): Promise<void> {
   }
   const dir = path.isAbsolute(rawDir) ? rawDir : path.resolve(REPO_ROOT, rawDir);
   const manifest = JSON.parse(await readFile(path.join(dir, "manifest.json"), "utf8")) as Manifest;
-  if (manifest.milestone !== "M2-3") {
-    throw new Error(`Expected an M2-3 manifest, found milestone=${manifest.milestone}`);
+  if (manifest.milestone !== "M2-3" && manifest.milestone !== "M2-4") {
+    throw new Error(`Expected an M2-3 or M2-4 manifest, found milestone=${manifest.milestone}`);
   }
 
   const files = new Set(manifest.captures.map((capture) => capture.file));

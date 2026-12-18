@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-18T03:50:23.412Z",
+  "axes": 27,
+  "violations": [],
+  "results": [
+    {
+      "label": "M2-4 auth-signin-light",
+      "violations": [],
+      "passes": 24,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 workstation-light",
+      "violations": [],
+      "passes": 27,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 library-light",
+      "violations": [],
+      "passes": 27,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 paper-light",
+      "violations": [],
+      "passes": 28,
+      "incomplete": 2
+    },
+    {
+      "label": "M2-4 tasks-light",
+      "violations": [],
+      "passes": 32,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 reports-light",
+      "violations": [],
+      "passes": 31,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 websites-light",
+      "violations": [],
+      "passes": 27,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 settings-light",
+      "violations": [],
+      "passes": 28,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 admin-light",
+      "violations": [],
+      "passes": 22,
+      "incomplete": 0
+    },
+    {
+      "label": "M2-4 galaxy-light",
+      "violations": [],
+      "passes": 26,
+      "incomplete": 2
+    },
+    {
+      "label": "M2-4 journey-light",
+      "violations": [],
+      "passes": 31,
+      "incomplete": 2
+    },
+    {
+      "label": "M2-4 journey-fallback-light",
+      "violations": [],
+      "passes": 31,
+      "incomplete": 2
+    },
+    {
+      "label": "M2-4 auth-signin-dark",
+      "violations": [],
+      "passes": 24,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 workstation-dark",
+      "violations": [],
+      "passes": 27,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 library-dark",
+      "violations": [],
+      "passes": 27,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 paper-dark",
+      "violations": [],
+      "passes": 28,
+      "incomplete": 2
+    },
+    {
+      "label": "M2-4 tasks-dark",
+      "violations": [],
+      "passes": 32,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 reports-dark",
+      "violations": [],
+      "passes": 31,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 websites-dark",
+      "violations": [],
+      "passes": 27,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 settings-dark",
+      "violations": [],
+      "passes": 28,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 admin-dark",
+      "violations": [],
+      "passes": 22,
+      "incomplete": 0
+    },
+    {
+      "label": "M2-4 galaxy-dark",
+      "violations": [],
+      "passes": 26,
+      "incomplete": 2
+    },
+    {
+      "label": "M2-4 journey-dark",
+      "violations": [],
+      "passes": 31,
+      "incomplete": 2
+    },
+    {
+      "label": "M2-4 journey-fallback-dark",
+      "violations": [],
+      "passes": 31,
+      "incomplete": 2
+    },
+    {
+      "label": "M2-4 mobile-workstation-light",
+      "violations": [],
+      "passes": 26,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 fa-workstation-light",
+      "violations": [],
+      "passes": 27,
+      "incomplete": 1
+    },
+    {
+      "label": "M2-4 ar-journey-light",
+      "violations": [],
+      "passes": 31,
+      "incomplete": 2
+    }
+  ],
+  "keyboardChecks": {
+    "workspace-switcher-light": {
+      "menuItemCount": 4
+    },
+    "command-dialog-light": {
+      "dialogVisible": true,
+      "activeInsideDialog": true,
+      "activeTag": "INPUT",
+      "activePlaceholder": "Search papers, projects, tasks, reports, findings…",
+      "afterEscape": {
+        "dialogCount": 0,
+        "activeTag": "BUTTON",
+        "activeLabel": "Search or jump to…Search or jump to…⌘K"
+      }
+    },
+    "workspace-switcher-dark": {
+      "menuItemCount": 4
+    },
+    "command-dialog-dark": {
+      "dialogVisible": true,
+      "activeInsideDialog": true,
+      "activeTag": "INPUT",
+      "activePlaceholder": "Search papers, projects, tasks, reports, findings…",
+      "afterEscape": {
+        "dialogCount": 0,
+        "activeTag": "BUTTON",
+        "activeLabel": "Search or jump to…Search or jump to…⌘K"
+      }
+    },
+    "authTabOrder": {
+      "first": {
+        "tag": "INPUT",
+        "text": "",
+        "outlineStyle": "solid",
+        "outlineWidth": "2px"
+      },
+      "second": {
+        "tag": "A",
+        "label": "Forgot your password?"
+      }
+    }
+  },
+  "reducedMotion": {
+    "journey": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 109,
+      "triangles": 142642,
+      "geometries": 101,
+      "textures": 10,
+      "initMs": 337,
+      "cameraElevation": 50,
+      "cameraDistance": 163.4,
+      "nodeCount": 21,
+      "visibleNodes": 21,
+      "visibleRatio": 1,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      }
+    }
+  },
+  "forcedColors": {
+    "today": {
+      "forcedColors": true,
+      "overflow": false
+    }
+  },
+  "note": "Automated axe-core WCAG 2 A/AA + 2.1/2.2 AA scans in Chromium; manual screen-reader/touch/Firefox/WebKit sessions were not performed."
+}

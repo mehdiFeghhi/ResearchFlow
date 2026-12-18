@@ -251,9 +251,9 @@ More detail: [`SYSTEM_ARCHITECTURE.md`](./docs/architecture/SYSTEM_ARCHITECTURE.
 
 ## Screenshots and product walkthrough
 
-**▶ [Watch the 2 min 20 s product walkthrough](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12)** — recorded from the running integrated application with English captions. The MP4 is hosted as a documentation asset (`researchflow-walkthrough.mp4`) on the `docs-walkthrough-2026-12` pre-release; it is not a software release and is not stored in Git history.
+**▶ [Watch the 1 min 26 s product walkthrough](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12)** — re-recorded from the final integrated production application (M2-4) with burned-in English captions, 1440×900, 30 fps H.264/AAC. The MP4 is hosted as a documentation asset (`researchflow-walkthrough.mp4`) on the `docs-walkthrough-2026-12` pre-release; it is not a software release and is not stored in Git history.
 
-All screenshots below were captured from the actual production build of the integrated application with a curated, fictional demo Workspace (**Aurora Research Collective**). No private or sensitive data is shown. Details of the media set are in [`docs/media/README.md`](./docs/media/README.md).
+All screenshots below were captured from the actual production build of the integrated application with a curated, fictional demo Workspace (**Aurora Research Collective**). No private or sensitive data is shown. The M2-4 final capture refreshed 20 screenshots (including Galaxy, Journey, paper page, mobile and RTL views) from the stabilized `main` build; `09-document-intelligence.png` and `15-agent-conversation.png` are retained historical captures and are marked in [`docs/media/README.md`](./docs/media/README.md), which records full provenance and the video storyboard.
 
 | Research Workstation | Library catalogue |
 | --- | --- |
@@ -280,11 +280,11 @@ All screenshots below were captured from the actual production build of the inte
 | ![Work Journal time tracking](docs/media/screenshots/11-work-journal-time-tracking.png) | ![Website research detail](docs/media/screenshots/12-website-research.png) |
 
 <details>
-<summary><strong>More screenshots: Galaxy search, reports, mobile and Persian RTL</strong></summary>
+<summary><strong>More screenshots: Galaxy overview (Day Mode), reports, mobile and Persian RTL</strong></summary>
 
-| Galaxy search scopes | Reading reports and findings |
+| Galaxy overview (Day Mode) | Reading reports and findings |
 | --- | --- |
-| ![Galaxy search](docs/media/screenshots/06-galaxy-search.png) | ![Reports and findings](docs/media/screenshots/14-reports-deliverables.png) |
+| ![Galaxy overview in Day Mode](docs/media/screenshots/06-galaxy-search.png) | ![Reports and findings](docs/media/screenshots/14-reports-deliverables.png) |
 
 | Websites library | Mobile Today |
 | --- | --- |
@@ -469,7 +469,7 @@ All configuration is environment-driven. [`.env.example`](./.env.example) is the
 
 - **Fresh database (Compose):** the `migrate` service runs `prisma migrate deploy`; `docker compose -f docker-compose.prod.yml run --rm migrate` is idempotent.
 - **Production rule:** never run `prisma migrate dev` or `db push` against production. Migrations are additive/forward-only where practical; destructive changes require an explicit runbook (see [`P1-LEGACY-MIGRATION-RUNBOOK.md`](./docs/P1-LEGACY-MIGRATION-RUNBOOK.md)).
-- **Validation:** a fresh PostgreSQL 16 database applies **82 migrations** with zero failed migrations and zero schema drift (`prisma migrate diff --exit-code`). The required CI database job also runs the general upgrade rehearsal from the supported previous baseline (`pre-galaxy-main`, 80 migrations) through `deploy/scripts/upgrade-rehearsal.sh`, verifying fixture preservation and zero drift. Schema, migration-related and tenancy tests are DB-gated and run in CI against disposable databases whose names contain `test`; disposable-database guards remain enforced.
+- **Validation:** a fresh PostgreSQL 16 database applies **83 migrations** with zero failed migrations and zero schema drift (`prisma migrate diff --exit-code`). The required CI database job also runs the general upgrade rehearsal from the supported previous baseline (`pre-galaxy-main`, 80 migrations) through `deploy/scripts/upgrade-rehearsal.sh`, verifying fixture preservation and zero drift. Schema, migration-related and tenancy tests are DB-gated and run in CI against disposable databases whose names contain `test`; disposable-database guards remain enforced.
 - **Recovery:** `deploy/scripts/backup.sh` produces encrypted database/object/vector/sandbox artefacts; `deploy/scripts/restore-verify.sh` restores into a separate database and bucket and verifies hashes before any production switch.
 
 ---
@@ -626,7 +626,21 @@ Validated final integrated candidate: `f94316aaa232cdd917182b211509acb603f787a1`
 | Live external scholarly providers / live paid LLM APIs / live email delivery / SearXNG / real BGE-M3 inference | **Not exercised live in M1** — deterministic adapter/contract tests cover failure handling; local Ollama OCI runs were exercised; accepted limitation documented |
 | WebKit E2E, physical mobile/tablet and manual screen-reader certification | **Not verified** (responsive/RTL checks use Chromium; no manual screen-reader or WebKit/Firefox certification claimed) |
 
-Known test-harness notes: legacy Playwright specs outside the canonical set still contain older fixture/selector assumptions and are not part of the release-critical suite; the scheduled `digest-trigger` workflow is operational automation and fails unless `APP_URL` and `CRON_SECRET` are configured as repository variables (it is not a required check). The M2 visual redesign/walkthrough workstream remains tracked in [`docs/release/ROADMAP.md`](./docs/release/ROADMAP.md) and is not part of M1.
+Known test-harness notes: legacy Playwright specs outside the canonical set still contain older fixture/selector assumptions and are not part of the release-critical suite; the scheduled `digest-trigger` workflow is operational automation and fails unless `APP_URL` and `CRON_SECRET` are configured as repository variables (it is not a required check).
+
+### Verification snapshot (2026-12-18, Main Stabilization & M2-4 final evidence)
+
+The stabilization milestone merged code PR #51 (`a38f9e2384e73b93a42ecbebe7770728754416b0`) and completed the M2-4 final product walkthrough/visual QA on the merged production build. No `v0.1.0` tag, software GitHub Release or public deployment was created.
+
+| Area | Result |
+| --- | --- |
+| Runtime / framework | Node.js 24 LTS `>=24.15.0` (Docker pinned 24.24.0, CI Node 24); Next.js 16.5.3 with Turbopack warning-free build; React 19.2.7 |
+| Required checks on `main` | 9 required contexts including new **Browser E2E** (25 release-critical Playwright specs, 115 tests): all green; ruleset `main-protection` updated |
+| Local unit/browser verification | Web unit/component 228 files / 1,895 tests passed (54 skipped), core 25/246, storage 2/2, db unit 17/110; release-critical browser E2E 115/115 on production build; task-manager 3×6/6 |
+| Security / supply chain | `pnpm audit --prod` clean; Node 24.24.0 image scan policy PASS — CRITICAL=0, HIGH=10 matching owned unexpired exceptions; Compose first-use smoke PASS in required CI |
+| M2-4 final visual/walkthrough evidence | 134 captures across 21 surfaces/52 states, 27 axe scans 0 violation types, 0 horizontal overflow, 0 unexpected console errors, 61/61 Light/Dark pairs compared, six-locale/RTL and context-preservation checks; replacement 86.0 s walkthrough MP4 verified on `docs-walkthrough-2026-12` |
+| Documentation | [`FINAL-MAIN-STABILIZATION-REPORT.md`](./docs/reports/release-readiness/FINAL-MAIN-STABILIZATION-REPORT.md), [`PUBLICATION-READINESS-REPORT.md`](./docs/reports/release-readiness/PUBLICATION-READINESS-REPORT.md), [`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](./docs/reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md), security/test/performance audits, issue register, updated roadmap/release notes/media — verdict **READY WITH DOCUMENTED LIMITATIONS** |
+| Live/manual limitations | Live paid providers/email/embedding/external search, host-native Agent OCI re-run, hardware-GPU performance, manual screen-reader/touch/Firefox/WebKit sessions were not performed; see issue register and publication report |
 
 ---
 
@@ -650,7 +664,7 @@ ResearchFlow is pre-`v0.1.0`; the following items are deliberately **not** prese
 release roadmap is [`docs/release/ROADMAP.md`](./docs/release/ROADMAP.md).
 
 - **Release `v0.1.0`** once the final release gates in [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md) are closed and recorded; prepare SBOM/image digest and release notes through the documented manual release workflow.
-- **M2 — Galaxy & Journey visual redesign and walkthrough production (planned, not started)**: redesign Literature Discovery Galaxy around classical scholarly paper documents floating in a deep 3D interstellar environment (not planets/spheres/generic nodes/cards); present Research Journey from an elevated top-down/isometric Persian Carpet perspective with multiple visible nodes/paths and a coherent research workflow; re-record the complete walkthrough on the final integrated app and replace the previous GitHub walkthrough asset with verified updated screenshots/references.
+- **M2 — Galaxy & Journey visual redesign and walkthrough production (COMPLETE, PASS WITH DOCUMENTED LIMITATIONS)**: delivered classical scholarly Galaxy redesign, elevated Persian carpet Journey, product-wide Light/Dark/System design system, Persianate authentication redesign and final M2-4 walkthrough/visual QA (134 captures, 27 axe scans 0 violations, 61/61 theme pairs, replacement 86.0 s walkthrough MP4 and refreshed media). Evidence: [`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](./docs/reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md) and [`ROADMAP.md`](./docs/release/ROADMAP.md).
 - **External scholarly providers**: live OpenAlex/Crossref/arXiv probes are documented; continue operator-level provider validation/licensing review and keep provider failures isolated. Semantic Scholar remains disabled by default pending license review.
 - **Production Agent deployment**: host-native OCI profile uses the pinned `researchflow/hermes-agent:1.0.0-rf.4` image and documented host prerequisites; keep `AGENT_ENABLED=false` by default and Compose non-Agent.
 - **Document extraction**: keep `FAST_TEXT` first-class; if structured/OCR extraction is offered, ship and validate an operator-deployable Docling sidecar and explicit provenance. OCR/VLM strategies are not supported in the current product.

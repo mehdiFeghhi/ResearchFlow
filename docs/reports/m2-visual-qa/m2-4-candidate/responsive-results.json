@@ -1,0 +1,2575 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-18T03:50:23.407Z",
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024,
+      "deviceScaleFactor": 1
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 1
+    }
+  },
+  "captures": [
+    {
+      "file": "auth-signin-desktop-en-light.png",
+      "surface": "auth",
+      "state": "signin",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signup-desktop-en-light.png",
+      "surface": "auth",
+      "state": "signup",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-forgot-password-desktop-en-light.png",
+      "surface": "auth",
+      "state": "forgot-password",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signin-desktop-fa-light.png",
+      "surface": "auth",
+      "state": "signin",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signin-mobile-en-light.png",
+      "surface": "auth",
+      "state": "signin",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signup-mobile-en-light.png",
+      "surface": "auth",
+      "state": "signup",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signin-desktop-en-dark.png",
+      "surface": "auth",
+      "state": "signin",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signup-desktop-en-dark.png",
+      "surface": "auth",
+      "state": "signup",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-forgot-password-desktop-en-dark.png",
+      "surface": "auth",
+      "state": "forgot-password",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signin-desktop-fa-dark.png",
+      "surface": "auth",
+      "state": "signin",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "dark",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signin-mobile-en-dark.png",
+      "surface": "auth",
+      "state": "signin",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signup-mobile-en-dark.png",
+      "surface": "auth",
+      "state": "signup",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-en-light.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-desktop-en-light.png",
+      "surface": "library",
+      "state": "catalogue",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-resource-desktop-en-light.png",
+      "surface": "library",
+      "state": "resource-detail",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "paper-workspace-desktop-en-light.png",
+      "surface": "document",
+      "state": "paper-workspace",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "search-desktop-en-light.png",
+      "surface": "search",
+      "state": "document-intelligence",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "projects-list-desktop-en-light.png",
+      "surface": "projects",
+      "state": "list",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "project-detail-desktop-en-light.png",
+      "surface": "projects",
+      "state": "detail",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "tasks-workspace-desktop-en-light.png",
+      "surface": "tasks",
+      "state": "workspace",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "tasks-selected-desktop-en-light.png",
+      "surface": "tasks",
+      "state": "selected",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "activity-journal-desktop-en-light.png",
+      "surface": "activity",
+      "state": "journal",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "activity-reports-desktop-en-light.png",
+      "surface": "activity",
+      "state": "reports",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "reports-deliverables-desktop-en-light.png",
+      "surface": "reports",
+      "state": "deliverables",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "websites-library-desktop-en-light.png",
+      "surface": "websites",
+      "state": "library",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "website-browser-desktop-en-light.png",
+      "surface": "websites",
+      "state": "browser-detail",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "topics-desktop-en-light.png",
+      "surface": "topics",
+      "state": "catalogue",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "topics-graph-desktop-en-light.png",
+      "surface": "topics",
+      "state": "graph",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "conferences-desktop-en-light.png",
+      "surface": "conferences",
+      "state": "programme",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "researchers-desktop-en-light.png",
+      "surface": "researchers",
+      "state": "list",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "contributions-desktop-en-light.png",
+      "surface": "contributions",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "agent-disabled-desktop-en-light.png",
+      "surface": "agent",
+      "state": "disabled-runtime",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "settings-general-desktop-en-light.png",
+      "surface": "settings",
+      "state": "general-appearance",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "settings-members-desktop-en-light.png",
+      "surface": "settings",
+      "state": "members",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "settings-providers-desktop-en-light.png",
+      "surface": "settings",
+      "state": "providers",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "profile-desktop-en-light.png",
+      "surface": "profile",
+      "state": "profile",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "admin-overview-desktop-en-light.png",
+      "surface": "admin",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "admin-users-desktop-en-light.png",
+      "surface": "admin",
+      "state": "users",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workspaces-switcher-desktop-en-light.png",
+      "surface": "workspace",
+      "state": "switcher",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-command-dialog-desktop-en-light.png",
+      "surface": "workstation",
+      "state": "command-dialog",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-en-dark.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-desktop-en-dark.png",
+      "surface": "library",
+      "state": "catalogue",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-resource-desktop-en-dark.png",
+      "surface": "library",
+      "state": "resource-detail",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "paper-workspace-desktop-en-dark.png",
+      "surface": "document",
+      "state": "paper-workspace",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "search-desktop-en-dark.png",
+      "surface": "search",
+      "state": "document-intelligence",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "projects-list-desktop-en-dark.png",
+      "surface": "projects",
+      "state": "list",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "project-detail-desktop-en-dark.png",
+      "surface": "projects",
+      "state": "detail",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "tasks-workspace-desktop-en-dark.png",
+      "surface": "tasks",
+      "state": "workspace",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "tasks-selected-desktop-en-dark.png",
+      "surface": "tasks",
+      "state": "selected",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "activity-journal-desktop-en-dark.png",
+      "surface": "activity",
+      "state": "journal",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "activity-reports-desktop-en-dark.png",
+      "surface": "activity",
+      "state": "reports",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "reports-deliverables-desktop-en-dark.png",
+      "surface": "reports",
+      "state": "deliverables",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "websites-library-desktop-en-dark.png",
+      "surface": "websites",
+      "state": "library",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "website-browser-desktop-en-dark.png",
+      "surface": "websites",
+      "state": "browser-detail",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "topics-desktop-en-dark.png",
+      "surface": "topics",
+      "state": "catalogue",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "topics-graph-desktop-en-dark.png",
+      "surface": "topics",
+      "state": "graph",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "conferences-desktop-en-dark.png",
+      "surface": "conferences",
+      "state": "programme",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "researchers-desktop-en-dark.png",
+      "surface": "researchers",
+      "state": "list",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "contributions-desktop-en-dark.png",
+      "surface": "contributions",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "agent-disabled-desktop-en-dark.png",
+      "surface": "agent",
+      "state": "disabled-runtime",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "settings-general-desktop-en-dark.png",
+      "surface": "settings",
+      "state": "general-appearance",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "settings-members-desktop-en-dark.png",
+      "surface": "settings",
+      "state": "members",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "settings-providers-desktop-en-dark.png",
+      "surface": "settings",
+      "state": "providers",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "profile-desktop-en-dark.png",
+      "surface": "profile",
+      "state": "profile",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "admin-overview-desktop-en-dark.png",
+      "surface": "admin",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "admin-users-desktop-en-dark.png",
+      "surface": "admin",
+      "state": "users",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workspaces-switcher-desktop-en-dark.png",
+      "surface": "workspace",
+      "state": "switcher",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-command-dialog-desktop-en-dark.png",
+      "surface": "workstation",
+      "state": "command-dialog",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-overview-desktop-en-light.png",
+      "surface": "galaxy",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-desktop-en-light.png",
+      "surface": "journey",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-focused-selected-desktop-en-light.png",
+      "surface": "journey",
+      "state": "focused-selected",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-graph-desktop-en-light.png",
+      "surface": "journey",
+      "state": "graph-2d",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-fallback-2d-desktop-en-light.png",
+      "surface": "galaxy",
+      "state": "fallback-2d",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-fallback-desktop-en-light.png",
+      "surface": "journey",
+      "state": "fallback-2d",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-overview-desktop-en-dark.png",
+      "surface": "galaxy",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-desktop-en-dark.png",
+      "surface": "journey",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-focused-selected-desktop-en-dark.png",
+      "surface": "journey",
+      "state": "focused-selected",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-graph-desktop-en-dark.png",
+      "surface": "journey",
+      "state": "graph-2d",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-fallback-2d-desktop-en-dark.png",
+      "surface": "galaxy",
+      "state": "fallback-2d",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-fallback-desktop-en-dark.png",
+      "surface": "journey",
+      "state": "fallback-2d",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-empty-desktop-en-light.png",
+      "surface": "journey",
+      "state": "empty",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-empty-desktop-en-light.png",
+      "surface": "galaxy",
+      "state": "empty",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-empty-desktop-en-dark.png",
+      "surface": "journey",
+      "state": "empty",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-empty-desktop-en-dark.png",
+      "surface": "galaxy",
+      "state": "empty",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-error-desktop-en-light.png",
+      "surface": "journey",
+      "state": "error",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-zh-light.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-zh-dark.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "zh",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-fa-light.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-fa-dark.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "dark",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-desktop-fa-light.png",
+      "surface": "library",
+      "state": "catalogue-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-desktop-fa-light.png",
+      "surface": "journey",
+      "state": "overview-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-overview-desktop-fa-light.png",
+      "surface": "galaxy",
+      "state": "overview-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-desktop-fa-dark.png",
+      "surface": "library",
+      "state": "catalogue-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "dark",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-desktop-fa-dark.png",
+      "surface": "journey",
+      "state": "overview-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fa",
+      "theme": "dark",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-ar-light.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "ar",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-ar-dark.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "ar",
+      "theme": "dark",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-desktop-ar-light.png",
+      "surface": "library",
+      "state": "catalogue-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "ar",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-desktop-ar-light.png",
+      "surface": "journey",
+      "state": "overview-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "ar",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-overview-desktop-ar-light.png",
+      "surface": "galaxy",
+      "state": "overview-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "ar",
+      "theme": "light",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-desktop-ar-dark.png",
+      "surface": "library",
+      "state": "catalogue-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "ar",
+      "theme": "dark",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-desktop-ar-dark.png",
+      "surface": "journey",
+      "state": "overview-rtl",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "ar",
+      "theme": "dark",
+      "dir": "rtl",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-fr-light.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fr",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-fr-dark.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "fr",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-de-light.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "de",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-desktop-de-dark.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "de",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-mobile-en-light.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-mobile-navigation-mobile-en-light.png",
+      "surface": "workstation",
+      "state": "mobile-navigation",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-mobile-en-light.png",
+      "surface": "library",
+      "state": "catalogue",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "tasks-workspace-mobile-en-light.png",
+      "surface": "tasks",
+      "state": "workspace",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "reports-deliverables-mobile-en-light.png",
+      "surface": "reports",
+      "state": "deliverables",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-overview-mobile-en-light.png",
+      "surface": "galaxy",
+      "state": "overview",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-mobile-en-light.png",
+      "surface": "journey",
+      "state": "overview",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-mobile-en-dark.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-mobile-navigation-mobile-en-dark.png",
+      "surface": "workstation",
+      "state": "mobile-navigation",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-mobile-en-dark.png",
+      "surface": "library",
+      "state": "catalogue",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "tasks-workspace-mobile-en-dark.png",
+      "surface": "tasks",
+      "state": "workspace",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "reports-deliverables-mobile-en-dark.png",
+      "surface": "reports",
+      "state": "deliverables",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-overview-mobile-en-dark.png",
+      "surface": "galaxy",
+      "state": "overview",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-mobile-en-dark.png",
+      "surface": "journey",
+      "state": "overview",
+      "viewportName": "mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 390,
+        "innerWidth": 390
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-tablet-en-light.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "tablet",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-tablet-en-light.png",
+      "surface": "journey",
+      "state": "overview",
+      "viewportName": "tablet",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      },
+      "overflowed": false
+    },
+    {
+      "file": "library-catalogue-tablet-en-light.png",
+      "surface": "library",
+      "state": "catalogue",
+      "viewportName": "tablet",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      },
+      "overflowed": false
+    },
+    {
+      "file": "tasks-workspace-tablet-en-light.png",
+      "surface": "tasks",
+      "state": "workspace",
+      "viewportName": "tablet",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-overview-tablet-en-light.png",
+      "surface": "galaxy",
+      "state": "overview",
+      "viewportName": "tablet",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-overview-tablet-en-dark.png",
+      "surface": "workstation",
+      "state": "overview",
+      "viewportName": "tablet",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-overview-tablet-en-dark.png",
+      "surface": "journey",
+      "state": "overview",
+      "viewportName": "tablet",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "locale": "en",
+      "theme": "dark",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 768,
+        "innerWidth": 768
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-system-os-light-desktop-en.png",
+      "surface": "workstation",
+      "state": "system-os-light",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "system",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-system-os-dark-desktop-en.png",
+      "surface": "workstation",
+      "state": "system-os-dark",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "system",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-os-switch-dark-desktop-en.png",
+      "surface": "journey",
+      "state": "system-os-switch",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "system",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-return-from-galaxy-desktop-en-light.png",
+      "surface": "journey",
+      "state": "return-from-galaxy",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "auth-signin-reduced-motion-desktop-en-light.png",
+      "surface": "auth",
+      "state": "reduced-motion",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "galaxy-reduced-motion-desktop-en-light.png",
+      "surface": "galaxy",
+      "state": "reduced-motion",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "journey-reduced-motion-desktop-en-light.png",
+      "surface": "journey",
+      "state": "reduced-motion",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    },
+    {
+      "file": "workstation-forced-colors-desktop-en-light.png",
+      "surface": "workstation",
+      "state": "forced-colors",
+      "viewportName": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "locale": "en",
+      "theme": "light",
+      "dir": "ltr",
+      "overflow": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440
+      },
+      "overflowed": false
+    }
+  ],
+  "overflowCount": 0,
+  "localeChecks": {
+    "en-light": {
+      "lang": "en",
+      "dir": "ltr",
+      "expectedDir": "ltr",
+      "overflow": false,
+      "expectedLang": "en",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "light"
+    },
+    "en-dark": {
+      "lang": "en",
+      "dir": "ltr",
+      "expectedDir": "ltr",
+      "overflow": false,
+      "expectedLang": "en",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "dark"
+    },
+    "zh-light": {
+      "lang": "zh",
+      "dir": "ltr",
+      "expectedDir": "ltr",
+      "overflow": false,
+      "expectedLang": "zh",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "light"
+    },
+    "zh-dark": {
+      "lang": "zh",
+      "dir": "ltr",
+      "expectedDir": "ltr",
+      "overflow": false,
+      "expectedLang": "zh",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "dark"
+    },
+    "fa-light": {
+      "lang": "fa",
+      "dir": "rtl",
+      "expectedDir": "rtl",
+      "overflow": false,
+      "expectedLang": "fa",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "light"
+    },
+    "fa-dark": {
+      "lang": "fa",
+      "dir": "rtl",
+      "expectedDir": "rtl",
+      "overflow": false,
+      "expectedLang": "fa",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "dark"
+    },
+    "ar-light": {
+      "lang": "ar",
+      "dir": "rtl",
+      "expectedDir": "rtl",
+      "overflow": false,
+      "expectedLang": "ar",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "light"
+    },
+    "ar-dark": {
+      "lang": "ar",
+      "dir": "rtl",
+      "expectedDir": "rtl",
+      "overflow": false,
+      "expectedLang": "ar",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "dark"
+    },
+    "fr-light": {
+      "lang": "fr",
+      "dir": "ltr",
+      "expectedDir": "ltr",
+      "overflow": false,
+      "expectedLang": "fr",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "light"
+    },
+    "fr-dark": {
+      "lang": "fr",
+      "dir": "ltr",
+      "expectedDir": "ltr",
+      "overflow": false,
+      "expectedLang": "fr",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "dark"
+    },
+    "de-light": {
+      "lang": "de",
+      "dir": "ltr",
+      "expectedDir": "ltr",
+      "overflow": false,
+      "expectedLang": "de",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "light"
+    },
+    "de-dark": {
+      "lang": "de",
+      "dir": "ltr",
+      "expectedDir": "ltr",
+      "overflow": false,
+      "expectedLang": "de",
+      "containsLocalizedLabel": true,
+      "resolvedTheme": "dark"
+    }
+  },
+  "forcedColors": {
+    "today": {
+      "forcedColors": true,
+      "overflow": false
+    }
+  },
+  "reducedMotion": {
+    "journey": {
+      "state": "ready",
+      "quality": "low",
+      "renderer": "software",
+      "drawCalls": 109,
+      "triangles": 142642,
+      "geometries": 101,
+      "textures": 10,
+      "initMs": 337,
+      "cameraElevation": 50,
+      "cameraDistance": 163.4,
+      "nodeCount": 21,
+      "visibleNodes": 21,
+      "visibleRatio": 1,
+      "transition": "idle",
+      "context": "ok",
+      "canvas": {
+        "width": 596,
+        "height": 680
+      }
+    }
+  }
+}

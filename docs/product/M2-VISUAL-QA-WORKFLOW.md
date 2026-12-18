@@ -278,3 +278,17 @@ art-directed environments; mean luminance confirms Day Mode is lighter for every
 - Expected console entries in M2-3 mode: 502 from the fixture's no-LLM on-demand paper analysis (document viewer, per
   theme), Server Components error boundary logs from the deliberate invalid Journey route (per theme), and the
   disabled-WebGL context warning in the two fallback axe scans. Normal surfaces produce none.
+
+
+## Final M2-4 run record (2026-12-18)
+
+The final candidate capture used production Next.js 16.5.3, Node 24.24.0, React 19.2.7 and a fresh disposable
+PostgreSQL 16 database (`m2_visual_qa_m2_4_experience_demo`, 83 migrations) with `NEXT_PUBLIC_AUTO_GENERATE_INTRO=off`
+and external providers/Agent disabled. Run the harness with `M2_VISUAL_QA_DATABASE_URL`, `M2_VISUAL_QA_BASE_URL` and
+`M2_VISUAL_QA_CHROMIUM_PATH`; regenerate theme pairs with `scripts/compare-m2-3-themes.ts <candidate-dir>`; record the
+walkthrough with `scripts/m2-4-walkthrough-video.ts` and convert to 1440×900 30 fps H.264/AAC MP4 with ffmpeg. Final
+results: 134 captures, 27 axe scans with 0 violations, 0 horizontal-overflow captures, 0 unexpected console errors,
+61/61 Light/Dark pairs compared, 6-locale/RTL checks, Journey→Galaxy→return context preserved, and a verified 86.038 s
+walkthrough asset replacement. See [`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](../reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md)
+for the full evidence and documented limitations (software WebGL only; no manual screen-reader/touch/Firefox/WebKit;
+no local MinIO/Docker or live Agent OCI).
