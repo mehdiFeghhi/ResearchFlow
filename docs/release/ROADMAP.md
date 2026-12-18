@@ -25,7 +25,10 @@ Tracked scope (see [`M1-BLOCKER-RESOLUTION-PLAN.md`](./M1-BLOCKER-RESOLUTION-PLA
 
 ## M2 — Galaxy & Journey Visual Redesign and Walkthrough Production
 
-**Status:** **IN PROGRESS — M2-0, M2-A, M2-AUTH, M2-B and M2-C0 complete; M2-C and M2-D remain planned / not started.**
+**Status:** **COMPLETE — M2-0, M2-A, M2-AUTH, M2-B, M2-C0, M2-C and M2-D complete; verdict PASS WITH DOCUMENTED LIMITATIONS.**
+Final M2-4 evidence: [`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](../reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md), final 134-capture candidate under
+[`docs/reports/m2-visual-qa/m2-4-candidate/`](../reports/m2-visual-qa/m2-4-candidate/), and the verified replacement walkthrough asset on
+[`docs-walkthrough-2026-12`](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12). No `v0.1.0` tag or public deployment was created by M2.
 **Goal:** deliver the previously requested visual-experience workstream as a dedicated integrated milestone.
 **Visual authority:** [`docs/product/M2-VISUAL-DESIGN-CONTRACT.md`](../product/M2-VISUAL-DESIGN-CONTRACT.md) and the reproducible QA workflow in
 [`docs/product/M2-VISUAL-QA-WORKFLOW.md`](../product/M2-VISUAL-QA-WORKFLOW.md). M2-0 baseline evidence is under
@@ -168,6 +171,13 @@ Contract acceptance IDs: **UX-01–UX-06**, **INV-01–INV-09**, **VIS-01–VIS-
 
 ### M2-C Full walkthrough re-record and GitHub publication
 
+**Status:** **COMPLETE** — implementation milestone **M2-4**. Re-recorded on the final integrated production build as a
+continuous 1440×900 30 fps H.264/AAC MP4 with burned-in English captions (86.038 s, 19 scenes), replaced the existing
+`researchflow-walkthrough.mp4` asset on `docs-walkthrough-2026-12` and verified by download (SHA-256
+`f77a1e9aab77c2a3e46f82de1ca97e0db306e835d43a11572d0c746bf566ace6`); refreshed 20 product screenshots and
+`docs/media/README.md` provenance/storyboard. Evidence:
+[`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](../reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md).
+
 Implementation milestone: **M2-4**. Depends on accepted M2-A, M2-B and M2-C0; historical media remains historical until
 replaced and verified.
 
@@ -188,6 +198,15 @@ replaced and verified.
   provenance/storyboard (`docs/media/README.md`).
 
 ### M2-D Regression and integration acceptance
+
+**Status:** **COMPLETE — PASS WITH DOCUMENTED LIMITATIONS** — implementation milestone **M2-4**. Final browser-based
+visual inspection recorded 134 final captures across 21 surfaces, 27 axe scans with 0 violations, 0 horizontal overflow,
+61/61 Light/Dark pairs compared, six-locale/RTL checks, keyboard/reduced-motion/forced-colors evidence, theme
+persistence/OS-change state preservation and Journey→Galaxy→return context preservation; the 25-spec/115-test
+release-critical browser suite and required PR #51 checks (including the new Browser E2E job, DB migrations, image scan
+and Compose smoke) are green. Two steps are explicitly marked covered-with-limitation (stored-PDF surface without local
+MinIO; production-disabled Agent live runtime) in
+[`M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`](../reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md).
 
 Implementation milestone: **M2-4** (with M2-C). Final M2 acceptance requires browser-based visual inspection, not
 build/test passes alone.

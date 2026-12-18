@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-18T03:50:23.401Z",
+  "commit": "a38f9e2384e73b93a42ecbebe7770728754416b0",
+  "walkthroughSteps": [
+    {
+      "step": "1. Authenticate",
+      "status": "covered",
+      "evidence": [
+        "auth-signin-desktop-en-light/dark.png",
+        "auth-signup-desktop-en-light/dark.png",
+        "auth-signin-desktop-fa-light/dark.png",
+        "auth-signin-mobile-en-light/dark.png",
+        "auth-forgot-password-desktop-en-light/dark.png",
+        "keyboard-auth tab order evidence",
+        "axe auth-signin light/dark"
+      ]
+    },
+    {
+      "step": "2. Enter a workspace",
+      "status": "covered",
+      "evidence": [
+        "workspaces-switcher-desktop-en-light/dark.png",
+        "workstation overview captures",
+        "workspace switcher menu item evidence"
+      ]
+    },
+    {
+      "step": "3. Navigate to research work",
+      "status": "covered",
+      "evidence": [
+        "workstation-overview-desktop-en-light/dark.png",
+        "command dialog + keyboard evidence",
+        "projects/tasks/activity/reports/library/search/websites captures"
+      ]
+    },
+    {
+      "step": "4. Open projects and tasks",
+      "status": "covered",
+      "evidence": [
+        "projects-list-desktop-en-light/dark.png",
+        "project-detail-desktop-en-light/dark.png",
+        "tasks-workspace-desktop-en-light/dark.png",
+        "tasks-selected-desktop-en-light/dark.png"
+      ]
+    },
+    {
+      "step": "5. Explore research resources",
+      "status": "covered",
+      "evidence": [
+        "library-catalogue-desktop-en-light/dark.png",
+        "library-resource-desktop-en-light/dark.png",
+        "search-desktop-en-light/dark.png",
+        "websites-library/website-browser captures",
+        "topics/topics-graph/conferences/researchers/contributions captures"
+      ]
+    },
+    {
+      "step": "6. Open Galaxy",
+      "status": "covered",
+      "evidence": [
+        "galaxy-overview-desktop-en-light/dark.png",
+        "galaxy-fallback-2d-desktop-en-light/dark.png",
+        "galaxy-empty-desktop-en-light/dark.png",
+        "galaxy mobile/tablet/RTL captures",
+        "axe galaxy light/dark"
+      ]
+    },
+    {
+      "step": "7. Navigate the Research Journey",
+      "status": "covered",
+      "evidence": [
+        "journey-overview-desktop-en-light/dark.png",
+        "journey-focused-selected-desktop-en-light/dark.png",
+        "journey-graph-desktop-en-light/dark.png",
+        "journey-fallback/empty/error captures",
+        "reduced-motion/forced-colors captures"
+      ]
+    },
+    {
+      "step": "8. Inspect shared resources and researcher paths",
+      "status": "covered",
+      "evidence": [
+        "journey-focused-selected-desktop-en-light/dark.png (shared canonical paper across two researcher paths)",
+        "journey-return-from-galaxy-desktop-en-light.png",
+        "seeded fixture: 2 Journeys, 4 primary paths, shared canonical resources"
+      ]
+    },
+    {
+      "step": "9. Open a document",
+      "status": "covered_with_limitation",
+      "evidence": [
+        "paper-workspace-desktop-en-light/dark.png (metadata/preview surface; local fixture has no stored PDF)"
+      ],
+      "limitation": "Local validation host has no MinIO/S3; stored PDF rendering is covered by canonical Playwright PDF specs and CI rather than a stored-PDF capture here."
+    },
+    {
+      "step": "10. Interact with Agent capabilities",
+      "status": "covered_with_limitation",
+      "evidence": [
+        "agent-disabled-desktop-en-light/dark.png (disabled-by-default production posture)",
+        "seeded historical conversation/run in disposable fixture"
+      ],
+      "limitation": "Live Hermes runtime/OCI sandbox was not exercised locally in M2-4; M1 host-native OCI acceptance evidence and opt-in runtime tests remain the runtime source of truth."
+    },
+    {
+      "step": "11. Review reports and deliverables",
+      "status": "covered",
+      "evidence": [
+        "reports-deliverables-desktop-en-light/dark.png",
+        "activity-reports-desktop-en-light/dark.png",
+        "journey focused shared report/paper details"
+      ]
+    },
+    {
+      "step": "12. Review time tracking",
+      "status": "covered",
+      "evidence": [
+        "activity-journal-desktop-en-light/dark.png",
+        "activity-reports-desktop-en-light/dark.png"
+      ]
+    },
+    {
+      "step": "13. Change preferences",
+      "status": "covered",
+      "evidence": [
+        "settings-general-desktop-en-light/dark.png",
+        "settings-members/providers captures",
+        "theme-switch latency/persistence evidence"
+      ]
+    },
+    {
+      "step": "14. Switch themes",
+      "status": "covered",
+      "evidence": [
+        "Light/Dark paired captures for every core surface",
+        "System OS light/dark captures",
+        "OS-change state preservation evidence",
+        "theme-comparison.json"
+      ]
+    },
+    {
+      "step": "15. Verify navigation and persistence after reload",
+      "status": "covered",
+      "evidence": [
+        "Journey → Galaxy → return context evidence",
+        "theme cookie reload persistence evidence",
+        "locale cookie captures across six locales",
+        "existing Playwright navigation/persistence suites"
+      ]
+    }
+  ],
+  "locales": [
+    "en",
+    "zh",
+    "fa",
+    "ar",
+    "fr",
+    "de"
+  ],
+  "themes": [
+    "light",
+    "dark",
+    "system"
+  ],
+  "viewports": {
+    "desktop": {
+      "width": 1440,
+      "height": 900
+    },
+    "tablet": {
+      "width": 768,
+      "height": 1024
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "knownCoverageLimits": [
+    "Local validation host has no MinIO/S3 or Docker; stored PDF rendering and container/Compose behavior are verified by canonical Playwright specs and required CI.",
+    "Agent runtime is disabled by default in this production build; live Hermes OCI execution is not part of M2-4 local capture.",
+    "Loaded PDF source pages are intentionally not re-themed; the Paper workspace capture shows metadata/preview chrome.",
+    "No manual screen-reader, physical touch-device, Firefox or WebKit session was performed; automated axe/keyboard/reduced-motion/forced-colors emulation and Chromium captures are recorded.",
+    "Visual captures cover all six locales on Today; RTL Persian/Arabic additionally cover Library/Journey/Galaxy; other locales on those immersive surfaces rely on catalog parity and layout direction tests.",
+    "Software WebGL (SwiftShader) only; no hardware-GPU performance claim."
+  ]
+}

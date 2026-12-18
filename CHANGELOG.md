@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 as defined in [`docs/engineering/VERSIONING_POLICY.md`](docs/engineering/VERSIONING_POLICY.md).
 
-## [0.1.0] — untagged release candidate (updated 2026-12-17)
+## [0.1.0] — untagged release candidate (updated 2026-12-18)
 
 The first public release is prepared as `v0.1.0`. **No `v0.1.0` Git tag or GitHub
 Release exists yet**; the tag is created only in the final release milestone after
@@ -17,6 +17,10 @@ the release plan is recorded in
 
 ### Added
 
+- Unified Day/Night/System design system with semantic tokens, Persianate light/dark visual language, Settings appearance control, anti-flash SSR initialization, cookie/account persistence and in-place theme switching across all product surfaces (M2-3).
+- Persianate authentication threshold redesign (`/login`, `/signup`) with procedural girih tilework, pointed arch, rosette/vein geometry, staged entrance, password visibility and reduced-motion fallback (M2-AUTH).
+- M2-4 final product walkthrough/visual QA: 134 final captures across 21 surfaces/52 states, 27 axe scans (0 violations), 61/61 Light/Dark pairs, six-locale/RTL and context-preservation checks; refreshed product media and replacement 86.0 s H.264/AAC walkthrough asset on `docs-walkthrough-2026-12`.
+- Required `Browser E2E` CI job (disposable PostgreSQL 16, production build + server, 25 release-critical Playwright specs/115 tests) and ninth required check in `main-protection`/`release.yml`.
 - Collaborative Research Workstation with Workspace-authoritative routing,
   Library and Document Intelligence, PDF reading/annotations, Tasks and Time
   Tracking, Website Research, Research Journey and Literature Discovery Galaxy.
@@ -55,6 +59,9 @@ the release plan is recorded in
 
 ### Changed
 
+- Upgraded Next.js from 15.5.29 to current stable **16.5.3** (includes the 15.5.31 security fixes and fixes the Next 15 `loading.tsx` stale refresh/navigation race), pinned React 19.2.7, migrated `middleware.ts` to `proxy.ts`, and kept the Turbopack production build warning-free.
+- Moved the supported runtime to **Node.js 24 LTS `>=24.15.0`** (Docker base digest-pinned to Node 24.24.0, CI Node 24, root `engines`, deployment/operator docs) to eliminate the Node 22/24.13 `TransformStream` cancel/write race.
+- Docker runtime source archive now preserves `.next/node_modules` external-package alias symlinks required by Next 16 server chunks; workspace dependency trees remain excluded.
 - Hardened the application image into a multi-stage build: production-only
   dependency stage, minimal runtime stage, refreshed OS security packages,
   no npm/corepack/pnpm in runtime, Prisma CLI/tsx invoked directly with Node.
@@ -93,6 +100,10 @@ the release plan is recorded in
 
 ### Fixed
 
+- Task detail/list stale-UI race on routes with `loading.tsx` (Next.js 15.5 refresh/navigation responses sometimes did not commit updated RSC UI); fixed by Next.js 16.5.3 upgrade with repeated browser verification.
+- Task-list URL state now passes `null` to Next's patched `history.replaceState`, keeping App Router history/search state synchronized with view/filter changes; removed obsolete prefetch workarounds.
+- Paper label picker inline "manage labels" link now has a permanent underline, resolving the axe `link-in-text-block` accessibility violation found by the M2-4 harness.
+- Researcher and task draft-safety browser specs updated to primary navigation/locale cookie and explicit target URL/task-id waits, removing stale-selector and false-positive races.
 - Optional integration secret placeholders in `.env.example` no longer prevent
   core production startup; embedding key is required only when an embedding URL
   is configured; configured `CRON_SECRET` rejects placeholder/short values.
@@ -155,8 +166,11 @@ the release plan is recorded in
 - OCR/VLM extraction and a bundled Docling sidecar are not supported; optional
   structured extraction requires an operator-provided sidecar.
 - The M2 visual workstream (classical-paper Galaxy redesign, elevated Journey
-  presentation, full walkthrough video replacement) is tracked separately and is
-  not complete in M1.
+  presentation, product-wide design system, Persianate authentication and final
+  walkthrough/visual QA) is complete with documented limitations (software-WebGL
+  local Chromium evidence only; no manual screen-reader/touch/Firefox/WebKit
+  certification; no local MinIO/Docker or live Agent OCI during M2-4 capture).
+  Evidence: `docs/reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`.
 
 [Unreleased]: https://github.com/mehdiFeghhi/ResearchFlow/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/v0.1.0
