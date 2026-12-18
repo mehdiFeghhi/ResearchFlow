@@ -2,6 +2,9 @@
   "name": "paper-viewer",
   "private": true,
   "packageManager": "pnpm@10.30.3",
+  "engines": {
+    "node": ">=24.15.0"
+  },
   "scripts": {
     "dev": "dotenv -e .env -- corepack pnpm --filter @paper-viewer/web dev",
     "build": "dotenv -e .env -- pnpm -r build",
@@ -46,7 +49,7 @@
     }
   },
   "dependencies": {
-    "next": "^15.5.29"
+    "next": "^16.5.3"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

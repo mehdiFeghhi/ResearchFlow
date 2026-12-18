@@ -75,8 +75,8 @@ describe("instrumentation module boundary", () => {
     expect(node).toContain("registerNodeInstrumentation");
   });
 
-  it("keeps Edge middleware off the filesystem-backed logging modules", async () => {
-    const middleware = await source("middleware.ts");
+  it("keeps the request proxy off the filesystem-backed logging modules", async () => {
+    const middleware = await source("proxy.ts");
     expect(middleware).toContain("@/lib/logging/ids");
     expect(middleware).not.toMatch(
       /logging\/(sink|logger|config|query|audit-spool|context)/

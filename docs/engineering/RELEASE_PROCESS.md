@@ -47,10 +47,10 @@ For a small project one person may hold multiple roles, but evidence must be rec
 - [ ] `pnpm -r lint`, `pnpm -r test` and production build pass.
 - [ ] Database-gated tests pass against disposable PostgreSQL 16 databases.
 - [ ] Python Hermes-plugin/runtime and embedding contract tests pass (and image policy script tests).
-- [ ] All 8 required checks on `main` are green on the release commit (ruleset `main-protection` `29466749`,
+- [ ] All 9 required checks on `main` are green on the release commit (ruleset `main-protection` `29466749`,
   strict up-to-date): Static checks and standard tests; PostgreSQL migrations and DB-gated tests; Python service contract
-  tests; Production build; Build, SBOM and scan the application image; Start the Compose stack and exercise first use;
-  Analyze (javascript-typescript); Analyze (python).
+  tests; Production build; Browser E2E; Build, SBOM and scan the application image; Start the Compose stack and exercise
+  first use; Analyze (javascript-typescript); Analyze (python).
 
 ### 3.3 Database
 - [ ] All migrations apply to a fresh disposable database; `migrate status` clear, zero failed, `migrate diff --exit-code`
@@ -107,7 +107,7 @@ For a small project one person may hold multiple roles, but evidence must be rec
 ## 5. Release workflow sequence
 
 1. **Prepare release PR/commit on `main`** with version/changelog/release-notes/policy/docs updates; no application
-   behavior changes. All 8 required checks must pass on that commit.
+   behavior changes. All 9 required checks must pass on that commit.
 2. **Run final-candidate validation** and record evidence (see M1 final regression report): clean worktree install,
    Prisma validate/generate, fresh migration, upgrade rehearsal/drift, full unit/DB/Python suites, production build,
    canonical Playwright 47 (or verified replacement), manual browser EN LTR/FA RTL/responsive/core workflows/error states/
@@ -150,6 +150,6 @@ Production deployment remains a separate operator action under the deployment gu
 
 ## 8. Evidence attached to every release
 
-Release commit/tag object; CI run URLs/conclusions for 8 required checks; final regression report; migration counts, fresh
+Release commit/tag object; CI run URLs/conclusions for 9 required checks; final regression report; migration counts, fresh
 and upgrade rehearsal/drift output; image ID, GHCR digest and scan/SBOM artifacts; backup/restore evidence; Agent/provider
 validation references; known issues/accepted risks with owners/review dates; release manager go/no-go timestamp.

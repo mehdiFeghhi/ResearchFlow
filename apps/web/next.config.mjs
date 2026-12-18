@@ -16,7 +16,7 @@ const isProduction = process.env.NODE_ENV === "production";
  * annotations, so clickjacking and injected-script containment matter even in
  * a self-hosted deployment.
  *
- * The Content-Security-Policy is set per request by middleware.ts so it can
+ * The Content-Security-Policy is set per request by proxy.ts so it can
  * carry a fresh script nonce. A static header here would force
  * `'unsafe-inline'` and defeat that control. Styles still allow inline
  * attributes (React `style={{…}}` and the annotation renderer); that exception

@@ -81,7 +81,7 @@ export function PaperLabelPicker({
       ) : (
         <span className="text-xs text-muted">
           {t("empty")}{" "}
-          <Link className="text-accent hover:underline" href="/settings/labels">
+          <Link className="text-accent underline underline-offset-2 hover:decoration-2" href="/settings/labels">
             {t("manage")}
           </Link>
         </span>

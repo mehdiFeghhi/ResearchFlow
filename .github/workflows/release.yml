@@ -80,6 +80,7 @@ jobs:
             "Start the Compose stack and exercise first use"
             "Analyze (javascript-typescript)"
             "Analyze (python)"
+            "Browser E2E"
           )
           gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" > /tmp/check-runs.json
           for name in "${checks[@]}"; do

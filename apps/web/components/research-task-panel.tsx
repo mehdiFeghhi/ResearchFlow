@@ -192,8 +192,11 @@ export function ResearchTaskPanel({
     const task = new URLSearchParams(window.location.search).get("task");
     if (task) params.set("task", task);
     const search = params.toString();
+    // Pass null instead of the current history.state (which carries Next's
+    // internal markers) so Next's patched history.replaceState copies its
+    // router state and keeps useSearchParams/canonicalUrl in sync.
     window.history.replaceState(
-      window.history.state,
+      null,
       "",
       `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`
     );

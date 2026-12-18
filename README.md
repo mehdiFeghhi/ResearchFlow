@@ -11,7 +11,7 @@ Unlike a PDF reader, a reference manager, a chatbot or a project dashboard in is
 
 [![ResearchFlow — Research Journey with the Persian carpet and Literature Galaxy Portal](docs/media/screenshots/07-research-journey-portal.png)](docs/media/screenshots/07-research-journey-portal.png)
 
-> **Project status:** controlled private beta. `main` is governed by the `main-protection` ruleset with eight required checks; the required CI, CodeQL and Deployment smoke checks are green on `main`. No semantic-version release has been published yet — the first planned version is `v0.1.0` after the release gates in [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md) close. This README describes what the code actually implements, including functional limits and deployment requirements.
+> **Project status:** controlled private beta. `main` is governed by the `main-protection` ruleset with nine required checks; the required CI, CodeQL and Deployment smoke checks are green on `main`. No semantic-version release has been published yet — the first planned version is `v0.1.0` after the release gates in [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md) close. This README describes what the code actually implements, including functional limits and deployment requirements.
 
 ---
 
@@ -202,7 +202,7 @@ See [`M8-CONTEXT-AWARE-TIME-TRACKING.md`](./docs/architecture/M8-CONTEXT-AWARE-T
 
 ```mermaid
 flowchart TB
-  Browser["Browser / Next.js 15 App Router UI"] --> Web["ResearchFlow Web<br/>API routes, auth, Workspace context"]
+  Browser["Browser / Next.js 16 App Router UI"] --> Web["ResearchFlow Web<br/>API routes, auth, Workspace context"]
   Web --> PG[("PostgreSQL 16<br/>canonical data, sessions, audit")]
   Web --> S3[("MinIO / S3-compatible storage<br/>private PDFs and objects")]
   Web --> Qdrant[("Qdrant<br/>derived vector index")]
@@ -237,7 +237,7 @@ More detail: [`SYSTEM_ARCHITECTURE.md`](./docs/architecture/SYSTEM_ARCHITECTURE.
 
 | Layer | Technology |
 | --- | --- |
-| **Web application** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, `next-intl` |
+| **Web application** | Next.js 16 (App Router; Turbopack production build), React 19.2, TypeScript, Tailwind CSS, `next-intl` |
 | **Domain and persistence** | Prisma ORM 6, PostgreSQL 16, Zod, workspace-scoped domain logic in `@paper-viewer/core` |
 | **Files and storage** | MinIO / S3-compatible object storage via AWS SDK; optional Vercel Blob compatibility |
 | **Retrieval and vectors** | PostgreSQL lexical search, Qdrant, optional BGE-M3 Python embedding service (FastAPI-style HTTP contract) |
@@ -530,7 +530,7 @@ The worker logs structured JSON and exposes liveness through its process; inspec
 
 ## Development setup
 
-Local development does not require Docker. **Prerequisites:** Linux or macOS, Node.js 22 LTS (validated in CI and the production Docker image; Node 24.x is not currently certified for the native production-server path), Corepack/pnpm 10, PostgreSQL 16, and optionally MinIO/S3, Qdrant and an embedding/LLM endpoint.
+Local development does not require Docker. **Prerequisites:** Linux or macOS, Node.js 24 LTS (`>=24.15.0`; validated in CI and the production Docker image), Corepack/pnpm 10, PostgreSQL 16, and optionally MinIO/S3, Qdrant and an embedding/LLM endpoint.
 
 ```bash
 corepack enable
@@ -618,7 +618,7 @@ Validated final integrated candidate: `f94316aaa232cdd917182b211509acb603f787a1`
 | Python contract tests | **PASS** — Hermes plugin 11 tests OK (1 skipped); Hermes runtime manifest/initializer 8 tests OK; image policy 6 tests OK; embedding service 25 tests OK (4 skipped) |
 | Production Next.js build | **PASS** |
 | Playwright Chromium E2E on production build + fresh PostgreSQL + MinIO | **PASS** — 47/47 (41 canonical product specs + 6 Galaxy scenarios) in ~1.2 min |
-| GitHub Actions on final `main` (CI, CodeQL, Deployment smoke) | **PASS** on `f94316a`; all eight required checks green; image scan policy PASS |
+| GitHub Actions on final `main` (CI, CodeQL, Deployment smoke) | **PASS** on `f94316a`; the eight required checks in effect at that candidate were green; image scan policy PASS (Browser E2E was added as a ninth required check in the stabilization milestone) |
 | Container security scan (Trivy 0.70.0) | **PASS policy** — CRITICAL=0, HIGH=10 individually owned, unexpired exceptions (`reviewBy` 2027-03-31); SBOM/image ID retained; see [`M1-CONTAINER-SECURITY-REPORT.md`](./docs/security/M1-CONTAINER-SECURITY-REPORT.md) |
 | Docker Compose deployment smoke | **PASS in CI** — multi-stage image build, SBOM/Trivy scan, pinned MinIO/Qdrant (static musl asset + health/readiness gate), bucket-scoped MinIO, 82 migrations and first-use smoke; Docker CLI was not available on the local validation host |
 | Hermes production OCI profile | **PASS on final code** — `1.0.0-rf.4` / plugin 1.4.0 / 36 tools; production OCI smoke, isolation 51/51, cross-user 15/15, live tool runs, SSE replay, cancellation, recovery, approval lifecycle, restart persistence and cleanup verified; 4096-token Ollama run fails truthfully `empty_final_answer`, 16384-token run succeeds; see [`M1-HERMES-PRODUCTION-READINESS.md`](./docs/agents/M1-HERMES-PRODUCTION-READINESS.md) |
@@ -666,7 +666,7 @@ release roadmap is [`docs/release/ROADMAP.md`](./docs/release/ROADMAP.md).
 2. Open a focused branch from `main`; keep changes scoped and tests alongside behaviour changes.
 3. Before opening a pull request, run `pnpm -r lint`, `pnpm -r test`, the production build and the relevant DB-gated/Playwright suites. Add migrations as additive, forward-only changes and document any operator action.
 4. Never commit `.env` files, credentials, generated databases, local audit artifacts or private research data. Repository artifacts and documentation are English-only.
-5. PRs to `main` must pass the eight required checks in the `main-protection` ruleset and keep the branch up to date. Merged branches are preserved rather than deleted automatically.
+5. PRs to `main` must pass the nine required checks in the `main-protection` ruleset and keep the branch up to date. Merged branches are preserved rather than deleted automatically.
 
 ---
 

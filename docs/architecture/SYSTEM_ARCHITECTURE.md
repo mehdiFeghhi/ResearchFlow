@@ -82,7 +82,7 @@ These are the rules every decision in this blueprint obeys:
 ### 2.1 Layout
 
 ```
-apps/web            Next.js 15 App Router: 18 pages, 37 route handlers, 50 components, 36 lib modules
+apps/web            Next.js 16 App Router: 18 pages, 37 route handlers, 50 components, 36 lib modules
 packages/core       Pure domain logic (Prisma-free): permissions, labels, llm-config, upload-validation, notify
 packages/db         Prisma schema (25 models), client, 23 migrations
 packages/storage    Stateless S3/MinIO helpers (pdf-storage, object-storage)

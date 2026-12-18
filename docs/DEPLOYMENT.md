@@ -290,7 +290,7 @@ historically planned; **no application code uses it**, so the production stack o
 
 | Component | Self-hosted choice | Notes |
 |---|---|---|
-| App | Node 22 + Next.js 15 server (`pnpm --filter @paper-viewer/web start`) | Built into the image; no Vercel runtime features required |
+| App | Node 24 LTS + Next.js 16 server (`pnpm --filter @paper-viewer/web start`) | Built into the image; no Vercel runtime features required |
 | Database | PostgreSQL 16 (Compose service or your own server) | Only truly required external service; `DATABASE_URL` + `DIRECT_URL` |
 | Files | MinIO / any S3-compatible bucket via `S3_*` | No managed blob store needed; Vercel Blob is optional |
 | Auth/sessions | Built-in credentials + HMAC cookie | `AUTH_SECRET`; no OAuth provider |
@@ -369,7 +369,7 @@ historically planned; **no application code uses it**, so the production stack o
 
 ### B. Bare-metal / existing PostgreSQL
 
-Node 22 and pnpm 10 (`corepack enable`) are required. Provide the variables in `.env` through your process manager's `EnvironmentFile` — Next.js itself does **not** load the repository-root `.env` (only the root `dotenv-cli` scripts do).
+Node 24 LTS (`>=24.15.0`) and pnpm 10 (`corepack enable`) are required. Provide the variables in `.env` through your process manager's `EnvironmentFile` — Next.js itself does **not** load the repository-root `.env` (only the root `dotenv-cli` scripts do).
 
 ```bash
 pnpm install --frozen-lockfile

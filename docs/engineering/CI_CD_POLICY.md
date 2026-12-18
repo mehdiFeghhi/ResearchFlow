@@ -12,7 +12,7 @@ green check is necessary but not sufficient for release; human go/no-go and oper
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `.github/workflows/ci.yml` | `push` to `main`, `pull_request` | Static checks/tests, PostgreSQL migrations + DB-gated tests + general upgrade rehearsal, production build, Python contract tests |
+| `.github/workflows/ci.yml` | `push` to `main`, `pull_request` | Static checks/tests, PostgreSQL migrations + DB-gated tests + general upgrade rehearsal, production build, Python contract tests, browser E2E release-critical Playwright suites |
 | `.github/workflows/codeql.yml` | `push`/`pull_request` to `main`, weekly schedule | CodeQL analysis for `javascript-typescript` and `python` |
 | `.github/workflows/deploy-smoke.yml` | `push` to `main`, `pull_request`, manual dispatch | Application image build/SBOM/policy-gated Trivy scan; Compose stack first-use smoke |
 | `.github/workflows/digest-trigger.yml` | weekday schedule/manual | Optional operator deployment daily-digest trigger; requires repo `vars.APP_URL` + `secrets.CRON_SECRET` |
@@ -34,11 +34,12 @@ Dead push filters for old feature branches were removed; workflows run on `main`
   vulnerability policy tests (stdlib), embedding service contract tests in a venv with pinned numpy (fake embedder; real
   model smoke opt-in only).
 - **Production build:** frozen install, Prisma generate, Next.js production build.
+- **Browser E2E (`Browser E2E`):** disposable PostgreSQL 16 database, Playwright Chromium install, production build and local production server, then release-critical browser suites (auth/theme/workspace isolation, Galaxy/Journey, PDF reader, tasks/draft safety/projects, activity/time, members, researchers, profile/password, topics/security) run serially against the running build with external providers/Agent disabled.
 
 ## 3. Required checks and repository protection
 
 Ruleset `main-protection` (`29466749`, active) requires deletion/non-fast-forward blocking, pull requests (merge/squash),
-and strict up-to-date status checks with these 8 required contexts:
+and strict up-to-date status checks with these 9 required contexts:
 
 1. `Static checks and standard tests`
 2. `PostgreSQL migrations and DB-gated tests`
@@ -48,6 +49,7 @@ and strict up-to-date status checks with these 8 required contexts:
 6. `Start the Compose stack and exercise first use`
 7. `Analyze (javascript-typescript)`
 8. `Analyze (python)`
+9. `Browser E2E`
 
 Do not rename required job/check contexts without updating the ruleset. Use PRs against `main`, wait for required checks,
 review diff, merge with normal merge/squash policy; do not force-push or delete unmerged branches.
@@ -83,7 +85,7 @@ down. Failure diagnostics are bounded/truncated before posting a check-run. Agen
 - Manual `workflow_dispatch` only: inputs `version`, `notes_file`, boolean `publish` (default `false`). No tag push trigger,
   no tag creation, no deployment.
 - Validates `0.x` version and notes file. When `publish: true`, requires an existing exact `v<version>` tag at `HEAD` and
-  verifies all 8 required check conclusions are `success` on the commit.
+  verifies all 9 required check conclusions are `success` on the commit.
 - Builds/scans/SBOM/policy-verifies the image and uploads artifacts. Publication steps are conditional on `publish: true`
   and `environment: release`: GHCR login/push, immutable `RepoDigest` recorded in `image-digest.txt`, GitHub Release for
   existing tag from notes, upload SBOM/scan/summary/image ID/digest. No `latest`-only tag. See `M1-RELEASE-ENGINEERING.md`.
@@ -100,8 +102,9 @@ down. Failure diagnostics are bounded/truncated before posting a check-run. Agen
 
 ## 8. Known CI limitations
 
-- Required checks validate fresh DB, upgrade baseline rehearsal and Compose first-use smoke; broad local browser/manual QA
-  is recorded separately in release reports (canonical Playwright subset is not a required CI job).
+- Required checks validate fresh DB, upgrade baseline rehearsal, Compose first-use smoke and the focused release-critical
+  browser E2E suite. The browser job does not run live-provider/opt-in specs, website-rendering/MinIO scenarios, or manual
+  cross-browser/device/screen-reader QA; those remain documented release-report limitations.
 - Container scan policy currently scans the app image; embedding/MinIO/Hermes image scans are not all required CI jobs
   (Hermes offline build produces lock/SBOM/provenance; image base gaps documented in `CONTAINER_GOVERNANCE.md`).
 - No `dependabot.yml` in repo; server-side Dependabot security updates, secret scanning/push protection, private
@@ -136,6 +139,6 @@ python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('.gith
 
 ## 10. Definition of green `main`
 
-All 8 required checks success on latest `main` commit; CodeQL/secret scanning no unresolved critical alerts; Deploy smoke
+All 9 required checks success on latest `main` commit; CodeQL/secret scanning no unresolved critical alerts; Deploy smoke
 image policy passes with no critical findings and only active owned HIGH exceptions; PRs merged under ruleset. Release
 still requires explicit human gates and final candidate evidence.

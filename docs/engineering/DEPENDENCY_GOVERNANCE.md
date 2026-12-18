@@ -8,9 +8,9 @@
 ## 1. Inventory
 
 ### Node.js / pnpm workspace
-- Node.js 22 base/runtime (local validation host may use newer; CI uses Node 22); pnpm `10.30.3` via `packageManager` and
+- Node.js 24 LTS base/runtime (`>=24.15.0`; CI uses Node 24); pnpm `10.30.3` via `packageManager` and
   Corepack for builds only (not shipped in production runtime image).
-- Workspace packages: root (Next dependency, tooling devDependencies), `apps/web` (Next.js 15, React 19, next-intl,
+- Workspace packages: root (Next dependency, tooling devDependencies), `apps/web` (Next.js 16, React 19, next-intl,
   Prisma client, three, pdfjs-dist, resend, zod 4.6.7, etc.), `packages/db` (`@prisma/client` + Prisma CLI 6.19.3,
   runtime prod dependencies), `packages/core`, `packages/storage`. `tsx` and `prisma` are production dependencies because
   the shared production image invokes worker/migrations directly with Node (no pnpm in runtime).

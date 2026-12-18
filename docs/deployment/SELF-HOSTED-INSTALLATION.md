@@ -14,7 +14,7 @@ This guide is for a new operator installing ResearchFlow on their own infrastruc
 
 ## 2. Prerequisites
 
-- Linux x86_64 host; Docker Engine 24+ with Compose v2 for the Compose path (validated in CI on Ubuntu runners). Native process path requires Node.js 22 LTS (CI and production image runtime; Node 24.x is not currently certified for the native production-server path), pnpm 10.30.3, PostgreSQL 16, and an S3-compatible object store (MinIO is tested).
+- Linux x86_64 host; Docker Engine 24+ with Compose v2 for the Compose path (validated in CI on Ubuntu runners). Native process path requires Node.js 24 LTS (`>=24.15.0`; CI and production image runtime), pnpm 10.30.3, PostgreSQL 16, and an S3-compatible object store (MinIO is tested).
 - 4 CPU cores, 8 GB RAM and ~40 GB free disk are reasonable starting estimates for the core stack (not a benchmark); the embedding profile adds model files (~2.3 GB) and memory.
 - Outbound HTTPS for image pulls, DNS, and any enabled external provider. Publish only through a TLS-terminating reverse proxy.
 

@@ -44,7 +44,9 @@ async function backupAgeSeconds(): Promise<number | null> {
   const path =
     process.env.BACKUP_STATUS_FILE ?? "/var/lib/researchflow/backups/last-success.json";
   try {
-    const body = JSON.parse(await readFile(path, "utf8")) as { completedAt?: string };
+    const body = JSON.parse(
+      await readFile(/* turbopackIgnore: true */ path, "utf8")
+    ) as { completedAt?: string };
     if (!body.completedAt) return null;
     return Math.max(0, (Date.now() - new Date(body.completedAt).getTime()) / 1000);
   } catch {

@@ -15,7 +15,7 @@
 
 # Pinned by digest (resolved from the official library manifest; the digest is
 # identical on the Docker Hub and public ECR mirrors). Update deliberately.
-FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS base
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -51,9 +51,13 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
+# Keep .next/node_modules in the source archive: Next.js 16 Turbopack writes
+# external-package alias symlinks there (e.g. @prisma/client-<hash>) that
+# server chunks require at runtime. Exclude only installed workspace deps.
 RUN pnpm --filter @paper-viewer/db prisma:generate \
  && pnpm --filter @paper-viewer/web build \
- && tar --exclude='./node_modules' --exclude='*/node_modules' \
+ && tar --exclude='./node_modules' --exclude='./apps/web/node_modules' \
+        --exclude='./packages/*/node_modules' \
         --exclude='./apps/web/.next/cache' \
         -cf /tmp/app-src.tar .
 
@@ -94,7 +98,7 @@ RUN pnpm --filter @paper-viewer/db prisma:generate
 # ---------------------------------------------------------------------------
 # Runtime: minimal base + OS security updates + Node only.
 # ---------------------------------------------------------------------------
-FROM public.ecr.aws/docker/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS runtime
+FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runtime
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

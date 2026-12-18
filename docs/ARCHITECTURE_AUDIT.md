@@ -17,7 +17,7 @@
 
 | Layer | Technology | Evidence |
 |---|---|---|
-| Framework | Next.js 15.5 (App Router), React 19, TypeScript 5.9 | `apps/web/package.json`, `next.config.mjs` |
+| Framework | Next.js 16.5 (App Router), React 19.2, TypeScript 5.9 | `apps/web/package.json`, `next.config.mjs` |
 | API | Next.js Route Handlers (37 routes under `app/api/*`) — **not** a separate backend service | `find apps/web/app/api -name route.ts` |
 | Database | PostgreSQL 16 + Prisma 6 (schema-first, 23 migrations) | `packages/db/prisma/schema.prisma` |
 | Object storage | S3-compatible (MinIO locally) **or** Vercel Blob (production); dual-path abstraction | `packages/storage/src/pdf-storage.ts`, `apps/web/lib/pdf-snapshot.ts` |

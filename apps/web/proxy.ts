@@ -55,7 +55,7 @@ function bodyLimitFor(pathname: string, method: string): number | null {
  * Declared oversized API bodies are rejected here before a route parser sees
  * them; route-level bounded readers cover chunked bodies.
  */
-export function middleware(request: NextRequest): NextResponse {
+export function proxy(request: NextRequest): NextResponse {
   const limit = bodyLimitFor(request.nextUrl.pathname, request.method);
   if (limit !== null) {
     const declared = request.headers.get("content-length");
