@@ -316,14 +316,19 @@ export async function sendSmtpMessage(config: SmtpConfig, message: SmtpMessage):
     let ehlo = await session.command(`EHLO ${ehloName}`, [250]);
     let capabilities = parseCapabilities(ehlo);
 
+    // Track the negotiated state explicitly. After STARTTLS the server's
+    // second EHLO advertises the encrypted session and normally stops
+    // advertising STARTTLS itself; re-deriving TLS from the new capabilities
+    // would falsely reject every real STARTTLS submission.
+    let usingTls = config.secure;
     if (!config.secure && capabilities.startTls) {
       await session.command("STARTTLS", [220]);
       await session.upgradeTls(config.host, config.allowInsecure === true);
+      usingTls = true;
       ehlo = await session.command(`EHLO ${ehloName}`, [250]);
       capabilities = parseCapabilities(ehlo);
     }
 
-    const usingTls = config.secure || capabilities.startTls;
     if (!usingTls && !config.allowInsecure) {
       throw new SmtpError("smtp_tls_required", "SMTP server does not offer STARTTLS");
     }
