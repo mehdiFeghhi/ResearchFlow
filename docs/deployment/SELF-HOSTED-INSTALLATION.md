@@ -2,7 +2,7 @@
 
 This guide is for a new operator installing ResearchFlow on their own infrastructure. It describes the supported deployment profiles, exact configuration requirements, and the verification evidence behind each instruction.
 
-> **Status (v0.1.0 readiness):** core Profile A is exercised by the required GitHub Actions **Deployment smoke** workflow on every PR/main push (fresh disposable PostgreSQL 16, MinIO, pinned Qdrant with health/readiness gate, 82 migrations, first-use upload/extraction/private PDF, session revocation, metrics and restart persistence). The host-native Agent profile (Profile B) is validated for host-native OCI deployment on the final M1 candidate and included conditionally with documented prerequisites and limitations (see §5 and [`docs/agents/M1-HERMES-PRODUCTION-READINESS.md`](../agents/M1-HERMES-PRODUCTION-READINESS.md)). `AGENT_ENABLED=false` remains the default and Compose remains non-Agent. No `v0.1.0` tag or software release has been created yet.
+> **Status (v0.1.0 readiness):** core Profile A is exercised by the required GitHub Actions **Deployment smoke** workflow on every PR/main push (fresh disposable PostgreSQL 16, MinIO, pinned Qdrant with health/readiness gate, 83 migrations, first-use upload/extraction/private PDF, session revocation, metrics and restart persistence). The host-native Agent profile (Profile B) is validated for host-native OCI deployment on the final M1 candidate and included conditionally with documented prerequisites and limitations (see §5 and [`docs/agents/M1-HERMES-PRODUCTION-READINESS.md`](../agents/M1-HERMES-PRODUCTION-READINESS.md)). `AGENT_ENABLED=false` remains the default and Compose remains non-Agent. No `v0.1.0` tag or software release has been created yet.
 
 ## 1. Deployment profiles
 
