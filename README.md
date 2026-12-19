@@ -655,6 +655,19 @@ The production acceptance milestone fixed two operational defects in PR #53 (SMT
 | Browser/accessibility | Chromium 159 + Firefox 151 passed login/keyboard/dialog, Library, real PDF reader, Journey, Galaxy stage/zoom, theme persistence, Persian RTL, mobile/touch emulation, reduced motion and forced-colors emulation (Chromium) with **0 axe violations / 0 console errors**; WebKit and manual screen-reader/physical-touch sessions not performed. |
 | Verdict / reports | **READY WITH DOCUMENTED LIMITATIONS** — technically ready for supported self-hosted non-Agent Profile A deployment with operator duties/risk acknowledgment; conversational Agent requires a capable model/provider. Evidence: [`FINAL-OPERATIONAL-ACCEPTANCE-REPORT.md`](./docs/reports/production-acceptance/FINAL-OPERATIONAL-ACCEPTANCE-REPORT.md) and phase reports under `docs/reports/production-acceptance/`. |
 
+### Verification snapshot (2026-12-19, Real-World Deployment & Release Candidate Qualification)
+
+The real-world qualification milestone continued from baseline `b82c541` with isolated loopback staging (no authorized remote/public host was available) and made **no application code changes**; it added the reports under [`docs/reports/real-world-qualification/`](./docs/reports/real-world-qualification/). **No `v0.1.0` tag, software GitHub Release, registry push or public deployment was created.**
+
+| Area | Result |
+| --- | --- |
+| Deployment / lifecycle | Node 24.24.0 + Next.js 16.5.3 production build, PostgreSQL 16.14 fresh 83 migrations + 80→83 upgrade rehearsal (0 failed, no drift), bucket-scoped MinIO, Qdrant v1.20.3, real BGE-M3 embedding, loopback Apache TLS proxy (HSTS/CSP/secure cookies/XFF overwrite), local TLS SMTP; restart/outage recovery and full-stack cold restart persisted session/PDF SHA/hybrid retrieval. |
+| Multi-researcher / security | 12 simultaneous synthetic researchers across 3 workspaces at 4/8/12 concurrency: **0 errors** over 4,366 mixed-load requests (8.9 cores max CPU on 12-CPU host, ~5.1 GB staged RSS); **51/51** functional security/isolation checks; rate-limit/spoofed-XFF, tenant/role/IDOR, MinIO/Qdrant/embedding/PostgreSQL auth and no-secret-leakage checks passed. |
+| Resilience | Encrypted backup (6 artifacts, 29 objects, 78 Qdrant points) ~3.3 s and isolated restore ~9.2 s: counts/hashes/restored app login/PDF SHA/hybrid retrieval **11/11** passed; live-target and corrupt-backup guards rejected; failed/stale backup and dependency-health webhook alerts delivered; monitoring gaps for disk/cert/CPU-memory/queue/auth-failure/migrations remain operator duties. |
+| Workflows | **65** fresh Playwright tests passed (58 release-critical + 7 PDF preview/reader/zoom) and **11/11** workflow API checks; 20 core workflows and Journey→Galaxy→Journey consistency passed. Legacy non-gated `private-pdf-workflow.spec.ts` has an English-locale selector ambiguity after PDF/citation steps. |
+| AI / Agent | Real local vLLM `Qwen3.5-4B-AWQ-4bit` (16k context) non-stream/stream/tool/context/timeout/auth/429/concurrent checks passed; real BGE-M3 auth/inference/throughput/failure recovery passed; **host-native OCI Agent live turns succeeded** (single tool, empty workspace, 2-tool multi-step), 15/15 cross-user isolation, 7/7 gateway/proxy auth, **51/51** adversarial OCI isolation with cleanup. `AGENT_ENABLED=false` remains default and Compose non-Agent; hosted provider/Agent production enablement is not authorized. |
+| Verdict / reports | **READY WITH DOCUMENTED LIMITATIONS** — see [`FINAL-RELEASE-CANDIDATE-QUALIFICATION.md`](./docs/reports/real-world-qualification/FINAL-RELEASE-CANDIDATE-QUALIFICATION.md), [`ISSUE-REGISTER.md`](./docs/reports/real-world-qualification/ISSUE-REGISTER.md) and the nine phase reports. Public release/deployment remains **not authorized**; prior accepted container exceptions, public-host/off-host-backup/hosted-provider/manual-accessibility conditions remain explicit. |
+
 ---
 
 ## Security and privacy
