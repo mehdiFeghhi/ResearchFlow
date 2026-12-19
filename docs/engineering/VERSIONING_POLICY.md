@@ -1,9 +1,9 @@
 # Versioning Policy
 
-**Status:** Active policy
+**Status:** Active policy — v0.1.0 release candidate prepared; tag/publication not authorized
 **Owner:** Repository maintainers
-**Last reviewed:** 2026-12-17
-**Baseline:** M1 release-hardening candidate
+**Last reviewed:** 2026-12-19
+**Baseline:** v0.1.0 release candidate `2a32176` + release-authorization documentation package
 
 ResearchFlow uses [Semantic Versioning 2.0.0](https://semver.org/): `MAJOR.MINOR.PATCH`, with pre-release identifiers
 such as `0.1.0-rc.1` / `1.0.0-rc.1`. Git tags use a `v` prefix: `v0.1.0`. Versioning is independent from Hermes,
@@ -53,7 +53,7 @@ Never publish `latest` as the only production identifier; use explicit version a
 | Hermes runtime image | `services/hermes/runtime-manifest.json` + `runtime-image.lock.json` | `researchflow/hermes-agent:1.0.0-rf.4` @ `sha256:fe013fdb…514bc0`; independent version line |
 | Plugin | `services/hermes-plugin/pyproject.toml` (with `plugin.yaml`/schema validation) | `researchflow_hermes` 1.4.0, 36 tools |
 | External Search Service | `EXTERNAL_SEARCH_SERVICE_VERSION` | Independent service version `1.0.0` |
-| Database schema | Ordered Prisma migrations + `packages/db/upgrade-baselines.json` | 82 migrations on M1 final candidate; forward-only |
+| Database schema | Ordered Prisma migrations + `packages/db/upgrade-baselines.json` | **83 migrations on current main** (82 on M1 final candidate); forward-only |
 | Embedding service/model | Service-independent; model identity in env | Wrapper `1.0.0`; `BAAI/bge-m3` @ `5617a9f6…`, 1024 dims, Cosine, L2, `m5-v1` |
 | SearXNG | Compose tag+digest | `2026.12.12-24d2ed53d@sha256:2c7656ab…ffcd0` |
 | Base images | `Dockerfile`/governance | App Node base digest pinned; other service images tag-pinned gaps documented in `CONTAINER_GOVERNANCE.md` |

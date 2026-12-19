@@ -11,7 +11,7 @@ Unlike a PDF reader, a reference manager, a chatbot or a project dashboard in is
 
 [![ResearchFlow — Research Journey with the Persian carpet and Literature Galaxy Portal](docs/media/screenshots/07-research-journey-portal.png)](docs/media/screenshots/07-research-journey-portal.png)
 
-> **Project status:** controlled private beta. `main` is governed by the `main-protection` ruleset with nine required checks; the required CI, CodeQL and Deployment smoke checks are green on `main`. No semantic-version release has been published yet — the first planned version is `v0.1.0` after the release gates in [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md) close. This README describes what the code actually implements, including functional limits and deployment requirements.
+> **Project status:** v0.1.0 release candidate qualified **READY WITH DOCUMENTED LIMITATIONS** for self-hosted, non-Agent Profile A deployment; **no `v0.1.0` tag, GitHub Release, public container image or public deployment exists yet**. `main` is governed by the `main-protection` ruleset with nine required checks; the required CI, CodeQL and Deployment smoke checks are green on `main`. Public release requires explicit release-manager acceptance/authorization (see [`V0.1.0-RELEASE-DECISION.md`](./docs/release/V0.1.0-RELEASE-DECISION.md) and [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md)). This README describes what the code actually implements, including functional limits and deployment requirements.
 
 ---
 
@@ -168,7 +168,7 @@ The Agent is a **personal research collaborator inside a Workspace**, not a gene
 - **Server-side boundaries** — agent sandboxes never receive model provider keys. They call the ResearchFlow LLM proxy, which resolves the Workspace's configured provider and attaches credentials upstream. Tool calls pass through the authenticated Tool Gateway, which revalidates user, Workspace, active run and authorization.
 - **Evidence-grounded tools** — paper search/lookup, extracted evidence retrieval, tasks, reports, findings, memory/skills and six website research tools with untrusted-content boundaries.
 - **Approvals** — consequential actions (for example publishing a report or creating a task update) require exact-payload approval; the approval is claimed atomically before execution.
-- **Production deployment** — `AGENT_ENABLED=false` is the default. Compose is supported for a non-Agent deployment only. The Agent production profile is validated for **host-native OCI** deployment with documented prerequisites/limitations and is included in the v0.1.0 supported profile conditionally: enabling it requires the OCI sandbox driver, pinned `researchflow/hermes-agent:1.0.0-rf.4` image/plugin 1.4.0 (36 tools), per-user Hermes runtime with namespaces, read-only rootfs, seccomp, Landlock and restricted capabilities. See [`docs/agents/M1-HERMES-PRODUCTION-READINESS.md`](./docs/agents/M1-HERMES-PRODUCTION-READINESS.md), [`docs/deployment/PRODUCTION-DEPLOYMENT.md`](./docs/deployment/PRODUCTION-DEPLOYMENT.md) and [`HERMES-OCI-OPERATIONS.md`](./docs/architecture/HERMES-OCI-OPERATIONS.md). The process sandbox driver is a local development harness only and is refused as a production boundary.
+- **Production deployment** — `AGENT_ENABLED=false` is the default. Compose is supported for a non-Agent deployment only. The Agent is **conditionally qualified**, not universally production-qualified: host-native OCI deployment only, with documented host prerequisites/limitations, pinned `researchflow/hermes-agent:1.0.0-rf.4` image/plugin 1.4.0 (36 tools), per-user Hermes runtime with namespaces, read-only rootfs, seccomp, Landlock and restricted capabilities, plus a **capable tool-calling model** with adequate context and **provider-specific validation**. Isolated qualification passed live turns with real local vLLM `Qwen3.5-4B-AWQ-4bit`; hosted/larger models and production Agent enablement are not validated/authorized, and the earlier local-7B failure remains a model-selection warning. See [`docs/agents/M1-HERMES-PRODUCTION-READINESS.md`](./docs/agents/M1-HERMES-PRODUCTION-READINESS.md), [`AI-AND-AGENT-QUALIFICATION.md`](./docs/reports/real-world-qualification/AI-AND-AGENT-QUALIFICATION.md), [`docs/deployment/PRODUCTION-DEPLOYMENT.md`](./docs/deployment/PRODUCTION-DEPLOYMENT.md) and [`HERMES-OCI-OPERATIONS.md`](./docs/architecture/HERMES-OCI-OPERATIONS.md). The process sandbox driver is a local development harness only and is refused as a production boundary.
 
 ---
 
@@ -306,7 +306,7 @@ All screenshots below were captured from the actual production build of the inte
 
 ### Requirements
 
-- Linux x86_64 host (Docker Compose path tested on Ubuntu-class hosts; host-native systemd path documented in [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md)).
+- Linux x86_64 host (Docker Compose path tested on Ubuntu-class hosts; native/systemd path documented in [`SELF-HOSTED-INSTALLATION.md`](./docs/deployment/SELF-HOSTED-INSTALLATION.md) and [`PRODUCTION-DEPLOYMENT.md`](./docs/deployment/PRODUCTION-DEPLOYMENT.md); the earlier Vercel/web-only path was retired for v0.1.0).
 - Docker Engine 24+ with Compose v2 for the Compose path.
 - 4 CPU cores, 8 GB RAM and ~40 GB free disk for the core stack; the optional embedding profile needs roughly 4 GB more RAM and BGE-M3 model files (~2.3 GB). No GPU is required for the core application.
 - Outbound HTTPS for image pulls and any enabled external provider. Inbound access is only through your reverse proxy.
@@ -386,7 +386,7 @@ On a fresh database the first visit redirects to `/bootstrap`. The first account
 
 1. Sign in and open **Settings** to name the Workspace and invite or create members.
 2. Upload a paper (PDF) from **Library**. The upload is deduplicated by content hash, stored in private object storage, queued for extraction, and becomes readable when processing completes.
-3. Configure an LLM provider in **Settings → LLM** or through environment fallback if you plan to use AI features.
+3. Configure an AI provider in **Settings → AI providers** (or the legacy **Settings → LLM** fallback) if you plan to use AI features.
 4. Optional: configure email delivery, embedding retrieval, external search, website browser rendering or the host-native Agent runtime.
 
 ### Optional infrastructure profiles
@@ -401,7 +401,7 @@ docker compose -f docker-compose.prod.yml --profile external-search up -d --buil
 
 - **Embedding service**: set `EMBEDDING_SERVICE_URL=http://embedding:8001/v1`, `EMBEDDING_SERVICE_API_KEY` and the model identity variables. Without it, uploads and lexical retrieval still work and dense retrieval reports degradation explicitly.
 - **External search**: set `EXTERNAL_SEARCH_ENABLED=true`, `EXTERNAL_SEARCH_BASE_URL=http://external-search:8090`, `EXTERNAL_SEARCH_INTERNAL_TOKEN` and `SEARXNG_SECRET`. Workspace-level consent is still required before the Agent may use external research.
-- **Agent runtime**: the validated Agent deployment is **host-native**, not a container inside Compose. `AGENT_ENABLED=true` requires the OCI sandbox driver, a per-user Hermes runtime, host namespaces and a configured allowlist; see [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md). The process sandbox driver is for local development only and is refused as a production boundary.
+- **Agent runtime**: the conditionally qualified Agent deployment is **host-native OCI**, not a container inside Compose. `AGENT_ENABLED=true` requires the OCI sandbox driver, a per-user Hermes runtime, host namespaces, a configured allowlist and a capable tool-calling model validated for the chosen provider; see [`PRODUCTION-DEPLOYMENT.md`](./docs/deployment/PRODUCTION-DEPLOYMENT.md) and [`HERMES-OCI-OPERATIONS.md`](./docs/architecture/HERMES-OCI-OPERATIONS.md). Keep `AGENT_ENABLED=false` by default. The process sandbox driver is for local development only and is refused as a production boundary.
 
 ### Operations
 
@@ -429,7 +429,7 @@ docker compose -f docker-compose.prod.yml up -d app worker
 
 ### Host-native deployment
 
-For the Agent runtime, systemd-managed production layout, OCI sandbox provisioning and backup timers, follow [`PRODUCTION-DEPLOYMENT.md`](./docs/architecture/PRODUCTION-DEPLOYMENT.md) and [`HERMES-OCI-OPERATIONS.md`](./docs/architecture/HERMES-OCI-OPERATIONS.md). Validate host prerequisites with `python3 services/hermes/verify-runtime.py` and the OCI smoke script `apps/web/scripts/m9b4-oci-smoke.ts` before exposing the service.
+For the conditionally qualified host-native OCI Agent runtime, host/systemd production layout, OCI sandbox provisioning and backup timers, follow [`docs/deployment/PRODUCTION-DEPLOYMENT.md`](./docs/deployment/PRODUCTION-DEPLOYMENT.md) (and the historical host-native/prerequisite details in [`docs/architecture/PRODUCTION-DEPLOYMENT.md`](./docs/architecture/PRODUCTION-DEPLOYMENT.md)) and [`HERMES-OCI-OPERATIONS.md`](./docs/architecture/HERMES-OCI-OPERATIONS.md). Keep `AGENT_ENABLED=false` unless separately authorized and validate host prerequisites with `python3 services/hermes/verify-runtime.py` and the OCI smoke script `apps/web/scripts/m9b4-oci-smoke.ts` before exposing any enabled Agent service.
 
 ---
 
@@ -445,7 +445,7 @@ All configuration is environment-driven. [`.env.example`](./.env.example) is the
 | **Private storage** | `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`, `S3_ENDPOINT` | Use bucket-scoped credentials; never `minioadmin`. Optional `BLOB_READ_WRITE_TOKEN` only for Vercel Blob compatibility. |
 | **LLM providers** | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_KEY_ENCRYPTION_SECRET`, `LLM_KEY_ENCRYPTION_VERSION` | Environment fallback; Workspace providers are stored encrypted in the database. The legacy `LLM_API_KEY`/`LLM_*` values are only a fallback when no database provider is configured. |
 | **Embeddings / Qdrant** | `QDRANT_URL`, `QDRANT_API_KEY`, `EMBEDDING_SERVICE_URL`, `EMBEDDING_SERVICE_API_KEY`, `EMBEDDING_SERVICE_MODEL`, `EMBEDDING_SERVICE_DIMENSIONS` | Optional dense retrieval. Keep `QDRANT_ALLOW_PRIVATE_NETWORK` and trusted-host lists tight. |
-| **Agent** | `AGENT_ENABLED`, `AGENT_SANDBOX_DRIVER`, `AGENT_INTERNAL_SECRET`, `AGENT_SANDBOX_ROOT`, `AGENT_OCI_*`, `AGENT_HERMES_*`, `AGENT_EGRESS_ALLOWLIST` | Disabled by default. See `.env.example`, [`DEPLOYMENT.md`](./docs/DEPLOYMENT.md) and [`AGENT-SECURITY-CONTRACT.md`](./docs/architecture/AGENT-SECURITY-CONTRACT.md). |
+| **Agent** | `AGENT_ENABLED`, `AGENT_SANDBOX_DRIVER`, `AGENT_INTERNAL_SECRET`, `AGENT_SANDBOX_ROOT`, `AGENT_OCI_*`, `AGENT_HERMES_*`, `AGENT_EGRESS_ALLOWLIST` | Disabled by default (`AGENT_ENABLED=false`); conditionally qualified for host-native OCI only with a capable tool-calling model/provider-specific validation. See `.env.example`, [`PRODUCTION-DEPLOYMENT.md`](./docs/deployment/PRODUCTION-DEPLOYMENT.md), [`HERMES-OCI-OPERATIONS.md`](./docs/architecture/HERMES-OCI-OPERATIONS.md) and [`AGENT-SECURITY-CONTRACT.md`](./docs/architecture/AGENT-SECURITY-CONTRACT.md). |
 | **Email** | `EMAIL_PROVIDER` (`resend`/`smtp`/`file`), `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | Required for real invitations and password-reset delivery. `file` is non-production only. |
 | **External research** | `EXTERNAL_SEARCH_ENABLED`, `EXTERNAL_SEARCH_BASE_URL`, `EXTERNAL_SEARCH_INTERNAL_TOKEN`, `SEARXNG_SECRET`, `EXTERNAL_SEARCH_*` | Optional proxy in front of SearXNG; workspace consent and per-run budgets are enforced by the app. |
 | **Galaxy providers** | `GALAXY_OPENALEX_*`, `GALAXY_CROSSREF_*`, `GALAXY_ARXIV_*`, `GALAXY_SEMANTIC_SCHOLAR_*`, `GALAXY_PROVIDER_TIMEOUT_MS`, `GALAXY_PROVIDER_CACHE_TTL_HOURS` | Optional external scholarly metadata. Semantic Scholar is disabled by default and requires license acknowledgement. |
@@ -505,7 +505,7 @@ The worker logs structured JSON and exposes liveness through its process; inspec
 
 ## Provider configuration and licensing
 
-- **LLM providers**: configure per Workspace under **Settings → LLM**, or use the environment fallback. Keys are encrypted at rest with AES-256-GCM and bound to the saved destination; provider keys never reach browsers or Agent sandboxes. Native Anthropic and Gemini adapters and generic OpenAI-compatible endpoints are supported, including local servers such as Ollama/vLLM on loopback.
+- **LLM providers**: configure personal or Workspace-shared connections under **Settings → AI providers** (or the legacy Workspace **Settings → LLM** / environment fallback). The provider layer is vendor-agnostic: generic OpenAI-compatible endpoints and local vLLM/Ollama, plus native Anthropic and Gemini adapters, are available and selectable; no vendor is required for core operation. Keys are encrypted at rest with AES-256-GCM and bound to the saved destination; provider keys never reach browsers or Agent sandboxes.
 - **Email**: Resend (including signed webhook verification) or generic SMTP with TLS. The `file` provider writes an outbox for local validation only.
 - **External research**: SearXNG is used behind the authenticated `external-search` service; the service fails closed without `EXTERNAL_SEARCH_INTERNAL_TOKEN` and never exposes a public port by default.
 - **Literature Discovery Galaxy providers**:
@@ -666,7 +666,18 @@ The real-world qualification milestone continued from baseline `b82c541` with is
 | Resilience | Encrypted backup (6 artifacts, 29 objects, 78 Qdrant points) ~3.3 s and isolated restore ~9.2 s: counts/hashes/restored app login/PDF SHA/hybrid retrieval **11/11** passed; live-target and corrupt-backup guards rejected; failed/stale backup and dependency-health webhook alerts delivered; monitoring gaps for disk/cert/CPU-memory/queue/auth-failure/migrations remain operator duties. |
 | Workflows | **65** fresh Playwright tests passed (58 release-critical + 7 PDF preview/reader/zoom) and **11/11** workflow API checks; 20 core workflows and Journey→Galaxy→Journey consistency passed. Legacy non-gated `private-pdf-workflow.spec.ts` has an English-locale selector ambiguity after PDF/citation steps. |
 | AI / Agent | Real local vLLM `Qwen3.5-4B-AWQ-4bit` (16k context) non-stream/stream/tool/context/timeout/auth/429/concurrent checks passed; real BGE-M3 auth/inference/throughput/failure recovery passed; **host-native OCI Agent live turns succeeded** (single tool, empty workspace, 2-tool multi-step), 15/15 cross-user isolation, 7/7 gateway/proxy auth, **51/51** adversarial OCI isolation with cleanup. `AGENT_ENABLED=false` remains default and Compose non-Agent; hosted provider/Agent production enablement is not authorized. |
-| Verdict / reports | **READY WITH DOCUMENTED LIMITATIONS** — see [`FINAL-RELEASE-CANDIDATE-QUALIFICATION.md`](./docs/reports/real-world-qualification/FINAL-RELEASE-CANDIDATE-QUALIFICATION.md), [`ISSUE-REGISTER.md`](./docs/reports/real-world-qualification/ISSUE-REGISTER.md) and the nine phase reports. Public release/deployment remains **not authorized**; prior accepted container exceptions, public-host/off-host-backup/hosted-provider/manual-accessibility conditions remain explicit. |
+| Verdict / reports | **READY WITH DOCUMENTED LIMITATIONS** — see [`FINAL-RELEASE-CANDIDATE-QUALIFICATION.md`](./docs/reports/real-world-qualification/FINAL-RELEASE-CANDIDATE-QUALIFICATION.md), [`ISSUE-REGISTER.md`](./docs/reports/real-world-qualification/ISSUE-REGISTER.md) and the phase reports. Public release/deployment remains **not authorized**; prior accepted container exceptions, public-host/off-host-backup/hosted-provider/manual-accessibility conditions remain explicit. |
+
+### Verification snapshot (2026-12-19, Release Authorization & Public Deployment Readiness)
+
+The final release audit verified current `main` (`2a32176edc68afd7140d4acfc35dfd483bf52a32`), re-inspected the CI scan artifact, reviewed GitHub alert state, and prepared the release package without tagging, publishing or deploying. **No `v0.1.0` tag, GitHub Release, public image or public deployment was created.**
+
+| Area | Result |
+| --- | --- |
+| Required CI / security state | All 9 required contexts green on `2a32176` (CI `50417764516`, Deployment smoke `50417764413`, CodeQL `50417764409`); fresh image-scan artifact policy PASS 0 CRITICAL/10 unchanged owned HIGH exceptions/0 blocking; `pnpm audit --prod --audit-level high` clean; 0 open code-scanning/Dependabot/secret-scanning alerts. Exceptions and scanner policies unchanged; ACC-01/ACC-02 acceptance remains **pending explicit release-manager sign-off**. |
+| Release package | Updated release notes/changelog, added [`V0.1.0-RELEASE-VALIDATION-REPORT.md`](./docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md), [`V0.1.0-RELEASE-DECISION.md`](./docs/release/V0.1.0-RELEASE-DECISION.md), [`V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](./docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md) and [`PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md`](./docs/deployment/PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md); expanded backup/operations guidance (production requirements, RPO/RTO assumptions, monitoring/alerting matrix). |
+| Product/documentation consistency | Replaced obsolete “Paper Viewer” copy with “ResearchFlow” in invitation headings (six locales), Feishu test card and related tests/comments; made generic provider/embedding hint examples provider-neutral and defaulted add-provider to the generic OpenAI-compatible endpoint; corrected README/deployment/Agent wording; retired the legacy Vercel/web-only English deployment guide (`docs/DEPLOYMENT.md` redirects to current guides), migrated KEK rotation/cron scheduling guidance, and marked historical/profile docs clearly. Locale/RTL claims remain scoped to the six complete catalogs and automated evidence. |
+| Verdict / boundary | **READY WITH DOCUMENTED LIMITATIONS** — no open code blocker in tested core Profile A scope; ACC-01/ACC-02 acceptance and public-host/DNS/TLS/firewall/off-host-backup/external-monitoring/hosted-provider conditions remain explicit. Activation of tag/GitHub Release/public image/public deployment/Agent requires separate explicit human authorization. |
 
 ---
 
@@ -694,8 +705,8 @@ release roadmap is [`docs/release/ROADMAP.md`](./docs/release/ROADMAP.md).
 - **External scholarly providers**: live OpenAlex/Crossref/arXiv probes are documented; continue operator-level provider validation/licensing review and keep provider failures isolated. Semantic Scholar remains disabled by default pending license review.
 - **Production Agent deployment**: host-native OCI profile uses the pinned `researchflow/hermes-agent:1.0.0-rf.4` image and documented host prerequisites; keep `AGENT_ENABLED=false` by default and Compose non-Agent.
 - **Document extraction**: keep `FAST_TEXT` first-class; if structured/OCR extraction is offered, ship and validate an operator-deployable Docling sidecar and explicit provenance. OCR/VLM strategies are not supported in the current product.
-- **Browser and accessibility coverage**: expand WebKit/Firefox and manual screen-reader checks, and retire stale legacy E2E fixtures.
-- **Provider and email live validation**: exercise paid hosted models and real invitation/password-reset delivery in a representative deployment.
+- **Browser and accessibility coverage**: expand WebKit and manual screen-reader/physical-touch/real forced-colors checks (Chromium and Firefox automated flows already passed), and retire stale legacy E2E fixtures.
+- **Provider and external integration live validation**: exercise paid hosted models, external SMTP/Resend relay delivery, live SearXNG and keyed scholarly providers in a representative deployment with real credentials; keep optional integrations disabled until validated.
 - **Collaboration depth**: richer annotation tools (stamps/ink/shape tools) and real-time collaboration are not implemented today; evaluate them after the beta feedback cycle.
 
 ---

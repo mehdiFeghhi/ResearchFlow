@@ -1,9 +1,9 @@
 # CI/CD Policy
 
-**Status:** Active policy
+**Status:** Active policy — all 9 required checks green on current `main` `2a32176`; release publication not authorized
 **Owner:** Repository maintainers
-**Last reviewed:** 2026-12-17
-**Baseline:** M1 release-hardening candidate
+**Last reviewed:** 2026-12-19
+**Baseline:** v0.1.0 release candidate `2a32176` + release-authorization documentation package
 
 This policy describes the actual GitHub Actions workflows, required checks, security gates and release automation. A
 green check is necessary but not sufficient for release; human go/no-go and operational evidence are still required.
@@ -64,10 +64,15 @@ review diff, merge with normal merge/squash policy; do not force-push or delete 
   Critical exceptions are rejected by validation. Policy input/errors fail the job.
 - Artifact `image-scan` retains `researchflow-app.spdx.json`, `trivy-image.json`, `image-scan-summary.txt`, `image-id.txt`
   (on failure too); the job verifies `docker image inspect` for the scanned tag equals `image-id.txt`.
-- Current disposition on final `main` `f94316a` (Deployment smoke run `49934194604`): Trivy 0.70.0, 0 CRITICAL, 10
-  owned HIGH exceptions (review by 2027-03-31) for unfixed Debian base package advisories, 0 blocking findings; image ID
-  `sha256:0a411d7581a89d5d36c36a73c16b56dece024c2b298e281fe2fc430055c106d9`; no scanner suppression/broad family hiding.
-  See `docs/security/M1-CONTAINER-SECURITY-REPORT.md`.
+- Current disposition on `main` `2a32176` (Deployment smoke run `50417764413`, artifact re-inspected 2026-12-19): policy
+  **PASS**, 0 CRITICAL, 10 matching owned/unexpired HIGH exceptions (owner `release-manager`, review-by 2027-03-31) for
+  unfixed Debian base package advisories, 0 blocking findings; image ID
+  `sha256:1063a5c3f12a40bc8aad372c272d217ebe200dfde16ba12badc3fbd921cfb910`; SPDX SBOM/Trivy JSON/summary/image ID
+  retained; exceptions file unchanged; no scanner suppression/broad family hiding. Image ID may differ between rebuilds
+  because runtime `apt-get upgrade` refreshes OS packages while the finding set matches. Acceptance of the ten
+  exceptions for public release is **pending explicit release-manager sign-off**
+  (`docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`). See `docs/security/M1-CONTAINER-SECURITY-REPORT.md` and
+  `docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md`.
 
 ## 5. Deployment smoke (`deploy-smoke.yml` compose job)
 

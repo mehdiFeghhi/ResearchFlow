@@ -1,5 +1,7 @@
 # Hermes OCI Sandbox — Production Operations Guide (M9-B.5)
 
+> **2026-12-19 scope note:** this guide covers the **conditional host-native OCI Agent profile (Profile B)** only. The Agent is not universally production-qualified, is disabled by default (`AGENT_ENABLED=false`), is not supported in Compose, and requires a capable tool-calling model plus provider-specific validation before real-user enablement. Public/Agent production enablement requires separate explicit authorization; see [`AI-AND-AGENT-QUALIFICATION.md`](../reports/real-world-qualification/AI-AND-AGENT-QUALIFICATION.md) and [`V0.1.0-RELEASE-DECISION.md`](../release/V0.1.0-RELEASE-DECISION.md). For the supported v0.1.0 core deployment use [`docs/deployment/PRODUCTION-DEPLOYMENT.md`](../deployment/PRODUCTION-DEPLOYMENT.md).
+
 This guide covers the supported deployment model for the ResearchFlow Hermes
 sandbox, the exact controls it enforces, and the procedures that were run and
 verified for M9-B.5. All commands are English-only and were exercised on the

@@ -234,11 +234,12 @@ export function ProvidersPanel() {
   const [data, setData] = useState<ProvidersResponse | null>(null);
   const [loadError, setLoadError] = useState("");
   const [scope, setScope] = useState<"personal" | "workspace">("personal");
-  const [provider, setProvider] = useState<ProviderKindValue>("OPENCODE_GO");
+  // Default to the provider-neutral OpenAI-compatible endpoint; specific vendors are explicit choices.
+  const [provider, setProvider] = useState<ProviderKindValue>("OPENAI_COMPATIBLE");
   const [name, setName] = useState("");
-  const [baseUrl, setBaseUrl] = useState(PROVIDER_CATALOG.OPENCODE_GO.defaultBaseUrl);
+  const [baseUrl, setBaseUrl] = useState(PROVIDER_CATALOG.OPENAI_COMPATIBLE.defaultBaseUrl);
   const [apiKey, setApiKey] = useState("");
-  const [defaultModel, setDefaultModel] = useState(PROVIDER_CATALOG.OPENCODE_GO.defaultModel ?? "");
+  const [defaultModel, setDefaultModel] = useState(PROVIDER_CATALOG.OPENAI_COMPATIBLE.defaultModel ?? "");
   const [isDefault, setIsDefault] = useState(true);
   const [busy, setBusy] = useState(false);
   const [draftTest, setDraftTest] = useState<TestResult | null>(null);

@@ -14,9 +14,9 @@ vi.mock("@paper-viewer/db", () => ({
 const { configuredEmailProvider, deliver, sendTrackedEmail } = await import("./email");
 
 const message = {
-  from: "Paper Viewer <noreply@example.org>",
+  from: "ResearchFlow <noreply@example.org>",
   to: "someone@example.com",
-  subject: "Reset your Paper Viewer password",
+  subject: "Reset your ResearchFlow password",
   html: "<p>link</p>"
 };
 

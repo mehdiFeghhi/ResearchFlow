@@ -1,5 +1,7 @@
 # M1 — Hermes Production Image and Agent Runtime Readiness
 
+> **2026-12-19 qualification update:** the Agent remains **conditionally qualified — host-native OCI only — with a capable tool-calling model and provider-specific validation**, not universally production-qualified. Real-world qualification validated live isolated turns with real local vLLM `Qwen3.5-4B-AWQ-4bit` at 16k context (single tool, empty workspace, 2-tool multi-step), 15/15 cross-user isolation, 7/7 gateway/proxy auth and 51/51 adversarial OCI isolation with cleanup. The earlier local-7B Ollama limitation is superseded for capable models; 7B remains a model-selection warning. Hosted/larger models are unvalidated, `AGENT_ENABLED=false` remains the default, Compose remains non-Agent, and production Agent enablement is **not authorized**. Host limits (CPU cgroup quota not delegated; AppArmor not loaded, Landlock enforced) remain documented. See [`AI-AND-AGENT-QUALIFICATION.md`](../reports/real-world-qualification/AI-AND-AGENT-QUALIFICATION.md) and [`V0.1.0-RELEASE-DECISION.md`](../release/V0.1.0-RELEASE-DECISION.md). Historical M1 evidence below is preserved.
+
 **Date:** 2026-12-16 (final-candidate revalidation added 2026-12-17)
 **Scope:** canonical Hermes/plugin/image versioning, reproducible OCI image rebuild with repository plugin 1.4.0,
 real production OCI runtime validation, Ollama 7B empty-final-answer investigation, and v0.1.0 deployment decision.

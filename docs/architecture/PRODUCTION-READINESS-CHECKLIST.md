@@ -1,5 +1,7 @@
 # ResearchFlow Production Readiness Checklist (M9-B.6)
 
+> **2026-12-19 scope note:** this checklist covers the **conditional host-native OCI Agent profile** (M9-B.6) and its host capabilities. For the supported v0.1.0 self-hosted Profile A/public deployment checklist, use [`docs/deployment/PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md`](../deployment/PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md). The Agent remains conditionally qualified, not universally production-qualified, disabled by default (`AGENT_ENABLED=false`), and requires a capable tool-calling model plus provider-specific validation and separate authorization.
+
 Tick every item on the target host before declaring the deployment ready.
 Items marked **[root]** require a privileged operator; the rest run as the
 service account.

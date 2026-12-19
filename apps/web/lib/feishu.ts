@@ -96,12 +96,12 @@ export function buildTestCard(): object {
     config: { wide_screen_mode: true },
     header: {
       template: "blue",
-      title: { tag: "plain_text", content: "Paper Viewer" }
+      title: { tag: "plain_text", content: "ResearchFlow" }
     },
     elements: [
       {
         tag: "div",
-        text: { tag: "lark_md", content: "测试消息发送成功 ✓ / Test message from Paper Viewer" }
+        text: { tag: "lark_md", content: "测试消息发送成功 ✓ / Test message from ResearchFlow" }
       }
     ]
   };

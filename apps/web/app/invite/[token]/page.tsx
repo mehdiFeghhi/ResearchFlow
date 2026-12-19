@@ -76,8 +76,8 @@ export default async function InvitePage({
           name: (chunks) => (
             <span className="whitespace-nowrap font-serif text-[1.06em] italic">{chunks}</span>
           ),
-          // Both names stay whole: a heading that breaks "Paper / Viewer"
-          // across lines reads as two words rather than one product.
+          // Keep the product name whole so the heading never splits
+          // "ResearchFlow" across lines as if it were two words.
           product: (chunks) => <span className="whitespace-nowrap">{chunks}</span>
         })}
       </h1>

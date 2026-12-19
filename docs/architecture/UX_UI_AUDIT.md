@@ -6,7 +6,7 @@
 **Audit basis:** Current working tree at the reviewed revision, including the uncommitted user work present when the audit started.
 **Scope:** Product-wide UX/UI, interaction design, navigation, accessibility, responsive behavior, and a future experience direction consistent with the approved Document Intelligence (`D-33`–`D-36`), Citation/Phase 4, Knowledge Graph (`D-12`–`D-19`), and Agent Runtime (`D-39`–`D-47`) architecture.
 
-> **Naming note.** The product documentation calls the platform **ResearchFlow**. The current UI still brands itself **Paper Viewer** (`apps/web/messages/en.json` → `nav.brand`; `apps/web/app/layout.tsx:7-10`). This audit uses “ResearchFlow” for the product and “the current UI” for the implementation.
+> **Naming note (historical audit).** This audit was written when the UI still branded itself **Paper Viewer**; the product documentation called the platform **ResearchFlow**. The current UI now consistently uses **ResearchFlow** (including localized metadata and invitation headings; obsolete “Paper Viewer” strings in invitation/Feishu copy were removed in the v0.1.0 release package). This historical audit uses “ResearchFlow” for the product and “the current UI” for the pre-redesign implementation it reviewed.
 
 ---
 

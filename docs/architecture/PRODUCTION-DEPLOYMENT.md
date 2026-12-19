@@ -1,5 +1,7 @@
 # ResearchFlow Production Deployment Guide (M9-B.6)
 
+> **2026-12-19 scope note — host-native/Agent topology guide.** This M9-B.6 guide documents the host-native systemd application plane and conditional OCI Agent prerequisites; its validated baseline shown below is historical (M1 candidate `f94316a`). For the current v0.1.0 supported production deployment (Compose Profile A, non-Agent default, 83 migrations, current release boundary) use [`docs/deployment/SELF-HOSTED-INSTALLATION.md`](../deployment/SELF-HOSTED-INSTALLATION.md), [`docs/deployment/PRODUCTION-DEPLOYMENT.md`](../deployment/PRODUCTION-DEPLOYMENT.md) and [`docs/deployment/PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md`](../deployment/PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md). The Agent remains **conditionally qualified, not universally production-qualified**, host-native OCI only, `AGENT_ENABLED=false` by default; see [`AI-AND-AGENT-QUALIFICATION.md`](../reports/real-world-qualification/AI-AND-AGENT-QUALIFICATION.md) and [`V0.1.0-RELEASE-DECISION.md`](../release/V0.1.0-RELEASE-DECISION.md).
+
 This guide describes the supported production topology for ResearchFlow,
 including the Research Copilot (Hermes) runtime. It is derived from the
 controls and procedures actually executed for M9-B.6; every command below was

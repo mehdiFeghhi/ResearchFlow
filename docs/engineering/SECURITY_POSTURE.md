@@ -1,10 +1,11 @@
 # Security Posture
 
-**Status:** Active baseline
+**Status:** Active baseline — v0.1.0 security acceptance **PENDING explicit release-manager sign-off**
 **Owner:** Repository maintainers / security reviewer
-**Last reviewed:** 2026-12-17
-**Current evidence:** `docs/security/V0.1.0-SECURITY-REVIEW.md`, `docs/security/M1-CONTAINER-SECURITY-REPORT.md`,
-`docs/security/M1-DEPENDENCY-SECURITY-REPORT.md`, `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md`.
+**Last reviewed:** 2026-12-19
+**Current evidence:** `docs/security/V0.1.0-SECURITY-REVIEW.md` (historical), `docs/security/M1-CONTAINER-SECURITY-REPORT.md`,
+`docs/security/M1-DEPENDENCY-SECURITY-REPORT.md`, `docs/reports/real-world-qualification/SECURITY-AND-ISOLATION-ASSESSMENT.md`,
+`docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md`, `docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`.
 
 ## 1. Summary
 
@@ -15,16 +16,24 @@ Proxy boundary checks, exact-payload approval execution, fail-closed OCI sandbox
 spool fallback, and protected metrics/cron endpoints. This is a code-level and automated-control baseline, **not** a claim
 of completed penetration testing or manual screen-reader/WebKit certification.
 
-## 2. GitHub and repository controls (verified 2026-12-16/17)
+## 2. GitHub and repository controls (verified 2026-12-19)
 
 - Ruleset `main-protection` (`29466749`, active) protects `main`: deletion/non-fast-forward blocked, PR required,
-  merge/squash allowed, strict up-to-date and 9 required checks (see `CI_CD_POLICY.md`).
+  merge/squash allowed, strict up-to-date and 9 required checks (see `CI_CD_POLICY.md`). All 9 required contexts are
+  green on current `main` `2a32176` (CI `50417764516`, Deployment smoke `50417764413`, CodeQL `50417764409`).
+  (The legacy branch-protection API returns 404; governance is enforced by this active ruleset.)
 - Secret scanning and push protection enabled; Dependabot security updates enabled; private vulnerability reporting
-  enabled; CodeQL workflow running for JS/TS + Python on push/PR/weekly schedule. No open code-scanning or Dependabot
-  alerts were reported by the API at audit time (Dependabot alert API returned none; local `pnpm audit --prod` is clean
-  after overrides).
+  enabled; CodeQL workflow running for JS/TS + Python on push/PR/weekly schedule. GitHub API on 2026-12-19 reported
+  **0 open** code-scanning, Dependabot and secret-scanning alerts. Historical inventory reviewed: 13 dismissed CodeQL
+  alerts (11 high/2 medium; recorded reasons retained), 3 fixed + 1 dismissed Dependabot alert
+  (`postcss-selector-parser`, build-tooling tolerable risk); `pnpm audit --prod --audit-level high` is clean after
+  overrides. Dismissed/closed items are not new findings and were not altered by the release audit; details are listed
+  in `docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md` §4.2.
 - Optional hardening not enabled: secret scanning non-provider patterns, validity checks, and repository-
   committed `dependabot.yml` (server-side updates enabled).
+- Current main image scan (required Deployment smoke run `50417764413` artifact): policy **PASS**, 0 CRITICAL / 10 HIGH
+  matching the unchanged ten owned/unexpired exceptions, 0 blocking; image ID `sha256:1063a5c3…fb910`; SPDX SBOM/Trivy
+  JSON/summary/image ID retained; exceptions file unchanged. No scanner suppression or widening.
 - Actions pinned to immutable commit SHAs; checkouts set `persist-credentials: false`; top-level permissions read-only
   with minimal job grants. Required-check names must match job names; changes require ruleset update.
 
@@ -73,8 +82,7 @@ of completed penetration testing or manual screen-reader/WebKit certification.
   CSP nonce request header are documented design limits.
 
 ### Agent and tool boundary
-- Disabled by default (`AGENT_ENABLED=false`); routes 404 disabled. Production requires explicit `AGENT_INTERNAL_SECRET`,
-  defaults sandbox driver to `oci`; process driver refused in production; external driver explicit operator-trust only.
+- **Conditionally qualified — host-native OCI only with a capable tool-calling model and provider-specific validation; not universally production-qualified.** Disabled by default (`AGENT_ENABLED=false`); routes 404 disabled. Production requires explicit `AGENT_INTERNAL_SECRET`, defaults sandbox driver to `oci`; process driver refused in production; external driver explicit operator-trust only.
 - Sandbox token HMAC-SHA256 over sandbox id, constant-time verify; Tool Gateway authenticates sandbox, resolves active run
   bound to same agent/user, rechecks ACTIVE membership, rejects model identity fields, enforces strict schemas/allowlist/
   policy/role/budgets/approval staging/idempotency/audit. LLM Proxy rejects provider/base_url/key overrides, revalidates
@@ -105,8 +113,10 @@ of completed penetration testing or manual screen-reader/WebKit certification.
 | S-07 legacy `/api/settings/*` session-default workspace | **Accepted low-risk same-user ambiguity** for compatibility; route-workspace migration future |
 | S-08 CSRF SameSite=Lax; dependency advisories | CSRF accepted design; Prisma tooling High advisories fixed via overrides (`pnpm audit --prod` clean); no unaccepted critical/high runtime advisory known |
 | S-09 backup/restore blast radius, placeholder CRON_SECRET, host 0.0.0.0 bind | Fixed (PR #29/#31); restore guards/encryption/globals opt-in, CRON validation, loopback unit |
-| RB-05/H-11 container scan / Prisma tooling | Fixed: multi-stage runtime, no npm/corepack/pnpm, OS refresh, purge vulnerable zlib, final-candidate scan 0 CRITICAL / 10 individually owned/expiring HIGH exceptions (reviewBy 2027-03-31), gating CI policy; overrides clean production audit (0 advisories) |
-| RB-04/H-03 Hermes image/plugin mismatch and relay config | Fixed: manifest/lock/rebuilt `1.0.0-rf.4` plugin 1.4.0/36 tools, relay origin validation/config; real OCI validation report and final-candidate revalidation (smoke, 51/51 isolation, live tool runs with 16384 context, lifecycle/recovery/approval/persistence/cleanup) passed |
+| RB-05/H-11 container scan / Prisma tooling | Fixed: multi-stage runtime, no npm/corepack/pnpm, OS refresh, purge vulnerable zlib, current-main scan 0 CRITICAL / 10 individually owned/expiring HIGH exceptions (reviewBy 2027-03-31), gating CI policy; overrides clean production audit (0 advisories) |
+| RB-04/H-03 Hermes image/plugin mismatch and relay config | Fixed: manifest/lock/rebuilt `1.0.0-rf.4` plugin 1.4.0/36 tools, relay origin validation/config; real OCI validation report and final-candidate revalidation plus real-world qualification live turns with capable local vLLM model (isolation 51/51, cross-user 15/15, gateway/proxy 7/7, cleanup) passed; conditional qualification only (`AGENT_ENABLED=false` default; hosted/larger models unvalidated) |
+| ACC-01 / ACC-02 acceptance | **PENDING — NOT ACCEPTED.** Ten unchanged HIGH exceptions and existing operational/security risks require explicit release-manager signature in `docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md` before public release authorization. |
+| REL-01 public host and REL-02/REL-03 operations | **Pending operator/release-manager completion.** Public host/DNS/public-CA TLS/firewall/proxy/bootstrap/external validation, off-host backup/DR and external monitoring/alerting are not yet validated/operational; see `docs/release/V0.1.0-RELEASE-DECISION.md`. |
 
 See `docs/release/M1-BLOCKER-RESOLUTION-REPORT.md` for final per-item evidence/PR references.
 
