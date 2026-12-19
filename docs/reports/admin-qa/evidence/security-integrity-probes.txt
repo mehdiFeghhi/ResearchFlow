@@ -1,0 +1,20 @@
+CONCURRENT invites codes: 201 201
+CONCURRENT invites pending count: 2 total rows: 2
+AUDIT_VIEWED counts: before=26 after_audit_page=26 after_audit_api=27
+USER AUDIT_VIEWED counts: before=12 after_user_page=12 after_user_api=13
+AuditEvent DENIED before=0 after_3_nonadmin_denials=0
+APPEND_ONLY update_result=[ERROR:  AuditEvent is append-only: UPDATE is not permitted CONTEXT:  PL/pgSQL function audit_event_append_only() line 3 at RAISE ] delete_result=[ERROR:  AuditEvent is append-only: DELETE is not permitted CONTEXT:  PL/pgSQL function audit_event_append_only() line 3 at RAISE ]
+HEADERS /admin: HTTP/1.1 200 OK X-Content-Type-Options: nosniff X-Frame-Options: DENY Referrer-Policy: strict-origin-when-cross-origin Permissions-Policy: camera=(), microphone=(), geolocation=() Strict-Transport-Security: max-age=31536000; includeSubDomains content-security-policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'nonce-YjU1ZDdhMTMtNzc1My00ZDIxLWFlYmItNWRhYTZhZDBjY2M4' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-s
+HEADERS /api/admin/overview: HTTP/1.1 200 OK X-Content-Type-Options: nosniff X-Frame-Options: DENY Referrer-Policy: strict-origin-when-cross-origin Permissions-Policy: camera=(), microphone=(), geolocation=() Strict-Transport-Security: max-age=31536000; includeSubDomains content-security-policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'nonce-ZWYxOWNkOWEtNzdlNS00MzVkLThkNzMtYmM0N2UyNTY1YmM3' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-s
+HEADERS admin api auth: HTTP/1.1 200 OK X-Content-Type-Options: nosniff X-Frame-Options: DENY Referrer-Policy: strict-origin-when-cross-origin Permissions-Policy: camera=(), microphone=(), geolocation=() content-security-policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'nonce-ODk4YmVmYTItMDkzZC00YjJhLTkyY2ItNzlkY2JhMjI5ZjNj' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 
+PROD API invalid audit enum: status=500 body=[]
+SSE_CURSOR boundary probe: after_minus_1ms_hits=2 after_exact_timestamp_hits=0
+LATENCY /api/admin/overview times= 0.016372 0.016561 0.014469
+LATENCY /api/admin/users times= 0.015563 0.015388 0.015636
+LATENCY /api/admin/users/qa_user_1 times= 0.027003 0.018316 0.017330
+LATENCY /api/admin/workspaces times= 0.013696 0.015232 0.011990
+LATENCY /api/admin/invitations times= 0.012095 0.011011 0.012593
+LATENCY /api/admin/audit times= 0.024707 0.014405 0.014583
+LATENCY /api/admin/logs times= 0.010866 0.009483 0.011190
+LATENCY /api/admin/health times= 0.011332 0.010191 0.011293
+LATENCY /api/admin/providers times= 0.011325 0.010752 0.010095

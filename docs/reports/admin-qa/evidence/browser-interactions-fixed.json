@@ -1,0 +1,23 @@
+{
+  "pagination": {
+    "rows1": 25,
+    "rows2": 12,
+    "url2": "http://127.0.0.1:3000/admin/users?page=2",
+    "rowsText2": "User\tEmail verification\tStatus\tAccount role\tWorkspaces\tActive sessions\tCreated\nQ"
+  },
+  "filters": {
+    "searchUrl": "http://127.0.0.1:3000/admin/users?query=victim&status=&verification=",
+    "victimFound": true,
+    "statusUrl": "http://127.0.0.1:3000/admin/users/qa_victim_1",
+    "suspFound": true,
+    "suspCount": 1,
+    "unvRows": 2,
+    "detailUrl": "http://127.0.0.1:3000/admin/users/qa_victim_1",
+    "detailH1": "QA Victim User"
+  },
+  "logout": {
+    "afterLogout": "http://127.0.0.1:3000/login",
+    "backToAdmin": "http://127.0.0.1:3000/no-access",
+    "body": "Workspace not available This workspace does not exist, is not active, or you are not a member. Creat"
+  }
+}

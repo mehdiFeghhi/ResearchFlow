@@ -1,0 +1,27 @@
+Existing automated suite results (final run, Next.js 16.5.3 production build, locked dependencies)
+
+Web Vitest (@paper-viewer/web test) summary:
+ Test Files  228 passed | 54 skipped (282)
+      Tests  1896 passed | 549 skipped (2445)
+   Start at  02:26:42
+   Duration  11.62s (transform 17.32s, setup 0ms, import 54.69s, tests 15.38s, environment 7.14s)
+
+Core Vitest (@paper-viewer/core test) summary:
+ Test Files  25 passed (25)
+      Tests  246 passed (246)
+   Start at  02:28:20
+   Duration  675ms (transform 1.28s, setup 0ms, import 1.85s, tests 287ms, environment 3ms)
+
+Existing admin Playwright specs executed against the QA production server:
+- product-milestone.spec.ts -g "platform administration": 1 passed (12.1s)
+- product-completion.spec.ts -g "platform admin resends": 1 passed (8.3s)
+
+Newly added Playwright regression spec: apps/web/tests/admin-security-regression.spec.ts
+- 8 executed: 2 passed, 6 failed as expected (marked test.fail() for confirmed defects); 0 unexpected failures, 0 skipped
+
+Production build:
+▲ Next.js 16.5.3 (Turbopack)
+✓ Compiled successfully in 5.6s
+  Finished TypeScript in 26.0s ...
+✓ Generating static pages using 11 workers (81/81) in 292ms
+TypeScript lint (tsc --noEmit): exit 0

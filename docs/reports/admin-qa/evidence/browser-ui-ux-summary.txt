@@ -1,0 +1,48 @@
+== lightDesktop ==
+/admin statusOK wall=760ms dcl=78 load=139 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/users statusOK wall=756ms dcl=75 load=76 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/users/qa_victim_1 statusOK wall=642ms dcl=40 load=55 overflow=true(1459/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/invitations statusOK wall=663ms dcl=75 load=83 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/workspaces statusOK wall=663ms dcl=66 load=66 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/workspaces/qa_ws_1 statusOK wall=641ms dcl=40 load=40 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/monitor statusOK wall=10584ms dcl=61 load=69 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/logs statusOK wall=666ms dcl=86 load=98 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/audit statusOK wall=629ms dcl=57 load=57 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/health statusOK wall=623ms dcl=48 load=49 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/providers statusOK wall=633ms dcl=44 load=44 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+== darkDesktop ==
+/admin statusOK wall=694ms dcl=43 load=106 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/users statusOK wall=733ms dcl=63 load=70 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/users/qa_victim_1 statusOK wall=631ms dcl=42 load=46 overflow=true(1459/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/invitations statusOK wall=617ms dcl=41 load=47 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/workspaces statusOK wall=646ms dcl=63 load=63 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/workspaces/qa_ws_1 statusOK wall=649ms dcl=47 load=48 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/monitor statusOK wall=10559ms dcl=38 load=48 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/logs statusOK wall=673ms dcl=87 load=94 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/audit statusOK wall=649ms dcl=45 load=45 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/health statusOK wall=632ms dcl=40 load=41 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+/admin/providers statusOK wall=609ms dcl=35 load=36 overflow=false(1440/1440) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=dark
+== mobileLight ==
+/admin statusOK wall=663ms dcl=44 load=92 overflow=false(375/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/users statusOK wall=655ms dcl=67 load=68 overflow=false(375/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/users/qa_victim_1 statusOK wall=612ms dcl=36 load=46 overflow=true(404/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/invitations statusOK wall=651ms dcl=36 load=39 overflow=false(375/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/workspaces statusOK wall=648ms dcl=47 load=50 overflow=false(375/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/workspaces/qa_ws_1 statusOK wall=621ms dcl=50 load=50 overflow=false(375/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/monitor statusOK wall=10540ms dcl=35 load=48 overflow=false(375/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/logs statusOK wall=653ms dcl=76 load=76 overflow=false(375/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/audit statusOK wall=661ms dcl=47 load=47 overflow=false(375/375) whiteEls=0 h1=1 axeV=1 axeNodes=1 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/health statusOK wall=597ms dcl=40 load=40 overflow=false(375/375) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+/admin/providers statusOK wall=640ms dcl=47 load=48 overflow=false(375/375) whiteEls=0 h1=1 axeV=1 axeNodes=2 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=en dir=ltr theme=light
+== faDesktop ==
+/admin statusOK wall=710ms dcl=63 load=104 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/users statusOK wall=768ms dcl=82 load=83 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/users/qa_victim_1 statusOK wall=659ms dcl=58 load=58 overflow=true(1299/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/invitations statusOK wall=656ms dcl=57 load=57 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=1 badResp=0 lang=fa dir=rtl theme=light
+/admin/workspaces statusOK wall=651ms dcl=47 load=48 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/workspaces/qa_ws_1 statusOK wall=661ms dcl=56 load=56 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/monitor statusOK wall=10569ms dcl=56 load=57 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/logs statusOK wall=708ms dcl=110 load=110 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/audit statusOK wall=650ms dcl=65 load=65 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/health statusOK wall=656ms dcl=62 load=62 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light
+/admin/providers statusOK wall=662ms dcl=54 load=54 overflow=false(1280/1280) whiteEls=0 h1=1 axeV=0 axeNodes=0 contrastNodes=0 consoleErr=0 pageErr=0 badResp=0 lang=fa dir=rtl theme=light

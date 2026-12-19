@@ -1,0 +1,38 @@
+401	unauth GET /api/admin/overview	GET /api/admin/overview	{"error":"Authentication required"}
+401	unauth GET /api/admin/users	GET /api/admin/users	{"error":"Authentication required"}
+401	unauth GET /api/admin/users/qa_victim_1	GET /api/admin/users/qa_victim_1	{"error":"Authentication required"}
+401	unauth GET /api/admin/workspaces	GET /api/admin/workspaces	{"error":"Authentication required"}
+401	unauth GET /api/admin/invitations	GET /api/admin/invitations	{"error":"Authentication required"}
+401	unauth GET /api/admin/audit	GET /api/admin/audit	{"error":"Authentication required"}
+401	unauth GET /api/admin/logs	GET /api/admin/logs	{"error":"Authentication required"}
+401	unauth GET /api/admin/health	GET /api/admin/health	{"error":"Authentication required"}
+401	unauth GET /api/admin/providers	GET /api/admin/providers	{"error":"Authentication required"}
+401	unauth PATCH user	PATCH /api/admin/users/qa_victim_1	{"error":"Authentication required"}
+401	unauth POST revoke sessions	POST /api/admin/users/qa_victim_1/sessions/revoke	{"error":"Authentication required"}
+401	unauth POST invitations	POST /api/admin/invitations	{"error":"Authentication required"}
+401	unauth DELETE invitation	DELETE /api/admin/invitations/qa_inv_pending	{"error":"Authentication required"}
+401	unauth POST resend invitation	POST /api/admin/invitations/qa_inv_pending/resend	{"error":"Authentication required"}
+401	unauth GET stream	GET /api/admin/monitor/stream	{"error":"Authentication required"}
+403	nonadmin GET /api/admin/overview	GET /api/admin/overview	{"error":"Platform administrator access required"}
+403	nonadmin GET /api/admin/users	GET /api/admin/users	{"error":"Platform administrator access required"}
+403	nonadmin GET /api/admin/users/qa_victim_1	GET /api/admin/users/qa_victim_1	{"error":"Platform administrator access required"}
+403	nonadmin GET /api/admin/workspaces	GET /api/admin/workspaces	{"error":"Platform administrator access required"}
+403	nonadmin GET /api/admin/invitations	GET /api/admin/invitations	{"error":"Platform administrator access required"}
+403	nonadmin GET /api/admin/audit	GET /api/admin/audit	{"error":"Platform administrator access required"}
+403	nonadmin GET /api/admin/logs	GET /api/admin/logs	{"error":"Platform administrator access required"}
+403	nonadmin GET /api/admin/health	GET /api/admin/health	{"error":"Platform administrator access required"}
+403	nonadmin GET /api/admin/providers	GET /api/admin/providers	{"error":"Platform administrator access required"}
+403	nonadmin PATCH user	PATCH /api/admin/users/qa_victim_1	{"error":"Platform administrator access required"}
+403	nonadmin POST revoke sessions	POST /api/admin/users/qa_victim_1/sessions/revoke	{"error":"Platform administrator access required"}
+403	nonadmin POST invitations	POST /api/admin/invitations	{"error":"Platform administrator access required"}
+403	nonadmin DELETE invitation	DELETE /api/admin/invitations/qa_inv_pending	{"error":"Platform administrator access required"}
+403	nonadmin POST resend invitation	POST /api/admin/invitations/qa_inv_pending/resend	{"error":"Platform administrator access required"}
+403	nonadmin GET stream	GET /api/admin/monitor/stream	{"error":"Platform administrator access required"}
+200	admin GET /api/admin/overview	GET /api/admin/overview	{"generatedAt":"2026-12-19T23:00:27.485Z","users":{"total":37,"verified":35,"unverified":2,"suspended":1,"platformAdmins":3},"workspaces":{"total":3,"active":2,"archived":1},"invitations":{"pending":4},"agent":{"activeRuns":0,"failedRuns":0},"backgroundTasks":
+200	admin GET /api/admin/users	GET /api/admin/users	{"users":[{"id":"qa_filler_01","email":"qa-filler-01@example.test","name":"QA Filler 01","platformRole":"USER","disabledAt":null,"emailVerifiedAt":"2026-12-18T22:43:43.415Z","createdAt":"2026-12-18T22:43:43.415Z","preferredLocale":"en","activeWorkspaces":0,"ac
+200	admin GET /api/admin/workspaces	GET /api/admin/workspaces	{"workspaces":[{"id":"qa_ws_archived","name":"QA Archived Workspace","slug":"qa-ws-archived","status":"ARCHIVED","createdAt":"2026-12-12T02:01:32.399Z","createdBy":"QA Regular User","members":1,"projects":0,"journeys":0,"tasks":0},{"id":"qa_ws_2","name":"QA Ac
+200	admin GET /api/admin/invitations	GET /api/admin/invitations	{"invitations":[{"id":"cmxv0mg4u000ri0efguptmu3q","email":"qa-ui-invite-1797720924263@example.test","role":"member","workspaceId":"qa_ws_1","workspaceName":"QA Active Workspace One","workspaceStatus":"ACTIVE","workspaceDeleted":false,"invitedBy":"QA Admin","cr
+200	admin GET /api/admin/audit	GET /api/admin/audit	{"events":[{"id":"cmxv0pbkt003ai0eftvwb96wg","workspaceId":null,"workspaceName":"ResearchFlow Platform","actorId":"cmxv0p72i0006i01q5x0jwwyi","actorName":"Completion Admin","action":"PLATFORM_INVITATION_CREATED","targetType":"Invitation","targetId":"cmxv0pbkf0
+200	admin GET /api/admin/logs	GET /api/admin/logs	{"records":[{"timestamp":"2026-12-19T23:00:27.621Z","level":"INFO","category":"USER_ACTIVITY_AUDIT","subsystem":"AUDIT","event":"AUDIT_EVENT_WRITTEN","message":"Audit event persisted","environment":"production","service":"researchflow-web","version":"dev","out
+200	admin GET /api/admin/health	GET /api/admin/health	{"generatedAt":"2026-12-19T23:00:27.707Z","durationMs":43,"checks":{"api":{"status":"ok","note":"Admin health handler responded"},"environment":{"status":"ok","source":"getEnv() startup schema validation"},"database":{"status":"ok","latencyMs":1,"source":"SELE
+200	admin GET /api/admin/providers	GET /api/admin/providers	{"generatedAt":"2026-12-19T23:00:27.729Z","usage":{"range":"30d","from":"2026-11-20T00:00:00.000Z","generatedAt":"2026-12-19T23:00:27.729Z","totals":{"requests":0,"inputTokens":0,"normalInputTokens":0,"cachedInputTokens":0,"cacheCreationInputTokens":0,"outputT

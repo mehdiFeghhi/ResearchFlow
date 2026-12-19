@@ -1,0 +1,403 @@
+OVERFLOW 1440 {
+  "cw": 1440,
+  "sw": 1459,
+  "els": [
+    {
+      "tag": "SPAN",
+      "cls": "font-medium",
+      "text": "Reason (optional)",
+      "left": 1105,
+      "right": 1459,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "INPUT",
+      "cls": "rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm",
+      "text": "",
+      "left": 1105,
+      "right": 1459,
+      "width": 354,
+      "sw": 332,
+      "cw": 332
+    }
+  ]
+}
+OVERFLOW 375 {
+  "cw": 375,
+  "sw": 404,
+  "els": [
+    {
+      "tag": "DIV",
+      "cls": "min-w-0 space-y-5",
+      "text": "Account detailsCreated12/4/2026, 5:31:32 AMLast activeNeverP",
+      "left": 16,
+      "right": 404,
+      "width": 388,
+      "sw": 388,
+      "cw": 388
+    },
+    {
+      "tag": "SECTION",
+      "cls": "min-w-0 rounded-lg border border-border bg-white p-4 shadow-card",
+      "text": "Account detailsCreated12/4/2026, 5:31:32 AMLast activeNeverP",
+      "left": 16,
+      "right": 404,
+      "width": 388,
+      "sw": 386,
+      "cw": 386
+    },
+    {
+      "tag": "H2",
+      "cls": "text-base font-semibold",
+      "text": "Account details",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DL",
+      "cls": "mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2",
+      "text": "Created12/4/2026, 5:31:32 AMLast activeNeverPreferred langua",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DT",
+      "cls": "text-muted",
+      "text": "Created",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DD",
+      "cls": "",
+      "text": "12/4/2026, 5:31:32 AM",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DT",
+      "cls": "text-muted",
+      "text": "Last active",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DD",
+      "cls": "",
+      "text": "Never",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DT",
+      "cls": "text-muted",
+      "text": "Preferred language",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DD",
+      "cls": "",
+      "text": "fa",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DT",
+      "cls": "text-muted",
+      "text": "Timezone",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DD",
+      "cls": "",
+      "text": "Asia/Tehran",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DT",
+      "cls": "text-muted",
+      "text": "Inference policy",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DD",
+      "cls": "",
+      "text": "PERSONAL_ONLY",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DT",
+      "cls": "text-muted",
+      "text": "User ID",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DD",
+      "cls": "font-mono",
+      "text": "qa_victim_1",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "P",
+      "cls": "mt-3 rounded border border-border/70 bg-surface/50 p-2 text-[11px] text-muted",
+      "text": "Platform administration shows account, membership and audit ",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 352,
+      "cw": 352
+    },
+    {
+      "tag": "SECTION",
+      "cls": "min-w-0 rounded-lg border border-border bg-white p-4 shadow-card",
+      "text": "Workspace membershipsWorkspaceRoleStatusJoinedQA Active Work",
+      "left": 16,
+      "right": 404,
+      "width": 388,
+      "sw": 386,
+      "cw": 386
+    },
+    {
+      "tag": "H2",
+      "cls": "text-base font-semibold",
+      "text": "Workspace memberships",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    },
+    {
+      "tag": "DIV",
+      "cls": "mt-3 overflow-x-auto",
+      "text": "WorkspaceRoleStatusJoinedQA Active Workspace OnememberACTIVE",
+      "left": 33,
+      "right": 387,
+      "width": 354,
+      "sw": 354,
+      "cw": 354
+    }
+  ]
+}
+LOCALE fa-IR pageErrors ["Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."] console [] sampleDate ایمیل	فضای کاری	نقش	وضعیت	تحویل	انقضا	اقدام‌ها | qa-ui-invite-1797720924263@example.test	QA Active Workspace One	عضو	لغوشده	SENT (file)	۱۴۰۵/۱۰/۶	— | qa-ui-invite-1797720924263@example.test	QA Active 
+LOCALE ar-EG pageErrors ["Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."] console [] sampleDate البريد الإلكتروني	مساحة العمل	الدور	الحالة	التسليم	تنتهي	الإجراءات | qa-ui-invite-1797720924263@example.test	QA Active Workspace One	عضو	ملغى	SENT (file)	٢٧‏/١٢‏/٢٠٢٦	— | qa-ui-invite-1797720924263@ex
+LOCALE fr-FR pageErrors ["Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."] console [] sampleDate E-mail	Espace de travail	Rôle	Statut	Envoi	Expire	Actions | qa-ui-invite-1797720924263@example.test	QA Active Workspace One	Membre	Révoquée	SENT (file)	27/12/2026	— | qa-ui-invite-1797720924263@exampl
+LOCALE de-DE pageErrors ["Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."] console [] sampleDate E-Mail	Arbeitsbereich	Rolle	Status	Zustellung	Läuft ab	Aktionen | qa-ui-invite-1797720924263@example.test	QA Active Workspace One	Mitglied	Widerrufen	SENT (file)	27.12.2026	— | qa-ui-invite-1797720924
+LOCALE zh-CN pageErrors ["Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."] console [] sampleDate 邮箱	工作区	角色	状态	投递	到期	操作 | qa-ui-invite-1797720924263@example.test	QA Active Workspace One	成员	已撤销	SENT (file)	2026/12/27	— | qa-ui-invite-1797720924263@example.test	QA Active Workspace One	成员	已撤销	SENT (f
+LOCALE en-US pageErrors [] console [] sampleDate Email	Workspace	Role	Status	Delivery	Expires	Actions | qa-ui-invite-1797720924263@example.test	QA Active Workspace One	Member	Revoked	SENT (file)	12/27/2026	— | qa-ui-invite-1797720924263@example.test
+KEYBOARD [
+  {
+    "tag": "A",
+    "text": "Overview",
+    "href": "/admin",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Users",
+    "href": "/admin/users",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Invitations",
+    "href": "/admin/invitations",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Workspaces",
+    "href": "/admin/workspaces",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Live monitor",
+    "href": "/admin/monitor",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Logs",
+    "href": "/admin/logs",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Audit log",
+    "href": "/admin/audit",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Health",
+    "href": "/admin/health",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "AI operations",
+    "href": "/admin/providers",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Workstation",
+    "href": "/today",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "BUTTON",
+    "text": "Sign out",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "INPUT",
+    "text": "query",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "SELECT",
+    "text": "AllActiveSuspended",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "SELECT",
+    "text": "AllVerifiedUnverified",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "BUTTON",
+    "text": "Filter",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Reset",
+    "href": "/admin/users",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 01",
+    "href": "/admin/users/qa_filler_01",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 02",
+    "href": "/admin/users/qa_filler_02",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 03",
+    "href": "/admin/users/qa_filler_03",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 04",
+    "href": "/admin/users/qa_filler_04",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 05",
+    "href": "/admin/users/qa_filler_05",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 06",
+    "href": "/admin/users/qa_filler_06",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  }
+]
+LINK_FOCUS {"outline":"solid 2px rgb(12, 107, 100)","boxShadow":"none"}
+NARROW320 /admin {"sw":320,"cw":320,"navH":339,"navOverflow":false}
+NARROW320 /admin/users {"sw":320,"cw":320,"navH":339,"navOverflow":false}
+NARROW320 /admin/users/qa_victim_1 {"sw":404,"cw":320,"navH":339,"navOverflow":false}
+NARROW320 /admin/invitations {"sw":320,"cw":320,"navH":339,"navOverflow":false}
+NARROW320 /admin/workspaces {"sw":320,"cw":320,"navH":339,"navOverflow":false}
+NARROW320 /admin/monitor {"sw":320,"cw":320,"navH":339,"navOverflow":false}
+NARROW320 /admin/audit {"sw":320,"cw":320,"navH":339,"navOverflow":false}
+NARROW320 /admin/providers {"sw":320,"cw":320,"navH":339,"navOverflow":false}

@@ -1,0 +1,59 @@
+{
+  "loginStatus": 303,
+  "overview": {
+    "hasTotalZero": false,
+    "hasRecentEmpty": true,
+    "hasAuditEmpty": true,
+    "hasEmailEmpty": true,
+    "snippet": "Platform overview Installation-wide operational counts and recent administrative events. Workspace research content stays private. TOTAL USERS 1 1 verified · 0 unverified SUSPENDED ACCOUNTS 0 1 platform administrators WORKSPACES 0 0 active · 0 archived PENDING INVITATIONS 0 ACTIVE AGENT RUNS 0 0 failed total RUNNING BACKGROUND TASKS 0 0 failed HEALTHY PROVIDER CONNECTIONS 0 0 failed EMAIL DELIVERI"
+  },
+  "users": {
+    "empty": false,
+    "count": "1 results"
+  },
+  "invitations": {
+    "empty": true,
+    "noActiveWorkspaces": true,
+    "buttonDisabled": true
+  },
+  "workspaces": {
+    "empty": true
+  },
+  "audit": {
+    "empty": true
+  },
+  "providers": {
+    "emptyCount": 2,
+    "snippet": "AI provider operations Installation-wide provider connection status and 30-day cache-aware usage. Credentials and private conversations are never displayed. Provider matrix and connection status Nothing to show yet. Personal credentials remain owned by their r"
+  },
+  "health": {
+    "cards": [
+      "api",
+      "environment",
+      "database",
+      "storage",
+      "email",
+      "agentRuntime",
+      "backgroundProcessing",
+      "eventStream",
+      "providers"
+    ],
+    "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "unconfigured",
+      "unconfigured",
+      "disabled",
+      "ok",
+      "ok",
+      "ok"
+    ],
+    "containsEmailUnconfigured": true,
+    "snippet": "Operational health Only measured checks and real database counts are shown. Storage reports configuration, not a synthetic connectivity claim. Generated 12/20/2026, 2:29:10 AM · 14 ms api ok Admin health handler responded {} environment ok getEnv() startup schema validation {} database ok SELECT 1 w"
+  },
+  "logs": {
+    "empty": true
+  },
+  "auditInvalidStatus": 500
+}

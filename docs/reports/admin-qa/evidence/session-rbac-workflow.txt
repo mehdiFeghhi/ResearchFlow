@@ -1,0 +1,35 @@
+victim login: 303 /
+victim profile before: 200
+admin1 user list activeSessions for victim: 1 None
+admin1 suspend victim: 200 {"ok":true,"user":{"user":{"id":"qa_victim_1","email":"qa-victim@example.test","name":"QA Victim User","bio":null,"avatarUrl":null,"preferredLocale":"fa","timez
+victim profile after suspend (existing cookie): 401
+victim login while suspended: 303 /login?error=invalid
+DB victim state: 2026-12-19 23:00:30.674|0|platform-admin-suspension,platform-admin-revocation,platform-admin-revocation,platform-admin-revocation,platform-admin-suspension
+DB audit suspend: USER_SUSPENDED|SUCCESS|qa_admin_1|{"reason": "QA incident 42"}
+admin1 reactivate victim: 200 {"ok":true,"user":{"user":{"id":"qa_victim_1","email":"qa-victim@example.test","name":"QA Victim Use
+victim login after reactivate: 303 /
+victim profile after reactivate: 200
+victim login session A: 303 /
+victim login session B: 303 /
+admin1 revoke victim sessions: 200 {"ok":true,"revokedCount":3}
+victim A after revoke: 401
+victim B after revoke: 401
+victim admin API after revoke: 401
+admin1 login secondary session: 303 /
+admin1 logout secondary: HTTP 307
+replay logged-out cookie against admin API: 401
+primary admin session still valid: 200
+admin1 login expiring session: 303 /
+expired session id cmxv0t0t20042i0efehmtbxu8 admin API status: 401
+admin2 login: 303 /
+admin2 admin API before demotion: 200
+admin2 admin API after demotion: 403
+admin2 admin API after regrant: 200
+unverified admin login: 303 /
+unverified admin admin API: 403
+unverified admin page: 307
+admin2 login fresh: 303 /
+admin1 suspend admin2: 200 {"ok":true,"user":{"user":{"id":"qa_admin_2","email":"qa-admin2@example.test","name":"QA Admin Two","bio":null,"avatarUr
+admin2 API after suspension: 401
+admin1 reactivate admin2: 200
+cookie flags: set-cookie: paper_viewer_session=<redacted>; Path=/; Expires=Mon, 18 Jan 2027 23:00:33 GMT; Max-Age=2592000; HttpOnly; SameSite=lax

@@ -1,0 +1,44 @@
+unauth   html 307 loc=/no-access   leaks=True  size=164948 /admin {'QA Admin': 10, 'QA Victim User': 0, 'qa-victim@example.test': 0}
+unauth   rsc  307 loc=/admin?_rsc  leaks=False size=     0 /admin 
+nonadmin html 307 loc=/no-access   leaks=True  size=164748 /admin {'QA Admin': 10, 'QA Victim User': 0, 'qa-victim@example.test': 0}
+nonadmin rsc  307 loc=/admin?_rsc  leaks=False size=     0 /admin 
+unauth   html 307 loc=/no-access   leaks=True  size=180050 /admin/users {'qa-victim@example.test': 1}
+unauth   rsc  307 loc=/admin/users?_rsc leaks=False size=     0 /admin/users 
+nonadmin html 307 loc=/no-access   leaks=True  size=179850 /admin/users {'qa-victim@example.test': 1}
+nonadmin rsc  307 loc=/admin/users?_rsc leaks=False size=     0 /admin/users 
+unauth   html 307 loc=/no-access   leaks=True  size=161400 /admin/users/qa_victim_1 {'qa-victim@example.test': 1, 'Asia/Tehran': 2}
+unauth   rsc  307 loc=/admin/users/qa_victim_1?_rsc leaks=False size=     0 /admin/users/qa_victim_1 
+nonadmin html 307 loc=/no-access   leaks=True  size=161300 /admin/users/qa_victim_1 {'qa-victim@example.test': 1, 'Asia/Tehran': 2}
+nonadmin rsc  307 loc=/admin/users/qa_victim_1?_rsc leaks=False size=     0 /admin/users/qa_victim_1 
+unauth   html 307 loc=/no-access   leaks=True  size=158482 /admin/invitations {'qa-invitee-pending@example.test': 1}
+unauth   rsc  307 loc=/admin/invitations?_rsc leaks=False size=     0 /admin/invitations 
+nonadmin html 307 loc=/no-access   leaks=True  size=158282 /admin/invitations {'qa-invitee-pending@example.test': 1}
+nonadmin rsc  307 loc=/admin/invitations?_rsc leaks=False size=     0 /admin/invitations 
+unauth   html 307 loc=/no-access   leaks=True  size=159218 /admin/workspaces {'QA Active Workspace One': 1}
+unauth   rsc  307 loc=/admin/workspaces?_rsc leaks=False size=     0 /admin/workspaces 
+nonadmin html 307 loc=/no-access   leaks=True  size=159018 /admin/workspaces {'QA Active Workspace One': 1}
+nonadmin rsc  307 loc=/admin/workspaces?_rsc leaks=False size=     0 /admin/workspaces 
+unauth   html 307 loc=/no-access   leaks=True  size=163537 /admin/workspaces/qa_ws_1 {'QA Active Workspace One': 1, 'qa-victim@example.test': 1}
+unauth   rsc  307 loc=/admin/workspaces/qa_ws_1?_rsc leaks=False size=     0 /admin/workspaces/qa_ws_1 
+nonadmin html 307 loc=/no-access   leaks=True  size=163337 /admin/workspaces/qa_ws_1 {'QA Active Workspace One': 1, 'qa-victim@example.test': 1}
+nonadmin rsc  307 loc=/admin/workspaces/qa_ws_1?_rsc leaks=False size=     0 /admin/workspaces/qa_ws_1 
+unauth   html 307 loc=/no-access   leaks=True  size=153712 /admin/monitor {'Live system monitor': 2, 'monitor-status': 0}
+unauth   rsc  307 loc=/admin/monitor?_rsc leaks=False size=     0 /admin/monitor 
+nonadmin html 307 loc=/no-access   leaks=True  size=153712 /admin/monitor {'Live system monitor': 2, 'monitor-status': 0}
+nonadmin rsc  307 loc=/admin/monitor?_rsc leaks=False size=     0 /admin/monitor 
+unauth   html 307 loc=/no-access   leaks=True  size=487562 /admin/logs {'AUDIT_EVENT_WRITTEN': 60}
+unauth   rsc  307 loc=/admin/logs?_rsc leaks=False size=     0 /admin/logs 
+nonadmin html 307 loc=/no-access   leaks=True  size=487262 /admin/logs {'AUDIT_EVENT_WRITTEN': 60}
+nonadmin rsc  307 loc=/admin/logs?_rsc leaks=False size=     0 /admin/logs 
+unauth   html 307 loc=/no-access   leaks=False size=173052 /admin/audit 
+unauth   rsc  307 loc=/admin/audit?_rsc leaks=False size=     0 /admin/audit 
+nonadmin html 307 loc=/no-access   leaks=False size=172852 /admin/audit 
+nonadmin rsc  307 loc=/admin/audit?_rsc leaks=False size=     0 /admin/audit 
+unauth   html 307 loc=/no-access   leaks=True  size=162688 /admin/health {'SELECT 1 with in-process timing': 1, 'generatedAt': 1}
+unauth   rsc  307 loc=/admin/health?_rsc leaks=False size=     0 /admin/health 
+nonadmin html 307 loc=/no-access   leaks=True  size=162487 /admin/health {'SELECT 1 with in-process timing': 1, 'generatedAt': 1}
+nonadmin rsc  307 loc=/admin/health?_rsc leaks=False size=     0 /admin/health 
+unauth   html 307 loc=/no-access   leaks=True  size=162342 /admin/providers {'Personal Healthy': 1, 'api.example.test': 0}
+unauth   rsc  307 loc=/admin/providers?_rsc leaks=False size=     0 /admin/providers 
+nonadmin html 307 loc=/no-access   leaks=True  size=162142 /admin/providers {'Personal Healthy': 1, 'api.example.test': 0}
+nonadmin rsc  307 loc=/admin/providers?_rsc leaks=False size=     0 /admin/providers 
