@@ -1,0 +1,602 @@
+[
+  {
+    "page": "/admin",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 164948,
+    "leaks": true,
+    "markers": {
+      "QA Admin": 10,
+      "QA Victim User": 0,
+      "qa-victim@example.test": 0
+    }
+  },
+  {
+    "page": "/admin",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "QA Admin": 0,
+      "QA Victim User": 0,
+      "qa-victim@example.test": 0
+    }
+  },
+  {
+    "page": "/admin",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 164748,
+    "leaks": true,
+    "markers": {
+      "QA Admin": 10,
+      "QA Victim User": 0,
+      "qa-victim@example.test": 0
+    }
+  },
+  {
+    "page": "/admin",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "QA Admin": 0,
+      "QA Victim User": 0,
+      "qa-victim@example.test": 0
+    }
+  },
+  {
+    "page": "/admin/users",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 180050,
+    "leaks": true,
+    "markers": {
+      "qa-victim@example.test": 1
+    }
+  },
+  {
+    "page": "/admin/users",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/users?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "qa-victim@example.test": 0
+    }
+  },
+  {
+    "page": "/admin/users",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 179850,
+    "leaks": true,
+    "markers": {
+      "qa-victim@example.test": 1
+    }
+  },
+  {
+    "page": "/admin/users",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/users?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "qa-victim@example.test": 0
+    }
+  },
+  {
+    "page": "/admin/users/qa_victim_1",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 161400,
+    "leaks": true,
+    "markers": {
+      "qa-victim@example.test": 1,
+      "Asia/Tehran": 2
+    }
+  },
+  {
+    "page": "/admin/users/qa_victim_1",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/users/qa_victim_1?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "qa-victim@example.test": 0,
+      "Asia/Tehran": 0
+    }
+  },
+  {
+    "page": "/admin/users/qa_victim_1",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 161300,
+    "leaks": true,
+    "markers": {
+      "qa-victim@example.test": 1,
+      "Asia/Tehran": 2
+    }
+  },
+  {
+    "page": "/admin/users/qa_victim_1",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/users/qa_victim_1?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "qa-victim@example.test": 0,
+      "Asia/Tehran": 0
+    }
+  },
+  {
+    "page": "/admin/invitations",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 158482,
+    "leaks": true,
+    "markers": {
+      "qa-invitee-pending@example.test": 1
+    }
+  },
+  {
+    "page": "/admin/invitations",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/invitations?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "qa-invitee-pending@example.test": 0
+    }
+  },
+  {
+    "page": "/admin/invitations",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 158282,
+    "leaks": true,
+    "markers": {
+      "qa-invitee-pending@example.test": 1
+    }
+  },
+  {
+    "page": "/admin/invitations",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/invitations?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "qa-invitee-pending@example.test": 0
+    }
+  },
+  {
+    "page": "/admin/workspaces",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 159218,
+    "leaks": true,
+    "markers": {
+      "QA Active Workspace One": 1
+    }
+  },
+  {
+    "page": "/admin/workspaces",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/workspaces?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "QA Active Workspace One": 0
+    }
+  },
+  {
+    "page": "/admin/workspaces",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 159018,
+    "leaks": true,
+    "markers": {
+      "QA Active Workspace One": 1
+    }
+  },
+  {
+    "page": "/admin/workspaces",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/workspaces?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "QA Active Workspace One": 0
+    }
+  },
+  {
+    "page": "/admin/workspaces/qa_ws_1",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 163537,
+    "leaks": true,
+    "markers": {
+      "QA Active Workspace One": 1,
+      "qa-victim@example.test": 1
+    }
+  },
+  {
+    "page": "/admin/workspaces/qa_ws_1",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/workspaces/qa_ws_1?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "QA Active Workspace One": 0,
+      "qa-victim@example.test": 0
+    }
+  },
+  {
+    "page": "/admin/workspaces/qa_ws_1",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 163337,
+    "leaks": true,
+    "markers": {
+      "QA Active Workspace One": 1,
+      "qa-victim@example.test": 1
+    }
+  },
+  {
+    "page": "/admin/workspaces/qa_ws_1",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/workspaces/qa_ws_1?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "QA Active Workspace One": 0,
+      "qa-victim@example.test": 0
+    }
+  },
+  {
+    "page": "/admin/monitor",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 153712,
+    "leaks": true,
+    "markers": {
+      "Live system monitor": 2,
+      "monitor-status": 0
+    }
+  },
+  {
+    "page": "/admin/monitor",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/monitor?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "Live system monitor": 0,
+      "monitor-status": 0
+    }
+  },
+  {
+    "page": "/admin/monitor",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 153712,
+    "leaks": true,
+    "markers": {
+      "Live system monitor": 2,
+      "monitor-status": 0
+    }
+  },
+  {
+    "page": "/admin/monitor",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/monitor?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "Live system monitor": 0,
+      "monitor-status": 0
+    }
+  },
+  {
+    "page": "/admin/logs",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 487562,
+    "leaks": true,
+    "markers": {
+      "AUDIT_EVENT_WRITTEN": 60
+    }
+  },
+  {
+    "page": "/admin/logs",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/logs?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "AUDIT_EVENT_WRITTEN": 0
+    }
+  },
+  {
+    "page": "/admin/logs",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 487262,
+    "leaks": true,
+    "markers": {
+      "AUDIT_EVENT_WRITTEN": 60
+    }
+  },
+  {
+    "page": "/admin/logs",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/logs?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "AUDIT_EVENT_WRITTEN": 0
+    }
+  },
+  {
+    "page": "/admin/audit",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 173052,
+    "leaks": false,
+    "markers": {
+      "qa_audit_platform_suspend": 0
+    }
+  },
+  {
+    "page": "/admin/audit",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/audit?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "qa_audit_platform_suspend": 0
+    }
+  },
+  {
+    "page": "/admin/audit",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 172852,
+    "leaks": false,
+    "markers": {
+      "qa_audit_platform_suspend": 0
+    }
+  },
+  {
+    "page": "/admin/audit",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/audit?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "qa_audit_platform_suspend": 0
+    }
+  },
+  {
+    "page": "/admin/health",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 162688,
+    "leaks": true,
+    "markers": {
+      "SELECT 1 with in-process timing": 1,
+      "generatedAt": 1
+    }
+  },
+  {
+    "page": "/admin/health",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/health?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "SELECT 1 with in-process timing": 0,
+      "generatedAt": 0
+    }
+  },
+  {
+    "page": "/admin/health",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 162487,
+    "leaks": true,
+    "markers": {
+      "SELECT 1 with in-process timing": 1,
+      "generatedAt": 1
+    }
+  },
+  {
+    "page": "/admin/health",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/health?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "SELECT 1 with in-process timing": 0,
+      "generatedAt": 0
+    }
+  },
+  {
+    "page": "/admin/providers",
+    "who": "unauth",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 162342,
+    "leaks": true,
+    "markers": {
+      "Personal Healthy": 1,
+      "api.example.test": 0
+    }
+  },
+  {
+    "page": "/admin/providers",
+    "who": "unauth",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/providers?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "Personal Healthy": 0,
+      "api.example.test": 0
+    }
+  },
+  {
+    "page": "/admin/providers",
+    "who": "nonadmin",
+    "mode": "html",
+    "status": "307",
+    "location": "/no-access",
+    "content_type": "text/html; charset=utf-8",
+    "size": 162142,
+    "leaks": true,
+    "markers": {
+      "Personal Healthy": 1,
+      "api.example.test": 0
+    }
+  },
+  {
+    "page": "/admin/providers",
+    "who": "nonadmin",
+    "mode": "rsc",
+    "status": "307",
+    "location": "/admin/providers?_rsc",
+    "content_type": "",
+    "size": 0,
+    "leaks": false,
+    "markers": {
+      "Personal Healthy": 0,
+      "api.example.test": 0
+    }
+  }
+]

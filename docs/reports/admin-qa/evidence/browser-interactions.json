@@ -1,0 +1,221 @@
+[
+  {
+    "name": "users pagination next page",
+    "status": "PASS",
+    "detail": {
+      "url": "http://127.0.0.1:3000/admin/users",
+      "rows1": 25,
+      "count1": "37 results",
+      "nav1": "1 / 2\n→",
+      "rows2": 25
+    }
+  },
+  {
+    "name": "users search/filter/reset UI",
+    "status": "FAIL",
+    "detail": "TimeoutError: locator.innerText: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('section').nth(1)\u001b[22m\n"
+  },
+  {
+    "name": "user detail navigation and self disabled actions",
+    "status": "PASS",
+    "detail": {
+      "url": "http://127.0.0.1:3000/admin/users?query=victim",
+      "heading": "Users",
+      "suspendDisabled": true,
+      "revokeDisabled": true,
+      "note": "Account actions Suspending an account disables sign-in immediately and revokes every active session. The last platform administrator cannot be suspended. Reason"
+    }
+  },
+  {
+    "name": "suspend/reactivate UI on disposable filler",
+    "status": "PASS",
+    "detail": {
+      "msg1": "Account suspended; sessions revoked.",
+      "disabled": true,
+      "msg2": "Account reactivated.",
+      "reactivatedDisabled": false
+    }
+  },
+  {
+    "name": "cancel suspension dialog leaves state unchanged",
+    "status": "PASS",
+    "detail": {
+      "stillSuspendButton": true,
+      "disabledAt": null
+    }
+  },
+  {
+    "name": "invitations invalid email UI error",
+    "status": "PASS",
+    "detail": {
+      "msg": "Validation failed"
+    }
+  },
+  {
+    "name": "invitation create, resend, revoke UI",
+    "status": "PASS",
+    "detail": {
+      "createdMsg": "Invitation created. Email delivery status: SENT.",
+      "states": [
+        "pending",
+        "revoked"
+      ],
+      "afterRevokeStates": [
+        "revoked",
+        "revoked"
+      ]
+    }
+  },
+  {
+    "name": "logs filter, empty state, pagination link",
+    "status": "PASS",
+    "detail": {
+      "source": "Source: file · scanned 100 lines in 5 files",
+      "totalRecords": 100,
+      "hasNext": 1,
+      "auditShown": true,
+      "empty": true
+    }
+  },
+  {
+    "name": "audit filter and empty state",
+    "status": "PASS",
+    "detail": {
+      "hasUserSuspended": true,
+      "empty": true
+    }
+  },
+  {
+    "name": "audit invalid enum input error state",
+    "status": "PASS",
+    "detail": {
+      "status": 500,
+      "body": "Something went wrong This view could not be rendered. Your data is safe; try again or return to Today. Try again Back to Today"
+    }
+  },
+  {
+    "name": "404 missing user and workspace pages",
+    "status": "PASS",
+    "detail": {
+      "userStatus": 404,
+      "userBody": "Page not found The page you requested does not exist or is no longer available. Back to Today",
+      "workspaceStatus": 404
+    }
+  },
+  {
+    "name": "empty states for users/invitations/workspaces",
+    "status": "PASS",
+    "detail": {
+      "users": true,
+      "invitations": true,
+      "workspaces": true
+    }
+  },
+  {
+    "name": "health and providers content / secret exposure",
+    "status": "PASS",
+    "detail": {
+      "cards": [
+        "api",
+        "environment",
+        "database",
+        "storage",
+        "email",
+        "agentRuntime",
+        "backgroundProcessing",
+        "eventStream",
+        "providers"
+      ],
+      "statuses": [
+        "ok",
+        "ok",
+        "ok",
+        "unconfigured",
+        "configured",
+        "disabled",
+        "degraded",
+        "ok",
+        "degraded"
+      ],
+      "healthContainsStorageNote": true,
+      "providerHtmlHasSecret": false,
+      "apiConnKeys": [
+        "id",
+        "ownerType",
+        "ownerLabel",
+        "provider",
+        "providerLabel",
+        "name",
+        "baseUrl",
+        "defaultModel",
+        "isDefault",
+        "status",
+        "lastTestedAt",
+        "lastTestError",
+        "createdAt"
+      ],
+      "apiHasBaseUrl": true,
+      "apiHasCredential": false,
+      "connections": 4
+    }
+  },
+  {
+    "name": "live monitor connect, event delivery, pause/resume, reconnect, cleanup",
+    "status": "PASS",
+    "detail": {
+      "before": 101,
+      "after": 102,
+      "eventFound": true,
+      "pausedLabel": "Resume (0)",
+      "resumeLabel": "Resume (1)",
+      "resumedCount": 103,
+      "closedCount": 16
+    }
+  },
+  {
+    "name": "browser redirects for unauth/nonadmin",
+    "status": "PASS",
+    "detail": {
+      "anonUrl": "http://127.0.0.1:3000/no-access",
+      "anonBody": "Workspace not available This workspace does not exist, is not active, or you are not a member. Create or switch worksp",
+      "nonadminUrl": "http://127.0.0.1:3000/no-access",
+      "nonadminUrlAgain": "http://127.0.0.1:3000/no-access"
+    }
+  },
+  {
+    "name": "Persian RTL localization and hard-coded English scan",
+    "status": "PASS",
+    "detail": {
+      "hardcodedProviderHeaders": [
+        "HEALTHY",
+        "FAILED",
+        "UNTESTED",
+        "REVOKED"
+      ],
+      "rawEnums": [
+        "member",
+        "ACTIVE"
+      ],
+      "dashboardHasAmPm": false,
+      "dashboardSnippet": "نمای کلی سکوی کار شمارش‌های عملیاتی سراسر نصب و رویدادهای مدیریتی اخیر. محتوای پژوهشی فضای کاری خصوصی می‌ماند. کل کاربران 37 35 تأییدشده · 2 تأییدنشده حساب‌های تعلیق‌شده 1 3 مدیر سکوی کار فضاهای کاری 3 2 فعال · 1 بایگانی‌شده دعوت‌های در انتظار 4 اجرای فعال دست",
+      "htmlLang": "fa",
+      "htmlDir": "rtl"
+    }
+  },
+  {
+    "name": "system theme resolves from OS preference",
+    "status": "PASS",
+    "detail": {
+      "lightAttr": {
+        "theme": "light",
+        "pref": "system",
+        "bg": "rgb(242, 236, 223)"
+      },
+      "darkAttr": {
+        "theme": "dark",
+        "pref": "system",
+        "bg": "rgb(7, 12, 21)"
+      }
+    }
+  }
+]

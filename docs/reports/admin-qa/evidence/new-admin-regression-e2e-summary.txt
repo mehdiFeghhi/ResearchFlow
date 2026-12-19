@@ -1,0 +1,13 @@
+.                                        |  WARN  Unsupported engine: wanted: {"node":">=24.15.0"} (current: {"node":"v24.13.0","pnpm":"10.30.3"})
+
+Running 8 tests using 1 worker
+
+[1/8] [chromium] › tests/admin-security-regression.spec.ts:99:5 › admin APIs reject unauthenticated and non-admin callers
+[2/8] [chromium] › tests/admin-security-regression.spec.ts:144:5 › admin API responses carry CSP, frame denial and no-store cache headers
+[3/8] [chromium] › tests/admin-security-regression.spec.ts:157:5 › invalid audit enum filter returns a client error instead of HTTP 500
+[4/8] [chromium] › tests/admin-security-regression.spec.ts:165:5 › unauthorized admin page redirect body does not contain admin data
+[5/8] [chromium] › tests/admin-security-regression.spec.ts:174:5 › user detail API returns one user object rather than double nesting
+[6/8] [chromium] › tests/admin-security-regression.spec.ts:184:5 › concurrent invitations for one address leave a single pending token
+[7/8] [chromium] › tests/admin-security-regression.spec.ts:200:5 › non-English invitations page hydrates without a React error
+[8/8] [chromium] › tests/admin-security-regression.spec.ts:212:5 › user detail page does not overflow horizontally at desktop width
+  8 passed (4.0s)

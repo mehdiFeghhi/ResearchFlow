@@ -1,0 +1,35 @@
+307	unauth GET /admin	loc=/no-access
+307	nonadmin GET /admin	loc=/no-access
+200	admin GET /admin	size=180144
+307	unauth GET /admin/users	loc=/no-access
+307	nonadmin GET /admin/users	loc=/no-access
+200	admin GET /admin/users	size=201883
+307	unauth GET /admin/users/qa_victim_1	loc=/no-access
+307	nonadmin GET /admin/users/qa_victim_1	loc=/no-access
+200	admin GET /admin/users/qa_victim_1	size=174081
+307	unauth GET /admin/invitations	loc=/no-access
+307	nonadmin GET /admin/invitations	loc=/no-access
+200	admin GET /admin/invitations	size=175527
+307	unauth GET /admin/workspaces	loc=/no-access
+307	nonadmin GET /admin/workspaces	loc=/no-access
+200	admin GET /admin/workspaces	size=169912
+307	unauth GET /admin/workspaces/qa_ws_1	loc=/no-access
+307	nonadmin GET /admin/workspaces/qa_ws_1	loc=/no-access
+200	admin GET /admin/workspaces/qa_ws_1	size=178166
+307	unauth GET /admin/monitor	loc=/no-access
+307	nonadmin GET /admin/monitor	loc=/no-access
+200	admin GET /admin/monitor	size=164499
+307	unauth GET /admin/logs	loc=/no-access
+307	nonadmin GET /admin/logs	loc=/no-access
+200	admin GET /admin/logs	size=579642
+307	unauth GET /admin/audit	loc=/no-access
+307	nonadmin GET /admin/audit	loc=/no-access
+200	admin GET /admin/audit	size=191593
+307	unauth GET /admin/health	loc=/no-access
+307	nonadmin GET /admin/health	loc=/no-access
+200	admin GET /admin/health	size=176426
+307	unauth GET /admin/providers	loc=/no-access
+307	nonadmin GET /admin/providers	loc=/no-access
+200	admin GET /admin/providers	size=174881
+404	admin GET nonexistent user	<!DOCTYPE html><html id="__next_error__"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width,
+404	admin GET nonexistent workspace	<!DOCTYPE html><html id="__next_error__"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width,
