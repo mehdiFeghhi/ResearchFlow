@@ -1,9 +1,9 @@
 # Release Process
 
-**Status:** Active policy — `v0.1.0` **release candidate qualified READY WITH DOCUMENTED LIMITATIONS; tag/publication not authorised**
+**Status:** Active policy — `v0.1.0` **CONDITIONAL GO for documented self-hosted Profile A; tag/publication not authorised (ACC-01/ACC-02 human acceptance and REL-10 authorization pending)**
 **Owner:** Release manager
 **Last reviewed:** 2026-12-19
-**Baseline:** release candidate `2a32176` plus release-authorization package (`docs/release/V0.1.0-RELEASE-DECISION.md`)
+**Baseline:** verified `main` `bf882f92a7a3f74af0d99d9f588cdf43f3b95227` plus release-governance authorization package (`docs/reports/release-governance/RELEASE-GOVERNANCE-EXECUTIVE-REPORT.md`)
 **Related:** [`VERSIONING_POLICY.md`](./VERSIONING_POLICY.md), [`CI_CD_POLICY.md`](./CI_CD_POLICY.md),
 [`M1-BLOCKER-RESOLUTION-PLAN.md`](../release/M1-BLOCKER-RESOLUTION-PLAN.md),
 [`V0.1.0-RELEASE-NOTES.md`](../release/V0.1.0-RELEASE-NOTES.md).
@@ -24,6 +24,7 @@ For a small project one person may hold multiple roles, but evidence must be rec
 
 ## 2. Current release status
 
+- The Release Governance & Controlled Launch Preparation milestone (2026-12-19) revalidated baseline `bf882f92a7a3f74af0d99d9f588cdf43f3b95227` (clean worktree, all 9 required checks green, container scan policy PASS with 0 CRITICAL / 10 unchanged owned HIGH exceptions, dependency audit clean, 0 open security alerts) and added the formal authorization package under `docs/reports/release-governance/`: risk-acceptance register, external infrastructure readiness, DR/monitoring plan, Agent/integration governance, accessibility/scalability scope, proposed v0.1.0 manifest and authorization checklist. Verdict: **CONDITIONAL GO** for the documented self-hosted Profile A scope pending explicit human acceptance of ACC-01/ACC-02 and separate REL-10 publication/deployment authorization. No `v0.1.0` tag, GitHub Release, registry publication or public deployment was created.
 - The first planned version is **`v0.1.0`** (`0.x` line).
 - **No `v0.1.0` tag or GitHub Release exists** at the time of this policy review. M1 created only a prepared,
   manual release workflow and release notes draft.
