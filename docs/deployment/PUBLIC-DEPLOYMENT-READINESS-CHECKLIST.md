@@ -1,8 +1,9 @@
 # ResearchFlow v0.1.0 — Public Deployment Readiness & Operator Checklist
 
 **Date:** 2026-12-19
-**Applies to:** v0.1.0 release candidate baseline (`2a32176edc68afd7140d4acfc35dfd483bf52a32`, plus release-package documentation/copy changes)
+**Applies to:** v0.1.0 release candidate (verified qualification baseline `bf882f92a7a3f74af0d99d9f588cdf43f3b95227` plus the release-governance package; exact release commit recorded at authorization)
 **Supported profile:** Profile A self-hosted, single-node, non-Agent (`AGENT_ENABLED=false`); optional Profile B host-native OCI Agent requires separate validation/authorization.
+**Companion governance documents:** [`EXTERNAL-INFRASTRUCTURE-READINESS.md`](../reports/release-governance/EXTERNAL-INFRASTRUCTURE-READINESS.md), [`DISASTER-RECOVERY-AND-MONITORING-PLAN.md`](../reports/release-governance/DISASTER-RECOVERY-AND-MONITORING-PLAN.md) and the formal [`RELEASE-AUTHORIZATION-CHECKLIST.md`](../reports/release-governance/RELEASE-AUTHORIZATION-CHECKLIST.md).
 
 > **Current status: NOT VALIDATED FOR PUBLIC EXPOSURE.** No authorized public host, public DNS record, public CA certificate, firewall change, reverse-proxy deployment or external reachability scan exists for this release. The isolated staging validation was loopback-only with a local CA. This checklist is the operator procedure; checking an item is meaningful only when recorded with evidence from the authorized host. Never fabricate a completion record.
 

@@ -11,11 +11,16 @@ as defined in [`docs/engineering/VERSIONING_POLICY.md`](docs/engineering/VERSION
 The first public release is prepared as `v0.1.0`. **No `v0.1.0` Git tag, GitHub
 Release, public container image or public deployment exists yet**; publication
 requires separate explicit release-manager authorization. Release notes are drafted in
-[`docs/release/V0.1.0-RELEASE-NOTES.md`](docs/release/V0.1.0-RELEASE-NOTES.md); the
-final release decision is
+[`docs/release/V0.1.0-RELEASE-NOTES.md`](docs/release/V0.1.0-RELEASE-NOTES.md). The
+final production-readiness qualification and release-governance verdict is
+**CONDITIONAL GO** for the documented self-hosted, non-Agent Profile A scope — see the
+[`release-governance executive report`](docs/reports/release-governance/RELEASE-GOVERNANCE-EXECUTIVE-REPORT.md),
+the [`security risk acceptance register`](docs/reports/release-governance/SECURITY-RISK-ACCEPTANCE-REGISTER.md)
+(ACC-01/ACC-02 **pending explicit human approval**), and the
+[`release authorization checklist`](docs/reports/release-governance/RELEASE-AUTHORIZATION-CHECKLIST.md).
+The earlier release decision record
 [`docs/release/V0.1.0-RELEASE-DECISION.md`](docs/release/V0.1.0-RELEASE-DECISION.md)
-(**READY WITH DOCUMENTED LIMITATIONS**, not publication authorization), with the
-release validation report
+is retained as a dated milestone record, with the release validation report
 [`docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md`](docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md)
 and pending release-manager acceptance record
 [`docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md).
@@ -23,6 +28,9 @@ The original release plan is recorded in
 [`docs/release/M1-RELEASE-ENGINEERING.md`](docs/release/M1-RELEASE-ENGINEERING.md).
 
 ### Added
+
+- Final production-readiness qualification evidence (`docs/reports/final-production-readiness/`): isolated deployment rehearsal, 47/47 workflow checks, encrypted backup/isolated restore verification, and three deployment fixes (PR #56: production env template, empty Hermes backup root, restore `DATABASE_URL` connection) with regression tests.
+- Release-governance authorization package (`docs/reports/release-governance/`): independent ACC-01 reassessment of the 10 HIGH container findings, ACC-02 risk register, external infrastructure (REL-01), DR/monitoring plan (REL-02/REL-03), Agent/integration governance (REL-04/REL-05), accessibility/scalability scope (REL-06/REL-07), proposed v0.1.0 manifest and release authorization checklist; verdict **CONDITIONAL GO** pending explicit human approval.
 
 - Unified Day/Night/System design system with semantic tokens, Persianate light/dark visual language, Settings appearance control, anti-flash SSR initialization, cookie/account persistence and in-place theme switching across all product surfaces (M2-3).
 - Persianate authentication threshold redesign (`/login`, `/signup`) with procedural girih tilework, pointed arch, rosette/vein geometry, staged entrance, password visibility and reduced-motion fallback (M2-AUTH).

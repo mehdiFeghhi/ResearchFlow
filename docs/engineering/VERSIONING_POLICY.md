@@ -1,9 +1,9 @@
 # Versioning Policy
 
-**Status:** Active policy — v0.1.0 release candidate prepared; tag/publication not authorized
+**Status:** Active policy — v0.1.0 release candidate **CONDITIONAL GO** for documented self-hosted Profile A; tag/publication not authorized (human acceptance/REL-10 pending)
 **Owner:** Repository maintainers
 **Last reviewed:** 2026-12-19
-**Baseline:** v0.1.0 release candidate `2a32176` + release-authorization documentation package
+**Baseline:** verified `main` `bf882f92a7a3f74af0d99d9f588cdf43f3b95227` + release-governance authorization package (`docs/reports/release-governance/V0.1.0-RELEASE-MANIFEST.md`)
 
 ResearchFlow uses [Semantic Versioning 2.0.0](https://semver.org/): `MAJOR.MINOR.PATCH`, with pre-release identifiers
 such as `0.1.0-rc.1` / `1.0.0-rc.1`. Git tags use a `v` prefix: `v0.1.0`. Versioning is independent from Hermes,

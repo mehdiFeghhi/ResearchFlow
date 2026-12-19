@@ -1,9 +1,9 @@
 # Container Governance
 
-**Status:** Active policy — current main scan policy PASS (0 CRITICAL/10 unchanged owned HIGH exceptions); acceptance pending explicit release-manager sign-off
+**Status:** Active policy — current main scan policy PASS (0 CRITICAL/10 unchanged owned HIGH exceptions); ACC-01 acceptance pending explicit release-manager sign-off
 **Owner:** Repository maintainers / release security reviewer
 **Last reviewed:** 2026-12-19
-**Evidence:** `docs/security/M1-CONTAINER-SECURITY-REPORT.md`, `docs/release/M1-RELEASE-ENGINEERING.md`, `docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md`.
+**Evidence:** `docs/security/M1-CONTAINER-SECURITY-REPORT.md`, `docs/release/M1-RELEASE-ENGINEERING.md`, `docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md`, `docs/reports/final-production-readiness/SECURITY-AND-RESIDUAL-RISK-ASSESSMENT.md`, `docs/reports/release-governance/SECURITY-RISK-ACCEPTANCE-REGISTER.md`.
 
 ## 1. Image inventory and current posture
 
@@ -51,7 +51,7 @@
   `perl-base`). All have no fixed Debian bookworm version, are outside the Node/Prisma app/worker runtime path and run
   non-root with cap_drop ALL; owner `release-manager`, reviewBy `2027-03-31`. Exceptions are visible in summary output
   (unused exceptions also reported) and expire/re-review; never silent/permanent.
-- **Current main evidence (`2a32176`, Deployment smoke run `50417764413`):** scan PASS with image ID `sha256:1063a5c3f12a40bc8aad372c272d217ebe200dfde16ba12badc3fbd921cfb910`, 0 CRITICAL / 10 matching accepted HIGH exceptions (unchanged file) / 0 blocking; SPDX SBOM, Trivy JSON, policy summary and image ID retained as CI artifacts. Rebuild image ID differs from earlier candidates due to OS package refresh while the finding set matches. Exception acceptance for public release is **pending explicit release-manager sign-off** (`docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`). Historical M1 evidence (`f94316a`, run `49934194604`, image ID `sha256:0a411d75…c106d9`) remains in `docs/security/M1-CONTAINER-SECURITY-REPORT.md`.
+- **Current main evidence (`bf882f92a7a3f74af0d99d9f588cdf43f3b95227`, Deployment smoke run `50514889642`):** scan PASS with image ID `sha256:d80c465e07d36e3a84289ec277915ec681ccff001ccc426b64602b191e82b9ae`, 0 CRITICAL / 10 matching accepted HIGH exceptions (unchanged file `b8b34f...c69c0`) / 0 blocking; SPDX SBOM, Trivy JSON, policy summary and image ID retained as CI artifacts. Rebuild image ID differs from earlier candidates due to OS package refresh while the finding set matches. ACC-01 acceptance for public release is **pending explicit human sign-off** (`docs/reports/release-governance/SECURITY-RISK-ACCEPTANCE-REGISTER.md`, `docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`). Earlier candidate evidence (`2a32176`, run `50417764413`, image ID `sha256:1063a5c3…fb910`) and historical M1 evidence (`f94316a`, run `49934194604`, image ID `sha256:0a411d75…c106d9`) remain in the dated reports.
 - **Why acceptable:** all previously reported Critical/High actionable findings (npm/corepack/pnpm bundled deps, Prisma
   tooling transitive advisories, fixed Debian packages) are eliminated; remaining base OS advisories are individually
   reviewed with explicit expiry.

@@ -5,6 +5,8 @@
 **Last reviewed:** 2026-12-19
 **Current evidence:** `docs/security/V0.1.0-SECURITY-REVIEW.md` (historical), `docs/security/M1-CONTAINER-SECURITY-REPORT.md`,
 `docs/security/M1-DEPENDENCY-SECURITY-REPORT.md`, `docs/reports/real-world-qualification/SECURITY-AND-ISOLATION-ASSESSMENT.md`,
+`docs/reports/final-production-readiness/SECURITY-AND-RESIDUAL-RISK-ASSESSMENT.md`,
+`docs/reports/release-governance/SECURITY-RISK-ACCEPTANCE-REGISTER.md`,
 `docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md`, `docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`.
 
 ## 1. Summary
@@ -20,8 +22,8 @@ of completed penetration testing or manual screen-reader/WebKit certification.
 
 - Ruleset `main-protection` (`29466749`, active) protects `main`: deletion/non-fast-forward blocked, PR required,
   merge/squash allowed, strict up-to-date and 9 required checks (see `CI_CD_POLICY.md`). All 9 required contexts are
-  green on current `main` `2a32176` (CI `50417764516`, Deployment smoke `50417764413`, CodeQL `50417764409`).
-  (The legacy branch-protection API returns 404; governance is enforced by this active ruleset.)
+  green on current `main` `bf882f92a7a3f74af0d99d9f588cdf43f3b95227` (CI `50514889652`, Deployment smoke `50514889642`,
+  CodeQL `50514889702`). (The legacy branch-protection API returns 404; governance is enforced by this active ruleset.)
 - Secret scanning and push protection enabled; Dependabot security updates enabled; private vulnerability reporting
   enabled; CodeQL workflow running for JS/TS + Python on push/PR/weekly schedule. GitHub API on 2026-12-19 reported
   **0 open** code-scanning, Dependabot and secret-scanning alerts. Historical inventory reviewed: 13 dismissed CodeQL
@@ -31,9 +33,11 @@ of completed penetration testing or manual screen-reader/WebKit certification.
   in `docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md` §4.2.
 - Optional hardening not enabled: secret scanning non-provider patterns, validity checks, and repository-
   committed `dependabot.yml` (server-side updates enabled).
-- Current main image scan (required Deployment smoke run `50417764413` artifact): policy **PASS**, 0 CRITICAL / 10 HIGH
-  matching the unchanged ten owned/unexpired exceptions, 0 blocking; image ID `sha256:1063a5c3…fb910`; SPDX SBOM/Trivy
-  JSON/summary/image ID retained; exceptions file unchanged. No scanner suppression or widening.
+- Current main image scan (required Deployment smoke run `50514889642` artifact): policy **PASS**, 0 CRITICAL / 10 HIGH
+  matching the unchanged ten owned/unexpired exceptions, 0 blocking; image ID
+  `sha256:d80c465e07d36e3a84289ec277915ec681ccff001ccc426b64602b191e82b9ae`; SPDX SBOM/Trivy JSON/summary/image ID
+  retained; exceptions file unchanged (`b8b34f...c69c0`). No scanner suppression or widening. Independent ACC-01
+  reassessment and human approval form: `docs/reports/release-governance/SECURITY-RISK-ACCEPTANCE-REGISTER.md`.
 - Actions pinned to immutable commit SHAs; checkouts set `persist-credentials: false`; top-level permissions read-only
   with minimal job grants. Required-check names must match job names; changes require ruleset update.
 

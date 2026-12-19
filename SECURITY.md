@@ -2,15 +2,16 @@
 
 ## Supported versions
 
-ResearchFlow has no tagged release yet. Security fixes are applied to the
-canonical `main` branch only. There are no maintained release branches.
+ResearchFlow has no tagged release yet; `v0.1.0` is a prepared release candidate
+(publication not authorized). Security fixes are applied to the canonical `main`
+branch only. There are no maintained release branches yet.
 
 ## Reporting a vulnerability
 
 Please do **not** open a public issue for a suspected vulnerability.
 
-1. Prefer GitHub's **private vulnerability reporting** for this repository
-   (Security → Report a vulnerability) once it is enabled.
+1. Use GitHub's **private vulnerability reporting** for this repository
+   (Security → Report a vulnerability); it is enabled for this repository.
 2. If private reporting is unavailable, contact the repository owner
    `@mehdiFeghhi` through GitHub and include:
    - the affected component and version/commit;
