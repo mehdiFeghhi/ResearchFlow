@@ -175,6 +175,7 @@ for home in sorted(source.iterdir()):
                 files.append(relative)
 entries = []
 total = 0
+dest.mkdir(parents=True, exist_ok=True)
 for relative in files:
     data = (dest / relative).read_bytes()
     total += len(data)

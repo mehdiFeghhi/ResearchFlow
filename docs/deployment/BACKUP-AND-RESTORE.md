@@ -54,6 +54,8 @@ Safety behavior implemented after the release audit (PR #31):
 - Refuses encrypted backups when no passphrase file is configured; verifies ciphertext hashes and refuses corrupt artifacts before touching targets.
 - Extracts `globals.sql` for inspection but applies cluster roles only with `--restore-globals` (the canonical dump restores with `--no-owner --no-acl`). Alternative: pre-provision matching roles.
 - If Qdrant snapshots are present, pass `--target-qdrant-url` and `--target-qdrant-api-key` pointing at an isolated Qdrant.
+- All PostgreSQL commands (`psql`, create/drop target database, `pg_restore`) derive host/port/user/password from `DATABASE_URL` in `--env-file` and replace only the database name with the isolated target; libpq `PGHOST`/`PGPORT` defaults are not relied on. The role in `DATABASE_URL` must have permission to create/drop the isolated target database (for example a dedicated restore/admin role; `CREATE DATABASE`/`DROP DATABASE` are not granted by default to an application role).
+- The script creates the target bucket with the S3 credentials from `--env-file` unless you pass `--target-s3-access-key` and `--target-s3-secret-key`. In Compose the application identity is bucket-scoped to the live bucket and cannot create a separate restore bucket: pre-provision the isolated target bucket and pass a bucket-scoped restore identity via those flags (recommended), or use drill-only credentials permitted to create/use the target bucket. Never use the live app credentials as a restore admin.
 - Writes `restore-report.json` into the backup directory. A backup is not accepted until the drill passes.
 
 ## 4. Verified rehearsal evidence
