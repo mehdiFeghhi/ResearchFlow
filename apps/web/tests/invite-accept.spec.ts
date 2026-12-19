@@ -69,7 +69,7 @@ test("names the workspace and shows the address the account will use", async ({ 
   await page.goto(`/invite/${await issue(email, inSevenDays())}`);
 
   await expect(page.getByRole("heading")).toContainText(`Invite E2E ${run}`);
-  await expect(page.getByRole("heading")).toContainText("Paper Viewer");
+  await expect(page.getByRole("heading")).toContainText("ResearchFlow");
   // Shown, never offered: the address is not the invitee's to change.
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "登录邮箱" })).toHaveCount(0);
