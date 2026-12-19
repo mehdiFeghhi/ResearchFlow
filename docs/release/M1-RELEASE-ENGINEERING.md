@@ -1,5 +1,7 @@
 # M1 — Release Engineering and v0.1.0 Release Plan
 
+> **Historical M1 plan (2026-12-16/17).** Current release state, 9 required checks, 83 migrations, release package and pending acceptance conditions are in [`V0.1.0-RELEASE-DECISION.md`](./V0.1.0-RELEASE-DECISION.md), [`V0.1.0-RELEASE-VALIDATION-REPORT.md`](./V0.1.0-RELEASE-VALIDATION-REPORT.md), [`V0.1.0-RELEASE-NOTES.md`](./V0.1.0-RELEASE-NOTES.md) and [`RELEASE_PROCESS.md`](../engineering/RELEASE_PROCESS.md). No `v0.1.0` tag/release exists.
+
 **Date:** 2026-12-16 (updated 2026-12-17)
 **Scope:** Release metadata/versioning policy refresh, prepared release workflow, image-tag alignment, changelog/release notes,
 database upgrade CI, artifact/provenance policy, rollback expectations and the tracked M2 visual workstream.

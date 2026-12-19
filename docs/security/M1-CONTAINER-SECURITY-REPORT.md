@@ -1,5 +1,7 @@
 # M1 — Container Security Report
 
+> **Historical M1 report (2026-12-17).** Current-main scan evidence (run `50417764413`, image ID `sha256:1063a5c3…fb910`, 0 CRITICAL/10 unchanged owned HIGH exceptions/0 blocking) and pending explicit acceptance are in [`V0.1.0-RELEASE-VALIDATION-REPORT.md`](../release/V0.1.0-RELEASE-VALIDATION-REPORT.md) and [`V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](../release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md). Historical evidence below is preserved.
+
 **Report date:** 2026-12-17
 **Final integrated code candidate:** `f94316aaa232cdd917182b211509acb603f787a1` (`main` after PR #40; application code identical to `062aae44af4a05e8c7eda91f6d234eb656378bdb`, PR #40 changed only the Qdrant image and Deployment smoke workflow)
 **Scope:** production application image (`Dockerfile`), Compose service images and the enforceable vulnerability policy gate. No `v0.1.0` tag, GHCR publication or production deployment was created in M1.

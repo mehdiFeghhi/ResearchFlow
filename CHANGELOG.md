@@ -6,13 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 as defined in [`docs/engineering/VERSIONING_POLICY.md`](docs/engineering/VERSIONING_POLICY.md).
 
-## [0.1.0] — untagged release candidate (updated 2026-12-18)
+## [0.1.0] — untagged release candidate (updated 2026-12-19)
 
-The first public release is prepared as `v0.1.0`. **No `v0.1.0` Git tag or GitHub
-Release exists yet**; the tag is created only in the final release milestone after
-all release gates pass on the final candidate commit. Release notes are drafted in
-[`docs/release/V0.1.0-RELEASE-NOTES.md`](docs/release/V0.1.0-RELEASE-NOTES.md) and
-the release plan is recorded in
+The first public release is prepared as `v0.1.0`. **No `v0.1.0` Git tag, GitHub
+Release, public container image or public deployment exists yet**; publication
+requires separate explicit release-manager authorization. Release notes are drafted in
+[`docs/release/V0.1.0-RELEASE-NOTES.md`](docs/release/V0.1.0-RELEASE-NOTES.md); the
+final release decision is
+[`docs/release/V0.1.0-RELEASE-DECISION.md`](docs/release/V0.1.0-RELEASE-DECISION.md)
+(**READY WITH DOCUMENTED LIMITATIONS**, not publication authorization), with the
+release validation report
+[`docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md`](docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md)
+and pending release-manager acceptance record
+[`docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md).
+The original release plan is recorded in
 [`docs/release/M1-RELEASE-ENGINEERING.md`](docs/release/M1-RELEASE-ENGINEERING.md).
 
 ### Added
@@ -56,6 +63,18 @@ the release plan is recorded in
 - Tracked roadmap for the next dedicated visual workstream
   (`docs/release/ROADMAP.md`, M2) covering classical-paper Galaxy redesign,
   elevated Journey presentation and full walkthrough-video production.
+- Real-world deployment & Release Candidate qualification evidence
+  (`docs/reports/real-world-qualification/`): isolated non-public Profile A staging
+  (Node 24.24.0/Next.js 16.5.3, 83 migrations, MinIO/Qdrant/real BGE-M3/TLS
+  proxy/TLS SMTP), 12-user zero-error multi-researcher load, 51/51
+  security/isolation checks, encrypted backup + isolated restore, real local vLLM
+  Qwen3.5-4B provider/Agent validation, and 65 passing Playwright browser tests.
+- Release authorization package: release validation report, release-manager risk
+  acceptance record (ACC-01/ACC-02 pending explicit acceptance), release decision
+  report, and public deployment readiness/operator checklist
+  (`docs/deployment/PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md`); expanded backup
+  operational requirements/RPO/RTO/key-custody guidance and a four-category
+  monitoring/alerting matrix in the operations guide.
 
 ### Changed
 
@@ -97,6 +116,16 @@ the release plan is recorded in
   `researchflow-app:0.1.0-rc.1` (no published tag yet).
 - Refreshed release/versioning/CI/security/container/dependency governance
   policies to the actual repository state and v0.1.0 release plan.
+- Generic LLM/embedding settings hints now use provider-neutral endpoint examples
+  and the add-provider form defaults to the generic OpenAI-compatible endpoint;
+  all supported provider choices remain available.
+- Active deployment, README and Agent documentation now state the conditional
+  host-native OCI Agent qualification accurately (capable tool-calling model and
+  provider-specific validation required; hosted/larger models unvalidated;
+  `AGENT_ENABLED=false` default and Compose non-Agent unchanged); retired the
+  legacy Vercel/web-only deployment guide (`docs/DEPLOYMENT.md` now redirects to
+  current guides), preserved the KEK rotation runbook in the production guide,
+  and marked M9 host-native documents as profile-specific/historical.
 
 ### Fixed
 
@@ -124,6 +153,9 @@ the release plan is recorded in
   application behind `--restore-globals`, and uses workspace `tsx`; backup works
   with optional Qdrant unconfigured; healthcheck no longer scans CWD when
   `AGENT_SANDBOX_ROOT` is unset.
+- Replaced obsolete “Paper Viewer” product branding with “ResearchFlow” in the
+  invitation heading across all six locale catalogs, the Feishu notification test
+  card, the invitation browser test expectation and an email test fixture.
 
 ### Security
 
@@ -136,33 +168,60 @@ the release plan is recorded in
 
 ### Known issues and limitations
 
-- `v0.1.0` is untagged and unpublished in M1; no `v0.1.0` tag/release exists yet.
-- The AI Agent production profile is supported only on host-native OCI hosts
-  with the documented kernel/runtime prerequisites; `AGENT_ENABLED=false` by
-  default and Compose remains non-Agent. Local Ollama use requires an adequate
-  model serving context (4096-token default produced empty completions; 16384
-  verified). AppArmor is not enforced on the validation host (Landlock is);
-  cgroup CPU quota is optional when the cpu controller is not delegated.
+- `v0.1.0` is untagged and unpublished; no `v0.1.0` tag/GitHub Release, public
+  container image or public deployment exists. Public release requires explicit
+  release-manager acceptance/authorization; ten container HIGH exceptions
+  (`ACC-01`) and operational/security risks (`ACC-02`) are **pending explicit
+  acceptance**.
+- The AI Agent is **conditionally qualified** for host-native OCI only with a
+  capable tool-calling model and provider-specific validation;
+  `AGENT_ENABLED=false` by default and Compose remains non-Agent. Real local vLLM
+  Qwen3.5-4B (16k) live turns/isolation passed in isolated staging; the earlier
+  local-7B failure remains a model-selection warning (superseded for capable
+  models). Hosted/larger models are unvalidated; AppArmor is not enforced on the
+  validation host (Landlock is) and cgroup CPU quota was not delegated (affinity
+  enforced). Production/public Agent enablement is not authorized.
 - The container vulnerability policy retains ten individually owned, unexpired
   HIGH exceptions for unfixed Debian base package advisories (no fixed Debian
   bookworm release; outside the app/worker runtime path); review by 2027-03-31.
-  No unresolved CRITICAL finding remains.
+  No unresolved CRITICAL finding remains. Rebuilt CI images can differ in image
+  ID due to OS package refresh while the finding set remains identical.
 - First-run `/bootstrap` must be claimed locally/behind access control before
-  public exposure (operator responsibility).
+  public exposure (operator responsibility); public host/DNS/public-CA
+  TLS/firewall/external scan have not been validated.
+- Backup/restore and encrypted isolated restore passed on a small disposable
+  fixture; off-host storage, system-wide timer installation, production key
+  custody, capacity monitoring and scheduled restore drills remain operator
+  duties. Daily-timer nominal RPO ≤24 h is not an SLA and measured restore time
+  is not a production RTO guarantee.
+- Built-in alerts are missing for disk capacity, TLS certificate expiry,
+  CPU/memory thresholds, queue backlog, repeated auth failures and failed
+  migrations; webhook alerts (health/backup failure/staleness) were validated
+  only against a local receiver; production pager/SIEM is operator-configured.
 - Optional website browser rendering launches unsandboxed Chromium when enabled;
   it is off by default and requires host isolation if enabled.
 - Rate limits are in-process/single-node; `TRUST_PROXY=true` requires the proxy
   to overwrite `X-Forwarded-For`; CSRF relies on SameSite=Lax; legacy
   `/api/settings/*` routes use the session-default workspace (low-risk same-user
   ambiguity).
-- Semantic Scholar remains disabled by default pending operator license review;
-  paid hosted LLMs, real email delivery, SearXNG/external search, real embedding
-  model inference and live paid/free external search were not all exercised.
-- No full browser session was run in M1 for every legacy Playwright spec; the
-  final-candidate regression report records exact executed suites and manual
-  browser checks. Broad legacy specs outside the canonical subset remain stale.
-- Docker was unavailable on the validation host; Compose is verified by CI
-  Deployment smoke and core native installation by a local disposable rehearsal.
+- Semantic Scholar remains disabled by default pending operator license review.
+  Real local vLLM, BGE-M3 embedding, local TLS SMTP and public scholarly APIs
+  were validated; paid/hosted LLM APIs, external embedding APIs, external
+  SMTP/Resend relay, live SearXNG and keyed scholarly providers remain
+  unvalidated and optional. Legacy paper-chat requires an HTTPS provider.
+- Browser validation: Chromium 159 + Firefox 151 automated flows passed with 0 axe
+  violations/0 console errors; WebKit/Safari, manual screen-reader sessions,
+  physical touch devices and real OS forced-colors were not tested. No universal
+  cross-browser/accessibility certification is claimed. A legacy non-gated
+  `private-pdf-workflow.spec.ts` selector ambiguity remains.
+- Performance/capacity claims are limited to 12 concurrent synthetic users on one
+  12-CPU/30 GiB host for 20 s per level; no >12-user, multi-node/HA, soak,
+  large-dataset or real disk-exhaustion validation.
+- Docker was unavailable on the validation host; Compose/image packaging is
+  verified by required CI Deployment smoke and core native installation by
+  local disposable rehearsals. Non-app service bases are not all digest-pinned;
+  embedding profile lacks explicit Compose memory/PID limits; invalid-config
+  startup process lifetime requires supervisor timeout/restart policy.
 - OCR/VLM extraction and a bundled Docling sidecar are not supported; optional
   structured extraction requires an operator-provided sidecar.
 - The M2 visual workstream (classical-paper Galaxy redesign, elevated Journey
@@ -171,6 +230,8 @@ the release plan is recorded in
   local Chromium evidence only; no manual screen-reader/touch/Firefox/WebKit
   certification; no local MinIO/Docker or live Agent OCI during M2-4 capture).
   Evidence: `docs/reports/m2-visual-qa/M2-4-FINAL-PRODUCT-WALKTHROUGH-REPORT.md`.
+  Production acceptance later added real Chromium/Firefox automated coverage and
+  real-world qualification added real local vLLM/BGE-M3/Agent evidence.
 
 [Unreleased]: https://github.com/mehdiFeghhi/ResearchFlow/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/v0.1.0

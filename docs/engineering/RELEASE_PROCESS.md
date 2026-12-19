@@ -1,9 +1,9 @@
 # Release Process
 
-**Status:** Active policy — `v0.1.0` **release engineering prepared; tag/publication not yet authorised**
+**Status:** Active policy — `v0.1.0` **release candidate qualified READY WITH DOCUMENTED LIMITATIONS; tag/publication not authorised**
 **Owner:** Release manager
-**Last reviewed:** 2026-12-17
-**Baseline:** M1 release-hardening candidate (`docs/release/M1-RELEASE-ENGINEERING.md`)
+**Last reviewed:** 2026-12-19
+**Baseline:** release candidate `2a32176` plus release-authorization package (`docs/release/V0.1.0-RELEASE-DECISION.md`)
 **Related:** [`VERSIONING_POLICY.md`](./VERSIONING_POLICY.md), [`CI_CD_POLICY.md`](./CI_CD_POLICY.md),
 [`M1-BLOCKER-RESOLUTION-PLAN.md`](../release/M1-BLOCKER-RESOLUTION-PLAN.md),
 [`V0.1.0-RELEASE-NOTES.md`](../release/V0.1.0-RELEASE-NOTES.md).
@@ -40,6 +40,17 @@ For a small project one person may hold multiple roles, but evidence must be rec
   LIMITATIONS**; evidence and explicit conditions are recorded in
   `docs/reports/production-acceptance/FINAL-OPERATIONAL-ACCEPTANCE-REPORT.md`. No `v0.1.0` tag, GitHub Release, registry
   push or public deployment was created; publication still requires explicit release-manager go/no-go authorization.
+- The Real-World Deployment & Release Candidate Qualification milestone (PR #54 at `2a32176`) validated isolated Profile A
+  staging, 12-user concurrency, security/isolation, backup/restore, real local vLLM/BGE-M3/SMTP/scholarly APIs and
+  conditional host-native OCI Agent turns; verdict **READY WITH DOCUMENTED LIMITATIONS**. The 2026-12-19 Release
+  Authorization & Public Deployment Readiness milestone verified current `main` (9/9 required checks green, current scan
+  0 CRITICAL/10 unchanged owned HIGH exceptions/0 blocking, dependency audit clean, 0 open alerts) and prepared the release
+  package: [`V0.1.0-RELEASE-VALIDATION-REPORT.md`](../release/V0.1.0-RELEASE-VALIDATION-REPORT.md),
+  [`V0.1.0-RELEASE-DECISION.md`](../release/V0.1.0-RELEASE-DECISION.md),
+  [`V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](../release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md) (ACC-01/ACC-02 **pending
+  explicit acceptance**) and [`PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md`](../deployment/PUBLIC-DEPLOYMENT-READINESS-CHECKLIST.md).
+  Public release/public deployment remains **not authorized**; no tag, GitHub Release, registry push or public deployment
+  was created.
 
 ## 3. Release gates (all required)
 
@@ -78,6 +89,9 @@ For a small project one person may hold multiple roles, but evidence must be rec
 - [ ] No credentials in build args, image layers, Compose/env examples, release notes or logs.
 - [ ] Accepted security risks (e.g. bootstrap claim-before-expose, optional Chromium rendering, single-node rate limits,
   CSRF SameSite design) are recorded with operator responsibilities.
+- [ ] Release manager records explicit acceptance/rejection of container HIGH exceptions and operational risks in
+  [`V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](../release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md); prior reports/exceptions are
+  not treated as acceptance by themselves.
 
 ### 3.5 Containers and deployment
 - [ ] Every production image has an explicit version and, for rollout/release, an immutable digest.
@@ -92,9 +106,11 @@ For a small project one person may hold multiple roles, but evidence must be rec
 - [ ] Release publication is manual and never deploys to production.
 
 ### 3.6 Documentation
-- [ ] `CHANGELOG.md` has the prepared `0.1.0` section and `docs/release/V0.1.0-RELEASE-NOTES.md` is finalized at release.
+- [ ] `CHANGELOG.md` has the prepared `0.1.0` section and `docs/release/V0.1.0-RELEASE-NOTES.md` is finalized for the
+  authorized release commit (currently prepared draft; publication not authorized).
 - [ ] Release notes list changes, breaking changes, known issues, support scope, component pins and verification
-  references.
+  references, distinguishing validated capabilities, limitations, conditional functionality, defaults-off features,
+  external infrastructure requirements and operational risks.
 - [ ] `.env.example`, `deploy/env/production.env.example`, README and operator docs reflect current required/optional
   variables, commands, pins and limitations.
 - [ ] All commands are tested or explicitly labeled illustrative; relative links valid.
@@ -115,14 +131,16 @@ For a small project one person may hold multiple roles, but evidence must be rec
 
 1. **Prepare release PR/commit on `main`** with version/changelog/release-notes/policy/docs updates; no application
    behavior changes. All 9 required checks must pass on that commit.
-2. **Run final-candidate validation** and record evidence (see M1 final regression report): clean worktree install,
+2. **Run final-candidate validation** and record evidence (see [`V0.1.0-RELEASE-VALIDATION-REPORT.md`](../release/V0.1.0-RELEASE-VALIDATION-REPORT.md), M1 regression and real-world qualification reports): clean worktree install,
    Prisma validate/generate, fresh migration, upgrade rehearsal/drift, full unit/DB/Python suites, production build,
-   canonical Playwright 47 (or verified replacement), manual browser EN LTR/FA RTL/responsive/core workflows/error states/
-   keyboard/accessibility interactions, backup/restore as applicable.
+   required 25-spec/115-test release-critical browser suite (plus fresh qualification browser runs where required),
+   manual/automated browser EN LTR/FA RTL/responsive/core workflows/error states/keyboard/accessibility interactions
+   within documented limits, backup/restore as applicable.
 3. **Inspect release image artifacts:** build with `docker build --pull --iidfile image-id.txt`; generate SPDX SBOM; scan
    CRITICAL/HIGH JSON; run `deploy/scripts/check_image_vulns.py`; verify scanned tag resolves to built image ID.
-4. **Release manager go/no-go:** confirm every gate, explicit dispositions for any accepted risk, final release notes,
-   and final remote `main` commit. Do not tag before this record exists.
+4. **Release manager go/no-go:** confirm every gate, explicit dispositions for any accepted risk in
+   [`V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](../release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md), final release notes,
+   public-deployment prerequisites if applicable, and final remote `main` commit. Do not tag before this record exists.
 5. **Tag manually:** annotated `vX.Y.Z` on the validated `main` commit (`git tag -a v0.1.0 -m "ResearchFlow v0.1.0"` then
    push). Never move/reuse/delete a published tag.
 6. **Publish via prepared manual workflow:** run `.github/workflows/release.yml` on the tag with `version` and
@@ -154,9 +172,10 @@ Production deployment remains a separate operator action under the deployment gu
   Python, Postgres) remain tag-pinned; Qdrant builds from a SHA-256-pinned official release asset — documented gaps to
   tighten in future releases.
 - Local validation host lacks Docker; Compose image/stack verification is through required CI Deployment smoke, not fabricated locally.
-  Production acceptance additionally exercised native isolated PostgreSQL 16.14, MinIO, Qdrant v1.20.3, real embedding service,
-  TLS reverse proxy, SMTP TLS, local Ollama, live public scholarly providers, encrypted backup/restore and Agent OCI
-  smoke/isolation; local container execution remains a documented gap covered by required CI.
+  Production acceptance and real-world qualification additionally exercised native isolated PostgreSQL 16.14, MinIO,
+  Qdrant v1.20.3, real BGE-M3 embedding service, TLS reverse proxy, SMTP TLS, local vLLM/Ollama, live public scholarly
+  providers, encrypted backup/restore, multi-user load and Agent OCI smoke/isolation/live turns; local container
+  execution remains a documented gap covered by required CI on current main.
 
 ## 8. Evidence attached to every release
 
