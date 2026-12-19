@@ -67,8 +67,19 @@ set -a; . "$ENV_FILE"; set +a
 # live bucket, and require the drill database name to look isolated unless the
 # caller explicitly overrides. This complements the header promise with an
 # enforceable check.
-LIVE_DB="${DATABASE_URL%%\?*}"
-LIVE_DB="${LIVE_DB##*/}"
+LIVE_URL="${DATABASE_URL%%\?*}"
+if [ -z "$LIVE_URL" ] || [ "${LIVE_URL#*://}" = "$LIVE_URL" ]; then
+  echo "DATABASE_URL in $ENV_FILE must be a PostgreSQL connection URL" >&2
+  exit 2
+fi
+LIVE_DB="${LIVE_URL##*/}"
+LIVE_DB="${LIVE_DB%%\?*}"
+# All psql/pg_restore/database-creation calls must use the host/port/user from
+# DATABASE_URL (not libpq's default socket/port) while replacing only the
+# database name with the isolated target.
+SQL_BASE="${LIVE_URL%/*}"
+POSTGRES_URL="${SQL_BASE}/postgres"
+TARGET_URL="${SQL_BASE}/${TARGET_DB}"
 LIVE_BUCKET="${S3_BUCKET:-}"
 if [ -n "$LIVE_DB" ] && [ "$TARGET_DB" = "$LIVE_DB" ]; then
   echo "refusing to restore over the live database '$TARGET_DB'" >&2
@@ -82,6 +93,12 @@ if [ -n "$LIVE_BUCKET" ] && [ "$TARGET_BUCKET" = "$LIVE_BUCKET" ]; then
   echo "refusing to restore over the live bucket '$TARGET_BUCKET'" >&2
   exit 2
 fi
+case "$TARGET_DB" in
+  *[!A-Za-z0-9_]*)
+    echo "refusing invalid --target-db '$TARGET_DB' (use letters, digits and underscore only)" >&2
+    exit 2
+    ;;
+esac
 case "$TARGET_DB" in
   *restore*|*verify*|*test*|*drill*|*scratch*|*tmp*) ;;
   *)
@@ -150,17 +167,17 @@ echo "2/6 PostgreSQL restore into $TARGET_DB" >&2
 if [ -f "$WORK/globals.sql" ]; then
   if [ "$RESTORE_GLOBALS" -eq 1 ]; then
     echo "2a/6 applying cluster globals/roles from globals.sql" >&2
-    psql -d postgres -v ON_ERROR_STOP=1 -f "$WORK/globals.sql" >/dev/null
+    psql "$POSTGRES_URL" -v ON_ERROR_STOP=1 -f "$WORK/globals.sql" >/dev/null
   else
     echo "note: globals.sql extracted to work dir only; pass --restore-globals to apply cluster roles" >&2
   fi
 fi
-if psql -d postgres -Atc "select 1 from pg_database where datname='$TARGET_DB'" | grep -q 1; then
+if psql "$POSTGRES_URL" -Atc "select 1 from pg_database where datname='$TARGET_DB'" | grep -q 1; then
   [ "$RECREATE" -eq 1 ] || { echo "target database exists; pass --recreate" >&2; exit 2; }
-  dropdb "$TARGET_DB"
+  psql "$POSTGRES_URL" -v ON_ERROR_STOP=1 -c "DROP DATABASE \"$TARGET_DB\" WITH (FORCE);" >/dev/null
 fi
-createdb "$TARGET_DB"
-pg_restore --no-owner --no-acl --exit-on-error -d "$TARGET_DB" "$WORK/postgres.dump"
+psql "$POSTGRES_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$TARGET_DB\";" >/dev/null
+pg_restore --no-owner --no-acl --exit-on-error -d "$TARGET_URL" "$WORK/postgres.dump"
 
 echo "3/6 S3 object restore into $TARGET_BUCKET" >&2
 mkdir -p "$WORK/s3"
@@ -245,9 +262,9 @@ PY
 fi
 
 echo "6/6 canonical verification" >&2
-python3 - "$WORK" "$TARGET_DB" "$BACKUP" "$TARGET_BUCKET" <<'PY'
+python3 - "$WORK" "$TARGET_DB" "$TARGET_URL" "$BACKUP" "$TARGET_BUCKET" <<'PY'
 import json, pathlib, subprocess, sys
-work = pathlib.Path(sys.argv[1]); target_db = sys.argv[2]; backup = pathlib.Path(sys.argv[3]); bucket = sys.argv[4]
+work = pathlib.Path(sys.argv[1]); target_db = sys.argv[2]; target_url = sys.argv[3]; backup = pathlib.Path(sys.argv[4]); bucket = sys.argv[5]
 manifest = json.loads((backup / "manifest.json").read_text())
 query = """select json_build_object(
   'users',(select count(*) from "User"),
@@ -260,7 +277,7 @@ query = """select json_build_object(
   'agentRuns',(select count(*) from "AgentRun"),
   'agentEvents',(select count(*) from "AgentRunEvent"),
   'agentConversations',(select count(*) from "AgentConversation"))"""
-restored = json.loads(subprocess.check_output(["psql", "-d", target_db, "-Atc", query], text=True))
+restored = json.loads(subprocess.check_output(["psql", target_url, "-Atc", query], text=True))
 s3_verify = json.loads((work / "s3-verify.json").read_text())
 hermes_verify = json.loads((work / "hermes-verify.json").read_text()) if (work / "hermes-verify.json").exists() else {}
 failures = []

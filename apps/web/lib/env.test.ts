@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   validateDeploymentSecrets,
@@ -140,5 +142,37 @@ describe("validateDeploymentSecrets", () => {
     const secret = "change-me-this-is-a-placeholder";
     const problems = validateDeploymentSecrets({ ...base, AUTH_SECRET: secret });
     expect(JSON.stringify(problems)).not.toContain(secret);
+  });
+
+  it("keeps optional embedding disabled in the host-native production template", () => {
+    const template = readFileSync(
+      fileURLToPath(new URL("../../../deploy/env/production.env.example", import.meta.url)),
+      "utf8"
+    );
+    const values = new Map<string, string>();
+    for (const line of template.split("\n")) {
+      const match = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line.trim());
+      if (match) values.set(match[1]!, match[2]!.replace(/^"|"$/g, ""));
+    }
+    const embeddingUrl = values.get("EMBEDDING_SERVICE_URL") ?? "";
+    const embeddingKey = values.get("EMBEDDING_SERVICE_API_KEY") ?? "";
+    if (embeddingUrl !== "") {
+      expect(embeddingKey, "template must not configure embedding without an API key").not.toBe("");
+    }
+    for (const key of [
+      "EMAIL_PROVIDER",
+      "EMAIL_FROM",
+      "RESEND_API_KEY",
+      "RESEND_WEBHOOK_SECRET",
+      "SMTP_HOST",
+      "SMTP_PORT",
+      "SMTP_SECURE",
+      "SMTP_USER",
+      "SMTP_PASSWORD",
+      "SMTP_ALLOW_INSECURE",
+      "TRUST_PROXY"
+    ]) {
+      expect(values.has(key), `production template missing ${key}`).toBe(true);
+    }
   });
 });

@@ -24,6 +24,8 @@ This guide covers the supported production topology, security responsibilities, 
 - `.env` is mode 0600 and never committed; `deploy/env/*.env` files are gitignored.
 - `METRICS_TOKEN` enables `/api/metrics` (bearer, constant-time compare); unset/short tokens make the endpoint 404. `CRON_SECRET` (≥16 chars, non-placeholder) gates `/api/cron/*`; unset disables cron routes.
 - Provider keys are encrypted with AES-256-GCM + HKDF and bound to the saved base URL destination. Changing a base URL without re-entering the key does not authorize the old key for the new destination; provider calls fail closed until the key is re-entered for that destination. A missing/short KEK fails closed instead of storing plaintext.
+- Email delivery for signup verification, password reset and invitations is configured with `EMAIL_PROVIDER` (`smtp` with STARTTLS or implicit TLS, or `resend`), `EMAIL_FROM`, and the matching `SMTP_*` or `RESEND_API_KEY`/`RESEND_WEBHOOK_SECRET` values (present as blank/optional entries in `deploy/env/production.env.example`). The `file` outbox is non-production only. Configure and test delivery before public use.
+- The optional embedding service is disabled by default in `deploy/env/production.env.example` (`EMBEDDING_SERVICE_URL=` blank). To enable it, set both the URL (e.g. `http://127.0.0.1:8001/v1`) and a non-placeholder `EMBEDDING_SERVICE_API_KEY`; production startup rejects a configured URL with a missing/placeholder key.
 
 ### 3.1 KEK rotation and credential recovery
 
