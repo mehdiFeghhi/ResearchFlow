@@ -25,6 +25,9 @@ const state = {
 let counter = 0;
 
 const db = {
+  async $executeRaw() {
+    return 1;
+  },
   invitation: {
     async findUnique(args: { where: { tokenHash: string } }) {
       const row = state.invitations.find((i) => i.tokenHash === args.where.tokenHash);
@@ -132,6 +135,51 @@ describe("invitation creation", () => {
     expect(state.invitations[0]?.tokenHash).not.toBe(result.token);
     expect(state.audits[0]).toMatchObject({ action: "MEMBER_INVITED", targetId: "new@example.com" });
     expect(state.activities[0]).toMatchObject({ type: "MEMBER_INVITED" });
+  });
+
+  it("retries once when the active-invitation unique index reports a conflict", async () => {
+    const createOriginal = db.invitation.create;
+    let attempts = 0;
+    db.invitation.create = (async (args) => {
+      attempts += 1;
+      if (attempts === 1) {
+        const error = Object.assign(new Error("unique conflict"), { code: "P2002" });
+        throw error;
+      }
+      return createOriginal(args);
+    }) as typeof db.invitation.create;
+    try {
+      const result = await createInvitation({
+        workspace,
+        actor: { id: "u1", name: null },
+        email: "retry@example.com",
+        role: "member"
+      });
+      expect(result.email).toBe("retry@example.com");
+      expect(attempts).toBe(2);
+      expect(state.invitations).toHaveLength(1);
+    } finally {
+      db.invitation.create = createOriginal;
+    }
+  });
+
+  it("records a platform audit event in the same invitation transaction when requested", async () => {
+    const result = await createInvitation(
+      {
+        workspace,
+        actor: { id: "u1", name: "Admin" },
+        email: "platform@example.com",
+        role: "member"
+      },
+      {
+        platformAudit: {
+          actor: { id: "u1", name: "Admin" },
+          metadata: { workspaceId: workspace.id, role: "member" }
+        }
+      }
+    );
+    expect(result.id).toBeTruthy();
+    expect(state.audits.map((row) => row.action)).toEqual(["MEMBER_INVITED", "PLATFORM_INVITATION_CREATED"]);
   });
 
   it("revokes an outstanding invitation for the same address", async () => {
