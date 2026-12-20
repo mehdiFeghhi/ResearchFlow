@@ -9,14 +9,23 @@
 
 Unlike a PDF reader, a reference manager, a chatbot or a project dashboard in isolation, ResearchFlow connects discovery to evidence, evidence to research paths, and research paths to deliverables — with every claim traceable to a canonical source.
 
+## See ResearchFlow in Action
+
+[![ResearchFlow — A Collaborative Research Workstation (video)](docs/media/video/screenshots/thumbnail.jpg)](https://github.com/mehdiFeghhi/ResearchFlow/releases/download/v0.1.1/researchflow-walkthrough.mp4)
+
+**[▶ Watch the full 2 min 32 s product walkthrough](https://github.com/mehdiFeghhi/ResearchFlow/releases/download/v0.1.1/researchflow-walkthrough.mp4)** · [Download the MP4](https://github.com/mehdiFeghhi/ResearchFlow/releases/download/v0.1.1/researchflow-walkthrough.mp4) · [v0.1.1 release](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/v0.1.1)
+
+This narrated walkthrough is recorded from the real, production-built application: the collaborative Workstation, the Library and canonical papers, the Literature Discovery Galaxy, the living Persian Research Journey, configurable research assistance, and activity, tasks and time tracking. English subtitles are embedded and also available as an [SRT sidecar](docs/media/video/researchflow-walkthrough.srt); the [storyboard, narration and production scripts](docs/media/video/README.md) are included in the repository.
+
 [![ResearchFlow — Research Journey with the Persian carpet and Literature Galaxy Portal](docs/media/screenshots/07-research-journey-portal.png)](docs/media/screenshots/07-research-journey-portal.png)
 
-> **Project status:** **v0.1.0 public source release** (annotated tag `v0.1.0`, public GitHub Release; optional GHCR image publication via the manual release workflow). Supported profile is self-hosted, single-node, non-Agent **Profile A** (`AGENT_ENABLED=false`). **No public production deployment is performed by the release**; production deployment remains an operator action requiring authorized infrastructure and the public deployment checklist. Release-owner risk acceptance for ACC-01/ACC-02 is recorded (2026-12-20), and final candidate/CI/scan evidence is in [`V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md`](./docs/reports/release-readiness/V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md). `main` is governed by the `main-protection` ruleset with nine required checks. See [`V0.1.0-RELEASE-NOTES.md`](./docs/release/V0.1.0-RELEASE-NOTES.md), the [release-governance package](./docs/reports/release-governance/RELEASE-GOVERNANCE-EXECUTIVE-REPORT.md), [`V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](./docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md) and [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md). This README describes what the code actually implements, including functional limits and deployment requirements.
+> **Project status:** **v0.1.1 documentation/media release on the v0.1.0 public source baseline** (annotated tag `v0.1.1`; the immutable `v0.1.0` tag, release and assets are unchanged). The official walkthrough is attached to the [`v0.1.1` GitHub Release](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/v0.1.1); see [`V0.1.1-RELEASE-NOTES.md`](./docs/release/V0.1.1-RELEASE-NOTES.md). Original public source release: **v0.1.0** (annotated tag `v0.1.0`, public GitHub Release; optional GHCR image publication via the manual release workflow). Supported profile is self-hosted, single-node, non-Agent **Profile A** (`AGENT_ENABLED=false`). **No public production deployment is performed by the release**; production deployment remains an operator action requiring authorized infrastructure and the public deployment checklist. Release-owner risk acceptance for ACC-01/ACC-02 is recorded (2026-12-20), and final candidate/CI/scan evidence is in [`V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md`](./docs/reports/release-readiness/V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md). `main` is governed by the `main-protection` ruleset with nine required checks. See [`V0.1.0-RELEASE-NOTES.md`](./docs/release/V0.1.0-RELEASE-NOTES.md), the [release-governance package](./docs/reports/release-governance/RELEASE-GOVERNANCE-EXECUTIVE-REPORT.md), [`V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](./docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md) and [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md). This README describes what the code actually implements, including functional limits and deployment requirements.
 
 ---
 
 ## Contents
 
+- [See ResearchFlow in Action](#see-researchflow-in-action)
 - [Why ResearchFlow exists](#why-researchflow-exists)
 - [Core capabilities](#core-capabilities)
 - [Product experience](#product-experience)
@@ -251,7 +260,7 @@ More detail: [`SYSTEM_ARCHITECTURE.md`](./docs/architecture/SYSTEM_ARCHITECTURE.
 
 ## Screenshots and product walkthrough
 
-**▶ [Watch the 1 min 26 s product walkthrough](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12)** — re-recorded from the final integrated production application (M2-4) with burned-in English captions, 1440×900, 30 fps H.264/AAC. The MP4 is hosted as a documentation asset (`researchflow-walkthrough.mp4`) on the `docs-walkthrough-2026-12` pre-release; it is not a software release and is not stored in Git history.
+The **[official narrated walkthrough](#see-researchflow-in-action)** is the 2 min 32 s film attached to the [`v0.1.1` release](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/v0.1.1) — 2560×1440, 30 fps H.264/AAC, English narration with embedded and sidecar subtitles. The earlier [1 min 26 s captioned walkthrough](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12) remains on the `docs-walkthrough-2026-12` documentation pre-release as a historical M2-4 asset. Neither MP4 is stored in Git history.
 
 All screenshots below were captured from the actual production build of the integrated application with a curated, fictional demo Workspace (**Aurora Research Collective**). No private or sensitive data is shown. The M2-4 final capture refreshed 20 screenshots (including Galaxy, Journey, paper page, mobile and RTL views) from the stabilized `main` build; `09-document-intelligence.png` and `15-agent-conversation.png` are retained historical captures and are marked in [`docs/media/README.md`](./docs/media/README.md), which records full provenance and the video storyboard.
 

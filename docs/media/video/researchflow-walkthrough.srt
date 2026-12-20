@@ -1,0 +1,76 @@
+1
+00:00:00,350 --> 00:00:08,361
+Research does not happen in a single document. It unfolds across papers, evidence, conversations, tasks and time.
+
+2
+00:00:09,978 --> 00:00:14,250
+ResearchFlow brings that work into one collaborative research workstation.
+
+3
+00:00:18,406 --> 00:00:23,204
+A shared workspace is the starting point. Every researcher enters the same connected environment, with their own role and their own view.
+
+4
+00:00:23,554 --> 00:00:28,338
+Today gives the team a daily briefing and immediate access to active research.
+
+5
+00:00:29,509 --> 00:00:35,810
+The Library holds canonical papers — one record per source, with topics, projects and reading state kept together.
+
+6
+00:00:36,160 --> 00:00:40,364
+A canonical paper page keeps metadata, reading state and a live Literature Galaxy portal together.
+
+7
+00:00:40,714 --> 00:00:44,742
+Discovery, reading and evidence stay linked to the same source.
+
+8
+00:00:47,222 --> 00:00:55,382
+The Literature Discovery Galaxy maps scholarly relationships as classical folios in a celestial atlas — citations, shared authors and topics, each with explainable provenance.
+
+9
+00:00:55,732 --> 00:00:59,947
+Zoom in, inspect a connection, and follow it across the collection.
+
+10
+00:01:04,709 --> 00:01:10,270
+Return to origin, and the workstation remembers exactly where the exploration began.
+
+11
+00:01:16,748 --> 00:01:22,295
+Research Journey gives the work spatial form: a living Persian carpet built from researcher-owned paths and shared canonical resources.
+
+12
+00:01:22,645 --> 00:01:31,016
+Each path is one researcher's trajectory. Shared papers appear once, with coordinated, translucent colours showing who contributed what.
+
+13
+00:01:32,033 --> 00:01:36,631
+Approach the carpet, inspect a node, and follow a path through the evidence.
+
+14
+00:01:46,826 --> 00:01:52,143
+Step back to the overview, and the whole research process is visible at a glance.
+
+15
+00:01:59,676 --> 00:02:05,407
+AI assistance is configurable. Providers are connected explicitly; the Agent stays off by default in the supported self-hosted profile.
+
+16
+00:02:05,757 --> 00:02:09,461
+The operator decides what research assistance is enabled.
+
+17
+00:02:13,387 --> 00:02:18,410
+Activity and time tracking make research visible: timers, confirmed entries and journals connect effort to tasks and projects.
+
+18
+00:02:18,760 --> 00:02:21,046
+Progress, ownership and deliverables stay inside the workstation.
+
+19
+00:02:21,396 --> 00:02:28,141
+ResearchFlow is open source and self-hostable. Research, connected, on your own infrastructure.
+

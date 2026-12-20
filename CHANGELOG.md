@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 as defined in [`docs/engineering/VERSIONING_POLICY.md`](docs/engineering/VERSIONING_POLICY.md).
 
+## [0.1.1] — 2026-12-21
+
+Documentation and media patch release on the immutable `v0.1.0` source baseline.
+No application code, schema, environment, deployment topology or container image
+changes. Release notes are in
+[`docs/release/V0.1.1-RELEASE-NOTES.md`](docs/release/V0.1.1-RELEASE-NOTES.md).
+
+### Added
+
+- Official narrated cinematic walkthrough (2 min 44 s, 2560 × 1440, 30 fps,
+  H.264/AAC) recorded from a production build against an isolated fictional
+  demonstration Workspace, with English subtitles (sidecar SRT and burned in),
+  storyboard/narration script, reproducible recording/audio scripts and selected
+  frames under `docs/media/video/`. The MP4 is attached to the `v0.1.1` GitHub
+  Release and linked prominently from the README.
+- Production report:
+  [`PRODUCT-VIDEO-AND-README-REPORT.md`](docs/reports/release-readiness/PRODUCT-VIDEO-AND-README-REPORT.md).
+
+### Changed
+
+- README project status and walkthrough section now reference `v0.1.1` and the
+  official video; `docs/media/README.md` distinguishes the official film from
+  the earlier 86 s historical documentation asset.
+
 ## [0.1.0] — 2026-12-20
 
 ResearchFlow `v0.1.0` is the first public source release. The annotated tag `v0.1.0` and public

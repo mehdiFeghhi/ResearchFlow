@@ -5,7 +5,8 @@ This directory contains the visual documentation for ResearchFlow. Every image a
 ## Contents
 
 - `screenshots/` — 22 PNG screenshots of the integrated product (20 refreshed from the final M2-4 product capture on the stabilized main code commit; 2 historical pre-M2 captures retained and marked below) at desktop (1440×900), mobile (390×844, 1×), Persian RTL and Persian RTL Day Mode.
-- Product walkthrough video (MP4, **1 min 26.0 s**, 1440×900, 30 fps, H.264 High/yuv420p, AAC silent stereo 48 kHz with burned-in English captions) is hosted as a documentation asset on the GitHub pre-release [`docs-walkthrough-2026-12`](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12):
+- **Official product video (current):** the narrated 2 min 44 s walkthrough *ResearchFlow — A Collaborative Research Workstation* is attached to the public [`v0.1.1` release](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/v0.1.1) as [`researchflow-walkthrough.mp4`](https://github.com/mehdiFeghhi/ResearchFlow/releases/download/v0.1.1/researchflow-walkthrough.mp4), 2560×1440, 30 fps, H.264/AAC, with professional English narration, original music and accurate English subtitles (sidecar SRT and burned in). Storyboard, narration, scripts and selected frames are in [`video/`](./video/README.md).
+- **Historical documentation video (superseded):** an earlier 1 min 26.0 s MP4 (1440×900, 30 fps, H.264 High/yuv420p, silent AAC stereo with burned-in English captions) remains hosted on the GitHub pre-release [`docs-walkthrough-2026-12`](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/docs-walkthrough-2026-12):
 
   **Direct file:** [`researchflow-walkthrough.mp4`](https://github.com/mehdiFeghhi/ResearchFlow/releases/download/docs-walkthrough-2026-12/researchflow-walkthrough.mp4)
 
