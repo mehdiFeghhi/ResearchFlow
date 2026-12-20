@@ -55,8 +55,15 @@ Added a prominent **See ResearchFlow in Action** section immediately after the p
 
 ## 7. PR, CI and release references
 
-_To be completed after merge and publication: PR number and merge commit, the nine required check results on the release commit, release tag/URL, asset URL and independent public-accessibility verification._
+- **Pull request:** [#65 — docs(video): official narrated walkthrough and v0.1.1 documentation release](https://github.com/mehdiFeghhi/ResearchFlow/pull/65), opened from `docs/product-video-v0.1.1` against `main`.
+- **Exact release commit:** `5eff03436c58758da6fe5572b5f5d69812dad8f0`.
+- **Required CI checks:** all nine checks required by the active `main-protection` ruleset (`29466749`) succeeded on the exact release commit: Static checks and standard tests; PostgreSQL migrations and DB-gated tests; Python service contract tests; Production build; Browser E2E; Build, SBOM and scan the application image; Start the Compose stack and exercise first use; Analyze (javascript-typescript); Analyze (python). Required runs are recorded on the release commit's check suite and on PR #65.
+- **Release:** [`v0.1.1`](https://github.com/mehdiFeghhi/ResearchFlow/releases/tag/v0.1.1), annotated tag on the exact release commit. The immutable `v0.1.0` tag, release and all of its assets were left unchanged.
+- **Video asset:** [`researchflow-walkthrough.mp4`](https://github.com/mehdiFeghhi/ResearchFlow/releases/download/v0.1.1/researchflow-walkthrough.mp4), attached to `v0.1.1`; verified by unauthenticated HTTP download (`HTTP 200`, GitHub serves the asset as `application/octet-stream`, `34,408,312` bytes, SHA-256 `f062cb46f12ba18946acb8a6d47ef0255ed4975d3dd9fd73c3c404807f0e27c8`) and re-probed after download (H.264 2560×1440/30 fps, AAC, 151.872 s). The README points to this stable GitHub-hosted URL.
+- **Container image:** not republished. This is a documentation/media-only patch with no application or schema change; the supported `0.1.0` image remains the image for this source baseline, and no new image is claimed for the release commit.
 
 ## 8. Final verdict
 
-Pending release verification. The video and README portions are complete and independently checked.
+**VIDEO PRODUCED — README UPDATED — NEW RELEASE PUBLISHED**
+
+All corresponding evidence exists: the MP4 and subtitle/storyboard materials are recorded above, the README links were verified with the published release asset, PR #65 was merged through the protected workflow with all nine required checks green, and the `v0.1.1` GitHub Release and its video asset were independently confirmed publicly accessible without authentication.
