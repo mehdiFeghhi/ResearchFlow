@@ -1,7 +1,8 @@
 import { prisma } from "@paper-viewer/db";
-import type { AuditAction, AuditOutcome, EmailDeliveryKind, Prisma } from "@prisma/client";
+import { AuditAction, AuditOutcome, type EmailDeliveryKind, type Prisma } from "@prisma/client";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { PROVIDER_CATALOG, isProviderKind } from "@paper-viewer/core/providers";
+import { recordAuditInTransaction } from "@/lib/audit";
 import { getAuditSpoolBacklog } from "@/lib/logging/audit-spool";
 import { getLogSinkStatus } from "@/lib/logging/sink";
 import { queryOperationalLogs, type LogQuery } from "@/lib/logging/query";
@@ -11,11 +12,21 @@ import { createInvitation } from "@/lib/invitations";
 import { configuredEmailProvider, sendTrackedEmail } from "@/lib/email";
 import { renderInvitationEmail } from "@/lib/email-templates";
 import { getEnv } from "@/lib/env";
-import { recordPlatformAudit } from "@/lib/platform-admin";
 import { getUsageDashboard } from "@/lib/usage/service";
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
+
+const AUDIT_ACTIONS = new Set<string>(Object.values(AuditAction));
+const AUDIT_OUTCOMES = new Set<string>(Object.values(AuditOutcome));
+
+export function isAuditAction(value: unknown): value is AuditAction {
+  return typeof value === "string" && AUDIT_ACTIONS.has(value);
+}
+
+export function isAuditOutcome(value: unknown): value is AuditOutcome {
+  return typeof value === "string" && AUDIT_OUTCOMES.has(value);
+}
 
 export function clampPage(value: number | undefined, fallback = 1): number {
   return Number.isInteger(value) && (value ?? 0) > 0 ? (value as number) : fallback;
@@ -130,26 +141,26 @@ export async function listAdminUsers(input: {
         ? { emailVerifiedAt: null }
         : {})
   };
-  const [rows, total] = await Promise.all([
-    prisma.user.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        platformRole: true,
-        disabledAt: true,
-        emailVerifiedAt: true,
-        createdAt: true,
-        preferredLocale: true,
-        _count: { select: { memberships: { where: { status: "ACTIVE", workspace: { deletedAt: null } } }, sessions: { where: { revokedAt: null, expiresAt: { gt: new Date() } } } } }
-      }
-    }),
-    prisma.user.count({ where })
-  ]);
+  const total = await prisma.user.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const rows = await prisma.user.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (safePage - 1) * pageSize,
+    take: pageSize,
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      platformRole: true,
+      disabledAt: true,
+      emailVerifiedAt: true,
+      createdAt: true,
+      preferredLocale: true,
+      _count: { select: { memberships: { where: { status: "ACTIVE", workspace: { deletedAt: null } } }, sessions: { where: { revokedAt: null, expiresAt: { gt: new Date() } } } } }
+    }
+  });
   return {
     users: rows.map((row) => ({
       id: row.id,
@@ -164,9 +175,9 @@ export async function listAdminUsers(input: {
       activeSessions: row._count.sessions
     })),
     total,
-    page,
+    page: safePage,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize))
+    totalPages
   };
 }
 
@@ -269,24 +280,55 @@ export async function setUserSuspended(input: {
   suspended: boolean;
   reason?: string;
 }) {
-  const target = await prisma.user.findUnique({
-    where: { id: input.targetUserId },
-    select: { id: true, email: true, name: true, disabledAt: true, platformRole: true }
-  });
-  if (!target) return { ok: false as const, status: 404, error: "User not found" };
-  if (target.id === input.actor.id && input.suspended) {
-    return { ok: false as const, status: 400, error: "You cannot suspend your own platform administrator account" };
-  }
-  if (input.suspended && target.platformRole === "PLATFORM_ADMIN") {
-    const otherAdmins = await prisma.user.count({
-      where: { platformRole: "PLATFORM_ADMIN", disabledAt: null, id: { not: target.id } }
+  const action = input.suspended ? ("USER_SUSPENDED" as const) : ("USER_REACTIVATED" as const);
+  return prisma.$transaction(async (tx) => {
+    // Serialize platform account mutations so last-admin checks, state
+    // transitions and audit ordering cannot race across administrators.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('researchflow:platform-admin-account-mutations'))`;
+    const target = await tx.user.findUnique({
+      where: { id: input.targetUserId },
+      select: { id: true, email: true, name: true, disabledAt: true, platformRole: true }
     });
-    if (otherAdmins === 0) {
-      return { ok: false as const, status: 400, error: "The last active platform administrator cannot be suspended" };
+    if (!target) return { ok: false as const, status: 404, error: "User not found" };
+    if (target.id === input.actor.id && input.suspended) {
+      await recordAuditInTransaction(tx, {
+        workspaceId: null,
+        workspaceName: "ResearchFlow Platform",
+        actor: input.actor,
+        action,
+        targetType: "User",
+        targetId: target.id,
+        outcome: "DENIED",
+        errorCode: "SELF_SUSPEND",
+        subsystem: "PLATFORM_ADMINISTRATION"
+      });
+      return { ok: false as const, status: 400, error: "You cannot suspend your own platform administrator account" };
     }
-  }
-  const now = new Date();
-  await prisma.$transaction(async (tx) => {
+    if (input.suspended && target.platformRole === "PLATFORM_ADMIN") {
+      const otherAdmins = await tx.user.count({
+        where: { platformRole: "PLATFORM_ADMIN", disabledAt: null, id: { not: target.id } }
+      });
+      if (otherAdmins === 0) {
+        await recordAuditInTransaction(tx, {
+          workspaceId: null,
+          workspaceName: "ResearchFlow Platform",
+          actor: input.actor,
+          action,
+          targetType: "User",
+          targetId: target.id,
+          outcome: "DENIED",
+          errorCode: "LAST_PLATFORM_ADMIN",
+          subsystem: "PLATFORM_ADMINISTRATION"
+        });
+        return { ok: false as const, status: 400, error: "The last active platform administrator cannot be suspended" };
+      }
+    }
+    // Idempotent repeated/concurrent requests must not emit duplicate or
+    // misleading audit events for a state that was already in effect.
+    if (input.suspended ? target.disabledAt !== null : target.disabledAt === null) {
+      return { ok: true as const, userId: target.id, suspended: input.suspended };
+    }
+    const now = new Date();
     await tx.user.update({
       where: { id: target.id },
       data: { disabledAt: input.suspended ? now : null }
@@ -297,46 +339,68 @@ export async function setUserSuspended(input: {
         data: { revokedAt: now, revokedReason: "platform-admin-suspension" }
       });
     }
+    await recordAuditInTransaction(tx, {
+      workspaceId: null,
+      workspaceName: "ResearchFlow Platform",
+      actor: input.actor,
+      action,
+      targetType: "User",
+      targetId: target.id,
+      ...(input.reason ? { metadata: { reason: input.reason.slice(0, 200) } } : {}),
+      outcome: "SUCCESS",
+      subsystem: "PLATFORM_ADMINISTRATION"
+    });
+    return { ok: true as const, userId: target.id, suspended: input.suspended };
   });
-  await recordPlatformAudit({
-    actor: input.actor,
-    action: input.suspended ? "USER_SUSPENDED" : "USER_REACTIVATED",
-    targetType: "User",
-    targetId: target.id,
-    metadata: { ...(input.reason ? { reason: input.reason.slice(0, 200) } : {}) }
-  });
-  return { ok: true as const, userId: target.id, suspended: input.suspended };
 }
 
 export async function revokeUserSessions(input: {
   actor: { id: string; name: string | null };
   targetUserId: string;
 }) {
-  const target = await prisma.user.findUnique({
-    where: { id: input.targetUserId },
-    select: { id: true, email: true, name: true, disabledAt: true }
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('researchflow:platform-admin-account-mutations'))`;
+    const target = await tx.user.findUnique({
+      where: { id: input.targetUserId },
+      select: { id: true, email: true, name: true, disabledAt: true }
+    });
+    if (!target) return { ok: false as const, status: 404, error: "User not found" };
+    if (target.id === input.actor.id) {
+      await recordAuditInTransaction(tx, {
+        workspaceId: null,
+        workspaceName: "ResearchFlow Platform",
+        actor: input.actor,
+        action: "USER_SESSIONS_REVOKED",
+        targetType: "User",
+        targetId: target.id,
+        outcome: "DENIED",
+        errorCode: "SELF_SESSION_REVOCATION",
+        subsystem: "PLATFORM_ADMINISTRATION"
+      });
+      return {
+        ok: false as const,
+        status: 400,
+        error: "Use Sign out to end your own session"
+      };
+    }
+    const now = new Date();
+    const result = await tx.session.updateMany({
+      where: { userId: target.id, revokedAt: null },
+      data: { revokedAt: now, revokedReason: "platform-admin-revocation" }
+    });
+    await recordAuditInTransaction(tx, {
+      workspaceId: null,
+      workspaceName: "ResearchFlow Platform",
+      actor: input.actor,
+      action: "USER_SESSIONS_REVOKED",
+      targetType: "User",
+      targetId: target.id,
+      metadata: { revokedCount: result.count },
+      outcome: "SUCCESS",
+      subsystem: "PLATFORM_ADMINISTRATION"
+    });
+    return { ok: true as const, userId: target.id, revokedCount: result.count };
   });
-  if (!target) return { ok: false as const, status: 404, error: "User not found" };
-  if (target.id === input.actor.id) {
-    return {
-      ok: false as const,
-      status: 400,
-      error: "Use Sign out to end your own session"
-    };
-  }
-  const now = new Date();
-  const result = await prisma.session.updateMany({
-    where: { userId: target.id, revokedAt: null },
-    data: { revokedAt: now, revokedReason: "platform-admin-revocation" }
-  });
-  await recordPlatformAudit({
-    actor: input.actor,
-    action: "USER_SESSIONS_REVOKED",
-    targetType: "User",
-    targetId: target.id,
-    metadata: { revokedCount: result.count }
-  });
-  return { ok: true as const, userId: target.id, revokedCount: result.count };
 }
 
 export type AdminInvitationRow = Awaited<ReturnType<typeof listAdminInvitations>>["invitations"][number];
@@ -372,19 +436,19 @@ export async function listAdminInvitations(input: {
     ...(input.state === "expired" ? { acceptedAt: null, revokedAt: null, expiresAt: { lte: now } } : {}),
     ...(input.state === "pending" ? { acceptedAt: null, revokedAt: null, expiresAt: { gt: now } } : {})
   };
-  const [rows, total] = await Promise.all([
-    prisma.invitation.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: {
-        workspace: { select: { id: true, name: true, status: true, deletedAt: true } },
-        invitedBy: { select: { name: true, email: true } }
-      }
-    }),
-    prisma.invitation.count({ where })
-  ]);
+  const total = await prisma.invitation.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const rows = await prisma.invitation.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (safePage - 1) * pageSize,
+    take: pageSize,
+    include: {
+      workspace: { select: { id: true, name: true, status: true, deletedAt: true } },
+      invitedBy: { select: { name: true, email: true } }
+    }
+  });
   const ids = rows.map((row) => row.id);
   const deliveries = ids.length > 0
     ? await prisma.emailDelivery.findMany({
@@ -428,9 +492,9 @@ export async function listAdminInvitations(input: {
       };
     }),
     total,
-    page,
+    page: safePage,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize))
+    totalPages
   };
 }
 
@@ -451,12 +515,20 @@ export async function createAdminInvitation(input: {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false as const, status: 400, error: "Invalid email address" };
   }
-  const created = await createInvitation({
-    workspace,
-    actor: input.actor,
-    email,
-    role: input.role
-  });
+  const created = await createInvitation(
+    {
+      workspace,
+      actor: input.actor,
+      email,
+      role: input.role
+    },
+    {
+      platformAudit: {
+        actor: input.actor,
+        metadata: { workspaceId: workspace.id, role: input.role }
+      }
+    }
+  );
   const actionUrl = `${getEnv().APP_URL.replace(/\/+$/, "")}/invite/${created.token}`;
   const template = renderInvitationEmail({
     locale: "en",
@@ -475,13 +547,6 @@ export async function createAdminInvitation(input: {
     html: template.html,
     text: template.text
   });
-  await recordPlatformAudit({
-    actor: input.actor,
-    action: "PLATFORM_INVITATION_CREATED",
-    targetType: "Invitation",
-    targetId: created.id,
-    metadata: { workspaceId: workspace.id, role: input.role, deliveryStatus: delivery.status }
-  });
   return {
     ok: true as const,
     invitation: {
@@ -499,22 +564,40 @@ export async function revokeAdminInvitation(input: {
   actor: { id: string; name: string | null };
   invitationId: string;
 }) {
-  const invitation = await prisma.invitation.findUnique({
-    where: { id: input.invitationId },
-    include: { workspace: { select: { name: true } } }
+  return prisma.$transaction(async (tx) => {
+    const invitation = await tx.invitation.findUnique({
+      where: { id: input.invitationId },
+      include: { workspace: { select: { name: true } } }
+    });
+    if (!invitation) return { ok: false as const, status: 404, error: "Invitation not found" };
+    if (invitation.acceptedAt) return { ok: false as const, status: 409, error: "Accepted invitations cannot be revoked" };
+    if (invitation.revokedAt) return { ok: true as const, id: invitation.id };
+    const now = new Date();
+    const updated = await tx.invitation.updateMany({
+      where: { id: invitation.id, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: now }
+    });
+    if (updated.count === 0) {
+      const latest = await tx.invitation.findUnique({
+        where: { id: invitation.id },
+        select: { acceptedAt: true, revokedAt: true }
+      });
+      if (latest?.acceptedAt) return { ok: false as const, status: 409, error: "Accepted invitations cannot be revoked" };
+      return { ok: true as const, id: invitation.id };
+    }
+    await recordAuditInTransaction(tx, {
+      workspaceId: null,
+      workspaceName: "ResearchFlow Platform",
+      actor: input.actor,
+      action: "PLATFORM_INVITATION_REVOKED",
+      targetType: "Invitation",
+      targetId: invitation.id,
+      metadata: { workspaceId: invitation.workspaceId },
+      outcome: "SUCCESS",
+      subsystem: "PLATFORM_ADMINISTRATION"
+    });
+    return { ok: true as const, id: invitation.id };
   });
-  if (!invitation) return { ok: false as const, status: 404, error: "Invitation not found" };
-  if (invitation.acceptedAt) return { ok: false as const, status: 409, error: "Accepted invitations cannot be revoked" };
-  if (invitation.revokedAt) return { ok: true as const, id: invitation.id };
-  await prisma.invitation.update({ where: { id: invitation.id }, data: { revokedAt: new Date() } });
-  await recordPlatformAudit({
-    actor: input.actor,
-    action: "PLATFORM_INVITATION_REVOKED",
-    targetType: "Invitation",
-    targetId: invitation.id,
-    metadata: { workspaceId: invitation.workspaceId }
-  });
-  return { ok: true as const, id: invitation.id };
 }
 
 /**
@@ -550,12 +633,24 @@ export async function resendAdminInvitation(input: {
   if (invitation.role !== "admin" && invitation.role !== "member") {
     return { ok: false as const, status: 400, error: "Invalid invitation role" };
   }
-  const created = await createInvitation({
-    workspace: invitation.workspace,
-    actor: input.actor,
-    email: invitation.email,
-    role: invitation.role
-  });
+  const created = await createInvitation(
+    {
+      workspace: invitation.workspace,
+      actor: input.actor,
+      email: invitation.email,
+      role: invitation.role
+    },
+    {
+      platformAudit: {
+        actor: input.actor,
+        metadata: {
+          workspaceId: invitation.workspace.id,
+          role: invitation.role,
+          resentFrom: invitation.id
+        }
+      }
+    }
+  );
   const actionUrl = `${getEnv().APP_URL.replace(/\/+$/, "")}/invite/${created.token}`;
   const template = renderInvitationEmail({
     locale: "en",
@@ -573,18 +668,6 @@ export async function resendAdminInvitation(input: {
     subject: template.subject,
     html: template.html,
     text: template.text
-  });
-  await recordPlatformAudit({
-    actor: input.actor,
-    action: "PLATFORM_INVITATION_CREATED",
-    targetType: "Invitation",
-    targetId: created.id,
-    metadata: {
-      workspaceId: invitation.workspace.id,
-      role: invitation.role,
-      deliveryStatus: delivery.status,
-      resentFrom: invitation.id
-    }
   });
   return {
     ok: true as const,
@@ -608,24 +691,24 @@ export async function listAdminWorkspaces(input: { query?: string; status?: stri
     ...(query ? { name: { contains: query, mode: "insensitive" } } : {}),
     ...(input.status === "ACTIVE" || input.status === "ARCHIVED" ? { status: input.status } : {})
   };
-  const [rows, total] = await Promise.all([
-    prisma.workspace.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        status: true,
-        createdAt: true,
-        createdBy: { select: { name: true, email: true } },
-        _count: { select: { memberships: { where: { status: "ACTIVE" } }, projects: true, journeys: true, researchTasks: true } }
-      }
-    }),
-    prisma.workspace.count({ where })
-  ]);
+  const total = await prisma.workspace.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const rows = await prisma.workspace.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (safePage - 1) * pageSize,
+    take: pageSize,
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      status: true,
+      createdAt: true,
+      createdBy: { select: { name: true, email: true } },
+      _count: { select: { memberships: { where: { status: "ACTIVE" } }, projects: true, journeys: true, researchTasks: true } }
+    }
+  });
   return {
     workspaces: rows.map((row) => ({
       id: row.id,
@@ -640,9 +723,9 @@ export async function listAdminWorkspaces(input: { query?: string; status?: stri
       tasks: row._count.researchTasks
     })),
     total,
-    page,
+    page: safePage,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize))
+    totalPages
   };
 }
 
@@ -760,8 +843,10 @@ export async function listAdminAudit(input: {
   const from = input.from && !Number.isNaN(Date.parse(input.from)) ? new Date(input.from) : null;
   const to = input.to && !Number.isNaN(Date.parse(input.to)) ? new Date(input.to) : null;
   const where: Prisma.AuditEventWhereInput = {
-    ...(input.action ? { action: input.action as AuditAction } : {}),
-    ...(input.outcome ? { outcome: input.outcome as AuditOutcome } : {}),
+    // Never cast untrusted filter text into Prisma enums; invalid values are
+    // ignored here (the API route rejects them with 400 before calling us).
+    ...(isAuditAction(input.action) ? { action: input.action } : {}),
+    ...(isAuditOutcome(input.outcome) ? { outcome: input.outcome } : {}),
     ...(from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
     ...(query
       ? {
@@ -774,24 +859,24 @@ export async function listAdminAudit(input: {
         }
       : {})
   };
-  const [rows, total] = await Promise.all([
-    prisma.auditEvent.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize
-    }),
-    prisma.auditEvent.count({ where })
-  ]);
+  const total = await prisma.auditEvent.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const rows = await prisma.auditEvent.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip: (safePage - 1) * pageSize,
+    take: pageSize
+  });
   return {
     events: rows.map((row) => ({
       ...row,
       createdAt: row.createdAt.toISOString()
     })),
     total,
-    page,
+    page: safePage,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize))
+    totalPages
   };
 }
 
@@ -844,12 +929,39 @@ export async function getAdminHealth() {
   } catch {
     envOk = false;
   }
-  let storageConfigured = false;
+  let storageCheck: {
+    status: "ok" | "error" | "unconfigured";
+    configured: boolean;
+    backend: "s3" | "vercel-blob" | "none";
+    latencyMs: number | null;
+    source: string;
+  } = {
+    status: "unconfigured",
+    configured: false,
+    backend: "none",
+    latencyMs: null,
+    source: "No private object storage backend is configured (S3_* or BLOB_READ_WRITE_TOKEN)"
+  };
   try {
     const mod = await import("@/lib/private-storage");
-    storageConfigured = mod.isPrivateStorageConfigured();
+    const probe = await mod.probePrivateStorageHealth(3_000);
+    storageCheck = {
+      status: !probe.configured ? "unconfigured" : probe.reachable ? "ok" : "error",
+      configured: probe.configured,
+      backend: probe.backend,
+      latencyMs: probe.latencyMs,
+      source: probe.configured
+        ? "Measured live connectivity probe (S3 HeadBucket or Blob list); no error details exposed"
+        : "No private object storage backend is configured (S3_* or BLOB_READ_WRITE_TOKEN)"
+    };
   } catch {
-    storageConfigured = false;
+    storageCheck = {
+      status: "error",
+      configured: true,
+      backend: "none",
+      latencyMs: null,
+      source: "Storage connectivity probe failed"
+    };
   }
   let emailProvider: ReturnType<typeof configuredEmailProvider> = "none";
   try {
@@ -865,13 +977,86 @@ export async function getAdminHealth() {
   } catch {
     agentRuntimeValid = false;
   }
-  const [backgroundGroups, agentGroups, sandboxGroups, providerGroups, auditSpoolPending, logSink] = await Promise.all([
+  let staleAfterMs = 120_000;
+  try {
+    const { readWorkerConfig } = await import("@/lib/background/config");
+    staleAfterMs = readWorkerConfig().staleAfterMs;
+  } catch {
+    // Invalid worker tuning env: keep default threshold and health remains measurable.
+  }
+  let qdrantCheck: {
+    status: "ok" | "error" | "disabled";
+    latencyMs?: number | null;
+    errorCode?: string;
+    source: string;
+  };
+  try {
+    const { resolveQdrantConfig } = await import("@/lib/qdrant/config");
+    const config = resolveQdrantConfig();
+    if (!config) {
+      qdrantCheck = {
+        status: "disabled",
+        source: "QDRANT_URL is not configured; Qdrant vector retrieval is disabled"
+      };
+    } else {
+      const { createQdrantClient } = await import("@/lib/qdrant/client");
+      const qdrantStartedAt = Date.now();
+      const client = createQdrantClient(
+        { ...config, timeoutMs: Math.min(config.timeoutMs, 3_000) },
+        { retryDelaysMs: [] }
+      );
+      const reachable = await client.health().catch(() => false);
+      qdrantCheck = {
+        status: reachable ? "ok" : "error",
+        latencyMs: Date.now() - qdrantStartedAt,
+        source: "Measured live GET /collections probe against configured QDRANT_URL"
+      };
+    }
+  } catch (error) {
+    qdrantCheck = {
+      status: "error",
+      errorCode:
+        error && typeof error === "object" && "code" in error
+          ? String((error as { code: unknown }).code).slice(0, 80)
+          : "QDRANT_CONFIGURATION_INVALID",
+      source: "Qdrant configuration could not be resolved; see errorCode (no secrets logged)"
+    };
+  }
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - staleAfterMs);
+  const [
+    backgroundGroups,
+    agentGroups,
+    sandboxGroups,
+    providerGroups,
+    auditSpoolPending,
+    logSink,
+    staleRunningLeases,
+    pendingDue,
+    oldestPending
+  ] = await Promise.all([
     prisma.backgroundTask.groupBy({ by: ["status"], _count: { _all: true } }).catch(() => []),
     prisma.agentRun.groupBy({ by: ["status"], _count: { _all: true } }).catch(() => []),
     prisma.agentSandbox.groupBy({ by: ["status"], _count: { _all: true } }).catch(() => []),
     prisma.providerConnection.groupBy({ by: ["status"], where: { revokedAt: null }, _count: { _all: true } }).catch(() => []),
     Promise.resolve().then(() => getAuditSpoolBacklog()).catch(() => 0),
-    Promise.resolve().then(() => getLogSinkStatus()).catch(() => null)
+    Promise.resolve().then(() => getLogSinkStatus()).catch(() => null),
+    prisma.backgroundTask
+      .count({
+        where: {
+          status: "RUNNING",
+          OR: [{ lockedAt: { lt: staleBefore } }, { lockedAt: null, startedAt: { lt: staleBefore } }]
+        }
+      })
+      .catch(() => 0),
+    prisma.backgroundTask.count({ where: { status: "PENDING", runAfter: { lte: now } } }).catch(() => 0),
+    prisma.backgroundTask
+      .findFirst({
+        where: { status: "PENDING", runAfter: { lte: now } },
+        orderBy: { createdAt: "asc" },
+        select: { createdAt: true }
+      })
+      .catch(() => null)
   ]);
   const toCountMap = (groups: Array<{ status: string; _count: { _all: number } }>) => {
     const map: Record<string, number> = {};
@@ -882,6 +1067,11 @@ export async function getAdminHealth() {
   const agents = toCountMap(agentGroups as Array<{ status: string; _count: { _all: number } }>);
   const sandboxes = toCountMap(sandboxGroups as Array<{ status: string; _count: { _all: number } }>);
   const providers = toCountMap(providerGroups as Array<{ status: string; _count: { _all: number } }>);
+  const oldestPendingAgeMs = oldestPending
+    ? Math.max(0, now.getTime() - oldestPending.createdAt.getTime())
+    : null;
+  const overdueQueue = pendingDue > 0 && oldestPendingAgeMs !== null && oldestPendingAgeMs > staleAfterMs;
+  const backgroundDegraded = (background.FAILED ?? 0) > 0 || staleRunningLeases > 0 || overdueQueue;
   return {
     generatedAt: new Date().toISOString(),
     durationMs: Date.now() - startedAt,
@@ -893,10 +1083,7 @@ export async function getAdminHealth() {
         latencyMs: databaseLatencyMs,
         source: "SELECT 1 with in-process timing; sampled on page load"
       },
-      storage: {
-        status: storageConfigured ? ("configured" as const) : ("unconfigured" as const),
-        source: "isPrivateStorageConfigured(); connectivity is exercised on real upload/download paths, not probed here"
-      },
+      storage: storageCheck,
       email: {
         status: emailProvider !== "none" ? ("configured" as const) : ("unconfigured" as const),
         provider: emailProvider,
@@ -911,10 +1098,34 @@ export async function getAdminHealth() {
         source: "AGENT_ENABLED config + AgentRun/AgentSandbox counts; sampled on page load"
       },
       backgroundProcessing: {
-        status: (background.FAILED ?? 0) > 0 ? ("degraded" as const) : ("ok" as const),
+        status: backgroundDegraded ? ("degraded" as const) : ("ok" as const),
         tasks: background,
-        source: "BackgroundTask status counts; sampled on page load"
+        pendingDue,
+        oldestPendingAgeMs,
+        staleRunningLeases,
+        staleAfterMs,
+        source:
+          "Measured BackgroundTask counts, oldest due PENDING age, and RUNNING lease freshness; sampled on page load"
       },
+      workers: {
+        status: staleRunningLeases > 0 ? ("degraded" as const) : (background.RUNNING ?? 0) > 0 ? ("active" as const) : ("idle" as const),
+        runningTasks: background.RUNNING ?? 0,
+        staleLeases: staleRunningLeases,
+        source:
+          "Inferred from BackgroundTask leases; ResearchFlow has no separate worker heartbeat table, so an idle worker cannot be positively confirmed"
+      },
+      queue: {
+        status: overdueQueue ? ("degraded" as const) : ("ok" as const),
+        pending: background.PENDING ?? 0,
+        pendingDue,
+        oldestPendingAgeMs,
+        source: "PostgreSQL is the durable task queue; no Redis dependency exists in this architecture"
+      },
+      redis: {
+        status: "not-used" as const,
+        source: "PostgreSQL is the durable task queue; no Redis client or Redis configuration is used"
+      },
+      qdrant: qdrantCheck,
       eventStream: {
         status: logSink?.file === "ok" ? ("ok" as const) : logSink?.file === "degraded" ? ("degraded" as const) : ("in-process-only" as const),
         fileSink: logSink?.file ?? "unknown",
@@ -928,18 +1139,24 @@ export async function getAdminHealth() {
       }
     },
     metricSources: [
-      "API/DB/background/agent/provider statuses are measured server-side per request with no cache.",
-      "Storage and email report configuration only; no synthetic connectivity or deliverability is claimed.",
+      "API/DB/background/worker/queue/agent/provider statuses are measured server-side per request with no cache.",
+      "Storage reports configuration and probes connectivity when a backend is configured; email reports adapter configuration only (no deliverability claim).",
+      "Qdrant is probed live only when configured; disabled means QDRANT_URL is unset.",
+      "Redis is not part of the current architecture; PostgreSQL is the durable task queue.",
+      "Workers have no separate heartbeat table; liveness is inferred from RUNNING lease freshness and due PENDING age.",
       "Event stream uses the process log ring plus optional durable JSONL sink (LOG_DIR)."
     ]
   };
 }
 
-export async function getAdminProviderOperations() {
-  const [connections, usage] = await Promise.all([
+export async function getAdminProviderOperations(input: { page?: number; pageSize?: number } = {}) {
+  const page = clampPage(input.page);
+  const pageSize = clampPageSize(input.pageSize);
+  const [connections, connectionsTotal, activeGroups, revokedGroups, usage] = await Promise.all([
     prisma.providerConnection.findMany({
       orderBy: [{ revokedAt: "asc" }, { updatedAt: "desc" }],
-      take: 200,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
       select: {
         id: true,
         ownerType: true,
@@ -953,47 +1170,78 @@ export async function getAdminProviderOperations() {
         lastTestError: true,
         revokedAt: true,
         createdAt: true,
-        workspace: { select: { name: true } },
-        user: { select: { email: true, name: true } }
+        workspace: { select: { name: true } }
       }
+    }),
+    prisma.providerConnection.count(),
+    prisma.providerConnection.groupBy({
+      by: ["provider", "status"],
+      where: { revokedAt: null },
+      _count: { _all: true }
+    }),
+    prisma.providerConnection.groupBy({
+      by: ["provider"],
+      where: { revokedAt: { not: null } },
+      _count: { _all: true }
     }),
     getUsageDashboard({ range: "30d", includeUsers: true })
   ]);
-  const counts = new Map<string, { provider: string; total: number; healthy: number; failed: number; untested: number; revoked: number }>();
-  for (const row of connections) {
-    if (!counts.has(row.provider)) {
-      counts.set(row.provider, { provider: row.provider, total: 0, healthy: 0, failed: 0, untested: 0, revoked: 0 });
+  const counts = new Map<
+    string,
+    { provider: string; total: number; healthy: number; failed: number; untested: number; revoked: number }
+  >();
+  const ensure = (provider: string) => {
+    let entry = counts.get(provider);
+    if (!entry) {
+      entry = { provider, total: 0, healthy: 0, failed: 0, untested: 0, revoked: 0 };
+      counts.set(provider, entry);
     }
-    const entry = counts.get(row.provider)!;
-    entry.total += 1;
-    if (row.revokedAt) entry.revoked += 1;
-    else if (row.status === "HEALTHY") entry.healthy += 1;
-    else if (row.status === "FAILED") entry.failed += 1;
-    else entry.untested += 1;
+    return entry;
+  };
+  for (const group of activeGroups) {
+    const entry = ensure(group.provider);
+    const count = group._count._all;
+    entry.total += count;
+    if (group.status === "HEALTHY") entry.healthy += count;
+    else if (group.status === "FAILED") entry.failed += count;
+    else entry.untested += count;
+  }
+  for (const group of revokedGroups) {
+    const entry = ensure(group.provider);
+    const count = group._count._all;
+    entry.total += count;
+    entry.revoked += count;
   }
   return {
     generatedAt: new Date().toISOString(),
     usage,
-    summary: [...counts.values()].map((entry) => ({
-      ...entry,
-      label: isProviderKind(entry.provider) ? PROVIDER_CATALOG[entry.provider].label : entry.provider,
-      executable: isProviderKind(entry.provider) ? PROVIDER_CATALOG[entry.provider].executable : false
-    })),
+    summary: [...counts.values()]
+      .sort((a, b) => a.provider.localeCompare(b.provider))
+      .map((entry) => ({
+        ...entry,
+        label: isProviderKind(entry.provider) ? PROVIDER_CATALOG[entry.provider].label : entry.provider,
+        executable: isProviderKind(entry.provider) ? PROVIDER_CATALOG[entry.provider].executable : false
+      })),
     connections: connections.map((row) => ({
       id: row.id,
       ownerType: row.ownerType,
-      ownerLabel: row.ownerType === "USER" ? row.user?.name ?? row.user?.email ?? "Personal" : row.workspace?.name ?? "Workspace",
+      ownerLabel: row.ownerType === "WORKSPACE" ? row.workspace?.name ?? "Workspace" : "Personal",
       provider: row.provider,
       providerLabel: isProviderKind(row.provider) ? PROVIDER_CATALOG[row.provider].label : row.provider,
       name: row.name,
-      baseUrl: row.baseUrl,
+      // Least privilege: personal endpoint destinations are private configuration.
+      baseUrl: row.ownerType === "WORKSPACE" ? row.baseUrl : null,
       defaultModel: row.defaultModel,
       isDefault: row.isDefault,
       status: row.revokedAt ? "REVOKED" : row.status,
       lastTestedAt: row.lastTestedAt?.toISOString() ?? null,
       lastTestError: row.lastTestError,
       createdAt: row.createdAt.toISOString()
-    }))
+    })),
+    connectionsTotal,
+    connectionsPage: page,
+    connectionsPageSize: pageSize,
+    connectionsTotalPages: Math.max(1, Math.ceil(connectionsTotal / pageSize))
   };
 }
 

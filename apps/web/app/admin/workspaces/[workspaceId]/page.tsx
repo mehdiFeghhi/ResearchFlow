@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { getAdminWorkspaceDetail } from "@/lib/admin/service";
+import { formatAdminDate, formatAdminDateTime } from "@/lib/admin/format";
+import { requirePlatformAdminPage } from "@/lib/platform-admin";
+import { AdminTableScroll } from "@/components/admin/admin-table-scroll";
 
 export default async function AdminWorkspaceDetailPage({
   params
 }: {
   params: Promise<{ workspaceId: string }>;
 }) {
+  const admin = await requirePlatformAdminPage();
+  const locale = await getLocale();
   const { workspaceId } = await params;
   const detail = await getAdminWorkspaceDetail(workspaceId);
   if (!detail) notFound();
@@ -36,7 +41,7 @@ export default async function AdminWorkspaceDetailPage({
         <dl className="mt-3 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="text-muted">{t("status")}</dt><dd className="mt-0.5 font-medium">{workspace.status === "ACTIVE" ? t("statusActiveWorkspace") : t("statusArchived")}</dd></div>
           <div><dt className="text-muted">{t("createdBy")}</dt><dd className="mt-0.5 font-medium">{workspace.createdBy?.name ?? workspace.createdBy?.email ?? "—"}</dd></div>
-          <div><dt className="text-muted">{t("created")}</dt><dd className="mt-0.5">{new Date(workspace.createdAt).toLocaleString()}</dd></div>
+          <div><dt className="text-muted">{t("created")}</dt><dd className="mt-0.5">{formatAdminDateTime(workspace.createdAt, locale, admin.timezone)}</dd></div>
         </dl>
         <div className="mt-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {metrics.map((metric) => (
@@ -56,14 +61,14 @@ export default async function AdminWorkspaceDetailPage({
         {detail.memberships.length === 0 ? (
           <p className="mt-3 text-sm text-muted">{t("empty")}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-start text-xs">
+          <AdminTableScroll label={t("membershipAndOwnership")}>
+            <table aria-label={t("membershipAndOwnership")} className="min-w-full text-start text-xs">
               <thead className="border-b border-border text-muted">
                 <tr>
-                  <th className="py-2 pe-3 text-start font-medium">{t("person")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("role")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("status")}</th>
-                  <th className="py-2 text-start font-medium">{t("joined")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("person")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("role")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("status")}</th>
+                  <th scope="col" className="py-2 text-start font-medium">{t("joined")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -75,14 +80,14 @@ export default async function AdminWorkspaceDetailPage({
                       </Link>
                       <span className="block text-[11px] text-muted" dir="ltr">{membership.email}</span>
                     </td>
-                    <td className="py-2 pe-3">{membership.role}</td>
-                    <td className="py-2 pe-3">{membership.status}</td>
-                    <td className="whitespace-nowrap py-2">{new Date(membership.joinedAt).toLocaleDateString()}</td>
+                    <td className="py-2 pe-3">{membership.role === "owner" ? t("roleOwner") : membership.role === "admin" ? t("inviteRoleAdmin") : t("inviteRoleMember")}</td>
+                    <td className="py-2 pe-3">{membership.status === "ACTIVE" ? t("statusActive") : t("statusDisabled")}</td>
+                    <td className="whitespace-nowrap py-2">{formatAdminDate(membership.joinedAt, locale, admin.timezone)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableScroll>
         )}
       </section>
 
@@ -96,7 +101,7 @@ export default async function AdminWorkspaceDetailPage({
               <li className="py-2" key={event.id}>
                 <p className="font-medium">{event.event ?? event.action} <span className="font-normal text-muted">· {event.outcome}</span></p>
                 <p className="mt-0.5 text-muted">
-                  {event.actorName} · {event.targetType}{event.targetId ? `:${event.targetId}` : ""} · {new Date(event.createdAt).toLocaleString()}
+                  {event.actorName} · {event.targetType}{event.targetId ? `:${event.targetId}` : ""} · {formatAdminDateTime(event.createdAt, locale, admin.timezone)}
                 </p>
               </li>
             ))}

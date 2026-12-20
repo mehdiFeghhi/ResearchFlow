@@ -7,6 +7,7 @@ import {
   deletePdfObject,
   getPdfObject,
   getPdfObjectAcl,
+  headPdfBucket,
   headPdfObject,
   putPdfObject
 } from "@paper-viewer/storage/pdf-storage";
@@ -56,6 +57,69 @@ export function isPrivateStorageConfigured(): boolean {
     return true;
   }
   return Boolean(getEnv().BLOB_READ_WRITE_TOKEN);
+}
+
+
+export type PrivateStorageHealth = {
+  configured: boolean;
+  backend: "s3" | "vercel-blob" | "none";
+  reachable: boolean | null;
+  latencyMs: number | null;
+};
+
+const STORAGE_HEALTH_TIMEOUT_MS = 3_000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("storage-health-timeout")), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
+/**
+ * Measure actual object-storage reachability when a backend is configured.
+ * Never returns error details (endpoints/credentials must not leak into Admin).
+ */
+export async function probePrivateStorageHealth(
+  timeoutMs: number = STORAGE_HEALTH_TIMEOUT_MS
+): Promise<PrivateStorageHealth> {
+  const s3 = getS3Config();
+  if (s3) {
+    const startedAt = Date.now();
+    try {
+      await withTimeout(
+        headPdfBucket({
+          client: createS3Client(s3),
+          bucket: s3.bucket,
+          abortSignal: AbortSignal.timeout(timeoutMs)
+        }),
+        timeoutMs + 250
+      );
+      return { configured: true, backend: "s3", reachable: true, latencyMs: Date.now() - startedAt };
+    } catch {
+      return { configured: true, backend: "s3", reachable: false, latencyMs: Date.now() - startedAt };
+    }
+  }
+  const token = getEnv().BLOB_READ_WRITE_TOKEN;
+  if (token) {
+    const startedAt = Date.now();
+    try {
+      await withTimeout(list({ limit: 1, token }), timeoutMs);
+      return { configured: true, backend: "vercel-blob", reachable: true, latencyMs: Date.now() - startedAt };
+    } catch {
+      return { configured: true, backend: "vercel-blob", reachable: false, latencyMs: Date.now() - startedAt };
+    }
+  }
+  return { configured: false, backend: "none", reachable: null, latencyMs: null };
 }
 
 export function assertPrivateStorageConfigured(): void {

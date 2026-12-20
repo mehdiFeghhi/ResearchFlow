@@ -2427,7 +2427,8 @@
     "tableCacheWrite": "Écriture cache",
     "tableOutput": "Sortie",
     "tableActualCost": "Coût réel",
-    "tableSavings": "Économies"
+    "tableSavings": "Économies",
+    "usageTruncated": "Les totaux d’utilisation couvrent uniquement les {limit} enregistrements les plus récents ; les plus anciens ne sont pas inclus."
   },
   "websites": {
     "eyebrow": "Ressources de recherche",
@@ -2762,7 +2763,7 @@
     "logsTruncated": "les résultats ont été tronqués par l’analyse limitée",
     "logsRange": "Affichage de {from}–{to}",
     "healthTitle": "Santé opérationnelle",
-    "healthSubtitle": "Seuls les contrôles mesurés et les comptes réels de la base de données sont affichés. Le stockage indique la configuration, pas une affirmation de connectivité synthétique.",
+    "healthSubtitle": "Seuls les contrôles mesurés et les comptages réels de la base de données sont affichés. Le stockage indique sa configuration et sonde la connectivité lorsqu’un backend est configuré.",
     "metricSources": "Sources des métriques et collecte",
     "providersTitle": "Opérations des fournisseurs d’IA",
     "providersSubtitle": "État des connexions fournisseur à l’échelle de l’installation et utilisation sur 30 jours tenant compte du cache. Les identifiants et les conversations privées ne sont jamais affichés.",
@@ -2811,7 +2812,20 @@
     "workspacePrivacyNote": "L’administration de la plateforme n’affiche que l’adhésion, le statut et les compteurs ; aucun contenu de recherche privé n’est chargé dans cette console.",
     "recentWorkspaceAudit": "Événements d’audit récents de l’espace de travail",
     "noWorkspaceAudit": "Aucun événement d’audit pour cet espace de travail pour le moment.",
-    "workspaceNotFound": "Espace de travail introuvable."
+    "workspaceNotFound": "Espace de travail introuvable.",
+    "providerHealthy": "Sain",
+    "providerFailed": "Échoué",
+    "providerUntested": "Non testé",
+    "providerRevoked": "Révoqué",
+    "roleOwner": "Propriétaire",
+    "statusDisabled": "Désactivé",
+    "inferenceSharedOnly": "Partagé uniquement",
+    "inferencePersonalOnly": "Personnel uniquement",
+    "inferenceLocalOnly": "Local uniquement",
+    "inferenceExplicitFallback": "Repli explicite",
+    "personalConnection": "Personnel",
+    "usageTruncated": "Les totaux d’utilisation couvrent uniquement les {limit} enregistrements les plus récents ; les plus anciens ne sont pas inclus.",
+    "skipToContent": "Aller au contenu principal"
   },
   "journeyColor": {
     "indigo": "Indigo",

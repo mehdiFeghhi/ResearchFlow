@@ -2427,7 +2427,8 @@
     "tableCacheWrite": "Cache write",
     "tableOutput": "Output",
     "tableActualCost": "Actual cost",
-    "tableSavings": "Savings"
+    "tableSavings": "Savings",
+    "usageTruncated": "Usage totals cover only the most recent {limit} records; older records are not included."
   },
   "websites": {
     "eyebrow": "Research resources",
@@ -2762,7 +2763,7 @@
     "logsTruncated": "results were truncated by the bounded scan",
     "logsRange": "Showing {from}–{to}",
     "healthTitle": "Operational health",
-    "healthSubtitle": "Only measured checks and real database counts are shown. Storage reports configuration, not a synthetic connectivity claim.",
+    "healthSubtitle": "Only measured checks and real database counts are shown. Storage reports configuration and probes connectivity when a backend is configured.",
     "metricSources": "Metric sources and collection",
     "providersTitle": "AI provider operations",
     "providersSubtitle": "Installation-wide provider connection status and 30-day cache-aware usage. Credentials and private conversations are never displayed.",
@@ -2811,7 +2812,20 @@
     "workspacePrivacyNote": "Platform administration shows membership, status and counts only; private research content is never loaded into this console.",
     "recentWorkspaceAudit": "Recent workspace audit events",
     "noWorkspaceAudit": "No audit events for this workspace yet.",
-    "workspaceNotFound": "Workspace not found."
+    "workspaceNotFound": "Workspace not found.",
+    "providerHealthy": "Healthy",
+    "providerFailed": "Failed",
+    "providerUntested": "Untested",
+    "providerRevoked": "Revoked",
+    "roleOwner": "Owner",
+    "statusDisabled": "Disabled",
+    "inferenceSharedOnly": "Shared only",
+    "inferencePersonalOnly": "Personal only",
+    "inferenceLocalOnly": "Local only",
+    "inferenceExplicitFallback": "Explicit fallback",
+    "personalConnection": "Personal",
+    "usageTruncated": "Usage totals cover only the most recent {limit} records; older records are not included.",
+    "skipToContent": "Skip to main content"
   },
   "journeyColor": {
     "indigo": "Indigo",

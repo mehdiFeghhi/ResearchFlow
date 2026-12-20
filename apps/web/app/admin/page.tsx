@@ -1,6 +1,9 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { getAdminOverview } from "@/lib/admin/service";
+import { AdminTableScroll } from "@/components/admin/admin-table-scroll";
+import { formatAdminDateTime, formatAdminTime } from "@/lib/admin/format";
+import { requirePlatformAdminPage } from "@/lib/platform-admin";
 
 function Metric({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -13,6 +16,8 @@ function Metric({ label, value, hint }: { label: string; value: string | number;
 }
 
 export default async function AdminOverviewPage() {
+  const admin = await requirePlatformAdminPage();
+  const locale = await getLocale();
   const overview = await getAdminOverview();
   const t = await getTranslations("admin");
   return (
@@ -29,7 +34,7 @@ export default async function AdminOverviewPage() {
         <Metric label={t("activeAgentRuns")} value={overview.agent.activeRuns} hint={t("failedAgentRunsHint", { count: overview.agent.failedRuns })} />
         <Metric label={t("runningBackgroundTasks")} value={overview.backgroundTasks.RUNNING ?? 0} hint={t("failedBackgroundTasksHint", { count: overview.backgroundTasks.FAILED ?? 0 })} />
         <Metric label={t("healthyProviders")} value={overview.providers.HEALTHY ?? 0} hint={t("failedProvidersHint", { count: overview.providers.FAILED ?? 0 })} />
-        <Metric label={t("emailDeliveries")} value={overview.emailDeliveries.reduce((sum, row) => sum + row.count, 0)} hint={t("generatedAt", { time: new Date(overview.generatedAt).toLocaleTimeString() })} />
+        <Metric label={t("emailDeliveries")} value={overview.emailDeliveries.reduce((sum, row) => sum + row.count, 0)} hint={t("generatedAt", { time: formatAdminTime(overview.generatedAt, locale, admin.timezone) })} />
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -38,20 +43,22 @@ export default async function AdminOverviewPage() {
           {overview.recentWorkspaces.length === 0 ? (
             <p className="mt-3 text-sm text-muted">{t("empty")}</p>
           ) : (
-            <table className="mt-3 min-w-full text-start text-xs">
-              <thead className="border-b border-border text-muted">
-                <tr><th className="py-1.5 pe-2 text-start font-medium">{t("name")}</th><th className="py-1.5 pe-2 text-start font-medium">{t("status")}</th><th className="py-1.5 text-start font-medium">{t("created")}</th></tr>
-              </thead>
+            <AdminTableScroll label={t("recentWorkspaces")}>
+              <table aria-label={t("recentWorkspaces")} className="min-w-full text-start text-xs">
+                <thead className="border-b border-border text-muted">
+                  <tr><th scope="col" className="py-1.5 pe-2 text-start font-medium">{t("name")}</th><th scope="col" className="py-1.5 pe-2 text-start font-medium">{t("status")}</th><th scope="col" className="py-1.5 text-start font-medium">{t("created")}</th></tr>
+                </thead>
               <tbody className="divide-y divide-border">
                 {overview.recentWorkspaces.map((workspace) => (
                   <tr key={workspace.id}>
                     <td className="py-1.5 pe-2"><Link className="font-medium text-accent hover:underline" href={`/admin/workspaces/${workspace.id}`}>{workspace.name}</Link><span className="block text-[11px] text-muted">{workspace.createdBy ?? "—"}</span></td>
-                    <td className="py-1.5 pe-2">{workspace.status}</td>
-                    <td className="whitespace-nowrap py-1.5">{new Date(workspace.createdAt).toLocaleString()}</td>
+                    <td className="py-1.5 pe-2">{workspace.status === "ACTIVE" ? t("statusActiveWorkspace") : t("statusArchived")}</td>
+                    <td className="whitespace-nowrap py-1.5">{formatAdminDateTime(workspace.createdAt, locale, admin.timezone)}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
+                </tbody>
+              </table>
+            </AdminTableScroll>
           )}
         </section>
         <section className="min-w-0 rounded-lg border border-border bg-white p-4 shadow-card">
@@ -66,7 +73,7 @@ export default async function AdminOverviewPage() {
               {overview.recentAudit.map((event) => (
                 <li className="py-2" key={event.id}>
                   <p className="font-medium">{event.action.replaceAll("_", " ")} <span className="font-normal text-muted">· {event.outcome}</span></p>
-                  <p className="mt-0.5 text-muted">{event.actorName} · {event.workspaceName} · {new Date(event.createdAt).toLocaleString()}</p>
+                  <p className="mt-0.5 text-muted">{event.actorName} · {event.workspaceName} · {formatAdminDateTime(event.createdAt, locale, admin.timezone)}</p>
                 </li>
               ))}
             </ul>

@@ -2,7 +2,7 @@ import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
 import { clientIp } from "@/lib/auth/rate-limit";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
-import { readOperationalLogsAfter, sanitizeLogRecord } from "@/lib/logging/tail";
+import { logRecordKey, readOperationalLogsAfter, sanitizeLogRecord } from "@/lib/logging/tail";
 import { requirePlatformAdminApi } from "@/lib/platform-admin";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ const log = createLogger({ category: "USER_ACTIVITY_AUDIT", subsystem: "AUDIT" }
 
 /** Server-Sent Events stream of genuine operational log records with cursor recovery. */
 export async function GET(request: Request) {
-  const auth = await requirePlatformAdminApi();
+  const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const limit = accountFlowLimiter.consume("admin:stream:ip", clientIp(request), 30, 60_000);
   if (!limit.allowed) {
@@ -43,6 +43,7 @@ export async function GET(request: Request) {
       try {
         send("connected", { connectedAt: new Date().toISOString(), cursor: afterParam ?? null });
         let cursor = afterParam;
+        const sentKeys = new Set<string>();
         let tick = 0;
         const startedAt = Date.now();
         while (!closed && Date.now() - startedAt < 30 * 60 * 1000) {
@@ -54,10 +55,19 @@ export async function GET(request: Request) {
             let advanced = false;
             for (const record of batch.records) {
               if (cursor && Date.parse(record.timestamp) < Date.parse(cursor)) continue;
-              // Records exactly at the cursor timestamp are re-sent on poll; the
-              // browser de-duplicates by stable id, so none are lost at boundaries.
+              // Records at the cursor timestamp are returned inclusively so
+              // same-millisecond events are never lost at a batch/reconnect
+              // boundary. Track sent keys per connection to avoid re-sending.
               const safe = sanitizeLogRecord(record);
-              send("log", safe, `${record.timestamp}|${record.event}`);
+              const key = logRecordKey(safe);
+              if (sentKeys.has(key)) continue;
+              sentKeys.add(key);
+              if (sentKeys.size > 4000) {
+                const trimmed = [...sentKeys].slice(-2000);
+                sentKeys.clear();
+                for (const item of trimmed) sentKeys.add(item);
+              }
+              send("log", safe, key);
               if (!cursor || Date.parse(record.timestamp) > Date.parse(cursor)) {
                 cursor = record.timestamp;
                 advanced = true;

@@ -1,7 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import { LiveMonitor } from "@/components/admin/live-monitor";
+import { requirePlatformAdminPage } from "@/lib/platform-admin";
 
 export default async function AdminMonitorPage() {
+  await requirePlatformAdminPage();
   const t = await getTranslations("admin");
   return (
     <div className="space-y-4">

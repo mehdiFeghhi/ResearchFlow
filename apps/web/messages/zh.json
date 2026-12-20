@@ -2427,7 +2427,8 @@
     "tableCacheWrite": "缓存写入",
     "tableOutput": "输出",
     "tableActualCost": "实际费用",
-    "tableSavings": "节省"
+    "tableSavings": "节省",
+    "usageTruncated": "用量总计仅涵盖最近 {limit} 条记录，较早记录未计入。"
   },
   "websites": {
     "eyebrow": "研究资源",
@@ -2762,7 +2763,7 @@
     "logsTruncated": "结果因有界扫描被截断",
     "logsRange": "显示 {from}–{to}",
     "healthTitle": "运行健康",
-    "healthSubtitle": "仅显示实测检查与真实数据库计数。存储仅报告配置状态，不做虚假的连通性声明。",
+    "healthSubtitle": "仅显示实测检查和真实数据库计数。存储会报告配置，并在已配置后端时探测连接性。",
     "metricSources": "指标来源与采集",
     "providersTitle": "AI 提供商运维",
     "providersSubtitle": "全站提供商连接状态与近 30 天缓存感知用量。不会显示凭据和私人对话。",
@@ -2811,7 +2812,20 @@
     "workspacePrivacyNote": "平台管理仅显示成员、状态和计数；不会将此工作区中的私有研究内容加载到此控制台。",
     "recentWorkspaceAudit": "最近的工作区审计事件",
     "noWorkspaceAudit": "此工作区暂无审计事件。",
-    "workspaceNotFound": "未找到工作区。"
+    "workspaceNotFound": "未找到工作区。",
+    "providerHealthy": "正常",
+    "providerFailed": "失败",
+    "providerUntested": "未测试",
+    "providerRevoked": "已撤销",
+    "roleOwner": "所有者",
+    "statusDisabled": "已禁用",
+    "inferenceSharedOnly": "仅共享",
+    "inferencePersonalOnly": "仅个人",
+    "inferenceLocalOnly": "仅本地",
+    "inferenceExplicitFallback": "显式回退",
+    "personalConnection": "个人",
+    "usageTruncated": "用量总计仅涵盖最近 {limit} 条记录，较早记录未计入。",
+    "skipToContent": "跳到主要内容"
   },
   "journeyColor": {
     "indigo": "靛蓝",

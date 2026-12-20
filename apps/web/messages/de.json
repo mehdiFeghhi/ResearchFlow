@@ -2427,7 +2427,8 @@
     "tableCacheWrite": "Cache-Schreibvorgang",
     "tableOutput": "Ausgabe",
     "tableActualCost": "Tatsächliche Kosten",
-    "tableSavings": "Ersparnis"
+    "tableSavings": "Ersparnis",
+    "usageTruncated": "Nutzungssummen decken nur die {limit} neuesten Datensätze ab; ältere Datensätze sind nicht enthalten."
   },
   "websites": {
     "eyebrow": "Forschungsressourcen",
@@ -2762,7 +2763,7 @@
     "logsTruncated": "Ergebnisse wurden durch die begrenzte Suche gekürzt",
     "logsRange": "Anzeige {from}–{to}",
     "healthTitle": "Betriebszustand",
-    "healthSubtitle": "Es werden nur gemessene Prüfungen und echte Datenbankzählungen angezeigt. Der Speicher meldet die Konfiguration, keine synthetische Konnektivitätsbehauptung.",
+    "healthSubtitle": "Es werden nur gemessene Prüfungen und echte Datenbankzählungen angezeigt. Der Speicher meldet seine Konfiguration und prüft die Konnektivität, wenn ein Backend konfiguriert ist.",
     "metricSources": "Metrikquellen und Erfassung",
     "providersTitle": "KI-Anbieterbetrieb",
     "providersSubtitle": "Anbieterverbindungsstatus der gesamten Installation und cachebewusste Nutzung der letzten 30 Tage. Zugangsdaten und private Unterhaltungen werden niemals angezeigt.",
@@ -2811,7 +2812,20 @@
     "workspacePrivacyNote": "Die Plattformverwaltung zeigt nur Mitgliedschaft, Status und Zählerstände; private Forschungsinhalte werden nie in diese Konsole geladen.",
     "recentWorkspaceAudit": "Aktuelle Audit-Ereignisse des Workspaces",
     "noWorkspaceAudit": "Noch keine Audit-Ereignisse für diesen Workspace.",
-    "workspaceNotFound": "Workspace nicht gefunden."
+    "workspaceNotFound": "Workspace nicht gefunden.",
+    "providerHealthy": "Gesund",
+    "providerFailed": "Fehlgeschlagen",
+    "providerUntested": "Ungetestet",
+    "providerRevoked": "Widerrufen",
+    "roleOwner": "Eigentümer",
+    "statusDisabled": "Deaktiviert",
+    "inferenceSharedOnly": "Nur gemeinsam",
+    "inferencePersonalOnly": "Nur persönlich",
+    "inferenceLocalOnly": "Nur lokal",
+    "inferenceExplicitFallback": "Expliziter Fallback",
+    "personalConnection": "Persönlich",
+    "usageTruncated": "Nutzungssummen decken nur die {limit} neuesten Datensätze ab; ältere Datensätze sind nicht enthalten.",
+    "skipToContent": "Zum Hauptinhalt springen"
   },
   "journeyColor": {
     "indigo": "Indigo",

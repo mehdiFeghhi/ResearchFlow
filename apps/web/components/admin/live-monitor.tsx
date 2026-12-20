@@ -5,7 +5,16 @@ import { useTranslations } from "next-intl";
 import { LOG_CATEGORIES, LOG_LEVELS, type LogRecord } from "@/lib/logging/types";
 
 function recordKey(record: LogRecord): string {
-  return [record.timestamp, record.event, record.requestId ?? "", record.jobId ?? "", record.resourceId ?? "", record.message].join("|");
+  return [
+    record.timestamp,
+    record.event,
+    record.requestId ?? "",
+    record.jobId ?? "",
+    record.userId ?? "",
+    record.workspaceId ?? "",
+    record.resourceId ?? "",
+    record.message
+  ].join("|");
 }
 
 type ConnectionState = "connecting" | "connected" | "reconnecting" | "disconnected" | "stale";

@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
-import { getPlatformAdminUser } from "@/lib/platform-admin";
+import { AdminNav } from "@/components/admin/admin-nav";
+import { requirePlatformAdminPage } from "@/lib/platform-admin";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const admin = await getPlatformAdminUser();
-  if (!admin) redirect("/no-access");
+  const admin = await requirePlatformAdminPage();
   const t = await getTranslations("admin");
   const links = [
     { href: "/admin", label: t("navOverview") },
@@ -21,23 +20,19 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   ];
   return (
     <div className="min-h-screen bg-canvas text-ink">
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-canvas/92 backdrop-blur-xl">
+      <a
+        className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded focus:bg-raised focus:px-3 focus:py-2 focus:text-sm focus:text-ink"
+        href="#admin-main"
+      >
+        {t("skipToContent")}
+      </a>
+      <header className="border-b border-border/60 bg-canvas/92 backdrop-blur-xl sm:sticky sm:top-0 sm:z-30">
         <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent">ResearchFlow</p>
             <p className="text-sm font-semibold">{t("consoleTitle")}</p>
           </div>
-          <nav aria-label={t("consoleNav")} className="flex min-w-0 flex-1 flex-wrap gap-1">
-            {links.map((link) => (
-              <Link
-                className="rounded px-2.5 py-1.5 text-xs text-muted transition-colors hover:bg-raised hover:text-ink"
-                href={link.href}
-                key={link.href}
-              >
-                {link.label}
-              </Link>
-            ))}
-          </nav>
+          <AdminNav label={t("consoleNav")} links={links} />
           <div className="flex items-center gap-2 text-xs">
             <span className="hidden text-muted sm:inline">{admin.name ?? admin.email}</span>
             <Link className="rounded border border-border px-2.5 py-1.5 text-muted hover:text-ink" href="/today">{t("backToWorkstation")}</Link>
@@ -47,7 +42,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-[1560px] px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+      <main className="mx-auto max-w-[1560px] px-4 py-6 sm:px-6 lg:px-8" id="admin-main">{children}</main>
     </div>
   );
 }

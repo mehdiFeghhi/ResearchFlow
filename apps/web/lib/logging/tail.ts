@@ -25,9 +25,11 @@ function parseAfter(after: string | Date | undefined): Date {
 }
 
 /**
- * Return records newer than the cursor from the in-process ring and the
- * durable file query, oldest first, deduplicated by a stable record key.
- * Scanning is bounded; a caller reconnects using the last timestamp it saw.
+ * Return records at or after the cursor timestamp from the in-process ring
+ * and the durable file query, oldest first, deduplicated by a stable record
+ * key. Inclusive comparison prevents dropping events that share the cursor
+ * millisecond; callers deduplicate re-sent records by key. Scanning is bounded
+ * and a caller reconnects using the last timestamp it saw.
  */
 export async function readOperationalLogsAfter(input: {
   after?: string | Date;
@@ -44,7 +46,7 @@ export async function readOperationalLogsAfter(input: {
   }).catch(() => null);
   const fileRecords = (fileResult?.records ?? []).filter((record) => {
     const timestamp = Date.parse(record.timestamp);
-    return Number.isFinite(timestamp) && timestamp > after.getTime();
+    return Number.isFinite(timestamp) && timestamp >= after.getTime();
   });
   const merged = new Map<string, LogRecord>();
   for (const record of [...ring, ...fileRecords]) {

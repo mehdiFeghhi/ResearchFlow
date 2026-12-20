@@ -2427,7 +2427,8 @@
     "tableCacheWrite": "نوشتن کش",
     "tableOutput": "خروجی",
     "tableActualCost": "هزینه واقعی",
-    "tableSavings": "صرفه‌جویی"
+    "tableSavings": "صرفه‌جویی",
+    "usageTruncated": "جمع‌های مصرف فقط {limit} رکورد اخیر را پوشش می‌دهند؛ رکوردهای قدیمی‌تر لحاظ نشده‌اند."
   },
   "websites": {
     "eyebrow": "منابع پژوهشی",
@@ -2762,7 +2763,7 @@
     "logsTruncated": "نتیجه‌ها به‌دلیل پیمایش محدود بریده شدند",
     "logsRange": "نمایش {from}–{to}",
     "healthTitle": "سلامت عملیاتی",
-    "healthSubtitle": "فقط بررسی‌های اندازه‌گیری‌شده و شمارش‌های واقعی پایگاه داده نمایش داده می‌شوند. ذخیره‌سازی پیکربندی را گزارش می‌کند، نه ادعای اتصال ساختگی.",
+    "healthSubtitle": "فقط بررسی‌های اندازه‌گیری‌شده و شمارش‌های واقعی پایگاه داده نمایش داده می‌شوند. ذخیره‌سازی پیکربندی را گزارش می‌کند و در صورت پیکربندی پشتیبان، اتصال را بررسی می‌کند.",
     "metricSources": "منابع سنجه و گردآوری",
     "providersTitle": "عملیات ارائه‌دهنده هوش مصنوعی",
     "providersSubtitle": "وضعیت اتصال ارائه‌دهنده در سراسر نصب و مصرف آگاه از نهان ۳۰ روزه. اعتبارنامه‌ها و گفت‌وگوهای خصوصی هرگز نمایش داده نمی‌شوند.",
@@ -2811,7 +2812,20 @@
     "workspacePrivacyNote": "مدیریت سکو فقط عضویت، وضعیت و شمارش‌ها را نشان می‌دهد؛ محتوای پژوهشی خصوصی هرگز در این کنسول بارگیری نمی‌شود.",
     "recentWorkspaceAudit": "رویدادهای اخیر حسابرسی فضای کاری",
     "noWorkspaceAudit": "هنوز رویداد حسابرسی برای این فضای کاری وجود ندارد.",
-    "workspaceNotFound": "فضای کاری پیدا نشد."
+    "workspaceNotFound": "فضای کاری پیدا نشد.",
+    "providerHealthy": "سالم",
+    "providerFailed": "ناموفق",
+    "providerUntested": "آزمایش‌نشده",
+    "providerRevoked": "لغوشده",
+    "roleOwner": "مالک",
+    "statusDisabled": "غیرفعال",
+    "inferenceSharedOnly": "فقط اشتراکی",
+    "inferencePersonalOnly": "فقط شخصی",
+    "inferenceLocalOnly": "فقط محلی",
+    "inferenceExplicitFallback": "بازگشت صریح",
+    "personalConnection": "شخصی",
+    "usageTruncated": "جمع‌های مصرف فقط {limit} رکورد اخیر را پوشش می‌دهند؛ رکوردهای قدیمی‌تر لحاظ نشده‌اند.",
+    "skipToContent": "رفتن به محتوای اصلی"
   },
   "journeyColor": {
     "indigo": "نیلی",

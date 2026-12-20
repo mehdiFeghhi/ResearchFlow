@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { AdminTableScroll } from "@/components/admin/admin-table-scroll";
 import { useState } from "react";
 
 type InvitationRow = {
@@ -10,8 +11,7 @@ type InvitationRow = {
   role: string;
   workspaceName: string;
   state: string;
-  createdAt: string;
-  expiresAt: string;
+  expiresAtLabel: string;
   delivery: { status: string; provider: string } | null;
 };
 
@@ -136,17 +136,17 @@ export function AdminInvitationManager({
 
       <section className="min-w-0 rounded-lg border border-border bg-white p-4 shadow-card">
         {invitations.length === 0 ? <p className="text-sm text-muted">{t("noInvitations")}</p> : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-start text-xs" data-testid="admin-invitations-table">
+          <AdminTableScroll label={t("invitationsTitle")} className="">
+            <table aria-label={t("invitationsTitle")} className="min-w-full text-start text-xs" data-testid="admin-invitations-table">
               <thead className="border-b border-border text-muted">
                 <tr>
-                  <th className="py-2 pe-3 text-start font-medium">{t("email")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("workspace")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("role")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("status")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("delivery")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("expires")}</th>
-                  <th className="py-2 text-end font-medium">{t("actions")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("email")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("workspace")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("role")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("status")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("delivery")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("expires")}</th>
+                  <th scope="col" className="py-2 text-end font-medium">{t("actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -157,7 +157,7 @@ export function AdminInvitationManager({
                     <td className="py-2 pe-3">{invitation.role === "admin" ? t("inviteRoleAdmin") : t("inviteRoleMember")}</td>
                     <td className="py-2 pe-3">{t(`state_${invitation.state}` as "state_pending")}</td>
                     <td className="py-2 pe-3">{invitation.delivery ? `${invitation.delivery.status} (${invitation.delivery.provider})` : "—"}</td>
-                    <td className="whitespace-nowrap py-2 pe-3">{new Date(invitation.expiresAt).toLocaleDateString()}</td>
+                    <td className="whitespace-nowrap py-2 pe-3">{invitation.expiresAtLabel}</td>
                     <td className="py-2 text-end">
                       {invitation.state === "pending" || invitation.state === "expired" ? (
                         <span className="inline-flex flex-wrap justify-end gap-1">
@@ -180,7 +180,7 @@ export function AdminInvitationManager({
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableScroll>
         )}
       </section>
     </div>

@@ -1,6 +1,8 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { CopyTextButton } from "@/components/copy-text-button";
 import { queryAdminLogs } from "@/lib/admin/service";
+import { formatAdminDateTime } from "@/lib/admin/format";
+import { requirePlatformAdminPage } from "@/lib/platform-admin";
 import { LOG_CATEGORIES, LOG_LEVELS } from "@/lib/logging/types";
 
 export default async function AdminLogsPage({
@@ -8,6 +10,8 @@ export default async function AdminLogsPage({
 }: {
   searchParams: Promise<{ search?: string; level?: string; category?: string; subsystem?: string; from?: string; to?: string; offset?: string }>;
 }) {
+  const admin = await requirePlatformAdminPage();
+  const locale = await getLocale();
   const params = await searchParams;
   const offset = Math.max(0, Number(params.offset ?? "0") || 0);
   const data = await queryAdminLogs({
@@ -76,7 +80,7 @@ export default async function AdminLogsPage({
               <li className="py-2" key={`${record.timestamp}-${record.event}-${index}`}>
                 <details>
                   <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                    <span className="w-[9.5rem] shrink-0 font-mono text-[11px] text-muted">{new Date(record.timestamp).toLocaleString()}</span>
+                    <span className="w-[9.5rem] shrink-0 font-mono text-[11px] text-muted">{formatAdminDateTime(record.timestamp, locale, admin.timezone)}</span>
                     <span className={`w-14 shrink-0 font-mono text-[11px] font-semibold ${record.level === "ERROR" || record.level === "CRITICAL" ? "text-danger" : record.level === "WARN" ? "text-warning" : "text-muted"}`}>{record.level}</span>
                     <span className="w-40 shrink-0 truncate font-mono text-[11px] text-muted">{record.category}/{record.subsystem}</span>
                     <span className="min-w-0 flex-1 truncate"><span className="font-mono">{record.event}</span> · {record.message}</span>
