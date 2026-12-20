@@ -1,8 +1,8 @@
 # Admin Security Remediation & Reliability Hardening Report
 
 **Date:** 2026-12-20  
-**Starting commit:** `007e796520835d144ee8f6e5047fed60756b06b6` (`main`) + audit reports commit `20b6c507c07c82fcf2fd8cc7fc3d9c5a81aa01de` (open PR #60, `docs/admin-qa-audit`; preserved and extended on the remediation branch)  
-**Remediation branch:** `fix/admin-security-reliability`  
+**Starting commit:** `007e796520835d144ee8f6e5047fed60756b06b6` (`main`) + audit reports commit `20b6c507c07c82fcf2fd8cc7fc3d9c5a81aa01de` (PR #60, `docs/admin-qa-audit`, merged to `main` as `ec374e004c4c2674b45a350c8fc8495251933ea5` during remediation; its reports/evidence are preserved and extended here)  
+**Remediation branch:** `fix/admin-security-reliability` (rebased ancestry: `20b6c50` is an ancestor of current `origin/main`, so the PR diff contains only remediation changes)  
 **Runtime verified:** Next.js 16.5.3 production build (`next build` + `next start`), Turbopack, Node.js v24.13.0, pnpm 10.30.3, isolated PostgreSQL 16 databases (`rf_admin_remediation_qa_20261220`, `rf_admin_remediation_vitest`, `rf_admin_remediation_inv_test`), Playwright Chromium.  
 **Final verdict:** **CONDITIONAL PASS** — AQ-01 Critical and all confirmed Medium defects are fixed and verified; no Critical/High findings remain. A small set of Low items and environment-dependent probes remain documented below for explicit acceptance.
 
