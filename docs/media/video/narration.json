@@ -1,0 +1,21 @@
+{
+  "opening-identity": "Research does not happen in a single document. It unfolds across papers, evidence, conversations, tasks and time.",
+  "opening-integrated": "ResearchFlow brings that work into one collaborative research workstation.",
+  "workstation-intro": "A shared workspace is the starting point. Every researcher enters the same connected environment, with their own role and their own view.",
+  "workstation-today": "Today gives the team a daily briefing and immediate access to active research.",
+  "library-catalog": "The Library holds canonical papers — one record per source, with topics, projects and reading state kept together.",
+  "library-intelligence": "A canonical paper page keeps metadata, reading state and a live Literature Galaxy portal together.",
+  "library-linked": "Discovery, reading and evidence stay linked to the same source.",
+  "galaxy-atlas": "The Literature Discovery Galaxy maps scholarly relationships as classical folios in a celestial atlas — citations, shared authors and topics, each with explainable provenance.",
+  "galaxy-navigate": "Zoom in, inspect a connection, and follow it across the collection.",
+  "galaxy-return": "Return to origin, and the workstation remembers exactly where the exploration began.",
+  "journey-overview": "Research Journey gives the work spatial form: a living Persian carpet built from researcher-owned paths and shared canonical resources.",
+  "journey-paths": "Each path is one researcher's trajectory. Shared papers appear once, with coordinated, translucent colours showing who contributed what.",
+  "journey-inspect": "Approach the carpet, inspect a node, and follow a path through the evidence.",
+  "journey-return": "Step back to the overview, and the whole research process is visible at a glance.",
+  "assistance-config": "AI assistance is configurable. Providers are connected explicitly; the Agent stays off by default in the supported self-hosted profile.",
+  "assistance-honest": "The operator decides what research assistance is enabled.",
+  "activity-journal": "Activity and time tracking make research visible: timers, confirmed entries and journals connect effort to tasks and projects.",
+  "activity-progress": "Progress, ownership and deliverables stay inside the workstation.",
+  "closing": "ResearchFlow is open source and self-hostable. Research, connected, on your own infrastructure."
+}
