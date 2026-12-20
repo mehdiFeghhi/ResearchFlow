@@ -1,0 +1,38 @@
+Independent verification environment
+Repository: https://github.com/mehdiFeghhi/ResearchFlow
+PR: #61 (OPEN, base main, head fix/admin-security-reliability)
+Exact commit tested: 39a7365375e6eb57ba60291e723233a9b0307042
+origin/main inspected: ec374e004c4c2674b45a350c8fc8495251933ea5 (merge of PR #60; 20b6c50 is ancestor)
+Node: v24.15.0 (official linux-x64 binary, under /tmp/opencode/node24/bin)
+pnpm: 10.30.3
+Next.js: 16.5.3 (Turbopack production build)
+PostgreSQL: 16.14 local, disposable databases rf_admin_verify_20261220 / rf_admin_verify_vitest / rf_admin_verify_inv_test
+Frozen install: pnpm install --frozen-lockfile -> exit 0, lockfile up to date
+Fresh migrations: 85/85 applied to three disposable DBs; partial unique index + PLATFORM_ADMIN_ACCESS_DENIED enum confirmed
+Production build: next build -> exit 0, 81/81 pages generated, Next.js 16.5.3
+TypeScript/lint: pnpm -r lint -> exit 0 (web, core, db, storage)
+
+Independent local test runs (Node v24.15.0):
+Web Vitest:  Test Files  230 passed | 55 skipped (285);       Tests  1910 passed | 556 skipped (2466);    Duration  10.93s (transform 14.71s, setup 0ms, import 51.10s, tests 14.66s, environment 5.99s)
+Invitation PostgreSQL concurrency suite: 1 file, 7 passed, 0 failed
+Core Vitest:  Test Files  25 passed (25);       Tests  246 passed (246);    Duration  611ms (transform 1.05s, setup 0ms, import 1.58s, tests 238ms, environment 3ms)
+Storage Vitest:  Test Files  2 passed (2);       Tests  2 passed (2);    Duration  203ms (transform 69ms, setup 0ms, import 145ms, tests 7ms, environment 0ms)
+DB unit Vitest (env-gated DB tests skipped):  Test Files  17 passed | 16 skipped (33);       Tests  110 passed | 205 skipped (315);    Duration  935ms (transform 1.50s, setup 0ms, import 3.63s, tests 470ms, environment 4ms)
+Playwright admin-security-regression.spec.ts: 13 passed, 0 failed, 0 skipped (independently run twice; 13 passed both times)
+Playwright existing Admin E2E: product-milestone platform administration 1 passed; product-completion platform admin resends 1 passed
+Skipped/blocked explanation: 556 web skips are pre-existing env-gated suites (7 invitation DB tests skipped in default run and executed separately with PostgreSQL); 205 packages/db skips are DB/service-gated; no blocked tests. Full 65-file Playwright suite not run locally; CI Browser E2E passed on PR.
+
+GitHub PR checks at inspection (all completed successfully):
+Analyze (javascript-typescript)	pass	2m6s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849869/job/156004488497	
+Analyze (python)	pass	52s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849869/job/156004488222	
+Browser E2E	pass	10m5s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849817/job/156004569901	
+Build, SBOM and scan the application image	pass	4m28s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849985/job/156004505342	
+CodeQL	pass	3s	https://github.com/mehdiFeghhi/ResearchFlow/runs/156004729930	
+GitGuardian Security Checks	pass	3s	https://dashboard.gitguardian.com	
+PostgreSQL migrations and DB-gated tests	pass	4m31s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849817/job/156004569976	
+Production build	pass	1m26s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849817/job/156004569675	
+Python service contract tests	pass	4m38s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849817/job/156004569846	
+Start the Compose stack and exercise first use	pass	6m43s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849985/job/156004505603	
+Static checks and standard tests	pass	1m46s	https://github.com/mehdiFeghhi/ResearchFlow/actions/runs/50558849817/job/156004569864
+
+Repository state: HEAD 39a7365375e6eb57ba60291e723233a9b0307042; origin/main ec374e0; mergeable MERGEABLE; mergeStateStatus CLEAN; no reviews/comments; original audit evidence unchanged; working tree clean before report commit.

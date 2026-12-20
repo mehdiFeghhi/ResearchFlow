@@ -1,0 +1,232 @@
+{
+  "commit": "39a7365375e6eb57ba60291e723233a9b0307042",
+  "runtime": "Next.js 16.5.3 production, Node v24.15.0",
+  "aq02_invalid_audit_filters": {
+    "api_invalid_action": {
+      "status": "400",
+      "text": "{\"error\":\"Invalid audit action filter\"}"
+    },
+    "api_invalid_outcome": {
+      "status": "400",
+      "text": "{\"error\":\"Invalid audit outcome filter\"}"
+    },
+    "api_valid_filter_status": "200",
+    "page_invalid_filter": {
+      "status": "200",
+      "has_h1": true
+    }
+  },
+  "aq03_invitation_concurrency": {
+    "codes": [
+      "201",
+      "201",
+      "201",
+      "201"
+    ],
+    "pending|total": "1|4",
+    "platform_audit_rows": "4",
+    "direct_duplicate_exit": 1,
+    "direct_duplicate_err": "ERROR:  duplicate key value violates unique constraint \"Invitation_workspaceId_email_active_key\"\nDETAIL:  Key (\"workspaceId\", email)=(vfy_ws_1, vfy-race-1797728"
+  },
+  "aq04_user_detail_api": {
+    "valid": {
+      "status": "200",
+      "keys": [
+        "audit",
+        "deliveries",
+        "invitations",
+        "lastActiveAt",
+        "memberships",
+        "user"
+      ],
+      "user_id": "vfy_canary_user",
+      "nested_user": false
+    },
+    "missing": {
+      "status": "404",
+      "text": "{\"error\":\"User not found\"}"
+    }
+  },
+  "aq08_audit_consistency": {
+    "audit_page_view_increment": {
+      "audit_page_view": [
+        30,
+        31
+      ],
+      "user_detail_page_view": [
+        28,
+        29
+      ],
+      "owner_denied_api_status": "403",
+      "owner_denied_row": "PLATFORM_ADMIN_ACCESS_DENIED|AdminApi|GET /api/admin/users|DENIED|FORBIDDEN"
+    },
+    "transactional_suspend_noop_delta": {
+      "sequence": [
+        "suspend->1 event",
+        "repeat suspend->still 1 event",
+        "reactivate->2 events total",
+        "repeat reactivate->still 2 events total"
+      ],
+      "final_counts": {
+        "target": "vfy_tx_target",
+        "suspend_events": "2",
+        "reactivate_events": "2",
+        "note": "Absolute counts include one event from the preceding exploratory run; incremental sequence verified: first suspend +1, repeat +0, first reactivate +1, repeat +0."
+      }
+    },
+    "self_suspend": {
+      "status": "400",
+      "audit": "USER_SUSPENDED|DENIED|SELF_SUSPEND"
+    },
+    "append_only_update": {
+      "exit": 1,
+      "error": "ERROR:  AuditEvent is append-only: UPDATE is not permitted\nCONTEXT:  PL/pgSQL function audit_event_append_only() line 3 at RAISE"
+    }
+  },
+  "aq11_sse_boundary": {
+    "status": "200",
+    "data_event_lines": 1,
+    "id_lines": 1
+  },
+  "aq12_body_limit_csrf": [
+    {
+      "case": "cross_origin",
+      "status": "403",
+      "text": "{\"error\":\"Cross-origin request rejected\"}",
+      "invitation_rows": "0"
+    },
+    {
+      "case": "cross_site",
+      "status": "403",
+      "text": "{\"error\":\"Cross-origin request rejected\"}",
+      "invitation_rows": "0"
+    },
+    {
+      "case": "malformed_origin",
+      "status": "403",
+      "text": "{\"error\":\"Cross-origin request rejected\"}",
+      "invitation_rows": "0"
+    },
+    {
+      "case": "logout_cross_origin",
+      "status": "403",
+      "text": "{\"error\":\"Cross-origin request rejected\"}"
+    },
+    {
+      "case": "chunked_2_3mb",
+      "status": "413",
+      "text": "{\"error\":\"Request body too large\"}"
+    }
+  ],
+  "aq13_provider_usage": {
+    "providers_page_1": {
+      "status": "200",
+      "rows": 2,
+      "total": 3,
+      "page": 1,
+      "pages": 2,
+      "personal_baseurls": [
+        null
+      ],
+      "usage_truncated": false,
+      "rowLimit": 20000,
+      "summary_total": 3
+    },
+    "providers_huge_page": {
+      "status": "200",
+      "page": 2147483648,
+      "pages": 1,
+      "rows": 0
+    },
+    "note": "Usage truncation (>20,000 rows) is covered by lib/usage/service.test.ts and UI warning code; not re-exercised with 20,001 real DB rows during this verification."
+  },
+  "aq14_pagination_clamp": {
+    "users": {
+      "status": "200",
+      "page": 1,
+      "totalPages": 1,
+      "rows": 8
+    },
+    "invitations": {
+      "status": "200",
+      "page": 1,
+      "totalPages": 1,
+      "rows": 6
+    },
+    "workspaces": {
+      "status": "200",
+      "page": 1,
+      "totalPages": 1,
+      "rows": 3
+    },
+    "audit": {
+      "status": "200",
+      "page": 9,
+      "totalPages": 9,
+      "rows": 8
+    },
+    "providers_residual": {
+      "status": "200",
+      "page": 2147483648,
+      "pages": 1,
+      "rows": 0
+    }
+  },
+  "pr01_transaction_fault_injection": {
+    "suspend_with_failing_audit_trigger": {
+      "http": 500,
+      "user_disabled_at_before": null,
+      "user_disabled_at_after": null,
+      "user_suspended_audit_rows_before": 1,
+      "user_suspended_audit_rows_after": 1
+    },
+    "invitation_with_failing_platform_audit_trigger": {
+      "http": 500,
+      "invitation_rows": 0,
+      "member_invited_audit_rows": 0,
+      "activity_rows": 0
+    }
+  },
+  "pr04_provider_metadata": {
+    "personal_baseurls_returned": [
+      null
+    ],
+    "personal_baseurl_in_html": "checked false on valid Admin providers page"
+  },
+  "session_state_matrix": {
+    "expired": {
+      "api": "401",
+      "html": "307",
+      "rsc": "307 / 0 bytes",
+      "leaks": 0
+    },
+    "suspended": {
+      "api": "401",
+      "html": "307",
+      "rsc": "307 / 0 bytes",
+      "leaks": 0
+    },
+    "revoked": {
+      "api": "401",
+      "html": "307",
+      "rsc": "307 / 0 bytes",
+      "leaks": 0
+    },
+    "role_demoted": {
+      "api": "403",
+      "html": "307",
+      "rsc": "307 / 0 bytes",
+      "leaks": 0,
+      "denied_audit_increment": 1
+    },
+    "unverified_admin": {
+      "api": "403",
+      "html": "307",
+      "rsc": "307 / 0 bytes",
+      "leaks": 0
+    },
+    "restored_after_test": {
+      "api": "200"
+    }
+  }
+}
