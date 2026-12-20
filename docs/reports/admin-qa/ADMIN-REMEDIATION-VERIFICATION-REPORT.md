@@ -236,3 +236,53 @@ No code changes are required for the security-critical remediation itself. Per i
   - `browser-ui-verification.json` — 66-context browser/axe summary, locales, themes, IV-01 details
   - `environment-and-test-results.txt` — exact environment, commands/counts, CI check output, repo state
 - **Existing remediation records preserved:** `docs/reports/admin-qa/ADMIN-REMEDIATION-REPORT.md`, `ADMIN-DEFECT-REGISTER.md`, `ADMIN-RELEASE-READINESS.md`, `evidence/remediation/`; original audit reports/evidence unchanged.
+
+---
+
+## Addendum — Post-Verification Closure of IV-01 and IV-02 (2026-12-20)
+
+> This addendum is appended during final remediation closure. Sections 1–9 above are the preserved independent verification record for commit `39a7365375e6eb57ba60291e723233a9b0307042`; the historical **CONDITIONAL PASS** verdict and its conditions are not rewritten here.
+
+### Scope and commits
+
+- **PR:** #61 (`fix/admin-security-reliability` → `main`), base `main` at `ec374e004c4c2674b45a350c8fc8495251933ea5`.
+- **Prior verified commit:** `39a7365375e6eb57ba60291e723233a9b0307042`; subsequent verification-report commit `1a7d571bac2115e35645798538ebe2d234c24585` held all 11 CI checks green and had no review comments.
+- **Closure implementation commits:** `1ee36ec` (IV-01 overflow wrapping) and `b17e291` (IV-02 provider pagination clamp). Documentation closure is the final commit on the same branch. No unrelated changes or existing security-test removals/weakenings were introduced.
+
+### IV-01 resolution
+
+- **Status:** Fixed at `/admin` and `/admin/workspaces/[workspaceId]`.
+- **Change:** Targeted wrapping and `min-w-0` on recent-audit list text, workspace-detail heading/ID/created-by metadata, and recent workspace-audit text; workspace identifier retains `dir="ltr"` and logical RTL layout is preserved. Tables continue to use focusable named `AdminTableScroll` regions. No global overflow clipping/hiding was added.
+- **Regression test:** `apps/web/tests/admin-overflow-regression.spec.ts` covers long unbroken workspace IDs/names, audit event/actor/target tokens and member strings across `/admin` and `/admin/workspaces/[workspaceId]` at 1440, 375, and 320 px in `en` (LTR) and `fa` (RTL) — 12 route contexts. Result: **1 passed, 0 failed**.
+
+### IV-02 resolution
+
+- **Status:** Fixed for `GET /api/admin/providers`.
+- **Change:** `getAdminProviderOperations()` counts first, computes `connectionsTotalPages`, and clamps the normalized page to `[1, totalPages]` before querying rows, matching the other Admin list functions. Malformed, negative, zero, fractional and infinite pages normalize to page 1; huge/out-of-range values including `2147483648` return the last valid page with rows. Existing response contract and `pageSize` clamping are unchanged.
+- **Regression tests:** 9 unit tests added to `apps/web/lib/admin/service.test.ts` (`19 passed` total); new API regression test added to `apps/web/tests/admin-security-regression.spec.ts` covering malformed/empty/zero/negative/fractional/infinite, `totalPages+1`, `999999`, `2147483648`, and `9007199254740991` (`14 passed` total including the preserved AQ-01 regression suite).
+
+### Addendum re-test results (Node.js v24.15.0)
+
+| Suite | Result |
+|---|---|
+| `apps/web` Vitest (`pnpm --filter @paper-viewer/web test`) | **1,919 passed, 0 failed, 556 skipped** (2,475 total) |
+| PostgreSQL invitation concurrency (`ADMIN_QA_TEST_DATABASE_URL` disposable DB) | **7 passed, 0 failed** |
+| `@paper-viewer/core` Vitest | **246 passed, 0 failed** |
+| `@paper-viewer/storage` Vitest | **2 passed, 0 failed** |
+| `@paper-viewer/db` unit Vitest | **110 passed, 0 failed, 205 skipped** |
+| Playwright IV-01 (`admin-overflow-regression.spec.ts`) | **1 passed, 0 failed** (12 route contexts) |
+| Playwright Admin regressions + AQ-01 suite (`admin-security-regression.spec.ts`) | **14 passed, 0 failed** |
+| Existing Admin E2E (`product-milestone` platform administration; `product-completion` platform admin resends) | **2 passed, 0 failed** |
+| `pnpm -r lint` (TypeScript web/core/db/storage) | **exit 0** |
+| `pnpm --filter @paper-viewer/web build` | **success**, Next.js 16.5.3, **81/81** pages |
+| Fresh disposable PostgreSQL 16.14 migrations | **85/85 applied** |
+
+**Skip note:** 556 Web skips are pre-existing environment-gated suites (including the 7 invitation DB tests executed separately against PostgreSQL); 205 `packages/db` skips are env-gated DB/service tests; 0 blocked. No existing security test was removed or weakened.
+
+### Addendum backend conditions
+
+Protocol-level checks for S3 `HeadBucket` (AWS SDK against local S3-compatible Moto) and Qdrant `GET /collections` (real local Qdrant) were completed in the independent verification, as was local integration testing of healthy/unhealthy/recovery/timeout behavior. Vercel Blob was only unit-tested with mocks. Actual target-environment AWS S3, Vercel Blob, and Qdrant verification remains pending and required before production enablement; no production credentials or fabricated external integration results were used.
+
+### Addendum verdict
+
+**PASS for Admin remediation closure** — IV-01 and IV-02 are fixed, AQ-01 regression tests remain passing, relevant Admin tests and production build pass under Node.js v24.15.0, no new Critical/High/Medium issues exist, and remaining Low limitations are explicitly documented in `ADMIN-DEFECT-REGISTER.md` (Section 6.3) and `FINAL-ADMIN-REMEDIATION-CLOSURE.md`. PR #61 remains unmerged and ready for human-approved merge; production readiness is not claimed until target-environment backend verification is completed.

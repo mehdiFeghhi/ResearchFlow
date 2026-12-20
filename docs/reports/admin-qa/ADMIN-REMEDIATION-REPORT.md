@@ -220,3 +220,42 @@
 7. **Unchanged scope:** Full 65-file Playwright suite and monorepo service tests were not run in full; only Admin-focused suites plus existing Admin specs were executed. No load/soak test was performed. Audit reports and original evidence remain preserved; no production data modification.
 
 **Final assessment:** Critical AQ-01 is eliminated in the production build with comprehensive HTML/RSC/page/API/session/RBAC regression coverage, and AQ-02 through AQ-13/AQ-15 plus key reliability findings are fixed and verified. With only Low/product-decision and environment-specific residuals remaining, the remediation is **CONDITIONAL PASS** for release consideration after explicit acceptance of Section 5 items.
+
+---
+
+## 6. Final Remediation Closure — IV-01 and IV-02 (2026-12-20)
+
+> Sections 1–5 above are the remediation-author record at the original remediation stage. The independent verification report (`ADMIN-REMEDIATION-VERIFICATION-REPORT.md`) verified commit `39a7365375e6eb57ba60291e723233a9b0307042` and issued **CONDITIONAL PASS** with two new Low findings, IV-01 and IV-02. This section records their closure on the same PR #61 branch (`fix/admin-security-reliability`), without rewriting the historical record.
+
+### 6.1 IV-01 — Admin horizontal overflow — Fixed
+
+- **Routes:** `/admin`, `/admin/workspaces/[workspaceId]`.
+- **Implementation commit:** `1ee36ec` (`fix(admin): wrap long workspace and audit tokens without page overflow`).
+- **Root cause:** Unbroken long workspace/audit/member tokens escaped flex/grid/text containers in the overview recent-audit list, workspace-detail heading and metadata, and workspace-detail recent-audit list.
+- **Fix:** Added targeted `min-w-0` plus wrapping utilities (`break-words`, `[overflow-wrap:anywhere]`, and `break-all` on the LTR workspace identifier) in `apps/web/app/admin/page.tsx` and `apps/web/app/admin/workspaces/[workspaceId]/page.tsx`. Existing `AdminTableScroll` focusable/named regions are preserved; no global `overflow-x: hidden/clip` was introduced and no content was removed. RTL/LTR behavior and `dir="ltr"` on identifiers are preserved.
+- **Regression tests:** New `apps/web/tests/admin-overflow-regression.spec.ts` seeds long unbroken workspace identifier/name, long audit event/actor/target tokens, and long unbroken member name/email. It asserts `/admin` and `/admin/workspaces/[workspaceId]` have no document/body overflow, no hidden/clip global overflow, wrapped text/readable content, and keyboard-focusable table regions at 1440, 375, and 320 px in `en` (LTR) and `fa` (RTL) — 12 route contexts. Result: **1 passed, 0 failed**.
+
+### 6.2 IV-02 — Provider pagination clamp — Fixed
+
+- **Endpoint:** `GET /api/admin/providers` → `getAdminProviderOperations()` in `apps/web/lib/admin/service.ts`.
+- **Implementation commit:** `b17e291` (`fix(admin): clamp provider pagination page to valid totalPages range`).
+- **Fix:** Count connections first, compute `connectionsTotalPages`, clamp normalized page to `Math.min(page, connectionsTotalPages)` and use that safe page for `skip`/response metadata, matching the other four Admin list functions. Malformed, negative, zero, fractional and infinite page inputs normalize to page 1 via existing `clampPage`; out-of-range and extremely large integers (including `2147483648`) clamp to the last valid page with real rows. Response fields and `pageSize` clamp contract are unchanged.
+- **Regression tests:** Added 9 unit tests in `apps/web/lib/admin/service.test.ts` and an API regression test in `apps/web/tests/admin-security-regression.spec.ts`. Results: `service.test.ts` **19 passed, 0 failed**; Admin Playwright suite including the new API test **14 passed, 0 failed**.
+
+### 6.3 Final verification results (Node.js v24.15.0)
+
+- `pnpm --filter @paper-viewer/web test` → **1,919 passed, 0 failed, 556 skipped** (2,475 total; 230 passed files / 55 skipped files).
+- Real-PostgreSQL invitation concurrency suite (`lib/admin/invitation-concurrency.db.test.ts`, isolated disposable DB) → **7 passed, 0 failed**.
+- `@paper-viewer/core` → **246 passed**; `@paper-viewer/storage` → **2 passed**; `@paper-viewer/db` unit run → **110 passed, 0 failed, 205 skipped**.
+- Admin Playwright: IV-01 `admin-overflow-regression.spec.ts` **1 passed**; `admin-security-regression.spec.ts` (AQ-01 regression suite + all Admin regressions + new IV-02 API test) **14 passed, 0 failed**; existing Admin E2E (`product-milestone` platform administration and `product-completion` platform admin resends) **2 passed, 0 failed**.
+- `pnpm -r lint` (TypeScript for web/core/db/storage) → **exit 0**.
+- `pnpm --filter @paper-viewer/web build` → **success**, Next.js **16.5.3**, **81/81** static pages generated under Node.js v24.15.0.
+- Fresh disposable PostgreSQL 16.14 databases → **85/85** migrations applied.
+- No existing security tests were weakened or removed.
+- AQ-01 regression suite remains passing; all 11 remote PR checks were green at the prior verified head `1a7d571`, and the closure commits must re-pass CI on the updated PR head.
+
+### 6.4 Remaining accepted limitations and backend conditions
+
+The remaining Low/operational items and their classification (impact, v0.1.0 relevance, remediation necessity, explicit risk acceptance, deferral safety) are recorded in `ADMIN-DEFECT-REGISTER.md` Section 6.3 and `FINAL-ADMIN-REMEDIATION-CLOSURE.md`. Target-environment verification of AWS S3, Vercel Blob, and Qdrant remains a production-enablement condition; it does not block PR merge of code that does not claim production readiness.
+
+**Closure verdict:** **PASS** for Admin remediation closure — IV-01 and IV-02 fixed, AQ-01 regression suite passing, relevant Admin tests and production build successful, no new Critical/High/Medium issues, and remaining Low limitations explicitly documented. PR #61 is ready for human-approved merge; not merged, and production readiness is not claimed until target-environment backend verification is completed.
