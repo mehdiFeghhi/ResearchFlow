@@ -137,13 +137,17 @@ def parse_s3_config(env: dict[str, str]) -> dict[str, object] | None:
         raise HealthcheckConfigError(
             "S3_ENDPOINT, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are all required"
         )
-    parsed = urllib.parse.urlsplit(endpoint)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+    try:
+        parsed = urllib.parse.urlsplit(endpoint)
+        hostname = parsed.hostname
+    except ValueError as error:
+        raise HealthcheckConfigError("S3_ENDPOINT must be an http(s) URL with a host") from error
+    if parsed.scheme not in ("http", "https") or not hostname:
         raise HealthcheckConfigError("S3_ENDPOINT must be an http(s) URL with a host")
     if parsed.username or parsed.password:
         raise HealthcheckConfigError("S3_ENDPOINT must not embed credentials")
     force_path_style = env.get("S3_FORCE_PATH_STYLE", "true").strip().lower() != "false"
-    if not force_path_style and ":" in (parsed.hostname or ""):
+    if not force_path_style and ":" in hostname:
         raise HealthcheckConfigError(
             "S3 virtual-hosted-style requests are not supported for IPv6 endpoint "
             "literals; set S3_FORCE_PATH_STYLE=true"

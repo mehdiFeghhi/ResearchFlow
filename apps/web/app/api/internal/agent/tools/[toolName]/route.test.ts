@@ -79,4 +79,20 @@ describe("POST /api/internal/agent/tools/[toolName] — correlation", () => {
     const secondCall = mocks.executeToolCall.mock.calls.at(-1)?.[0] as { requestId?: string };
     expect(secondCall.requestId).toMatch(/^req_[0-9a-f]{24}$/);
   });
+
+  it("keeps HTTP correlation separate from a caller-supplied gateway idempotency key", async () => {
+    const response = await POST(
+      toolRequest(
+        { session_id: "session-1", args: {}, requestId: "req_body-idempotency" },
+        { "x-request-id": "req_header-correlation" }
+      ),
+      params
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-request-id")).toBe("req_header-correlation");
+    expect(mocks.executeToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId: "req_body-idempotency" })
+    );
+  });
 });

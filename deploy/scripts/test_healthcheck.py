@@ -446,6 +446,8 @@ class S3ProbeTests(unittest.TestCase):
         with self.assertRaises(healthcheck.HealthcheckConfigError):
             healthcheck.parse_s3_config({"S3_ENDPOINT": "not-a-url", "S3_ACCESS_KEY_ID": "a", "S3_SECRET_ACCESS_KEY": "b"})
         with self.assertRaises(healthcheck.HealthcheckConfigError):
+            healthcheck.parse_s3_config({"S3_ENDPOINT": "http://[::1", "S3_ACCESS_KEY_ID": "a", "S3_SECRET_ACCESS_KEY": "b"})
+        with self.assertRaises(healthcheck.HealthcheckConfigError):
             healthcheck.parse_s3_config({"S3_ENDPOINT": "http://user:pass@127.0.0.1:9000", "S3_ACCESS_KEY_ID": "a", "S3_SECRET_ACCESS_KEY": "b"})
         with self.assertRaises(healthcheck.HealthcheckConfigError):
             healthcheck.parse_s3_config({"S3_ENDPOINT": "http://127.0.0.1:9000"})

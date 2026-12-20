@@ -22,7 +22,7 @@ and required HTTP 200 for the `minio` check. MinIO implements that endpoint; AWS
 `deploy/scripts/healthcheck.py` now performs a **generic, authenticated, bucket-scoped S3 `HeadBucket`** using AWS Signature Version 4:
 
 - Uses the same `S3_*` configuration as the application: `S3_ENDPOINT`, `S3_REGION` (default `us-east-1`), `S3_BUCKET` (default `paper-pdfs`), `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` (default `true`).
-- Supports both path-style (`HEAD /<bucket>`) and virtual-hosted-style (`Host: <bucket>.<host>`) requests; rejects invalid endpoints and endpoints with embedded credentials. IPv6 endpoint literals use bracketed path-style addressing (`Host: [::1]:9000`); virtual-hosted style with an IPv6 literal is rejected with an explicit configuration error (`S3_FORCE_PATH_STYLE=true` is required) rather than constructing an invalid URL.
+- Supports both path-style (`HEAD /<bucket>`) and virtual-hosted-style (`Host: <bucket>.<host>`) requests; rejects invalid endpoints and endpoints with embedded credentials. Malformed endpoint URLs, including malformed IPv6 literals such as `http://[::1`, are converted to a structured `HealthcheckConfigError` (reported as a `misconfigured` `s3` check) instead of raising an uncaught `ValueError` traceback. IPv6 endpoint literals use bracketed path-style addressing (`Host: [::1]:9000`); virtual-hosted style with an IPv6 literal is rejected with an explicit configuration error (`S3_FORCE_PATH_STYLE=true` is required) rather than constructing an invalid URL.
 - Never follows HTTP redirects. Both the S3 probe and `http_json` probes (including Qdrant API-key requests) use a no-redirect `urllib` opener, so the original method is preserved, `Authorization`/API-key headers are never forwarded to a `Location` target, and a redirected 200 cannot be reported as healthy.
 - Sends a signed `HEAD` request with bounded socket timeout (`--s3-timeout`, default 5 s), `x-amz-content-sha256` of the empty payload, `x-amz-date` and SigV4 `Authorization`.
 - Requires no MinIO root/global credentials; it uses the same bucket-scoped application identity as the app. The bucket policy must allow the bucket-scoped `HeadBucket` operation (the existing provisioning policy grants bucket-level `ListBucket`, which AWS/MinIO accept for `HeadBucket`).
@@ -66,7 +66,7 @@ and required HTTP 200 for the `minio` check. MinIO implements that endpoint; AWS
 - Invalid credentials/access denied (401/403 → `auth`).
 - Service unavailable (503 → `unavailable`), connection refused (unavailable, redacted).
 - Timeout (slow server with short timeout → `timeout`).
-- Endpoint misconfiguration (wrong region 301 with bucket-region hint; 400; invalid URL; embedded credentials; incomplete config).
+- Endpoint misconfiguration (wrong region 301 with bucket-region hint; 400; invalid URL including malformed IPv6 literal; embedded credentials; incomplete config).
 - Credential redaction in output and details (access key, signing value, Authorization, signature absent); env-file parsing tested with non-sensitive configuration and `main` credential redaction tested with in-memory environment patching (no credential-like fixture written to disk).
 - Exit codes 0 / 1 / 2 via `main` with local HTTP servers.
 - MinIO readiness disabled by default and explicit opt-in behavior.
