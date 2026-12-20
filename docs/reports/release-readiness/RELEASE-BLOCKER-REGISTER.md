@@ -25,4 +25,5 @@
 - Full evidence: `docs/reports/release-readiness/remediation/evidence/`.
 - Detailed remediation reports: `docs/reports/release-readiness/remediation/P0-REMEDIATION-REPORT.md`, `REQUEST-BODY-LIMITS.md`, `PDF-REPLACEMENT-VALIDATION.md`, `S3-HEALTHCHECK-COMPATIBILITY.md`.
 - Overall verdict: **CONDITIONAL PASS** — all three findings fixed and covered by regression tests; independent review findings F-01–F-09 closed/tracked as recorded in `P0-REMEDIATION-REPORT.md` §8; live production AWS S3 and real MinIO/Compose target verification remain outstanding and are explicitly not claimed.
+- CI on implementation commit `4991f216e2de1f8635e62bc6dfe002c9d01722fe`: all nine required checks green, standalone CodeQL code-scanning check green, zero open code-scanning alerts, GitGuardian green; PR #62 remains open and unmerged with human review/approval outstanding.
 - Out-of-scope audit findings (AUD-03, AUD-05, AUD-06, AUD-07, AUD-08) are unchanged by this remediation PR.
