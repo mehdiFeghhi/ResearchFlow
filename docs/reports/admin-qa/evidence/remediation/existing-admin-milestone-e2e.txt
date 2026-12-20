@@ -1,0 +1,6 @@
+.                                        |  WARN  Unsupported engine: wanted: {"node":">=24.15.0"} (current: {"node":"v24.13.0","pnpm":"10.30.3"})
+
+Running 1 test using 1 worker
+
+[1/1] [chromium] › tests/product-milestone.spec.ts:216:7 › platform administration, live monitor, logs, health and providers › denies non-admin access and lets platform admins manage users, invitations and observability
+  1 passed (11.9s)

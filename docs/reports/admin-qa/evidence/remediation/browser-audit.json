@@ -1,0 +1,2855 @@
+{
+  "lightDesktop": [
+    {
+      "page": "/admin",
+      "mode": "light-desktop",
+      "wallMs": 753,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1151,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Platform overview"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 3,
+          "scopedThs": 3,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(229, 231, 235)",
+          "width": 1376,
+          "height": 218
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 678,
+          "height": 579
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 678,
+          "height": 579
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 125
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 78,
+      "loadEventMs": 124,
+      "transferSize": 48509,
+      "resourceCount": 35,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/users",
+      "mode": "light-desktop",
+      "wallMs": 746,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1653,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Users"
+      ],
+      "tables": [
+        {
+          "rows": 25,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 1361
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 71,
+      "loadEventMs": 80,
+      "transferSize": 49087,
+      "resourceCount": 50,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/users/qa_victim_1",
+      "mode": "light-desktop",
+      "wallMs": 659,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1358,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "QA Victim User"
+      ],
+      "tables": [
+        {
+          "rows": 1,
+          "ths": 4,
+          "scopedThs": 4,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1036,
+          "height": 253
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1036,
+          "height": 127
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1036,
+          "height": 90
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1036,
+          "height": 90
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 53,
+      "loadEventMs": 68,
+      "transferSize": 48779,
+      "resourceCount": 32,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/invitations",
+      "mode": "light-desktop",
+      "wallMs": 625,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1000,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Invitations"
+      ],
+      "tables": [
+        {
+          "rows": 10,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 199
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 436
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 127
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 59,
+      "loadEventMs": 64,
+      "transferSize": 48068,
+      "resourceCount": 30,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/workspaces",
+      "mode": "light-desktop",
+      "wallMs": 631,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1000,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Workspaces"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 8,
+          "scopedThs": 8,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 318
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 44,
+      "loadEventMs": 44,
+      "transferSize": 47548,
+      "resourceCount": 35,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/workspaces/qa_ws_1",
+      "mode": "light-desktop",
+      "wallMs": 677,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1169,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "QA Active Workspace One"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 4,
+          "scopedThs": 4,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 237
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 249
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 426
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 47,
+      "loadEventMs": 47,
+      "transferSize": 48350,
+      "resourceCount": 37,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/monitor",
+      "mode": "light-desktop",
+      "wallMs": 10576,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 3706,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Live system monitor"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 52
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 91
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 3334
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 50,
+      "loadEventMs": 58,
+      "transferSize": 47126,
+      "resourceCount": 31,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/logs",
+      "mode": "light-desktop",
+      "wallMs": 689,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 3755,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Operational logs"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 3403
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 99,
+      "loadEventMs": 100,
+      "transferSize": 62716,
+      "resourceCount": 30,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "url": "http://127.0.0.1:3000/api/admin/monitor/stream?after=2026-12-20T00%3A08%3A59.838Z",
+          "err": "net::ERR_ABORTED"
+        }
+      ],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/audit",
+      "mode": "light-desktop",
+      "wallMs": 659,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1223,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Platform audit log"
+      ],
+      "tables": [
+        {
+          "rows": 25,
+          "ths": 6,
+          "scopedThs": 6,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 1038
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 77,
+      "loadEventMs": 77,
+      "transferSize": 49316,
+      "resourceCount": 30,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/health",
+      "mode": "light-desktop",
+      "wallMs": 613,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1867,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Operational health"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(229, 231, 235)",
+          "width": 1376,
+          "height": 1444
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 182
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 44,
+      "loadEventMs": 45,
+      "transferSize": 49483,
+      "resourceCount": 29,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 13
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/providers",
+      "mode": "light-desktop",
+      "wallMs": 657,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1000,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "AI provider operations"
+      ],
+      "tables": [
+        {
+          "rows": 2,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        },
+        {
+          "rows": 0,
+          "ths": 5,
+          "scopedThs": 5,
+          "caption": false
+        },
+        {
+          "rows": 4,
+          "ths": 5,
+          "scopedThs": 5,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 185
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 181
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1376,
+          "height": 250
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 89,
+      "loadEventMs": 89,
+      "transferSize": 48053,
+      "resourceCount": 29,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "th-has-data-cells",
+            "nodes": 1
+          }
+        ]
+      }
+    }
+  ],
+  "darkDesktop": [
+    {
+      "page": "/admin",
+      "mode": "dark-desktop",
+      "wallMs": 684,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1151,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Platform overview"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 3,
+          "scopedThs": 3,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(229, 231, 235)",
+          "width": 1376,
+          "height": 218
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 678,
+          "height": 579
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 678,
+          "height": 579
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 125
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 56,
+      "loadEventMs": 94,
+      "transferSize": 48516,
+      "resourceCount": 35,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/users",
+      "mode": "dark-desktop",
+      "wallMs": 709,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1653,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Users"
+      ],
+      "tables": [
+        {
+          "rows": 25,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 1361
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 65,
+      "loadEventMs": 73,
+      "transferSize": 49082,
+      "resourceCount": 51,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/users/qa_victim_1",
+      "mode": "dark-desktop",
+      "wallMs": 646,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1419,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "QA Victim User"
+      ],
+      "tables": [
+        {
+          "rows": 1,
+          "ths": 4,
+          "scopedThs": 4,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1036,
+          "height": 253
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1036,
+          "height": 127
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1036,
+          "height": 90
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1036,
+          "height": 90
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 64,
+      "loadEventMs": 70,
+      "transferSize": 48802,
+      "resourceCount": 32,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/invitations",
+      "mode": "dark-desktop",
+      "wallMs": 658,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1000,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Invitations"
+      ],
+      "tables": [
+        {
+          "rows": 10,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 199
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 436
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 127
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 77,
+      "loadEventMs": 83,
+      "transferSize": 48069,
+      "resourceCount": 30,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/workspaces",
+      "mode": "dark-desktop",
+      "wallMs": 638,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1000,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Workspaces"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 8,
+          "scopedThs": 8,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 318
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 52,
+      "loadEventMs": 52,
+      "transferSize": 47546,
+      "resourceCount": 35,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/workspaces/qa_ws_1",
+      "mode": "dark-desktop",
+      "wallMs": 654,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1169,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "QA Active Workspace One"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 4,
+          "scopedThs": 4,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 237
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 249
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 426
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 44,
+      "loadEventMs": 46,
+      "transferSize": 48342,
+      "resourceCount": 37,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/monitor",
+      "mode": "dark-desktop",
+      "wallMs": 10596,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 3706,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Live system monitor"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 52
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 91
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 3334
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 75,
+      "loadEventMs": 76,
+      "transferSize": 47136,
+      "resourceCount": 31,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/logs",
+      "mode": "dark-desktop",
+      "wallMs": 679,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 3755,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Operational logs"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 3403
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 89,
+      "loadEventMs": 90,
+      "transferSize": 62764,
+      "resourceCount": 30,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "url": "http://127.0.0.1:3000/api/admin/monitor/stream?after=2026-12-20T00%3A09%3A21.321Z",
+          "err": "net::ERR_ABORTED"
+        }
+      ],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/audit",
+      "mode": "dark-desktop",
+      "wallMs": 702,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1223,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Platform audit log"
+      ],
+      "tables": [
+        {
+          "rows": 25,
+          "ths": 6,
+          "scopedThs": 6,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 1038
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 86,
+      "loadEventMs": 87,
+      "transferSize": 49280,
+      "resourceCount": 30,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/health",
+      "mode": "dark-desktop",
+      "wallMs": 613,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1867,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Operational health"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(229, 231, 235)",
+          "width": 1376,
+          "height": 1444
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 182
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 40,
+      "loadEventMs": 41,
+      "transferSize": 49484,
+      "resourceCount": 29,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 13
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/providers",
+      "mode": "dark-desktop",
+      "wallMs": 610,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "dark",
+      "themePref": "dark",
+      "bodyBg": "rgb(7, 12, 21)",
+      "bodyColor": "rgb(238, 244, 251)",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "scrollHeight": 1000,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "AI provider operations"
+      ],
+      "tables": [
+        {
+          "rows": 2,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        },
+        {
+          "rows": 0,
+          "ths": 5,
+          "scopedThs": 5,
+          "caption": false
+        },
+        {
+          "rows": 4,
+          "ths": 5,
+          "scopedThs": 5,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 185
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 181
+        },
+        {
+          "bg": "rgb(16, 27, 46)",
+          "color": "rgb(238, 244, 251)",
+          "borderColor": "rgb(36, 50, 74)",
+          "width": 1376,
+          "height": 250
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 40,
+      "loadEventMs": 42,
+      "transferSize": 48041,
+      "resourceCount": 29,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "th-has-data-cells",
+            "nodes": 1
+          }
+        ]
+      }
+    }
+  ],
+  "mobileLight": [
+    {
+      "page": "/admin",
+      "mode": "mobile-375",
+      "wallMs": 641,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 2397,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Platform overview"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 3,
+          "scopedThs": 3,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(229, 231, 235)",
+          "width": 343,
+          "height": 888
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 281
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 739
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 174
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 46,
+      "loadEventMs": 100,
+      "transferSize": 48512,
+      "resourceCount": 17,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 7
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/users",
+      "mode": "mobile-375",
+      "wallMs": 696,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 1995,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Users"
+      ],
+      "tables": [
+        {
+          "rows": 25,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 1425
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 65,
+      "loadEventMs": 72,
+      "transferSize": 49086,
+      "resourceCount": 29,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 112
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/users/qa_victim_1",
+      "mode": "mobile-375",
+      "wallMs": 623,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 2359,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "QA Victim User"
+      ],
+      "tables": [
+        {
+          "rows": 1,
+          "ths": 4,
+          "scopedThs": 4,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 430
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 143
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 90
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 90
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 69,
+      "loadEventMs": 75,
+      "transferSize": 48841,
+      "resourceCount": 20,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 7
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/invitations",
+      "mode": "mobile-375",
+      "wallMs": 591,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 1627,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Invitations"
+      ],
+      "tables": [
+        {
+          "rows": 10,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 374
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 740
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 229
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 53,
+      "loadEventMs": 58,
+      "transferSize": 48066,
+      "resourceCount": 18,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 44
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/workspaces",
+      "mode": "mobile-375",
+      "wallMs": 608,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 812,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Workspaces"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 8,
+          "scopedThs": 8,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 516
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 41,
+      "loadEventMs": 44,
+      "transferSize": 47546,
+      "resourceCount": 25,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 22
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/workspaces/qa_ws_1",
+      "mode": "mobile-375",
+      "wallMs": 599,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 1833,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "QA Active Workspace One"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 4,
+          "scopedThs": 4,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 747
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 265
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 538
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 57,
+      "loadEventMs": 57,
+      "transferSize": 48347,
+      "resourceCount": 21,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 9
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/monitor",
+      "mode": "mobile-375",
+      "wallMs": 10553,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 5986,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Live system monitor"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 86
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 250
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 5354
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 48,
+      "loadEventMs": 55,
+      "transferSize": 47128,
+      "resourceCount": 21,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 6
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/logs",
+      "mode": "mobile-375",
+      "wallMs": 634,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 6081,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Operational logs"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 5403
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 85,
+      "loadEventMs": 86,
+      "transferSize": 62350,
+      "resourceCount": 20,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "url": "http://127.0.0.1:3000/api/admin/monitor/stream?after=2026-12-20T00%3A09%3A42.695Z",
+          "err": "net::ERR_ABORTED"
+        }
+      ],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 7
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/audit",
+      "mode": "mobile-375",
+      "wallMs": 619,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 1970,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Platform audit log"
+      ],
+      "tables": [
+        {
+          "rows": 25,
+          "ths": 6,
+          "scopedThs": 6,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 1698
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 76,
+      "loadEventMs": 77,
+      "transferSize": 49216,
+      "resourceCount": 19,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 112
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/health",
+      "mode": "mobile-375",
+      "wallMs": 584,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 3203,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "Operational health"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(229, 231, 235)",
+          "width": 343,
+          "height": 2574
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 342
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 45,
+      "loadEventMs": 45,
+      "transferSize": 49475,
+      "resourceCount": 19,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 19
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/providers",
+      "mode": "mobile-375",
+      "wallMs": 579,
+      "title": "ResearchFlow — Collaborative Research Workstation",
+      "lang": "en",
+      "dir": "ltr",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "scrollHeight": 1378,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "AI provider operations"
+      ],
+      "tables": [
+        {
+          "rows": 2,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        },
+        {
+          "rows": 0,
+          "ths": 5,
+          "scopedThs": 5,
+          "caption": false
+        },
+        {
+          "rows": 4,
+          "ths": 5,
+          "scopedThs": 5,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 250
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 471
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 343,
+          "height": 362
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 92,
+      "navOverflow": true,
+      "domContentLoadedMs": 40,
+      "loadEventMs": 40,
+      "transferSize": 48046,
+      "resourceCount": 19,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 15
+          },
+          {
+            "id": "th-has-data-cells",
+            "nodes": 1
+          }
+        ]
+      }
+    }
+  ],
+  "faDesktop": [
+    {
+      "page": "/admin",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 706,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 1151,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "نمای کلی سکوی کار"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 3,
+          "scopedThs": 3,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(229, 231, 235)",
+          "width": 1216,
+          "height": 218
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 598,
+          "height": 579
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 598,
+          "height": 579
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 125
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 62,
+      "loadEventMs": 102,
+      "transferSize": 57155,
+      "resourceCount": 35,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/users",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 772,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 1653,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "کاربران"
+      ],
+      "tables": [
+        {
+          "rows": 25,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 1361
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 78,
+      "loadEventMs": 79,
+      "transferSize": 57604,
+      "resourceCount": 49,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/users/qa_victim_1",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 670,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 1523,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "QA Victim User"
+      ],
+      "tables": [
+        {
+          "rows": 1,
+          "ths": 4,
+          "scopedThs": 4,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 876,
+          "height": 253
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 876,
+          "height": 127
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 876,
+          "height": 90
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 876,
+          "height": 90
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 70,
+      "loadEventMs": 76,
+      "transferSize": 57612,
+      "resourceCount": 32,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/invitations",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 647,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 979,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "دعوت‌ها"
+      ],
+      "tables": [
+        {
+          "rows": 10,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 199
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 436
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 127
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 70,
+      "loadEventMs": 70,
+      "transferSize": 56668,
+      "resourceCount": 30,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/workspaces",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 665,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 900,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "فضاهای کاری"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 8,
+          "scopedThs": 8,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 318
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 62,
+      "loadEventMs": 62,
+      "transferSize": 56004,
+      "resourceCount": 35,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/workspaces/qa_ws_1",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 714,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 1169,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "QA Active Workspace One"
+      ],
+      "tables": [
+        {
+          "rows": 3,
+          "ths": 4,
+          "scopedThs": 4,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 237
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 249
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 426
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 91,
+      "loadEventMs": 91,
+      "transferSize": 56817,
+      "resourceCount": 37,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/monitor",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 10558,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 3706,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "پایشگر زنده سامانه"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 52
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 91
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 3334
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 40,
+      "loadEventMs": 51,
+      "transferSize": 55562,
+      "resourceCount": 31,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "page": "/admin/logs",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 700,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 3777,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "گزارش‌های عملیاتی"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 3403
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 98,
+      "loadEventMs": 98,
+      "transferSize": 70527,
+      "resourceCount": 30,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [
+        {
+          "url": "http://127.0.0.1:3000/api/admin/monitor/stream?after=2026-12-20T00%3A10%3A03.746Z",
+          "err": "net::ERR_ABORTED"
+        }
+      ],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/audit",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 685,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 1223,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "گزارش حسابرسی سکوی کار"
+      ],
+      "tables": [
+        {
+          "rows": 25,
+          "ths": 6,
+          "scopedThs": 6,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 1038
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 73,
+      "loadEventMs": 73,
+      "transferSize": 57742,
+      "resourceCount": 29,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 1
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/health",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 663,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 1867,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "سلامت عملیاتی"
+      ],
+      "tables": [],
+      "sections": [
+        {
+          "bg": "rgba(0, 0, 0, 0)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(229, 231, 235)",
+          "width": 1216,
+          "height": 1444
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 182
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 61,
+      "loadEventMs": 61,
+      "transferSize": 58163,
+      "resourceCount": 29,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "nodes": 13
+          }
+        ]
+      }
+    },
+    {
+      "page": "/admin/providers",
+      "mode": "fa-rtl-desktop",
+      "wallMs": 632,
+      "title": "ResearchFlow — ایستگاه کاری پژوهشی مشارکتی",
+      "lang": "fa",
+      "dir": "rtl",
+      "theme": "light",
+      "themePref": "light",
+      "bodyBg": "rgb(242, 236, 223)",
+      "bodyColor": "rgb(31, 42, 51)",
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "scrollHeight": 900,
+      "hasHorizontalOverflow": false,
+      "h1s": [
+        "عملیات ارائه‌دهنده هوش مصنوعی"
+      ],
+      "tables": [
+        {
+          "rows": 2,
+          "ths": 7,
+          "scopedThs": 7,
+          "caption": false
+        },
+        {
+          "rows": 0,
+          "ths": 5,
+          "scopedThs": 5,
+          "caption": false
+        },
+        {
+          "rows": 4,
+          "ths": 5,
+          "scopedThs": 5,
+          "caption": false
+        }
+      ],
+      "sections": [
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 185
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 181
+        },
+        {
+          "bg": "rgb(251, 247, 237)",
+          "color": "rgb(31, 42, 51)",
+          "borderColor": "rgb(216, 205, 183)",
+          "width": 1216,
+          "height": 250
+        }
+      ],
+      "whiteBgElements": 0,
+      "navLinkCount": 9,
+      "navHeight": 65,
+      "navOverflow": false,
+      "domContentLoadedMs": 43,
+      "loadEventMs": 44,
+      "transferSize": 56590,
+      "resourceCount": 29,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "badResponses": [],
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "th-has-data-cells",
+            "nodes": 1
+          }
+        ]
+      }
+    }
+  ],
+  "interactions": {},
+  "keyboard": {},
+  "screenshots": [
+    "/tmp/opencode/admin-shots/light_admin.png",
+    "/tmp/opencode/admin-shots/light_admin_users.png",
+    "/tmp/opencode/admin-shots/light_admin_audit.png",
+    "/tmp/opencode/admin-shots/light_admin_health.png",
+    "/tmp/opencode/admin-shots/dark_admin.png",
+    "/tmp/opencode/admin-shots/dark_admin_users.png",
+    "/tmp/opencode/admin-shots/dark_admin_audit.png",
+    "/tmp/opencode/admin-shots/dark_admin_health.png",
+    "/tmp/opencode/admin-shots/mobile_admin.png",
+    "/tmp/opencode/admin-shots/mobile_admin_users.png",
+    "/tmp/opencode/admin-shots/mobile_admin_invitations.png",
+    "/tmp/opencode/admin-shots/mobile_admin_monitor.png",
+    "/tmp/opencode/admin-shots/fa_admin.png",
+    "/tmp/opencode/admin-shots/fa_admin_users.png",
+    "/tmp/opencode/admin-shots/fa_admin_workspaces.png"
+  ]
+}

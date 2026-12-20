@@ -92,3 +92,38 @@ Before requesting RC approval again:
 **QA/Security disposition:** **REJECT for release candidate** until the mandatory blockers above are resolved and re-verified. No automatic merge, release, tag, deploy, or production change was performed by this audit.
 
 **Reports:** `ADMIN-QA-EXECUTIVE-REPORT.md`, `ADMIN-FEATURE-COVERAGE-MATRIX.md`, `ADMIN-SECURITY-AUDIT.md`, `ADMIN-UX-AND-ACCESSIBILITY-AUDIT.md`, `ADMIN-TEST-RESULTS.md`, `ADMIN-DEFECT-REGISTER.md`, `ADMIN-RELEASE-READINESS.md`, plus sanitized `evidence/` artifacts and `apps/web/tests/admin-security-regression.spec.ts`.
+
+---
+
+## 8. Remediation Update (2026-12-20) — Post-Fix Re-Qualification
+
+> The original audit assessment above (FAIL) is preserved as historical evidence. This section records the remediation milestone on branch `fix/admin-security-reliability` (starting from audit commit `20b6c50` / main baseline `007e796`). Full details are in `ADMIN-REMEDIATION-REPORT.md`; new evidence is under `evidence/remediation/`.
+
+### Updated verdict: **CONDITIONAL PASS**
+
+**AQ-01 is demonstrably resolved in the Next.js 16.5.3 production build:**
+- `requirePlatformAdminPage()` now gates the layout and **every Admin page before any data fetch**. Unauthorized HTML requests return `307 Location: /no-access`; final probes found **0 data leaks across 22 anonymous + 22 non-admin HTML checks**, and **all 44 unauthorized RSC checks returned empty bodies**.
+- The new 13-test Playwright regression suite uses unique canary user/workspace/invitation/provider/audit values across every Admin page, nested routes, direct APIs, manipulated IDs, expired/suspended/revoked/demoted sessions, and proves no canary or Admin table markup appears in any unauthorized HTML/RSC response.
+- Valid PlatformAdmin requests still receive 200 and all expected data; client-side RSC navigation works.
+
+**Fixed and verified:** AQ-01, AQ-02, AQ-03, AQ-04, AQ-05, AQ-06, AQ-07, AQ-08 (all Medium/Critical), plus Low AQ-09, AQ-10, AQ-11, AQ-12, AQ-13 provider/usage, and AQ-15; PR-01/PR-03/PR-04/PR-05 addressed; PR-02 health measurements added. See `ADMIN-DEFECT-REGISTER.md` §1.1.
+
+**Evidence-backed final test results:**
+- Existing Web Vitest suite: **1,910 passed, 0 failed, 556 skipped** (2,466 total; 55 skipped files are environment-gated, including the new 7-test DB suite).
+- New isolated PostgreSQL invitation concurrency suite: **7 passed, 0 failed**.
+- Core Vitest: **246 passed, 0 failed**.
+- New Admin security/regression Playwright suite: **13 passed, 0 failed** (the previous 6 `test.fail()` defect repros were converted to normal passing tests).
+- Existing Admin Playwright specs: **2 passed, 0 failed**.
+- Production build (`next build`, Next.js 16.5.3 Turbopack): **success** (81/81 pages); TypeScript lint (`tsc --noEmit`): **exit 0**; fresh DB migrations incl. partial unique index/enum: **success**.
+- Browser/axe final audit: 44 page-contexts — **0 overflow, 0 axe violations, 0 page errors, 0 console errors** across light/dark/mobile/fa contexts; all 6 locales hydrate cleanly; 320px header height reduced 339px → 92px.
+- **Total final executed tests: 2,178 passed, 0 failed, 549 effectively skipped, 0 blocked.**
+
+### Remaining conditions / deferred Low items requiring acceptance
+1. **AQ-13 workspace selector cap (Low):** `AdminInvitationsManager` still receives the first 100 workspaces; >100 workspace installations need selector pagination/search. Provider/usage truncation is now explicit (pagination + `truncated`/`rowLimit` metadata + UI warning).
+2. **AQ-14 workspace metric semantics (Low):** archived-inclusion semantics for Projects/Tasks/Journeys vs ACTIVE-only Library resources remain a product-labeling decision; API pagination bounds are fixed.
+3. **Worker heartbeat architecture:** health accurately infers worker liveness from BackgroundTask lease freshness and due queue age (source text states no heartbeat table exists); a dedicated heartbeat table is future enhancement.
+4. **Configured external probes:** S3 `HeadBucket`/Blob list and Qdrant live probes are implemented and unit-tested with mocks; QA env was unconfigured, so live configured-backend probes should be exercised in the target deployment.
+5. **CSRF non-browser path:** origin/Sec-Fetch-Site validation + SameSite=Lax covers browser flows; clients omitting both headers continue to be accepted (documented).
+6. **Environment limitation:** Node 24.13.0 < declared engine `>=24.15.0`; full 65-file E2E suite and load/soak tests were not run (Admin-focused scopes executed).
+
+**Release recommendation after remediation:** Ready for release-candidate consideration / independent review with the above Low residuals and deployment-environment backend probes explicitly accepted and verified. No Critical/High Admin security findings remain within the tested scope.

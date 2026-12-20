@@ -32,6 +32,33 @@
 **Confirmed defects:** 15 — Critical 1, High 0, Medium 7, Low 7.  
 **Potential risks:** 5 — Medium 2, Low 3.
 
+## 1.1 Remediation Status Update (2026-12-20)
+
+> Original findings above are preserved verbatim as historical audit evidence. Remediation details, root causes, changed files, and new evidence are in `ADMIN-REMEDIATION-REPORT.md` and `evidence/remediation/`. Branch: `fix/admin-security-reliability`; verified on production Next.js 16.5.3 build with 13 passing Playwright security regressions, 7 isolated-PostgreSQL concurrency tests, 14 new unit tests, full web/core suites, and production browser/axe checks.
+
+| ID | Original severity | Remediation status | Verification evidence |
+|---|---|---|---|
+| AQ-01 | Critical | **Fixed — verified** | Page-level `requirePlatformAdminPage()` on layout + all 11 pages before data fetch; unauthorized HTML returns 307 `/no-access` with 0/22 canary/data leaks and all 44 RSC responses empty. `evidence/remediation/verification-probes.txt`, `evidence/remediation/regression-e2e-final.txt` |
+| AQ-02 | Medium | **Fixed — verified** | Enum validation + API 400; page 200; unit/API tests. `evidence/remediation/verification-probes.txt`, `admin/service.test.ts` |
+| AQ-03 | Medium | **Fixed — verified** | Partial unique index migration + advisory xact lock + P2002 retry; 4 concurrent API requests leave 1 pending/4 total; 7/7 DB isolation tests pass. `evidence/remediation/invitation-db-test.txt`, `verification-probes.txt` |
+| AQ-04 | Medium | **Fixed — verified** | Canonical `{ user, lastActiveAt, memberships, invitations, deliveries, audit }` GET/PATCH shape; no `user.user` nesting; test passes. |
+| AQ-05 | Medium | **Fixed — verified** | Deterministic server formatting with explicit locale/timezone; preformatted client labels; all 6 locales zero page errors. `evidence/remediation/inspect-ui-final.txt` |
+| AQ-06 | Medium | **Fixed — verified** | Grid/aside/header/input overflow constraints + break rules; long canary at 1440/375/320/fa1280 has no overflow; final browser audit 0 overflow. `evidence/remediation/browser-audit-summary.txt` |
+| AQ-07 | Medium | **Fixed — verified** | Shared focusable `AdminTableScroll` regions with accessible names; final axe audit 0 violations across 44 contexts. |
+| AQ-08 | Medium | **Fixed — verified** | Page `AUDIT_VIEWED` + `PLATFORM_ADMIN_ACCESS_DENIED` DENIED audit + transactional mutation audits + idempotent no-op; DB probe/regression pass. |
+| AQ-09 | Low | **Fixed — verified** | Responsive horizontal-scroll mobile nav, non-sticky mobile header, skip link; 320px header height 339px → 92px. |
+| AQ-10 | Low | **Fixed — verified** | Localized provider headers/statuses, workspace roles/membership/inference labels, dates; fa UI scan shows no raw enums. `evidence/remediation/fa-label-check.txt` |
+| AQ-11 | Low | **Fixed — verified** | Inclusive cursor timestamp + per-connection sent-key dedup + aligned client/server record keys; boundary probe delivered once. `evidence/remediation/sse-boundary-proof.txt` |
+| AQ-12 | Low | **Fixed — verified** | Admin mutation routes use streaming bounded `readJsonBody`; chunked 2.3 MB body returns 413. `evidence/remediation/verification-probes.txt` |
+| AQ-13 | Low | **Fixed — verified (provider/usage); workspace selector cap deferred** | Provider pagination + DB-wide summary aggregation; usage `truncated`/row-limit metadata + UI warning; personal owner/baseUrl minimized; unit/E2E tests. Workspace selector remains first 100 workspaces (deferred Low). |
+| AQ-14 | Low | **Partially fixed — pagination clamped; metric semantics deferred** | Huge page normalized to last page with rows; archived/active metric inclusion labels remain product decision (deferred Low). |
+| AQ-15 | Low | **Fixed — verified** | Focusable labeled table regions, named tables, `scope="col"`, `aria-current`, skip link; axe/regression pass. |
+| PR-01 | Potential Medium | **Addressed** | Admin mutations audit transactionally; view/denial events remain best-effort by design. |
+| PR-02 | Potential Medium | **Addressed with residual** | Storage live probe + Qdrant live probe + queue/worker/Redis indicators; worker heartbeat remains inferred (architectural residual). |
+| PR-03 | Potential Low | **Addressed** | Explicit Origin/Sec-Fetch-Site validation on Admin mutations + logout; SameSite=Lax retained. |
+| PR-04 | Potential Low | **Addressed** | Personal provider owner identity/baseUrl no longer exposed; generic Personal label. |
+| PR-05 | Potential Low | **Addressed** | Platform-account mutation advisory lock, transactional audit, idempotent no-op; sequential last-writer-wins retained. |
+
 ---
 
 ## 2. Confirmed Defect Details

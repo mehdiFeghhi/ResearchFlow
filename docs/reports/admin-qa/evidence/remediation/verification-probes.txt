@@ -1,0 +1,56 @@
+=== AQ-01 unauthorized HTML/RSC leak proof ===
+anonymous	/admin	307	/no-access	153186	[]	307	0
+anonymous	/admin/users	307	/no-access	153685	[]	307	0
+anonymous	/admin/users/qa_victim_1	307	/no-access	154443	[]	307	0
+anonymous	/admin/invitations	307	/no-access	153910	[]	307	0
+anonymous	/admin/workspaces	307	/no-access	153695	[]	307	0
+anonymous	/admin/workspaces/qa_ws_1	307	/no-access	154237	[]	307	0
+anonymous	/admin/monitor	307	/no-access	153848	[]	307	0
+anonymous	/admin/logs	307	/no-access	153842	[]	307	0
+anonymous	/admin/audit	307	/no-access	153685	[]	307	0
+anonymous	/admin/health	307	/no-access	153687	[]	307	0
+anonymous	/admin/providers	307	/no-access	153693	[]	307	0
+nonadmin	/admin	307	/no-access	153186	[]	307	0
+nonadmin	/admin/users	307	/no-access	153685	[]	307	0
+nonadmin	/admin/users/qa_victim_1	307	/no-access	154443	[]	307	0
+nonadmin	/admin/invitations	307	/no-access	153910	[]	307	0
+nonadmin	/admin/workspaces	307	/no-access	153695	[]	307	0
+nonadmin	/admin/workspaces/qa_ws_1	307	/no-access	154237	[]	307	0
+nonadmin	/admin/monitor	307	/no-access	153848	[]	307	0
+nonadmin	/admin/logs	307	/no-access	153842	[]	307	0
+nonadmin	/admin/audit	307	/no-access	153685	[]	307	0
+nonadmin	/admin/health	307	/no-access	153687	[]	307	0
+nonadmin	/admin/providers	307	/no-access	153693	[]	307	0
+RESULT html_leaks=0/22 rsc_nonempty=0/22
+
+=== AQ-02 invalid audit filters ===
+action=NOT_A_REAL_ACTION 400 {"error":"Invalid audit action filter"}
+outcome=NOPE 400 {"error":"Invalid audit outcome filter"}
+action=USER_SUSPENDED 200 {"events":[{"id":"cmxv36l10002si0wa8cssgj4k","workspaceId":null,"workspaceName":"ResearchFlow Platfo
+page invalid filter 200 bytes 191117
+
+=== AQ-03 concurrent invitations ===
+codes ['201', '201', '201', '201'] pending|total 1|8
+
+=== AQ-04 user detail API shape ===
+status 200 top_keys ['audit', 'deliveries', 'invitations', 'lastActiveAt', 'memberships', 'user'] nested_user_has_user False user_id qa_victim_1
+
+=== AQ-13 providers pagination/metadata + usage fields ===
+status 200 connections 2 total 4 pages 2 page 1 summary_total 4
+personal baseUrls [None, None] usage_truncated False rowLimit 20000 includedRows 0
+
+=== AQ-12 bounded JSON + CSRF ===
+declared 2.3MB 413 {"error":"Request body too large"}
+chunked 2.3MB 413 {"error":"Request body too large"}
+cross-origin 403 {"error":"Cross-origin request rejected"}
+
+=== AQ-14 huge page normalization ===
+status 200 page 2 totalPages 2 rows 12
+
+=== health checks ===
+status 200 checks {'api': 'ok', 'environment': 'ok', 'database': 'ok', 'storage': 'unconfigured', 'email': 'configured', 'agentRuntime': 'disabled', 'backgroundProcessing': 'degraded', 'workers': 'idle', 'queue': 'ok', 'redis': 'not-used', 'qdrant': 'disabled', 'eventStream': 'ok', 'providers': 'degraded'}
+storage {'status': 'unconfigured', 'configured': False, 'backend': 'none'} qdrant {'status': 'disabled', 'source': 'QDRANT_URL is not configured; Qdrant vector retrieval is disabled'}
+redis not-used workers idle queue ok
+
+=== AQ-08 audit recording ===
+page_audit_view 44 -> 45 denied_audit 74 -> 75

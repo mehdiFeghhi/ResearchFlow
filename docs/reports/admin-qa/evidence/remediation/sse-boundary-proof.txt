@@ -1,0 +1,5 @@
+SSE cursor boundary and per-connection dedup verification (production Next.js 16.5.3 build)
+Synthetic probe record with timestamp 2026-12-19T23:30:00.000Z appended to QA log directory.
+Stream with after=2026-12-19T23:30:00.000Z (exact cursor timestamp): record delivered (inclusive boundary).
+Server-side sentKeys deduplication across 4.5s of polling: the probe was emitted exactly once (1 data event).
+Implementation: lib/logging/tail.ts and lib/logging/sink.ts inclusive >= cursor; monitor stream sentKeys set + stable logRecordKey id; LiveMonitor dedup key includes userId/workspaceId.

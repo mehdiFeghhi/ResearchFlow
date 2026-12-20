@@ -1,0 +1,6 @@
+▲ Next.js 16.5.3 (Turbopack)
+✓ Compiled successfully in 503ms
+  Finished TypeScript in 5.0s ...
+✓ Generating static pages using 11 workers (81/81) in 288ms
+ƒ Proxy (Middleware)
+TypeScript lint (tsc --noEmit): exit 0
