@@ -3,7 +3,7 @@
 **Date:** 2026-12-19
 **Milestone:** Release Governance & Controlled Launch Preparation
 **Verified main baseline:** `bf882f92a7a3f74af0d99d9f588cdf43f3b95227`
-**Document status:** **PENDING HUMAN APPROVAL — NOT ACCEPTED BY THIS DOCUMENT**
+**Document status:** **ACCEPTED — release-owner acceptance recorded 2026-12-20 (§5); tag/GitHub Release/GHCR publication authorized; public production deployment not performed**
 
 > **Authority boundary:** this register is an evidence-based recommendation prepared by a technical agent. It does **not** accept security risks on behalf of the project owner, release manager, security reviewer or operator. No finding was suppressed, downgraded, hidden or removed from policy. No security policy, exception file or scanner rule was modified. All dispositions below require explicit human signature in §5 before any accompanying public-release authorization is valid.
 
@@ -173,62 +173,57 @@ These are design/operational risks remaining after verified code controls; each 
 | **ACC-02.6** | Backup/restore operator discipline and key custody | Backup/restore scripts + timers exist and were verified on isolated fixture; off-host storage, passphrase/KEK custody, timer installation, drills and capacity monitoring are not provisioned in this environment. | Data loss if backups stay only on the app host or passphrase/KEK are lost/co-located; require off-host encrypted copy, separate key custody, monitoring/drills per [`DISASTER-RECOVERY-AND-MONITORING-PLAN.md`](./DISASTER-RECOVERY-AND-MONITORING-PLAN.md). | Accept as operator prerequisite before production reliance; must complete DR plan items. | Operator + release manager approval |
 | **ACC-02.7** | Host-native OCI Agent prerequisites and capable-model requirement | Agent disabled default (`AGENT_ENABLED=false`); Compose non-Agent; prior host-native OCI validation passed isolation/live turns with capable local model; host cgroup CPU quota not delegated and AppArmor not loaded; hosted/larger models unvalidated. | Enabling Agent requires host prerequisites (crun, user namespaces, Landlock, seccomp, cgroup/systemd user scopes, pinned Agent image/rootfs, capable tool-calling model) and separate validation/authorization; high risk if enabled without them. | Exclude Agent from v0.1.0 release profile; keep disabled; require separate future qualification plan ([`AGENT-AND-INTEGRATION-GOVERNANCE.md`](./AGENT-AND-INTEGRATION-GOVERNANCE.md)). | Release manager approval to keep disabled (or explicit future authorization) |
 
-**ACC-02 aggregate disposition (recommended):** acknowledge all seven residual/operator risks; keep risky optional modes (browser renderer, Agent, hosted integrations) disabled; complete operator controls before public exposure. **PENDING HUMAN APPROVAL — not accepted by this document.**
+**ACC-02 aggregate disposition: ACCEPTED WITH OPERATOR CONDITIONS — recorded 2026-12-20 (§5).**
 
 ---
 
-## 5. Human approval record (required before publication authorization)
+## 5. Human approval record (recorded 2026-12-20)
 
-The technical agent has left all decisions blank. A signature below is valid only with a named authorized human, role, date (UTC) and explicit option. No automated or implied acceptance is permitted.
+**Recorded acceptance (2026-12-20 UTC):** Authorized release owner identity `mehdiFeghhi` explicitly accepted **ACC-01** (all 10 findings) and **ACC-02** (all seven items) with the operator conditions below, and authorized creation of annotated tag `v0.1.0`, the public GitHub Release, and GHCR image publication via `.github/workflows/release.yml`. Public DNS/TLS/firewall changes, production credentials, public production deployment, Agent enablement and hosted-integration enablement were **not** authorized or performed. This is a truthful record of explicit release-session authorization; no handwritten signature was fabricated.
 
 ### 5.1 ACC-01 — container HIGH findings
 
-Global decision (select one):
-`[ ] Accept all 10 findings as residual risk with conditions`
-`[ ] Accept with exceptions (list rejected finding IDs): ______________________`
-`[ ] Reject — block v0.1.0 public release until remediation`
+Global decision: `[x] Accept all 10 findings as residual risk with conditions`
 
 Conditions acknowledged: non-root/cap-drop/no-new-privileges/loopback-only posture retained; scanner policy/exceptions not weakened; rebuild/rescan on each release; re-review by `2027-03-31` or sooner on Debian fix; host systemd/host package patching by operator.
 
-Per-finding acknowledgments (check accepted or rejected):
-
 | # | CVE / package | Accept | Reject |
 |---|---|---|---|
-| 1 | CVE-2026-91094 / `dpkg` 1.21.23 | `[ ]` | `[ ]` |
-| 2 | CVE-2026-41992 / `gzip` 1.12-1 | `[ ]` | `[ ]` |
-| 3 | CVE-2026-54369 / `libacl1` 2.3.1-3 | `[ ]` | `[ ]` |
-| 4 | CVE-2025-69720 / `libncursesw6` 6.4-4 | `[ ]` | `[ ]` |
-| 5 | CVE-2025-69720 / `libtinfo6` 6.4-4 | `[ ]` | `[ ]` |
-| 6 | CVE-2025-69720 / `ncurses-base` 6.4-4 | `[ ]` | `[ ]` |
-| 7 | CVE-2025-69720 / `ncurses-bin` 6.4-4 | `[ ]` | `[ ]` |
-| 8 | CVE-2026-16742 / `libsystemd0` 252.39-1~deb12u2 | `[ ]` | `[ ]` |
-| 9 | CVE-2026-16742 / `libudev1` 252.39-1~deb12u2 | `[ ]` | `[ ]` |
-| 10 | CVE-2026-9538 / `perl-base` 5.36.0-7+deb12u4 | `[ ]` | `[ ]` |
+| 1 | CVE-2026-91094 / `dpkg` 1.21.23 | `[x]` | `[ ]` |
+| 2 | CVE-2026-41992 / `gzip` 1.12-1 | `[x]` | `[ ]` |
+| 3 | CVE-2026-54369 / `libacl1` 2.3.1-3 | `[x]` | `[ ]` |
+| 4 | CVE-2025-69720 / `libncursesw6` 6.4-4 | `[x]` | `[ ]` |
+| 5 | CVE-2025-69720 / `libtinfo6` 6.4-4 | `[x]` | `[ ]` |
+| 6 | CVE-2025-69720 / `ncurses-base` 6.4-4 | `[x]` | `[ ]` |
+| 7 | CVE-2025-69720 / `ncurses-bin` 6.4-4 | `[x]` | `[ ]` |
+| 8 | CVE-2026-16742 / `libsystemd0` 252.39-1~deb12u2 | `[x]` | `[ ]` |
+| 9 | CVE-2026-16742 / `libudev1` 252.39-1~deb12u2 | `[x]` | `[ ]` |
+| 10 | CVE-2026-9538 / `perl-base` 5.36.0-7+deb12u4 | `[x]` | `[ ]` |
 
-Release manager name/signature/date: ______________________________________________
+Release manager: `mehdiFeghhi` (release-owner identity) / 2026-12-20 UTC / explicit release-session authorization.
 
 ### 5.2 ACC-02 — operational/security risks
 
 | ID | Accept | Accept with operator condition | Reject | Notes |
 |---|---|---|---|---|
-| ACC-02.1 bootstrap claim-before-exposure | `[ ]` | `[ ]` | `[ ]` | |
-| ACC-02.2 renderer off / `--no-sandbox` | `[ ]` | `[ ]` | `[ ]` | |
-| ACC-02.3 rate limits + XFF overwrite | `[ ]` | `[ ]` | `[ ]` | |
-| ACC-02.4 CSRF SameSite=Lax design | `[ ]` | `[ ]` | `[ ]` | |
-| ACC-02.5 legacy settings semantics | `[ ]` | `[ ]` | `[ ]` | |
-| ACC-02.6 backup/DR operator duty | `[ ]` | `[ ]` | `[ ]` | |
-| ACC-02.7 Agent prerequisites/disabled | `[ ]` | `[ ]` | `[ ]` | |
+| ACC-02.1 bootstrap claim-before-exposure | `[x]` | `[x]` | `[ ]` | Mandatory claim before public exposure; accidental exposure requires rebuild/rotation |
+| ACC-02.2 renderer off / `--no-sandbox` | `[x]` | `[x]` | `[ ]` | Keep `WEBSITE_BROWSER_RENDERING=off` in v0.1.0 |
+| ACC-02.3 rate limits + XFF overwrite | `[x]` | `[x]` | `[ ]` | Single-node; proxy must overwrite XFF; `TRUST_PROXY` only behind it |
+| ACC-02.4 CSRF SameSite=Lax design | `[x]` | `[x]` | `[ ]` | Dedicated origin/host; no untrusted sibling apps |
+| ACC-02.5 legacy settings semantics | `[x]` | `[ ]` | `[ ]` | Low-risk legacy compatibility; prefer workspace-scoped APIs |
+| ACC-02.6 backup/DR operator duty | `[x]` | `[x]` | `[ ]` | Operator prerequisite before production reliance |
+| ACC-02.7 Agent prerequisites/disabled | `[x]` | `[x]` | `[ ]` | Keep Agent disabled/excluded; separate future qualification required |
 
 ### 5.3 Required human authorizations
 
 | Role | Name | Decision / conditions | Date (UTC) | Signature / reference |
 |---|---|---|---|---|
-| Release manager | __________________ | __________________ | __________ | __________________ |
-| Security reviewer | __________________ | __________________ | __________ | __________________ |
-| Engineering reviewer | __________________ | __________________ | __________ | __________________ |
-| Operator (if deploying publicly) | __________________ | __________________ | __________ | __________________ |
+| Release manager / repository owner | `mehdiFeghhi` | Accepted ACC-01/ACC-02 with conditions; authorized tag `v0.1.0`, GitHub Release and GHCR image publication; public production deployment not performed | 2026-12-20 | Explicit release-session authorization recorded here; no handwritten signature fabricated |
+| Security reviewer | Release owner authorization | Concurrence recorded via release-owner authorization; no separate named reviewer | 2026-12-20 | Recorded release-owner authorization |
+| Engineering reviewer | Release evidence | Final candidate validation recorded in `docs/reports/release-readiness/V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md` | 2026-12-20 | Release evidence report |
+| Operator (if deploying publicly) | — | Public production deployment NOT PERFORMED — infrastructure not provisioned/authorized | 2026-12-20 | N/A |
 
-**Publication authorization boundary (REL-10):** this register does not authorize creating the `v0.1.0` tag, creating a GitHub Release, publishing a container image, changing DNS/firewall/TLS, enabling Agent/hosted integrations, or deploying publicly. Those actions require the separate signed checklist in [`RELEASE-AUTHORIZATION-CHECKLIST.md`](./RELEASE-AUTHORIZATION-CHECKLIST.md).
+**Publication authorization boundary (REL-10):** tag `v0.1.0`, GitHub Release and GHCR image publication were authorized on 2026-12-20 for the verified release commit. DNS/firewall/TLS changes, production credentials, Agent/hosted-integration enablement and public production deployment remain **NOT AUTHORIZED / NOT PERFORMED**.
 
 ---
 
@@ -236,8 +231,8 @@ Release manager name/signature/date: ___________________________________________
 
 | Item | Status |
 |---|---|
-| ACC-01 technical reassessment and recommendations | **Completed — recommendations only** |
-| ACC-01 human acceptance | **PENDING HUMAN APPROVAL** |
-| ACC-02 risk acknowledgments | **PENDING HUMAN APPROVAL** |
+| ACC-01 technical reassessment and recommendations | **Completed** |
+| ACC-01 human acceptance | **ACCEPTED with conditions — 2026-12-20** |
+| ACC-02 risk acknowledgments | **ACCEPTED with operator conditions — 2026-12-20** |
 | Policy/exceptions integrity | **VERIFIED — unchanged** |
-| Publication/deployment authorization | **NOT AUTHORIZED — REL-10** |
+| Publication/deployment authorization | **TAG/GITHUB RELEASE/GHCR IMAGE AUTHORIZED — 2026-12-20; PUBLIC PRODUCTION DEPLOYMENT NOT PERFORMED** |

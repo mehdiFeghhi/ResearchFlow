@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { del, list } from "@vercel/blob";
+import { validatePdfBytes } from "@paper-viewer/core/upload-validation";
 import { prisma } from "@paper-viewer/db";
 import {
   createPdfObjectKey,
@@ -30,6 +31,10 @@ import {
 } from "./migration-issue";
 
 const log = createLogger({ category: "FILE_STORAGE", subsystem: "OBJECT_STORAGE" });
+
+function maxPdfBytes(): number {
+  return (getEnv().MAX_PDF_UPLOAD_MB ?? 50) * 1024 * 1024;
+}
 
 type S3ClientLike = ReturnType<typeof createS3Client>;
 type S3ConfigLike = NonNullable<ReturnType<typeof getS3Config>>;
@@ -191,8 +196,13 @@ async function migrateOne(params: {
   }
 
   let bytes: Uint8Array | null = null;
+  const maxBytes = maxPdfBytes();
   try {
-    const response = await safeFetchUrl(legacyUrl, { redirect: "follow" }, { timeoutMs: 60_000 });
+    const response = await safeFetchUrl(
+      legacyUrl,
+      { redirect: "follow" },
+      { timeoutMs: 60_000, maxResponseBytes: maxBytes }
+    );
     if (response.ok) {
       bytes = new Uint8Array(await response.arrayBuffer());
     }
@@ -205,6 +215,18 @@ async function migrateOne(params: {
       entityId: paperId,
       reason: "LEGACY_BYTES_UNAVAILABLE",
       detail: `legacy bytes unreadable: ${sanitizeUrlForDiagnostics(legacyUrl)}`
+    });
+    report.ambiguous += 1;
+    return;
+  }
+
+  const validation = validatePdfBytes({ bytes, maxBytes });
+  if (!validation.ok) {
+    await observeMigrationIssue({
+      entityType: "Paper",
+      entityId: paperId,
+      reason: "LEGACY_SOURCE_INVALID_PDF",
+      detail: validation.reason
     });
     report.ambiguous += 1;
     return;
@@ -453,6 +475,18 @@ export async function migrateS3LegacyObject(params: {
       entityId: key,
       reason: source.reason === "missing" ? "LEGACY_SOURCE_MISSING" : "LEGACY_SOURCE_UNREADABLE",
       detail: source.reason
+    });
+    report.ambiguous += 1;
+    return;
+  }
+
+  const validation = validatePdfBytes({ bytes: source.bytes, maxBytes: maxPdfBytes() });
+  if (!validation.ok) {
+    await observeMigrationIssue({
+      entityType: "S3Object",
+      entityId: key,
+      reason: "LEGACY_SOURCE_INVALID_PDF",
+      detail: validation.reason
     });
     report.ambiguous += 1;
     return;

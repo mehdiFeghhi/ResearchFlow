@@ -296,6 +296,38 @@ describe("legacy S3 byte migration (P1-T12)", () => {
     expect(fake.state.calls.storePrivatePdf).toHaveLength(0);
   });
 
+  it("rejects an S3 legacy source with non-PDF bytes and preserves it", async () => {
+    addPaper("p1");
+    addOwner("p1", "w1");
+    const html = new TextEncoder().encode("<!doctype html><html>not a pdf</html>");
+    addS3Object("papers/p1/legacy.pdf", html);
+
+    const report = await runLegacyMigration({ s3InvalidateLegacy: true });
+
+    expect(report.ambiguous).toBe(1);
+    expect(report.objectsMigrated).toBe(0);
+    expect(fake.state.calls.storePrivatePdf).toHaveLength(0);
+    expect(fake.state.calls.deletePdfObject).toHaveLength(0);
+    expect(fake.state.files).toHaveLength(0);
+    expect(fake.state.s3Objects.has("papers/p1/legacy.pdf")).toBe(true);
+    expect(issue("s3object-papers/p1/legacy.pdf")).toMatchObject({
+      reason: "LEGACY_SOURCE_INVALID_PDF",
+      resolvedAt: null
+    });
+  });
+
+  it("rejects a malformed S3 legacy PDF header without persisting it", async () => {
+    addPaper("p1");
+    addOwner("p1", "w1");
+    addS3Object("papers/p1/legacy.pdf", new TextEncoder().encode("%PDF-x.y body"));
+
+    const report = await runLegacyMigration({ s3InvalidateLegacy: false });
+
+    expect(report.ambiguous).toBe(1);
+    expect(fake.state.calls.storePrivatePdf).toHaveLength(0);
+    expect(issue("s3object-papers/p1/legacy.pdf")?.reason).toBe("LEGACY_SOURCE_INVALID_PDF");
+  });
+
   it("records a destination upload failure and preserves the source", async () => {
     addPaper("p1");
     addOwner("p1", "w1");
@@ -531,6 +563,29 @@ describe("legacy Blob regression (P1-D06c behaviour preserved)", () => {
     expect(fake.state.papers[0]?.blobUrl).toBe(legacyUrl);
     expect(blobDel).not.toHaveBeenCalled();
     expect(issuesByReason("PRIVATE_DESTINATION_CHECKSUM_MISMATCH")).toHaveLength(1);
+  });
+
+  it("rejects a legacy Blob source with non-PDF bytes and keeps the public URL", async () => {
+    const legacyUrl = "https://store.public.blob.vercel-storage.com/papers/p1/legacy.pdf";
+    addPaper("p1", legacyUrl);
+    addOwner("p1", "w1");
+    fake.state.blobObjects.push({ url: legacyUrl, pathname: "papers/p1/legacy.pdf" });
+    fake.state.fetchResponse = {
+      ok: true,
+      bytes: new TextEncoder().encode("<!doctype html><html>not a pdf</html>")
+    };
+
+    const report = await runLegacyMigration({ s3InvalidateLegacy: false });
+
+    expect(report.ambiguous).toBe(1);
+    expect(report.objectsMigrated).toBe(0);
+    expect(fake.state.calls.storePrivatePdf).toHaveLength(0);
+    expect(fake.state.papers[0]?.blobUrl).toBe(legacyUrl);
+    expect(blobDel).not.toHaveBeenCalled();
+    expect(issue("paper-p1")).toMatchObject({
+      reason: "LEGACY_SOURCE_INVALID_PDF",
+      resolvedAt: null
+    });
   });
 
   it("does not treat a preserved S3 source as an anonymous private leak", async () => {

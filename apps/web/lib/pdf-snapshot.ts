@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { del, list } from "@vercel/blob";
+import { validatePdfBytes } from "@paper-viewer/core/upload-validation";
 import { prisma } from "@paper-viewer/db";
 import { getEnv, getS3Config } from "@/lib/env";
 import { storePrivatePdf } from "@/lib/private-storage";
@@ -7,17 +8,6 @@ import { enqueuePaperFileProcessing } from "@/lib/documents/document-lifecycle";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 
 const MIN_PDF_BYTES = 1024;
-const PDF_MAGIC = "%PDF";
-
-function looksLikePdf(bytes: Uint8Array, contentType: string | null): boolean {
-  const hasMagic = Buffer.from(bytes.subarray(0, PDF_MAGIC.length)).toString("latin1") === PDF_MAGIC;
-  if (hasMagic) {
-    return true;
-  }
-  // Without the magic number, only trust a response header that explicitly says
-  // pdf (some mirror sites forget to send the header)
-  return contentType ? contentType.toLowerCase().includes("pdf") : false;
-}
 
 async function readAllBytes(body: ReadableStream<Uint8Array> | null): Promise<Uint8Array> {
   if (!body) {
@@ -38,6 +28,7 @@ async function readAllBytes(body: ReadableStream<Uint8Array> | null): Promise<Ui
 }
 
 async function downloadPdf(sourceUrl: string): Promise<Uint8Array | null> {
+  const maxBytes = (getEnv().MAX_PDF_UPLOAD_MB ?? 50) * 1024 * 1024;
   // P1-T03: paper.pdfUrl may originate from a user-supplied import URL or the
   // conference feed, so the download is validated, pinned and redirected only
   // through re-validated hops. safeFetchUrl never touches Next's fetch cache,
@@ -51,7 +42,7 @@ async function downloadPdf(sourceUrl: string): Promise<Uint8Array | null> {
       // the serverless function's whole time budget.
       signal: AbortSignal.timeout(60_000)
     },
-    { timeoutMs: 60_000 }
+    { timeoutMs: 60_000, maxResponseBytes: maxBytes }
   );
   if (!res.ok) {
     return null;
@@ -64,7 +55,7 @@ async function downloadPdf(sourceUrl: string): Promise<Uint8Array | null> {
   if (bytes.byteLength < MIN_PDF_BYTES) {
     return null;
   }
-  if (!looksLikePdf(bytes, res.headers.get("content-type"))) {
+  if (!validatePdfBytes({ bytes, maxBytes }).ok) {
     return null;
   }
   return bytes;

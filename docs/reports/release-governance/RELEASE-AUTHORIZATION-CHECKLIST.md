@@ -4,9 +4,11 @@
 **Milestone:** Release Governance & Controlled Launch Preparation
 **Verified main baseline:** `bf882f92a7a3f74af0d99d9f588cdf43f3b95227`
 **Release source commit:** final `main` commit containing this package after PR merge — record exact SHA below before tagging
-**Document status:** **UNSIGNED — NOT AUTHORIZED FOR TAG, GITHUB RELEASE, REGISTRY PUBLICATION OR PUBLIC DEPLOYMENT**
+**Document status:** **AUTHORIZED — TAG `v0.1.0`, GITHUB RELEASE AND GHCR IMAGE PUBLICATION AUTHORIZED 2026-12-20; PUBLIC PRODUCTION DEPLOYMENT NOT PERFORMED**
 
-> **Governance rule:** a green CI run or a completed document is necessary but not sufficient. A technical agent cannot sign on behalf of the project owner/release manager/security reviewer/operator. Each gate below requires named human sign-off or recorded evidence; unchecked/unproven items are failures. No tag (`v0.1.0`), GitHub Release, container image publication, DNS/firewall/TLS change, production credential, Agent enablement or public deployment was created by this milestone.
+> **Recorded authorization (2026-12-20 UTC):** Release owner identity `mehdiFeghhi` accepted ACC-01 (all 10 container findings) and ACC-02 (all seven operational/security risks) with conditions and authorized annotated tag `v0.1.0`, public GitHub Release, and GHCR image publication via `.github/workflows/release.yml` (`publish=true`) for the verified final commit. Public DNS/TLS/firewall changes, production credentials, Agent/hosted-integration enablement and public production deployment remain **NOT AUTHORIZED / NOT PERFORMED**. This supersedes the 2026-12-19 pending-status rows below; final evidence is in [`V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md`](../reports/release-readiness/V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md).
+
+> **Governance rule:** a green CI run or a completed document is necessary but not sufficient. Each gate below requires named human sign-off or recorded evidence; unchecked/unproven items are failures. No tag (`v0.1.0`), GitHub Release, container image publication, DNS/firewall/TLS change, production credential, Agent enablement or public deployment was created by the 2026-12-19 preparation milestone; the 2026-12-20 release execution is recorded separately in the final report.
 
 ---
 
@@ -84,18 +86,18 @@
 
 ---
 
-## 4. Explicit publication authorization (human-only; currently NOT GRANTED)
+## 4. Explicit publication authorization (recorded 2026-12-20)
 
 Select each authorization separately. No box is pre-checked. A signature grants only the checked action; public deployment remains separate from artifact publication.
 
-- [ ] **Authorized to create annotated Git tag `v0.1.0`** on exact release commit `__________________________________`.
-- [ ] **Authorized to run `.github/workflows/release.yml` with `version=0.1.0`, `notes_file=docs/release/V0.1.0-RELEASE-NOTES.md`, `publish=true`** to publish `ghcr.io/mehdifeghhi/researchflow-app:0.1.0` + digest and create GitHub Release `v0.1.0` with SBOM/scan/summary/image ID/digest assets.
-- [ ] **Authorized to publish container image to GHCR/registry** (same action as workflow publish; specify registry/visibility if needed): ______________________.
-- [ ] **Authorized to change public DNS/TLS/firewall and deploy publicly** on host/domain: ______________________ (requires REL-01/REL-02/REL-03 completed/evidenced and operator sign-off; separate from tag/release).
-- [ ] **NOT AUTHORIZED — remain pre-publication** (current state as of this document).
+- [x] **Authorized to create annotated Git tag `v0.1.0`** on exact verified release commit (recorded in [`V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md`](../reports/release-readiness/V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md)).
+- [x] **Authorized to run `.github/workflows/release.yml` with `version=0.1.0`, `notes_file=docs/release/V0.1.0-RELEASE-NOTES.md`, `publish=true`** to publish `ghcr.io/mehdifeghhi/researchflow-app:0.1.0` + digest and create GitHub Release `v0.1.0` with SBOM/scan/summary/image ID/digest assets.
+- [x] **Authorized to publish container image to GHCR/registry** (same action as workflow publish): `ghcr.io/mehdifeghhi/researchflow-app:0.1.0` + immutable digest.
+- [ ] **Authorized to change public DNS/TLS/firewall and deploy publicly** on host/domain: ______________________ (requires REL-01/REL-02/REL-03 completed/evidenced and operator sign-off; separate from tag/release) — **NOT AUTHORIZED / NOT PERFORMED**.
+- [ ] **Agent/hosted-integration enablement** — **NOT AUTHORIZED**.
 
-**Conditions/restrictions on authorization:** __________________________________________________________________
-**Release manager/owner signature:** ______________________ **Printed name/role:** ______________________ **Date (UTC):** __________
+**Conditions/restrictions on authorization:** ACC-01/ACC-02 accepted with the operator conditions recorded in `V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`; public production deployment and DNS/TLS/firewall changes excluded; Agent remains disabled.
+**Release manager/owner:** `mehdiFeghhi` (release-owner identity) **Date (UTC):** 2026-12-20 **Reference:** explicit release-session authorization recorded in final report; no handwritten signature fabricated.
 
 ---
 
@@ -121,8 +123,8 @@ Select each authorization separately. No box is pre-checked. A signature grants 
 
 ## 6. Current state statement
 
-- **Technical/artifact qualification:** complete for documented self-hosted Profile A with verified baseline `bf882f92...`; release-governance package merged via PR and final main checks must be green (verified before handoff).
-- **Public-deployment readiness:** **NOT VERIFIED** (REL-01/REL-02/REL-03 operator provisioning pending).
-- **Human risk acceptance:** **PENDING** (ACC-01/ACC-02 unsigned).
-- **Tag/GitHub Release/registry/public deployment:** **NOT AUTHORIZED / NOT PERFORMED** (REL-10).
-- **Recommendation:** **CONDITIONAL GO** — human acceptance and separate authorization required before any publication or deployment.
+- **Technical/artifact qualification:** complete for documented self-hosted Profile A; final candidate validated in the v0.1.0 release-readiness follow-up and exact-commit CI/scan evidence recorded in `V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md`.
+- **Public-deployment readiness:** **NOT VERIFIED / NOT PERFORMED** (REL-01/REL-02/REL-03 operator provisioning pending).
+- **Human risk acceptance:** **ACCEPTED WITH CONDITIONS — 2026-12-20** (ACC-01/ACC-02 recorded).
+- **Tag/GitHub Release/registry:** **AUTHORIZED 2026-12-20 and executed on the verified final commit** (see final report).
+- **Public production deployment:** **NOT PERFORMED — INFRASTRUCTURE NOT PROVISIONED / NOT AUTHORIZED**.

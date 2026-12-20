@@ -6,26 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 as defined in [`docs/engineering/VERSIONING_POLICY.md`](docs/engineering/VERSIONING_POLICY.md).
 
-## [0.1.0] — untagged release candidate (updated 2026-12-19)
+## [0.1.0] — 2026-12-20
 
-The first public release is prepared as `v0.1.0`. **No `v0.1.0` Git tag, GitHub
-Release, public container image or public deployment exists yet**; publication
-requires separate explicit release-manager authorization. Release notes are drafted in
-[`docs/release/V0.1.0-RELEASE-NOTES.md`](docs/release/V0.1.0-RELEASE-NOTES.md). The
-final production-readiness qualification and release-governance verdict is
-**CONDITIONAL GO** for the documented self-hosted, non-Agent Profile A scope — see the
-[`release-governance executive report`](docs/reports/release-governance/RELEASE-GOVERNANCE-EXECUTIVE-REPORT.md),
-the [`security risk acceptance register`](docs/reports/release-governance/SECURITY-RISK-ACCEPTANCE-REGISTER.md)
-(ACC-01/ACC-02 **pending explicit human approval**), and the
-[`release authorization checklist`](docs/reports/release-governance/RELEASE-AUTHORIZATION-CHECKLIST.md).
-The earlier release decision record
-[`docs/release/V0.1.0-RELEASE-DECISION.md`](docs/release/V0.1.0-RELEASE-DECISION.md)
-is retained as a dated milestone record, with the release validation report
-[`docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md`](docs/release/V0.1.0-RELEASE-VALIDATION-REPORT.md)
-and pending release-manager acceptance record
-[`docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md).
-The original release plan is recorded in
-[`docs/release/M1-RELEASE-ENGINEERING.md`](docs/release/M1-RELEASE-ENGINEERING.md).
+ResearchFlow `v0.1.0` is the first public source release. The annotated tag `v0.1.0` and public
+GitHub Release were created on the verified final release commit; the manual release workflow
+publishes the GHCR application image and release assets when authorized. **No public production
+deployment is performed by this release.** Release notes are in
+[`docs/release/V0.1.0-RELEASE-NOTES.md`](docs/release/V0.1.0-RELEASE-NOTES.md); final candidate
+evidence, exact commit/tag, CI/scan results, image digest and remaining limitations are in
+[`docs/reports/release-readiness/V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md`](docs/reports/release-readiness/V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md).
+Release-owner risk acceptance for ACC-01/ACC-02 is recorded in
+[`docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md) and
+[`docs/reports/release-governance/SECURITY-RISK-ACCEPTANCE-REGISTER.md`](docs/reports/release-governance/SECURITY-RISK-ACCEPTANCE-REGISTER.md).
 
 ### Added
 
@@ -137,6 +129,7 @@ The original release plan is recorded in
 
 ### Fixed
 
+- **F-05 PDF ingestion validation:** arXiv download, PDF snapshot fetch and legacy migration now call the canonical `validatePdfBytes` signature/version and configured-size gate before private storage; invalid/misleading-content/oversized sources are rejected without persistence and legacy sources are preserved. Regression tests added for misleading `application/pdf` content types, HTML, malformed/truncated headers, oversized content, valid PDFs and legacy cleanup/preservation paths. This remains a signature/size gate, not a full PDF parser or malware scan.
 - Task detail/list stale-UI race on routes with `loading.tsx` (Next.js 15.5 refresh/navigation responses sometimes did not commit updated RSC UI); fixed by Next.js 16.5.3 upgrade with repeated browser verification.
 - Task-list URL state now passes `null` to Next's patched `history.replaceState`, keeping App Router history/search state synchronized with view/filter changes; removed obsolete prefetch workarounds.
 - Paper label picker inline "manage labels" link now has a permanent underline, resolving the axe `link-in-text-block` accessibility violation found by the M2-4 harness.
@@ -176,11 +169,11 @@ The original release plan is recorded in
 
 ### Known issues and limitations
 
-- `v0.1.0` is untagged and unpublished; no `v0.1.0` tag/GitHub Release, public
-  container image or public deployment exists. Public release requires explicit
-  release-manager acceptance/authorization; ten container HIGH exceptions
-  (`ACC-01`) and operational/security risks (`ACC-02`) are **pending explicit
-  acceptance**.
+- `v0.1.0` is a public source release (annotated tag and GitHub Release) with optional GHCR
+  image publication; **no public production deployment is performed**. Public deployment requires
+  operator-provisioned infrastructure and completion of the public deployment checklist. Ten
+  container HIGH exceptions (`ACC-01`) and operational/security risks (`ACC-02`) were accepted
+  with conditions by the release owner on 2026-12-20; no scanner suppression or downgrade occurred.
 - The AI Agent is **conditionally qualified** for host-native OCI only with a
   capable tool-calling model and provider-specific validation;
   `AGENT_ENABLED=false` by default and Compose remains non-Agent. Real local vLLM
