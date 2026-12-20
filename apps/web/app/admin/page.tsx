@@ -69,11 +69,11 @@ export default async function AdminOverviewPage() {
           {overview.recentAudit.length === 0 ? (
             <p className="mt-3 text-sm text-muted">{t("empty")}</p>
           ) : (
-            <ul className="mt-3 divide-y divide-border text-xs">
+            <ul className="mt-3 min-w-0 divide-y divide-border text-xs">
               {overview.recentAudit.map((event) => (
-                <li className="py-2" key={event.id}>
-                  <p className="font-medium">{event.action.replaceAll("_", " ")} <span className="font-normal text-muted">· {event.outcome}</span></p>
-                  <p className="mt-0.5 text-muted">{event.actorName} · {event.workspaceName} · {formatAdminDateTime(event.createdAt, locale, admin.timezone)}</p>
+                <li className="min-w-0 py-2" key={event.id}>
+                  <p className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">{event.action.replaceAll("_", " ")} <span className="font-normal text-muted">· {event.outcome}</span></p>
+                  <p className="mt-0.5 min-w-0 break-words text-muted [overflow-wrap:anywhere]">{event.actorName} · {event.workspaceName} · {formatAdminDateTime(event.createdAt, locale, admin.timezone)}</p>
                 </li>
               ))}
             </ul>

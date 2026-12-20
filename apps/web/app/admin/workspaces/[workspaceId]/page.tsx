@@ -28,20 +28,22 @@ export default async function AdminWorkspaceDetailPage({
   ];
   return (
     <div className="min-w-0 space-y-5" data-testid="admin-workspace-detail">
-      <header>
+      <header className="min-w-0">
         <Link className="text-xs text-accent hover:underline" href="/admin/workspaces">
           ← {t("backToWorkspaces")}
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold">{workspace.name}</h1>
-        <p className="mt-1 text-xs text-muted">{t("workspaceIdLabel")}: <span className="font-mono" dir="ltr">{workspace.id}</span></p>
+        <h1 className="mt-2 min-w-0 max-w-full break-words text-2xl font-semibold [overflow-wrap:anywhere]">{workspace.name}</h1>
+        <p className="mt-1 min-w-0 max-w-full break-words text-xs text-muted [overflow-wrap:anywhere]">
+          {t("workspaceIdLabel")}: <span className="break-all font-mono" dir="ltr">{workspace.id}</span>
+        </p>
       </header>
 
       <section className="min-w-0 rounded-lg border border-border bg-white p-4 shadow-card">
         <h2 className="text-base font-semibold">{t("workspaceOverview")}</h2>
-        <dl className="mt-3 grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
-          <div><dt className="text-muted">{t("status")}</dt><dd className="mt-0.5 font-medium">{workspace.status === "ACTIVE" ? t("statusActiveWorkspace") : t("statusArchived")}</dd></div>
-          <div><dt className="text-muted">{t("createdBy")}</dt><dd className="mt-0.5 font-medium">{workspace.createdBy?.name ?? workspace.createdBy?.email ?? "—"}</dd></div>
-          <div><dt className="text-muted">{t("created")}</dt><dd className="mt-0.5">{formatAdminDateTime(workspace.createdAt, locale, admin.timezone)}</dd></div>
+        <dl className="mt-3 grid min-w-0 grid-cols-1 gap-x-6 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
+          <div className="min-w-0"><dt className="text-muted">{t("status")}</dt><dd className="mt-0.5 break-words font-medium [overflow-wrap:anywhere]">{workspace.status === "ACTIVE" ? t("statusActiveWorkspace") : t("statusArchived")}</dd></div>
+          <div className="min-w-0"><dt className="text-muted">{t("createdBy")}</dt><dd className="mt-0.5 break-words font-medium [overflow-wrap:anywhere]">{workspace.createdBy?.name ?? workspace.createdBy?.email ?? "—"}</dd></div>
+          <div className="min-w-0"><dt className="text-muted">{t("created")}</dt><dd className="mt-0.5">{formatAdminDateTime(workspace.createdAt, locale, admin.timezone)}</dd></div>
         </dl>
         <div className="mt-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
           {metrics.map((metric) => (
@@ -96,11 +98,11 @@ export default async function AdminWorkspaceDetailPage({
         {detail.audit.length === 0 ? (
           <p className="mt-3 text-sm text-muted">{t("noWorkspaceAudit")}</p>
         ) : (
-          <ul className="mt-3 divide-y divide-border text-xs">
+          <ul className="mt-3 min-w-0 divide-y divide-border text-xs">
             {detail.audit.map((event) => (
-              <li className="py-2" key={event.id}>
-                <p className="font-medium">{event.event ?? event.action} <span className="font-normal text-muted">· {event.outcome}</span></p>
-                <p className="mt-0.5 text-muted">
+              <li className="min-w-0 py-2" key={event.id}>
+                <p className="min-w-0 break-words font-medium [overflow-wrap:anywhere]">{event.event ?? event.action} <span className="font-normal text-muted">· {event.outcome}</span></p>
+                <p className="mt-0.5 min-w-0 break-words text-muted [overflow-wrap:anywhere]">
                   {event.actorName} · {event.targetType}{event.targetId ? `:${event.targetId}` : ""} · {formatAdminDateTime(event.createdAt, locale, admin.timezone)}
                 </p>
               </li>
