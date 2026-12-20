@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canModifyComment } from "@paper-viewer/core/permissions";
@@ -62,7 +63,7 @@ async function findComment(
   });
 }
 
-export async function PATCH(
+async function PATCHHandler(
   request: Request,
   { params }: { params: Promise<{ paperId: string; commentId: string }> }
 ) {
@@ -129,7 +130,7 @@ export async function PATCH(
   return Response.json({ comment: updated });
 }
 
-export async function DELETE(
+async function DELETEHandler(
   _request: Request,
   { params }: { params: Promise<{ paperId: string; commentId: string }> }
 ) {
@@ -180,3 +181,6 @@ export async function DELETE(
 
   return Response.json({ ok: true, deletedReplies: comment._count.replies });
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { isInferencePolicy } from "@paper-viewer/core/providers";
 import { ProviderConnectionError } from "@/lib/providers/connections";
@@ -5,7 +6,7 @@ import { providerErrorResponse } from "@/lib/providers/auth";
 import { getSessionPayload } from "@/lib/session";
 import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
-export async function PATCH(request: Request) {
+async function PATCHHandler(request: Request) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const jsonBody = await readJsonBody(request);
@@ -24,3 +25,5 @@ export async function PATCH(request: Request) {
     return providerErrorResponse(error);
   }
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);

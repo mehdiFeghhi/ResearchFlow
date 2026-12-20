@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { mapResendWebhookEvent, verifyResendWebhookSignature } from "@/lib/email-webhook";
 import { createLogger } from "@/lib/logging/logger";
@@ -15,7 +16,7 @@ const log = createLogger({ category: "EXTERNAL_INTEGRATIONS", subsystem: "INTEGR
  * layer by design, but every event must pass Svix HMAC signature + timestamp
  * verification before it can update a delivery row. No raw body is logged.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const secret = process.env.RESEND_WEBHOOK_SECRET;
   if (!secret) {
     return Response.json({ error: "Webhook not configured" }, { status: 503 });
@@ -77,3 +78,5 @@ export async function POST(request: Request) {
     { headers: { "cache-control": "no-store" } }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

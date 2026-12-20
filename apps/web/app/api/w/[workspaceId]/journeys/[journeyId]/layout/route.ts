@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import {
   JOURNEY_ENTITY_TYPES,
@@ -37,7 +38,7 @@ const saveSchema = z
   })
   .strict();
 
-export async function PUT(request: Request, { params }: Params) {
+async function PUTHandler(request: Request, { params }: Params) {
   const { workspaceId, journeyId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -76,7 +77,7 @@ export async function PUT(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(request: Request, { params }: Params) {
+async function DELETEHandler(request: Request, { params }: Params) {
   const { workspaceId, journeyId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -116,3 +117,6 @@ export async function DELETE(request: Request, { params }: Params) {
     return journeyErrorResponse(error);
   }
 }
+
+export const PUT = withApiCorrelation(PUTHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

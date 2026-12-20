@@ -203,8 +203,8 @@ describe("P3-T05 one-way share guards", () => {
     const entries = (await readdir(shareDir)).filter((name) => name === "route.ts" || name.endsWith(".test.ts"));
     expect(entries.filter((name) => !name.endsWith(".test.ts"))).toEqual(["route.ts"]);
     const source = await readFile(resolve(shareDir, "route.ts"), "utf8");
-    expect(source).toMatch(/export async function POST/);
-    expect(source).not.toMatch(/export async function (DELETE|PATCH|PUT)/);
+    expect(source).toMatch(/export const POST = withApiCorrelation\(POSTHandler\);/);
+    expect(source).not.toMatch(/export const (DELETE|PATCH|PUT)\b/);
     expect(source).not.toMatch(/CONTENT_UNSHARED|data:\s*\{[^}]*visibility:\s*["']PERSONAL["']/);
 
     async function routeFiles(dir: string): Promise<string[]> {

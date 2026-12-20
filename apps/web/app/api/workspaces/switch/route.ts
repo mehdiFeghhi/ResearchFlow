@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
@@ -9,7 +10,7 @@ import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 const switchSchema = z.object({ workspaceId: z.string().min(1).max(200) });
 
 /** P1/D-09: re-validate membership before updating the session default hint. */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await getAuthenticatedUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -44,3 +45,5 @@ export async function POST(request: Request) {
   cookieStore.delete(VIEW_MODE_COOKIE);
   return Response.json({ ok: true, workspaceId: membership.workspaceId });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

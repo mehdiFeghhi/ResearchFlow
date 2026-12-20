@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { activityErrorResponse } from "@/lib/activity/api";
 import { stopActivity } from "@/lib/activity/service";
@@ -6,7 +7,7 @@ import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -31,3 +32,5 @@ export async function POST(request: Request, { params }: Params) {
     return activityErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

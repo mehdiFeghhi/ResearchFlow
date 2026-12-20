@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
@@ -36,7 +37,7 @@ function readIp(request: Request): string {
  * New accounts receive a one-time verification email; existing accounts are
  * never modified or signed in here.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const ip = readIp(request);
   const limit = accountFlowLimiter.consume("signup:ip", ip, 10, 15 * 60 * 1000);
   if (!limit.allowed) {
@@ -143,3 +144,5 @@ export async function POST(request: Request) {
   });
   return Response.json(GENERIC_ACCEPTED, { status: 202, headers: { "cache-control": "no-store" } });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

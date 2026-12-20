@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -7,7 +8,7 @@ import { resolveApiWorkspace } from "@/lib/api-workspace";
  * duplicated here: the existing POST /api/members/invitations was extended to
  * use the shared, audited createInvitation helper (P0 §11.1).
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
+async function GETHandler(_request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -47,3 +48,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ wor
     }))
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

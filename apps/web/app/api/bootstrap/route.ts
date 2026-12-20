@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { DEFAULT_ANNOTATION_LABELS } from "@paper-viewer/core/labels";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
@@ -20,7 +21,7 @@ const bootstrapSchema = z.object({
   password: z.string().min(MIN_PASSWORD_LENGTH)
 });
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const existingOwner = await prisma.workspaceMembership.findFirst({
     where: { role: "owner", status: "ACTIVE", workspace: { deletedAt: null } }
   });
@@ -119,3 +120,5 @@ export async function POST(request: Request) {
   await setSession(created.user.id, created.membership.workspaceId);
   redirect("/");
 }
+
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
 import { agentErrorResponse } from "@/lib/agent/errors";
@@ -13,7 +14,7 @@ type Params = { params: Promise<{ workspaceId: string }> };
  * writes and skill inventory. Personal memory is scoped to the user, not to a
  * Workspace; the route only proves workspace membership for access control.
  */
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -30,3 +31,5 @@ export async function GET(_request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

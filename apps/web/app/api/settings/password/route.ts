@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -24,7 +25,7 @@ const changeSchema = z.object({
  * Closing that needs a counter in the token checked against the user row, and
  * it would have to cover the reset flow too, so it is not smuggled in here.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   let user;
   try {
     user = await requireCurrentUser();
@@ -73,3 +74,5 @@ export async function POST(request: Request) {
 
   return Response.json({ ok: true });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

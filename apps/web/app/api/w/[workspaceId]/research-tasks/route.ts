@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import {
   RESEARCH_TASK_PRIORITIES,
@@ -25,7 +26,7 @@ const createSchema = z
   })
   .strict();
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -48,7 +49,7 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -82,3 +83,6 @@ export async function POST(request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

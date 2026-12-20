@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { canReadTopicGraph } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -18,7 +19,7 @@ type Params = { params: Promise<{ workspaceId: string; topicId: string }> };
  * `depth` and `nodeLimit` bound this response only. They are not domain caps:
  * the stored hierarchy and semantic graph may be deeper/larger.
  */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, topicId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -53,3 +54,5 @@ export async function GET(request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

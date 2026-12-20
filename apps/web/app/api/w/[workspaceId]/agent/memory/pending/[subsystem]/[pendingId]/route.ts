@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
@@ -18,7 +19,7 @@ function subsystemOf(value: string): "memory" | "skills" {
 }
 
 /** Review one staged native Hermes write. The full diff is owner-only. */
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, subsystem, pendingId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -39,7 +40,7 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 /** Approve or reject a staged write. Approval replays Hermes' native applier. */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, subsystem, pendingId } = await params;
   // Approving a pending memory/skill write mutates the user's Hermes home; an
   // ARCHIVED workspace must not permit it.
@@ -72,3 +73,6 @@ export async function POST(request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

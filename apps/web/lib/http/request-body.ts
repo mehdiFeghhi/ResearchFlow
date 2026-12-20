@@ -13,7 +13,8 @@
  * declared `Content-Length` is still checked first to reject early without
  * touching the stream. Reading stops as soon as the configured limit is
  * exceeded and the underlying reader is cancelled so the rest of the body is
- * never buffered.
+ * never buffered. Waiting for that cancellation is bounded (CANCEL_TIMEOUT_MS)
+ * so a stalled underlying cancel() cannot delay the 413 response indefinitely.
  */
 
 import {
@@ -41,6 +42,41 @@ export class BodyTooLargeError extends Error {
     super("Request body too large");
     this.name = "BodyTooLargeError";
   }
+}
+
+/**
+ * Upper bound on how long a bounded reader waits for the source stream's
+ * `cancel()` promise before returning 413 / erroring the bounded stream.
+ * Normal Next/undici streams cancel immediately; this prevents a stalled
+ * underlying cancel() from delaying an oversized-request response forever.
+ */
+export const CANCEL_TIMEOUT_MS = 100;
+
+/**
+ * Request cancellation and wait at most `timeoutMs` for it to settle. The
+ * cancel promise's rejection is always handled so a late failure cannot become
+ * an unhandled rejection; the timer is cleared when cancellation settles.
+ */
+function cancelReaderWithTimeout(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  reason?: unknown,
+  timeoutMs = CANCEL_TIMEOUT_MS
+): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    try {
+      reader.cancel(reason).then(finish, finish);
+    } catch {
+      finish();
+    }
+  });
 }
 
 function configuredDefault(): number {
@@ -128,8 +164,9 @@ async function readBoundedBytes(
       if (!value || value.byteLength === 0) continue;
       if (total + value.byteLength > maxBytes) {
         // Stop pulling from the socket immediately. The response can be sent
-        // without waiting for the rest of an oversized/chunked body.
-        await reader.cancel().catch(() => undefined);
+        // without waiting for the rest of an oversized/chunked body; a stalled
+        // cancel() is bounded so it cannot delay the 413 indefinitely.
+        await cancelReaderWithTimeout(reader);
         return { ok: false, status: 413, error: "Request body too large" };
       }
       chunks.push(value);
@@ -254,7 +291,7 @@ export async function readFormDataBody(
           if (!value || value.byteLength === 0) continue;
           if (total + value.byteLength > maxBytes) {
             exceeded = true;
-            await source.cancel().catch(() => undefined);
+            await cancelReaderWithTimeout(source);
             controller.error(new BodyTooLargeError());
             return;
           }
@@ -268,7 +305,7 @@ export async function readFormDataBody(
     },
     async cancel(reason) {
       if (!sourceClosed) {
-        await source.cancel(reason).catch(() => undefined);
+        await cancelReaderWithTimeout(source, reason);
       }
     }
   });

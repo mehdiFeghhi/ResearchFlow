@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canManageTopicStructure, canReadTopics } from "@paper-viewer/core/permissions";
@@ -15,7 +16,7 @@ type Params = { params: Promise<{ workspaceId: string; topicId: string }> };
 const moveSchema = z.object({ parentId: z.string().min(1).max(200).nullable() });
 
 /** Ancestors, parent and direct children for one Topic. */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, topicId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -36,7 +37,7 @@ export async function GET(request: Request, { params }: Params) {
 }
 
 /** Assign, remove (`parentId: null`) or move a Topic's hierarchical parent. */
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, topicId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -64,3 +65,6 @@ export async function PATCH(request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);

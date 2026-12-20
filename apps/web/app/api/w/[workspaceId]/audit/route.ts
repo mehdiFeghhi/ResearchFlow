@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { AuditAction, AuditOutcome, type Prisma } from "@prisma/client";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -21,7 +22,7 @@ function parseDate(value: string | null): Date | undefined {
  * future admin dashboard. OWNER-only; never content-bearing. Reading the trail
  * is itself recorded as an audit event.
  */
-export async function GET(request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
+async function GETHandler(request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -133,3 +134,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ work
     pagination: { limit, offset, hasMore }
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { canAssignTasks } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -25,7 +26,7 @@ const assignSchema = z
  * The route Workspace is authoritative. The assignee must be an ACTIVE member
  * of that same Workspace; the service returns a uniform 404 otherwise.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -64,7 +65,7 @@ export async function POST(request: Request, { params }: Params) {
 }
 
 /** Remove the active assignee; history is retained by the service. */
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -93,3 +94,6 @@ export async function DELETE(_request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -12,7 +13,7 @@ import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 const downloadSchema = z.object({ arxivId: z.string().min(1) });
 
 /** First-download-from-arXiv: the resulting object is private and workspace-owned. */
-export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
 
@@ -105,3 +106,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
 
   return Response.json({ ok: true, documentProcessing });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

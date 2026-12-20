@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import {
   activityErrorResponse,
@@ -10,7 +11,7 @@ import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; sessionId: string }> };
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, sessionId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -33,7 +34,7 @@ export async function POST(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(request: Request, { params }: Params) {
+async function DELETEHandler(request: Request, { params }: Params) {
   const { workspaceId, sessionId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -56,3 +57,6 @@ export async function DELETE(request: Request, { params }: Params) {
     return activityErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
@@ -27,7 +28,7 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
  * Any workspace member may retag a paper: paper labels are shared vocabulary,
  * not per-author annotation state, so there is no author check here.
  */
-export async function PUT(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function PUTHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -81,3 +82,5 @@ export async function PUT(request: Request, { params }: { params: Promise<{ pape
 
   return Response.json({ labels: links.map((link) => toLabelView(link.label)) });
 }
+
+export const PUT = withApiCorrelation(PUTHandler);

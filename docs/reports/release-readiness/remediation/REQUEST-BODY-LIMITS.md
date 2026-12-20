@@ -1,6 +1,6 @@
 # AUD-01 — Request Body Limits Remediation
 
-**Status:** PASS (code remediation and regression coverage complete)
+**Status:** PASS (code remediation and regression coverage complete; independent-review follow-ups F-02, F-08 and F-09 closed)
 **Finding:** Chunked or length-unknown request bodies bypassed the declared `Content-Length` size limits on authentication endpoints and many API routes.
 **Base commit:** `1eaa89b118c5b918446b7a8c80dec7d4f8ae57c9`
 **Branch:** `fix/p0-release-blockers`
@@ -46,8 +46,8 @@
 Behavior:
 
 1. **Declared-size gate first:** a valid `Content-Length` above the route limit is rejected with HTTP 413 before reading the stream. Malformed, negative, fractional, comma-joined or non-numeric `Content-Length` values are rejected with HTTP 400 `Invalid Content-Length header` instead of being treated as absent.
-2. **Actual-byte enforcement:** JSON/text readers consume `request.body` through a reader, count bytes per chunk, and stop as soon as the total would exceed the limit. They cancel the reader immediately (`reader.cancel()`), release the lock, and return 413. They never buffer the entire oversized body.
-3. **Multipart enforcement without a second buffer:** `readFormDataBody` pipes the request stream through a byte-counting `ReadableStream` into `Response.formData()`. The source reader is cancelled when a chunk would cross the limit; no second full-body copy is created by our code. Legitimate multipart and urlencoded requests preserve normal `FormData` semantics.
+2. **Actual-byte enforcement:** JSON/text readers consume `request.body` through a reader, count bytes per chunk, and stop as soon as the total would exceed the limit. They request cancellation of the reader immediately, wait at most `CANCEL_TIMEOUT_MS` (100 ms) for cancellation to settle, release the lock, and return 413. They never buffer the entire oversized body, and a stalled underlying `cancel()` promise cannot delay the 413 indefinitely.
+3. **Multipart enforcement without a second buffer:** `readFormDataBody` pipes the request stream through a byte-counting `ReadableStream` into `Response.formData()`. The source reader cancellation is requested when a chunk would cross the limit and bounded by the same 100 ms timeout before the bounded stream errors; no second full-body copy is created by our code. Legitimate multipart and urlencoded requests preserve normal `FormData` semantics.
 4. **Consistent error shape:** all bounded readers return `{ ok: false, status: 413 | 400, error }`; `bodyErrorResponse` emits JSON `{ "error": ... }` with `cache-control: no-store`. Internal exceptions are not exposed.
 5. **Empty/optional bodies:** empty JSON/text bodies return 400 `Request body is required`; routes whose body is genuinely optional (`analyze`, `reprocess`, annotation `share`, task `archive`/`withdraw`, timer `stop`) use `allowEmpty: true`, preserving prior empty-body behavior.
 6. **Aborted client streams:** a stream error/abort returns 400 `Request body could not be read` without leaking the underlying error.
@@ -55,15 +55,16 @@ Behavior:
 
 ### 2.3 Route coverage
 
-Every route parser under `apps/web/app/api/**` and the agent LLM proxy was migrated to the shared readers:
+Every route parser under `apps/web/app/api/**` and the agent LLM proxy was migrated to the shared readers. Independently verified counts on the current tree:
 
-- 87 route files use `readJsonBody`
-- 11 route files use `readFormDataBody`
-- 1 route file uses `readTextBody`
-- `apps/web/lib/agent/llm-proxy.ts` uses `readJsonBody`
-- Admin/ingest/annotation routes that already used `readJsonBody` were retained and now benefit from malformed-header handling and consistent responses.
+- 104 route files / 110 calls use `readJsonBody`
+- 11 route files / 11 calls use `readFormDataBody`
+- 1 route file / 1 call uses `readTextBody`
+- 113 route files use the shared readers in total (3 route files use more than one reader)
+- 109 `route.ts` files were changed in this PR; 4 route files already used shared readers before the PR and were unchanged (`admin/invitations`, `admin/users/[userId]`, `papers/ingest`, `papers/[paperId]/annotations`)
+- `apps/web/lib/agent/llm-proxy.ts` uses `readJsonBody` for the inbound request body
 
-A repository-wide search confirms there are no remaining direct `request.json()`, `request.formData()`, `request.text()`, `request.arrayBuffer()` or `request.body` consumers in `apps/web/app` or `apps/web/lib` other than the outbound provider body in `llm-proxy.ts` (not inbound). Routes with no body parser were audited and do not consume request bodies. The optional external-research server (`apps/web/lib/external-research/server.ts`) already had its own bounded reader and was not changed.
+A repository-wide search confirms there are no remaining direct `request.json()`, `request.formData()`, `request.text()`, `request.arrayBuffer()`, `request.blob()`, `request.bytes()` or `request.body` consumers under `apps/web/app/api` or `apps/web/lib` other than the bounded reader implementation itself and the outbound provider request body in `llm-proxy.ts` (not inbound). Routes with no body parser were audited and do not consume request bodies. The optional external-research server (`apps/web/lib/external-research/server.ts`) already had its own bounded reader and was not changed.
 
 ### 2.4 Next.js proxy interaction
 
@@ -75,13 +76,19 @@ matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jp
 
 Why: Next.js clones/buffers matched request bodies before invoking a proxy and truncates at `experimental.proxyClientMaxBodySize` (default 10 MiB). Excluding API routes lets route handlers receive the original request stream, so the bounded readers above truly stream, reject early, and do not truncate legitimate uploads. The proxy's declared-size check remains as defense-in-depth if an API request is ever invoked through it directly; it is no longer the primary API enforcement path.
 
-Page requests still receive the per-request nonce CSP and correlation headers. Static security headers from `next.config.mjs` still apply to API responses. API routes wrapped with `withRequestLogging` still emit correlation headers generated from headers or fresh IDs; unwrapped API routes no longer receive proxy-injected `x-request-id` response headers (documented residual below).
+Page requests still receive the per-request nonce CSP and correlation headers from `proxy.ts`. Static security headers from `next.config.mjs` apply to both page and API responses.
+
+Because `/api/*` bypasses the proxy, API correlation is handled centrally at the route layer by `withApiCorrelation` in `apps/web/lib/logging/http.ts` (260 HTTP-method exports across API routes) alongside the existing `withRequestLogging` wrapper (11 exports). Both use the same `requestContextFromHeaders` normalizer: safe inbound `x-request-id`/`traceparent` values are preserved, unsafe or missing values are replaced with generated ids, the handler runs in the correlated log context, and responses carry `x-request-id`, `x-trace-id` and `traceparent`. The wrapper never reads, clones or buffers the request body. The Agent tool gateway now reads the normalized context id (and normalizes any body `requestId`) instead of trusting a raw `x-request-id` header.
+
+Intentional page/API response-header difference: page responses use the proxy's per-request nonce `Content-Security-Policy`; API responses rely on the static headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, production HSTS) plus a restrictive `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` CSP added by the API wrapper only when the response content type is active document content (HTML, XML, SVG, JavaScript). JSON, PDF, image, CSV and SSE responses do not carry the page nonce CSP. No API route intentionally renders active HTML/script content; the active-content rule covers the annotation area-image route (which can return `image/svg+xml` from stored image data) and any future HTML/XML response.
 
 ## 3. Regression tests
 
 Added/updated tests:
 
-- `apps/web/lib/http/request-body.test.ts` — normal JSON/multipart; declared oversized rejection before stream read; chunked within/above limit; exact limit and limit−1; malformed `Content-Length`; empty body; optional empty body; aborted client stream; multipart streaming rejection with source cancellation; normal multipart and chunked upload parsing; text reader.
+- `apps/web/lib/http/request-body.test.ts` — normal JSON/multipart; declared oversized rejection before stream read; chunked within/above limit; exact limit and limit−1; malformed `Content-Length`; empty body; optional empty body; aborted client stream; multipart streaming rejection with source cancellation; normal multipart and chunked upload parsing; text reader; bounded cancellation when JSON or multipart source `cancel()` never settles (413 returned promptly, cancellation requested).
+- `apps/web/lib/logging/http.test.ts` — correlation wrapper normalizes unsafe inbound request ids, preserves safe ids/W3C traceparent, runs handlers in the correlated context, works for no-argument handlers, and adds active-content CSP only for active content types.
+- `apps/web/app/api/internal/agent/tools/[toolName]/route.test.ts` — Agent tool gateway replaces unsafe `x-request-id` with a generated normalized id, preserves safe ids, normalizes body `requestId`, and returns correlation headers.
 - `apps/web/lib/http/proxy-body-limit.test.ts` — proxy declared 413 for auth JSON/form, malformed header 400, chunked pass-through, upload vs URL JSON limits, API matcher exclusion and page CSP.
 - `apps/web/app/api/auth/signup/route.test.ts` — chunked and declared 413, within-limit validation.
 - `apps/web/app/api/auth/login/route.test.ts` — chunked multipart within limit succeeds; chunked/declared oversized 413 with no DB/bcrypt call.
@@ -95,20 +102,21 @@ All commands were executed under Node.js `v24.24.0` (meeting `engines.node >=24.
 
 | Check | Command | Result |
 |---|---|---|
-| Web unit/integration | `pnpm --filter @paper-viewer/web exec vitest run --reporter=dot` | **234 files passed, 55 skipped; 1,959 tests passed, 556 skipped (2,515 total)** |
-| Core | `pnpm --filter @paper-viewer/core exec vitest run --reporter=dot` | **25 files passed; 249 passed** |
+| Web unit/integration | `pnpm --filter @paper-viewer/web exec vitest run --reporter=dot` | **235 files passed, 55 skipped; 1,966 tests passed, 556 skipped (2,522 total)** |
+| Core | `pnpm --filter @paper-viewer/core exec vitest run --reporter=dot` | **25 files passed; 250 passed** |
 | Storage | `pnpm --filter @paper-viewer/storage exec vitest run --reporter=dot` | **2 files passed; 2 passed** |
 | Web typecheck | `pnpm --filter @paper-viewer/web lint` | **exit 0** |
 | Core typecheck | `pnpm --filter @paper-viewer/core exec tsc -p tsconfig.json --noEmit` | **exit 0** |
 | Production build | `pnpm --filter @paper-viewer/web build` | **exit 0, no warnings/errors** |
 | Live production server (Next 16.5.3, isolated PostgreSQL 16.14, Moto 5.2.7) | `docs/reports/release-readiness/remediation/evidence/live-http-chunked-checks.txt` | Partial declared 100 MB body (only 1 KB sent) → 413 in ~0.02 s; partial chunked 20 KB chunk (no end chunk) → 413 in ~0.01 s; signup/login/verify/bootstrap/workspace oversized chunked → 413; within-limit login 303; workspace presence 200; 12 MiB PDF upload accepted untruncated (DB `byteLength=12582912`). |
 
-Evidence files: `evidence/web-vitest.txt`, `evidence/core-storage-vitest.txt`, `evidence/typecheck-and-compile.txt`, `evidence/production-build.txt`, `evidence/live-http-chunked-checks.txt`.
+Evidence files: `evidence/findings-closure-verification.txt` (follow-up run), `evidence/web-vitest.txt`, `evidence/core-storage-vitest.txt`, `evidence/typecheck-and-compile.txt`, `evidence/production-build.txt`, `evidence/live-http-chunked-checks.txt`.
 
 ## 5. Residual limitations
 
 - **Framework boundary:** API routes must remain outside the Next.js proxy matcher. If a future change re-adds `/api/*` to the matcher, Next.js will clone/buffer bodies again (default 10 MiB) and can truncate large uploads; that would require explicit `experimental.proxyClientMaxBodySize` sizing and re-validation.
-- **Correlation headers on unwrapped API routes:** excluding API routes from the proxy means unwrapped API handlers no longer get proxy-injected `x-request-id`/`traceparent` response headers. Wrapped handlers still do; static security headers still apply. This is an observability trade-off accepted to prevent body buffering/truncation.
+- **Page vs API headers:** API routes bypass the proxy's nonce CSP; they keep static security headers and receive a restrictive CSP for active content types from the correlation wrapper. JSON/PDF/CSV/SSE/image API responses do not carry the page nonce CSP by design.
+- **Cancellation bound (F-09):** oversized-request responses wait at most 100 ms for the underlying `cancel()` promise before returning 413/erroring the bounded stream. Cancellation is still requested immediately; a late cancel settlement is handled and does not become an unhandled rejection.
 - **Memory bound:** the route limit is still an in-memory bound for JSON/form parsing (up to the configured upload limit for PDFs); reverse-proxy body limits remain an operator responsibility and should be compatible with `MAX_PDF_UPLOAD_MB` (e.g., 60 MB in prior staging).
 - **Multipart overhead:** 1 MiB framing allowance is generous for the accepted field set; an upload whose file bytes are within `MAX_PDF_UPLOAD_MB` but whose multipart framing exceeds the allowance is rejected with 413.
 - **No full-framework body parser replacement:** this work bounds every application parsing path and the edge declared check; it does not replace Next.js internals.

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * P1-T06 — workspace embedding provider settings.
  *
@@ -143,7 +144,7 @@ function maskStoredKey(row: EmbeddingConfigRow): string {
   }
 }
 
-export async function GET() {
+async function GETHandler() {
   const user = await resolveCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
   if (!canManageWorkspaceSettings(user.role)) {
@@ -154,7 +155,7 @@ export async function GET() {
   return Response.json(view(row, row ? maskStoredKey(row) : ""));
 }
 
-export async function PUT(request: Request) {
+async function PUTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
   if (!canManageWorkspaceSettings(user.role)) {
@@ -291,7 +292,7 @@ export async function PUT(request: Request) {
   return Response.json(view(row, apiKey ? maskApiKey(apiKey) : maskStoredKey(row)));
 }
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
   if (!canManageWorkspaceSettings(user.role)) {
@@ -359,3 +360,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, code: "network-error", message: "Embedding provider request failed." });
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PUT = withApiCorrelation(PUTHandler);
+export const POST = withApiCorrelation(POSTHandler);

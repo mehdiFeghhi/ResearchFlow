@@ -18,8 +18,11 @@ only when explicitly requested with `--minio-readiness` or
 `MINIO_HEALTHCHECK=true`.
 
 The probe is read-only and never prints credentials, signed request URLs or
-Authorization headers. `--skip-systemd` is for container deployments where the
-worker is not a user unit.
+Authorization headers. It never follows HTTP redirects: a 3xx response is
+classified as a misconfigured endpoint so SigV4 Authorization and API-key
+headers cannot be forwarded to another origin and `HEAD` cannot be replayed as
+`GET`. `--skip-systemd` is for container deployments where the worker is not a
+user unit.
 
 Exit codes:
   0  all required checks passed
@@ -52,6 +55,22 @@ class HealthcheckConfigError(Exception):
     """Invocation/configuration problem that prevents a meaningful probe."""
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects so probe credentials never leave the configured origin.
+
+    Returning ``None`` from ``redirect_request`` makes urllib raise
+    ``HTTPError`` for the 3xx response instead of following ``Location``. This
+    preserves the original HTTP method and prevents Authorization/api-key
+    headers from being forwarded to another host.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        return None
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler())
+
+
 def load_env(path: pathlib.Path) -> dict[str, str]:
     if not path.is_file():
         raise HealthcheckConfigError(f"env file not found: {path}")
@@ -68,17 +87,24 @@ def load_env(path: pathlib.Path) -> dict[str, str]:
 def http_json(url: str, headers: dict[str, str] | None = None, timeout: float = 5.0) -> tuple[int, dict | None]:
     request = urllib.request.Request(url, headers=headers or {})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _NO_REDIRECT_OPENER.open(request, timeout=timeout) as response:
             body = response.read()
             try:
                 return response.status, json.loads(body)
             except json.JSONDecodeError:
                 return response.status, None
     except urllib.error.HTTPError as error:
+        code = error.code
+        if 300 <= code < 400:
+            try:
+                error.close()
+            except Exception:
+                pass
+            return code, None
         try:
-            return error.code, json.loads(error.read())
+            return code, json.loads(error.read())
         except Exception:
-            return error.code, None
+            return code, None
     except Exception as error:  # network/DNS/timeout
         return 0, {"error": str(error)}
 
@@ -117,6 +143,11 @@ def parse_s3_config(env: dict[str, str]) -> dict[str, object] | None:
     if parsed.username or parsed.password:
         raise HealthcheckConfigError("S3_ENDPOINT must not embed credentials")
     force_path_style = env.get("S3_FORCE_PATH_STYLE", "true").strip().lower() != "false"
+    if not force_path_style and ":" in (parsed.hostname or ""):
+        raise HealthcheckConfigError(
+            "S3 virtual-hosted-style requests are not supported for IPv6 endpoint "
+            "literals; set S3_FORCE_PATH_STYLE=true"
+        )
     return {
         "endpoint": endpoint.rstrip("/"),
         "region": env.get("S3_REGION", "us-east-1").strip() or "us-east-1",
@@ -151,31 +182,34 @@ def build_s3_head_bucket_request(
     parsed = urllib.parse.urlsplit(endpoint)
     base_path = parsed.path.rstrip("/")
     host = parsed.hostname or ""
-    if parsed.port is not None and not (
+    is_ipv6 = ":" in host and not host.startswith("[")
+    # IPv6 literals must stay bracketed in both the URL authority and Host
+    # header, and in the SigV4 canonical host header.
+    host_literal = f"[{host}]" if is_ipv6 else host
+    default_port = (
         (parsed.scheme == "http" and parsed.port == 80)
         or (parsed.scheme == "https" and parsed.port == 443)
-    ):
-        host_header = f"{host}:{parsed.port}"
+    )
+    if parsed.port is not None and not default_port:
+        host_header = f"{host_literal}:{parsed.port}"
     else:
-        host_header = host
+        host_header = host_literal
 
     encoded_bucket = urllib.parse.quote(bucket, safe="-_.~")
     if force_path_style:
         url_host = host_header
         canonical_path = f"{base_path}/{encoded_bucket}" or f"/{encoded_bucket}"
-        # urllib needs brackets around IPv6 literals; hostname already strips them.
         netloc = host_header
-        if ":" in host and not host.startswith("["):
-            netloc = f"[{host}]" + (f":{parsed.port}" if host_header != host else "")
         url = urllib.parse.urlunsplit((parsed.scheme, netloc, canonical_path, "", ""))
     else:
+        if is_ipv6:
+            raise ValueError(
+                "S3 virtual-hosted-style requests are not supported for IPv6 endpoint "
+                "literals; use path-style addressing"
+            )
         url_host = f"{bucket}.{host_header}"
         canonical_path = base_path or "/"
         netloc = f"{bucket}.{host_header}"
-        if ":" in host and not host.startswith("["):
-            # Virtual-hosted style with an IPv6 endpoint is not meaningful; keep
-            # the literal bracketed host so the request fails predictably.
-            netloc = f"{bucket}.[{host}]" + (f":{parsed.port}" if host_header != host else "")
         url = urllib.parse.urlunsplit((parsed.scheme, netloc, canonical_path, "", ""))
 
     timestamp = (now or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
@@ -233,7 +267,7 @@ def probe_s3_bucket(
     status: int | None = None
     response_headers: dict[str, str] = {}
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _NO_REDIRECT_OPENER.open(request, timeout=timeout) as response:
             status = response.status
             response_headers = {key.lower(): value for key, value in response.headers.items()}
     except urllib.error.HTTPError as error:
@@ -258,15 +292,16 @@ def probe_s3_bucket(
         return False, f"HTTP {status} authentication or authorization failed", "auth"
     if status == 404:
         return False, "HTTP 404 bucket not found or endpoint is not S3-compatible", "bucket-missing"
-    if status in (301, 302, 307, 308):
+    if status in (301, 302, 303, 307, 308):
         bucket_region = response_headers.get("x-amz-bucket-region", "")
+        redirect_note = " (redirect not followed)" if response_headers.get("location") else ""
         if bucket_region and re.fullmatch(r"[A-Za-z0-9-]{1,64}", bucket_region):
             return (
                 False,
-                f"HTTP {status} wrong region or endpoint (bucket region: {bucket_region})",
+                f"HTTP {status} wrong region or endpoint (bucket region: {bucket_region}){redirect_note}",
                 "misconfigured",
             )
-        return False, f"HTTP {status} wrong region or endpoint", "misconfigured"
+        return False, f"HTTP {status} wrong region or endpoint{redirect_note}", "misconfigured"
     if status == 400:
         return False, "HTTP 400 endpoint misconfiguration or invalid request", "misconfigured"
     if status is not None and status >= 500:

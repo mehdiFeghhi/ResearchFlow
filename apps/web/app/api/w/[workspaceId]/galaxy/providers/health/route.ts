@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { parseProviderSlug } from "@/lib/galaxy/registry";
@@ -6,7 +7,7 @@ import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -40,3 +41,5 @@ export async function POST(request: Request, { params }: Params) {
   const health = await registry.health(providerId);
   return Response.json({ health }, { headers: { "cache-control": "no-store" } });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

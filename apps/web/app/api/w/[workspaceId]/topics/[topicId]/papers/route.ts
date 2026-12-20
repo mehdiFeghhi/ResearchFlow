@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { canReadTopics } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -7,7 +8,7 @@ import { listPapersForTopic, topicErrorResponse } from "@/lib/topic-service";
 
 type Params = { params: Promise<{ workspaceId: string; topicId: string }> };
 
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, topicId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -29,3 +30,5 @@ export async function GET(_request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

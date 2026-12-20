@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { JOURNEY_PATH_NAME_MAX, canCreateJourneyPath } from "@paper-viewer/core/journey";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -13,7 +14,7 @@ const createSchema = z
   })
   .strict();
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -45,7 +46,7 @@ export async function POST(request: Request, { params }: Params) {
   }
 }
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -67,3 +68,6 @@ export async function GET(request: Request, { params }: Params) {
     return journeyErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);
+export const GET = withApiCorrelation(GETHandler);

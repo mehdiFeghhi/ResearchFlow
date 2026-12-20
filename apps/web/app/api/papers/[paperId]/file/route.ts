@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canAccessPaperForUser } from "@/lib/paper-access";
@@ -152,16 +153,19 @@ async function handle(
   return new Response(opened.stream, { status: range ? 206 : 200, headers });
 }
 
-export async function GET(
+async function GETHandler(
   request: Request,
   { params }: { params: Promise<{ paperId: string }> }
 ) {
   return handle(request, params, false);
 }
 
-export async function HEAD(
+async function HEADHandler(
   _request: Request,
   { params }: { params: Promise<{ paperId: string }> }
 ) {
   return handle(_request, params, true);
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const HEAD = withApiCorrelation(HEADHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
 import { clientIp } from "@/lib/auth/rate-limit";
@@ -16,7 +17,7 @@ import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
-export async function GET() {
+async function GETHandler() {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const context = await getWorkspaceContext({ allowSessionDefault: true });
@@ -54,7 +55,7 @@ export async function GET() {
   );
 }
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const user = await prisma.user.findUnique({
@@ -101,3 +102,6 @@ export async function POST(request: Request) {
     return providerErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

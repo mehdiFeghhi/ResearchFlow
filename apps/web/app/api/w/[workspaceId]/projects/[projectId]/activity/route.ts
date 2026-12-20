@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canViewProjects } from "@paper-viewer/core/permissions";
@@ -19,7 +20,7 @@ const querySchema = z.object({
  * row is read, so a foreign/missing Project is a uniform 404 and the global
  * session-default activity feed is never reused for the new surface.
  */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, projectId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -47,3 +48,5 @@ export async function GET(request: Request, { params }: Params) {
     throw error;
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

@@ -5,7 +5,7 @@ import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { getCurrentUser } from "@/lib/auth";
 import { bindLogContext } from "@/lib/logging/context";
-import { withRequestLogging } from "@/lib/logging/http";
+import { withApiCorrelation, withRequestLogging } from "@/lib/logging/http";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { canAccessPaperForUser, canUsePaperForEmbedding } from "@/lib/paper-access";
@@ -111,7 +111,7 @@ export const POST = withRequestLogging(createTaskHandler, {
   operation: "createBackgroundTask"
 });
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
 
@@ -140,3 +140,5 @@ export async function GET(request: Request) {
     tasks: tasks.map((task) => serializeTaskForViewer(task, readablePaperIds))
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

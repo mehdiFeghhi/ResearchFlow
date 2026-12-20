@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { prisma } from "@paper-viewer/db";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -16,7 +17,7 @@ type Params = { params: Promise<{ workspaceId: string; fileId: string }> };
  * republishes the same content-addressed key. The metadata-first transition
  * below is the safe boundary; orphan reconciliation owns physical deletion.
  */
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const { workspaceId, fileId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -49,3 +50,5 @@ export async function DELETE(_request: Request, { params }: Params) {
 
   return Response.json({ ok: true });
 }
+
+export const DELETE = withApiCorrelation(DELETEHandler);

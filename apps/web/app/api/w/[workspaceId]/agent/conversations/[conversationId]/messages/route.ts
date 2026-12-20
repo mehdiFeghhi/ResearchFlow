@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
@@ -17,7 +18,7 @@ const schema = z
   })
   .strict();
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, conversationId } = await params;
   // A message creates a run and a durable background task, so an ARCHIVED
   // workspace must reject it.
@@ -48,3 +49,5 @@ export async function POST(request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canCreateTopic, canReadTopics } from "@paper-viewer/core/permissions";
@@ -15,7 +16,7 @@ const createTopicSchema = z.object({
   sortOrder: z.number().int().min(0).max(1_000_000).optional()
 });
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -39,7 +40,7 @@ export async function GET(request: Request, { params }: Params) {
   return Response.json({ topics });
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -70,3 +71,6 @@ export async function POST(request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

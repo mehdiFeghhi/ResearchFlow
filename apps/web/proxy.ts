@@ -85,9 +85,10 @@ function bodyLimitFor(pathname: string, method: string, contentType: string): nu
 }
 
 /**
- * Correlation at the edge. Route handlers wrapped with withRequestLogging read
- * these headers; unwrapped handlers still receive correlation ids, and callers
- * receive them back even when a handler does not log.
+ * Correlation at the edge for page requests. Route handlers wrapped with
+ * withRequestLogging read these headers and emit correlation response headers;
+ * API routes use the centralized route-level wrapper (`withApiCorrelation` /
+ * `withRequestLogging` in `lib/logging/http.ts`) instead of this proxy.
  *
  * The matcher below excludes `/api/*`. Next.js clones/buffers a matched
  * request body (up to `experimental.proxyClientMaxBodySize`, default 10 MiB)
@@ -97,6 +98,13 @@ function bodyLimitFor(pathname: string, method: string, contentType: string): nu
  * and enforce the bounded readers in `lib/http/request-body.ts` (declared
  * Content-Length rejection plus streaming byte caps) without framework
  * buffering or upload truncation.
+ *
+ * Intentional page/API header difference: page responses receive the
+ * per-request nonce Content-Security-Policy below; API responses bypass this
+ * proxy and instead get the static security headers from next.config.mjs plus
+ * the API correlation wrapper, which adds a restrictive CSP for active content
+ * types (HTML/XML/SVG/JS). API endpoints otherwise return JSON, PDF, images,
+ * CSV or SSE and do not use the page nonce CSP.
  *
  * The declared-size check below remains as defense-in-depth if an API request
  * is ever routed through the proxy directly (for example a future matcher

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
 import { clientIp } from "@/lib/auth/rate-limit";
@@ -15,7 +16,7 @@ const log = createLogger({ category: "AUTHENTICATION", subsystem: "AUTH" });
  * limiter and a database-backed 60-second cooldown, and returns the same
  * answer regardless of delivery provider outcome.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const session = await getSessionPayload();
   if (!session?.userId) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -61,3 +62,5 @@ export async function POST(request: Request) {
   });
   return Response.json({ status: "accepted" }, { status: 200, headers: { "cache-control": "no-store" } });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

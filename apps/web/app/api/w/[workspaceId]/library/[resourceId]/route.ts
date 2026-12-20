@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import {
@@ -40,7 +41,7 @@ const updateSchema = z.discriminatedUnion("action", [
 ]);
 
 /** Authorized read of the resource's management view (owner, scope, permissions). */
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, resourceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -63,7 +64,7 @@ export async function GET(_request: Request, { params }: Params) {
  * the actor may edit, transfer or change scope, and rejects scopes the current
  * release has not enabled even when the request is hand-crafted.
  */
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, resourceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -116,3 +117,6 @@ export async function PATCH(request: Request, { params }: Params) {
     return libraryManagementErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);

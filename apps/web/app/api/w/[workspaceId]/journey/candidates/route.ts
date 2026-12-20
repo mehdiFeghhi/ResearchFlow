@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import {
   JOURNEY_ENTITY_TYPES,
@@ -15,7 +16,7 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional()
 });
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -46,3 +47,5 @@ export async function GET(request: Request, { params }: Params) {
     return journeyErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

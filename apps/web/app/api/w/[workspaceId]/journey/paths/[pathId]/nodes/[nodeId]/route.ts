@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { JOURNEY_NODE_STATUSES, canCreateJourneyPath } from "@paper-viewer/core/journey";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -16,7 +17,7 @@ const statusSchema = z
   })
   .strict();
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, pathId, nodeId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -49,7 +50,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const { workspaceId, pathId, nodeId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -73,3 +74,6 @@ export async function DELETE(_request: Request, { params }: Params) {
     return journeyErrorResponse(error);
   }
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

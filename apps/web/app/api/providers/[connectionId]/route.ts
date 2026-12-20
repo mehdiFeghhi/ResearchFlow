@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { recordAuditSafe } from "@/lib/audit";
 import { createLogger } from "@/lib/logging/logger";
@@ -15,7 +16,7 @@ const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
 type Params = { params: Promise<{ connectionId: string }> };
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const { connectionId } = await params;
@@ -54,7 +55,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const { connectionId } = await params;
@@ -112,3 +113,6 @@ export async function DELETE(_request: Request, { params }: Params) {
     return providerErrorResponse(error);
   }
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

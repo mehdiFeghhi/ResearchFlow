@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { requireCurrentUser } from "@/lib/auth";
 import {
   archiveLibraryResourceForPaper,
@@ -13,7 +14,7 @@ import {
  * and WorkspacePaper state transition share one transaction, and an audit row
  * is written. Nothing is deleted; restore is an explicit management action.
  */
-export async function POST(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function POSTHandler(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   let user;
   try {
     user = await requireCurrentUser();
@@ -34,3 +35,5 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
     return libraryManagementErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

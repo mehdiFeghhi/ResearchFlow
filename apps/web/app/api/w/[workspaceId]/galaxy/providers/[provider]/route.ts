@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -13,7 +14,7 @@ type Params = { params: Promise<{ workspaceId: string; provider: string }> };
 
 const NO_STORE = { "cache-control": "no-store" };
 
-export async function PUT(request: Request, { params }: Params) {
+async function PUTHandler(request: Request, { params }: Params) {
   const { workspaceId, provider: providerParam } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -191,3 +192,5 @@ export async function PUT(request: Request, { params }: Params) {
     .find((status) => status.id === providerId);
   return Response.json({ provider: providerStatus }, { headers: NO_STORE });
 }
+
+export const PUT = withApiCorrelation(PUTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
@@ -26,7 +27,7 @@ function hashToken(token: string): string {
  * Spent, revoked, expired and mismatched invitations all use the same generic
  * redirect so the endpoint cannot be used to enumerate accounts.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ token: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const back = `/invite/${encodeURIComponent(token)}`;
 
@@ -107,3 +108,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   await setSession(user.id, result.workspaceId);
   redirect("/");
 }
+
+export const POST = withApiCorrelation(POSTHandler);

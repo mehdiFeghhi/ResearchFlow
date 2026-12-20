@@ -1,10 +1,11 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
 import { canAccessPaperForUser } from "@/lib/paper-access";
 import { getEnv } from "@/lib/env";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function GETHandler(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
 
@@ -39,3 +40,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
     }
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

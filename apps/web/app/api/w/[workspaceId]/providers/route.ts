@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { recordAuditSafe } from "@/lib/audit";
 import { createLogger } from "@/lib/logging/logger";
@@ -12,7 +13,7 @@ import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
-export async function GET(_request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
+async function GETHandler(_request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -23,7 +24,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ wor
   return Response.json({ connections: rows.map(toConnectionView) }, { headers: { "cache-control": "no-store" } });
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -61,3 +62,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     return providerErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { retrieveCanonicalV2 } from "@/lib/retrieval-v2/service";
@@ -98,7 +99,7 @@ function invalidInputResponse(error: z.ZodError): Response {
   return withNoStore(Response.json({ error: "Validation failed.", code: "INVALID_INPUT" }, { status: 400 }));
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return withNoStore(resolved.error);
@@ -143,3 +144,5 @@ export async function POST(request: Request, { params }: Params) {
     return withNoStore(retrievalErrorResponse(error));
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

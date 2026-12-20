@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
@@ -12,7 +13,7 @@ type Params = { params: Promise<{ workspaceId: string }> };
 const STATUSES = ["PENDING", "APPROVED", "REJECTED", "EXPIRED", "CANCELLED"] as const;
 type ApprovalStatus = (typeof STATUSES)[number];
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -39,3 +40,5 @@ export async function GET(request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

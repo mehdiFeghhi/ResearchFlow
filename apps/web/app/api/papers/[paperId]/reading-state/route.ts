@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { isReadingState } from "@paper-viewer/core/paper-status";
 import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
@@ -6,7 +7,7 @@ import { canMutatePaperForUser } from "@/lib/paper-access";
 import { bodyErrorResponse, readFormDataBody, readJsonBody } from "@/lib/http/request-body";
 import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
-export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
 
@@ -56,3 +57,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   }
   redirect(`/papers/${paperId}`);
 }
+
+export const POST = withApiCorrelation(POSTHandler);

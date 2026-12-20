@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { withRequestLogging } from "./http";
+import { getLogContext } from "./context";
+import { withApiCorrelation, withRequestLogging } from "./http";
 import { setLogSinkForTests } from "./sink";
 import type { LogRecord } from "./types";
 
@@ -77,5 +78,61 @@ describe("HTTP request instrumentation", () => {
     }, { route: "/login" });
     await expect(handler(new Request("http://localhost/login"))).rejects.toBe(redirect);
     expect(records.some((record) => record.event === "HTTP_REQUEST_FAILED")).toBe(false);
+  });
+});
+
+describe("API correlation wrapper", () => {
+  it("normalizes unsafe inbound ids and exposes consistent response headers", async () => {
+    let seen: { requestId?: string | undefined; traceId?: string | undefined } = {};
+    const handler = withApiCorrelation(async () => {
+      seen = getLogContext();
+      return Response.json({ ok: true });
+    });
+    const traceId = "0123456789abcdef0123456789abcdef";
+    const response = await handler(
+      new Request("http://localhost/api/items", {
+        headers: {
+          traceparent: `00-${traceId}-0123456789abcdef-01`,
+          "x-request-id": "bad id with spaces"
+        }
+      })
+    );
+    const requestId = response.headers.get("x-request-id");
+    expect(requestId).toMatch(/^req_[0-9a-f]{24}$/);
+    expect(requestId).not.toBe("bad id with spaces");
+    expect(response.headers.get("x-trace-id")).toBe(traceId);
+    expect(response.headers.get("traceparent")).toMatch(
+      new RegExp(`^00-${traceId}-[0-9a-f]{16}-01$`)
+    );
+    expect(seen.requestId).toBe(requestId);
+    expect(seen.traceId).toBe(traceId);
+  });
+
+  it("reuses safe inbound request ids and works for no-argument handlers", async () => {
+    const withRequest = withApiCorrelation(async () => Response.json({ ok: true }));
+    const response = await withRequest(
+      new Request("http://localhost/api/items", {
+        headers: { "x-request-id": "req_client-supplied" }
+      })
+    );
+    expect(response.headers.get("x-request-id")).toBe("req_client-supplied");
+
+    const noArgs = withApiCorrelation(async () => Response.json({ ok: true }));
+    const generated = await noArgs();
+    expect(generated.headers.get("x-request-id")).toMatch(/^req_[0-9a-f]{24}$/);
+    expect(generated.headers.get("traceparent")).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+  });
+
+  it("adds restrictive CSP only to API responses with active content types", async () => {
+    const svg = withApiCorrelation(async () =>
+      new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } })
+    );
+    const svgResponse = await svg(new Request("http://localhost/api/image"));
+    expect(svgResponse.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(svgResponse.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+
+    const json = withApiCorrelation(async () => Response.json({ ok: true }));
+    const jsonResponse = await json(new Request("http://localhost/api/json"));
+    expect(jsonResponse.headers.get("content-security-policy")).toBeNull();
   });
 });

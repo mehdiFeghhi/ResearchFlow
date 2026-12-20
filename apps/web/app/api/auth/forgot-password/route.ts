@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -23,7 +24,7 @@ const requestSchema = z.object({ email: z.string().email() });
  * reachable without logging in. Both paths land on the same "check your inbox"
  * page.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const env = getEnv();
   const body = await readFormDataBody(request, { maxBytes: AUTH_FORM_MAX_BYTES });
   if (!body.ok) return bodyErrorResponse(body);
@@ -80,3 +81,5 @@ export async function POST(request: Request) {
 
   redirect("/forgot-password?state=sent");
 }
+
+export const POST = withApiCorrelation(POSTHandler);

@@ -13,6 +13,30 @@ import { incrementCounter } from "@/lib/observability/counters";
 
 const log = createLogger({ category: "HTTP_API", subsystem: "API" });
 
+/**
+ * Restrictive CSP applied to API responses that can contain active document
+ * content (HTML/XML/SVG/JS). JSON, PDF, images, CSV and SSE responses keep the
+ * static security headers from next.config.mjs without a per-request nonce CSP
+ * (pages get the nonce CSP from proxy.ts; /api/* intentionally bypasses the
+ * proxy so Next cannot buffer request bodies).
+ */
+const API_ACTIVE_CONTENT_CSP =
+  "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+function isActiveContentType(contentType: string | null): boolean {
+  if (!contentType) return false;
+  const mediaType = contentType.split(";", 1)[0]!.trim().toLowerCase();
+  return (
+    mediaType === "text/html" ||
+    mediaType === "application/xhtml+xml" ||
+    mediaType === "image/svg+xml" ||
+    mediaType === "text/xml" ||
+    mediaType === "application/xml" ||
+    mediaType === "application/javascript" ||
+    mediaType === "text/javascript"
+  );
+}
+
 export type RouteHandler<Context = unknown> = (
   request: Request,
   context: Context
@@ -37,6 +61,9 @@ function withCorrelationHeaders(response: Response, requestId: string, traceId: 
     headers.set("x-request-id", requestId);
     headers.set("x-trace-id", traceId);
     headers.set("traceparent", formatTraceParent(traceId, spanId));
+    if (isActiveContentType(headers.get("content-type"))) {
+      headers.set("Content-Security-Policy", API_ACTIVE_CONTENT_CSP);
+    }
   };
 
   try {
@@ -63,6 +90,42 @@ export type LoggedRouteHandler<Context> = {
   (request: Request, context: Context): Promise<Response>;
   (request: Request): Promise<Response>;
 };
+
+/**
+ * Lightweight API correlation wrapper for routes outside `withRequestLogging`.
+ * It normalizes/creates request, trace and span ids with the same helpers as
+ * the page proxy and withRequestLogging, runs the handler in a correlated log
+ * context, and adds the correlation response headers (plus active-content CSP).
+ * It never reads, clones or buffers the request body.
+ *
+ * `/api/*` stays outside proxy.ts so Next does not buffer/truncate request
+ * bodies; this route-level wrapper is the centralized correlation path for API
+ * handlers.
+ */
+export type CorrelatedRouteHandler<Context> = {
+  (request: Request, context: Context): Promise<Response>;
+  (request?: Request, context?: Context): Promise<Response>;
+};
+
+export function withApiCorrelation<Context = unknown>(
+  handler: RouteHandler<Context>
+): CorrelatedRouteHandler<Context> {
+  const wrapped = async (request?: Request, context?: Context): Promise<Response> => {
+    const requestContext = requestContextFromHeaders(
+      request?.headers ?? { get: () => null }
+    );
+    const response = await runWithLogContext(requestContext, () =>
+      handler(request as Request, context as Context)
+    );
+    return withCorrelationHeaders(
+      response,
+      requestContext.requestId ?? "",
+      requestContext.traceId ?? "",
+      requestContext.spanId ?? ""
+    );
+  };
+  return wrapped as CorrelatedRouteHandler<Context>;
+}
 
 export function withRequestLogging<Context = unknown>(
   handler: RouteHandler<Context>,

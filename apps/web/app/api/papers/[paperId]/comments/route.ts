@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import {
@@ -45,7 +46,7 @@ async function readRawInput(
   return { ok: true, value: Object.fromEntries(body.value.entries()) };
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -147,3 +148,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
 
   return Response.json({ comment }, { status: 201 });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

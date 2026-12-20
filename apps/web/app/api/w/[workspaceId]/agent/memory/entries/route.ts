@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
@@ -22,7 +23,7 @@ const deleteSchema = z
  * This is an explicit user action, applied through Hermes' own MemoryStore
  * under its cross-process lock; it is not an agent write.
  */
-export async function DELETE(request: Request, { params }: Params) {
+async function DELETEHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   // Personal memory is edited through the Workspace surface; an ARCHIVED
   // workspace remains read-only.
@@ -54,3 +55,5 @@ export async function DELETE(request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const DELETE = withApiCorrelation(DELETEHandler);

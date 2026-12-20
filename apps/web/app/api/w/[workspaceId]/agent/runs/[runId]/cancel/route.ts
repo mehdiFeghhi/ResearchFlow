@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ workspaceId: string; runId: string }> };
 
-export async function POST(_request: Request, { params }: Params) {
+async function POSTHandler(_request: Request, { params }: Params) {
   const { workspaceId, runId } = await params;
   // Cancellation is a safety control, not a content mutation: allow a
   // workspace member to stop an in-flight run even if the workspace was
@@ -45,3 +46,5 @@ export async function POST(_request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

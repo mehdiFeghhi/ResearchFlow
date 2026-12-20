@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import {
   canManageTaskDependencies,
@@ -28,7 +29,7 @@ const pageQuerySchema = z.object({
 });
 
 /** P4-T03 — read the bounded blocked-by/blocking summary. */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -81,7 +82,7 @@ export async function GET(request: Request, { params }: Params) {
  * authority. Being the assignee or being able to transition the task does not
  * grant this right.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -123,3 +124,6 @@ export async function POST(request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
@@ -24,7 +25,7 @@ const bodySchema = z
  * idempotency, and forced-vs-duplicate behavior; this route only maps it to a
  * deterministic response. It never deletes a previous generation.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   let user;
   try {
     user = await requireCurrentUser();
@@ -102,3 +103,5 @@ export async function POST(request: Request, { params }: Params) {
     { status: result.state === "QUEUED" ? 202 : 200, headers }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

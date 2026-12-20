@@ -418,7 +418,6 @@ async function ingestPaperHandler(request: Request) {
     const validation = validatePdfUpload({
       fileName: file.name,
       contentType: file.type,
-      byteLength: bytes.byteLength,
       maxBytes: env.MAX_PDF_UPLOAD_MB * 1024 * 1024,
       bytes
     });

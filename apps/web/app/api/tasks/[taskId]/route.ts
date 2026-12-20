@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /** P1-T05 — task status detail. Members see only their own tasks; admins see the workspace. */
 import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
@@ -6,7 +7,7 @@ import { getTask } from "@/lib/background/store";
 import { serializeTaskForViewer } from "@/lib/background/serialize";
 import { listReadableLibraryPaperIds } from "@/lib/library-access";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ taskId: string }> }) {
+async function GETHandler(_request: Request, { params }: { params: Promise<{ taskId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
 
@@ -20,3 +21,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tas
   );
   return Response.json({ task: serializeTaskForViewer(task, readablePaperIds) });
 }
+
+export const GET = withApiCorrelation(GETHandler);

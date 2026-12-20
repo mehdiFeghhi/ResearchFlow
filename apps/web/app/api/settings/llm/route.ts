@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
@@ -157,7 +158,7 @@ function extractErrorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function GET() {
+async function GETHandler() {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -173,7 +174,7 @@ export async function GET() {
   return Response.json({ ...toConfigView(config), outputLanguage });
 }
 
-export async function PATCH(request: Request) {
+async function PATCHHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -201,7 +202,7 @@ export async function PATCH(request: Request) {
   return Response.json({ outputLanguage });
 }
 
-export async function PUT(request: Request) {
+async function PUTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -279,7 +280,7 @@ export async function PUT(request: Request) {
   );
 }
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -382,3 +383,8 @@ export async function POST(request: Request) {
     modelFound: modelIds.includes(model)
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const PUT = withApiCorrelation(PUTHandler);
+export const POST = withApiCorrelation(POSTHandler);

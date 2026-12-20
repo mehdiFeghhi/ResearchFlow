@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import {
   JOURNEY_DESCRIPTION_MAX,
@@ -25,7 +26,7 @@ const updateSchema = z
     { message: "At least one field is required" }
   );
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, journeyId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -63,3 +64,5 @@ export async function PATCH(request: Request, { params }: Params) {
     return journeyErrorResponse(error);
   }
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);

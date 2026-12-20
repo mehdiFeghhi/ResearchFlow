@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * M10-C — Workspace external-research consent settings.
  *
@@ -40,7 +41,7 @@ async function resolve() {
   return { context } as const;
 }
 
-export async function GET() {
+async function GETHandler() {
   const resolved = await resolve();
   if ("error" in resolved) return resolved.error;
   const { context } = resolved;
@@ -55,7 +56,7 @@ export async function GET() {
   });
 }
 
-export async function PUT(request: Request) {
+async function PUTHandler(request: Request) {
   const resolved = await resolve();
   if ("error" in resolved) return resolved.error;
   const { context } = resolved;
@@ -87,3 +88,6 @@ export async function PUT(request: Request) {
     updatedAt: consent.updatedAt?.toISOString() ?? null
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PUT = withApiCorrelation(PUTHandler);

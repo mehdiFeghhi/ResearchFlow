@@ -1,13 +1,12 @@
 type UploadInput = {
   fileName: string;
   contentType: string;
-  byteLength: number;
   maxBytes: number;
   /**
-   * Actual uploaded bytes. When supplied, the PDF signature is verified here;
-   * callers that only have metadata keep the legacy extension/MIME/size check.
+   * Actual uploaded bytes. Required: metadata-only acceptance is not supported,
+   * because extension/MIME/size alone cannot establish PDF content.
    */
-  bytes?: Uint8Array;
+  bytes: Uint8Array;
 };
 
 type PdfBytesInput = {
@@ -85,20 +84,22 @@ export function validatePdfBytes(input: PdfBytesInput): UploadValidationResult {
   return { ok: true };
 }
 
+/**
+ * Validate upload metadata (`.pdf` filename + `application/pdf` MIME type) and
+ * the actual PDF header/version signature. Bytes are mandatory; there is no
+ * metadata-only acceptance path.
+ *
+ * This is a signature gate, not a structural PDF parser (see `hasPdfSignature`).
+ * Other ingestion paths (arXiv download, snapshot fetch, legacy migration) are
+ * tracked separately as F-05 and do not call this validator yet.
+ */
 export function validatePdfUpload(input: UploadInput): UploadValidationResult {
   const lowerName = input.fileName.toLowerCase();
   if (!lowerName.endsWith(".pdf") || input.contentType !== "application/pdf") {
     return { ok: false, reason: "Only PDF files are supported." };
   }
-
-  const byteLength = input.bytes?.byteLength ?? input.byteLength;
-  if (byteLength > input.maxBytes) {
-    return { ok: false, reason: "PDF exceeds the configured size limit." };
+  if (!(input.bytes instanceof Uint8Array)) {
+    return { ok: false, reason: "PDF content is required." };
   }
-
-  if (input.bytes) {
-    return validatePdfBytes({ bytes: input.bytes, maxBytes: input.maxBytes });
-  }
-
-  return { ok: true };
+  return validatePdfBytes({ bytes: input.bytes, maxBytes: input.maxBytes });
 }

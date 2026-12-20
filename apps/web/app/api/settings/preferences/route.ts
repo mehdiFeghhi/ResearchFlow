@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
@@ -5,7 +6,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
 import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await requireCurrentUser();
 
   if (!canManageWorkspaceSettings(user.role)) {
@@ -53,3 +54,5 @@ export async function POST(request: Request) {
 
   redirect("/settings/preferences");
 }
+
+export const POST = withApiCorrelation(POSTHandler);

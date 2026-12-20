@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { activityErrorResponse } from "@/lib/activity/api";
 import { getDashboard } from "@/lib/activity/service";
@@ -5,7 +6,7 @@ import { resolveTimeZone } from "@paper-viewer/core/activity-tracking";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -23,3 +24,5 @@ export async function GET(request: Request, { params }: Params) {
     return activityErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

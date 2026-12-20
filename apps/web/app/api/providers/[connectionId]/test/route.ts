@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { isExecutableProvider, isProviderKind } from "@paper-viewer/core/providers";
 import { recordAuditSafe } from "@/lib/audit";
@@ -17,7 +18,7 @@ import { getWorkspaceContext } from "@/lib/workspace-context";
 
 const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
-export async function POST(_request: Request, { params }: { params: Promise<{ connectionId: string }> }) {
+async function POSTHandler(_request: Request, { params }: { params: Promise<{ connectionId: string }> }) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const { connectionId } = await params;
@@ -69,3 +70,5 @@ export async function POST(_request: Request, { params }: { params: Promise<{ co
     return providerErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

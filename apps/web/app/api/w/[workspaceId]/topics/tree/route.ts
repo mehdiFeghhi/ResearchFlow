@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { canReadTopics } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -7,7 +8,7 @@ import { getWorkspaceHierarchy } from "@/lib/topic-service";
 type Params = { params: Promise<{ workspaceId: string }> };
 
 /** Flat hierarchy view: every node keeps an explicit parentId and cached depth. */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -21,3 +22,5 @@ export async function GET(request: Request, { params }: Params) {
   const hierarchy = await getWorkspaceHierarchy(prisma, { workspaceId, includeArchived });
   return Response.json(hierarchy);
 }
+
+export const GET = withApiCorrelation(GETHandler);

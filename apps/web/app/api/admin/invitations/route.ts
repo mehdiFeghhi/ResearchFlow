@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { createAdminInvitation, listAdminInvitations } from "@/lib/admin/service";
 import { readJsonBody } from "@/lib/http/request-body";
@@ -12,7 +13,7 @@ const createSchema = z.object({
   role: z.enum(["admin", "member"])
 });
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const params = new URL(request.url).searchParams;
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
   return Response.json(result, { headers: { "cache-control": "no-store" } });
 }
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -45,3 +46,6 @@ export async function POST(request: Request) {
   if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
   return Response.json({ invitation: result.invitation }, { status: 201, headers: { "cache-control": "no-store" } });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

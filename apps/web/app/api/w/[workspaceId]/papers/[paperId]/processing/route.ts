@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { canProcessPaperForUser } from "@/lib/paper-access";
 import { getPaperProcessingStatus } from "@/lib/documents/document-processing-status";
@@ -12,7 +13,7 @@ type Params = { params: Promise<{ workspaceId: string; paperId: string }> };
  * Extraction and embedding state are returned separately so a delayed embedding
  * synchronization cannot make a successfully extracted document look failed.
  */
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, paperId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -46,3 +47,5 @@ export async function GET(_request: Request, { params }: Params) {
     }
   );
 }
+
+export const GET = withApiCorrelation(GETHandler);

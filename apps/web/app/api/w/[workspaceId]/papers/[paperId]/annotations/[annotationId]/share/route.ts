@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
@@ -38,7 +39,7 @@ type Params = {
   params: Promise<{ workspaceId: string; paperId: string; annotationId: string }>;
 };
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, paperId, annotationId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -140,3 +141,5 @@ export async function POST(request: Request, { params }: Params) {
     sharedAt
   });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { createHash } from "node:crypto";
 import { validatePdfUpload } from "@paper-viewer/core/upload-validation";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
@@ -18,7 +19,7 @@ type Params = { params: Promise<{ workspaceId: string }> };
  * owning workspace may do this. Old object versions and derived caches are
  * invalidated after the new private object is stored.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -47,7 +48,6 @@ export async function POST(request: Request, { params }: Params) {
   const validation = validatePdfUpload({
     fileName: file.name,
     contentType: file.type,
-    byteLength: bytes.byteLength,
     maxBytes,
     bytes
   });
@@ -154,3 +154,5 @@ export async function POST(request: Request, { params }: Params) {
       : { ok: true, documentProcessing }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

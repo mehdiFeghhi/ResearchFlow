@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
@@ -15,7 +16,7 @@ const invitationSchema = z.object({
   role: z.enum(["admin", "member"])
 });
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await requireCurrentUser();
   const env = getEnv();
 
@@ -71,3 +72,5 @@ export async function POST(request: Request) {
 
   redirect(`/settings/members?invitation=${encodeURIComponent(token)}`);
 }
+
+export const POST = withApiCorrelation(POSTHandler);

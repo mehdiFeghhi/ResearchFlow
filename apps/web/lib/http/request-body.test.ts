@@ -21,7 +21,12 @@ function jsonRequest(body: unknown, headers: Record<string, string> = {}): Reque
 
 function streamingRequest(
   chunks: Uint8Array[],
-  options: { headers?: Record<string, string>; onCancel?: () => void; onPull?: (index: number) => void } = {}
+  options: {
+    headers?: Record<string, string>;
+    onCancel?: () => void;
+    onPull?: (index: number) => void;
+    stalledCancel?: boolean;
+  } = {}
 ): Request {
   let index = 0;
   const stream = new ReadableStream<Uint8Array>({
@@ -36,6 +41,12 @@ function streamingRequest(
     },
     cancel() {
       options.onCancel?.();
+      if (options.stalledCancel) {
+        return new Promise<void>(() => {
+          // Intentionally never settles to exercise bounded cancellation.
+        });
+      }
+      return undefined;
     }
   }, { highWaterMark: 0 });
   return new Request("http://localhost/api/test", {
@@ -218,6 +229,21 @@ describe("readJsonBody", () => {
     const result = await readJsonBody(request, { maxBytes: 1024 });
     expect(result).toMatchObject({ ok: false, status: 400 });
   });
+
+  it("returns 413 promptly when the underlying cancel() never settles", async () => {
+    let cancelled = false;
+    const request = streamingRequest([encoder.encode("x".repeat(600))], {
+      onCancel: () => {
+        cancelled = true;
+      },
+      stalledCancel: true
+    });
+    const startedAt = Date.now();
+    const result = await readJsonBody(request, { maxBytes: 512 });
+    expect(result).toMatchObject({ ok: false, status: 413 });
+    expect(cancelled).toBe(true);
+    expect(Date.now() - startedAt).toBeLessThan(1000);
+  });
 });
 
 describe("readTextBody", () => {
@@ -295,6 +321,29 @@ describe("readFormDataBody", () => {
     const result = await readFormDataBody(request, { maxBytes: 512 });
     expect(result).toMatchObject({ ok: false, status: 413 });
     expect(cancelled).toBe(true);
+  });
+
+  it("returns 413 promptly when multipart source cancellation never settles", async () => {
+    let cancelled = false;
+    const boundary = "----rf-stalled-cancel-boundary";
+    const chunks = multipartChunks(
+      boundary,
+      { field: "x".repeat(5000) },
+      undefined,
+      128
+    );
+    const request = streamingRequest(chunks, {
+      headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+      onCancel: () => {
+        cancelled = true;
+      },
+      stalledCancel: true
+    });
+    const startedAt = Date.now();
+    const result = await readFormDataBody(request, { maxBytes: 512 });
+    expect(result).toMatchObject({ ok: false, status: 413 });
+    expect(cancelled).toBe(true);
+    expect(Date.now() - startedAt).toBeLessThan(1000);
   });
 
   it("rejects a declared oversized multipart body before reading it", async () => {

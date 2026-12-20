@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
 import { clientIp } from "@/lib/auth/rate-limit";
-import { withRequestLogging } from "@/lib/logging/http";
+import { withApiCorrelation, withRequestLogging } from "@/lib/logging/http";
 import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 import { getSessionPayload, setSessionDefaultWorkspace } from "@/lib/session";
 import { getAuthenticatedUser } from "@/lib/workspace-context";
@@ -30,7 +30,7 @@ const createSchema = z
 
 const MAX_OWNED_WORKSPACES = 25;
 
-export async function GET() {
+async function GETHandler() {
   const user = await getAuthenticatedUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -91,3 +91,5 @@ export const POST = withRequestLogging(createWorkspaceHandler, {
   route: "/api/workspaces",
   operation: "createWorkspace"
 });
+
+export const GET = withApiCorrelation(GETHandler);

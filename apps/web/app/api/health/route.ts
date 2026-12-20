@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * Unauthenticated liveness/readiness probe for self-hosted deployments.
  *
@@ -14,7 +15,7 @@ import { getLogSinkStatus } from "@/lib/logging/sink";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET() {
+async function GETHandler() {
   const checks: {
     env: "ok" | "error";
     database: "ok" | "error";
@@ -62,3 +63,5 @@ export async function GET() {
     { status: healthy ? 200 : 503, headers: { "Cache-Control": "no-store" } }
   );
 }
+
+export const GET = withApiCorrelation(GETHandler);

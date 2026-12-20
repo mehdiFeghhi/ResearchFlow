@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { labelScopes } from "@paper-viewer/core/labels";
@@ -32,7 +33,7 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
   }
 }
 
-export async function GET() {
+async function GETHandler() {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -63,7 +64,7 @@ export async function GET() {
   });
 }
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -90,3 +91,6 @@ export async function POST(request: Request) {
     throw error;
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

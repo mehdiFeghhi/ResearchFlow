@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { isAppLocale, LOCALE_COOKIE_NAME } from "@/i18n/config";
@@ -27,7 +28,7 @@ const patchSchema = z
   })
   .strict();
 
-export async function GET() {
+async function GETHandler() {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const profile = await getProfileOverview(session.userId);
@@ -35,7 +36,7 @@ export async function GET() {
   return Response.json({ profile }, { headers: { "cache-control": "no-store" } });
 }
 
-export async function PATCH(request: Request) {
+async function PATCHHandler(request: Request) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const jsonBody = await readJsonBody(request, { maxBytes: PROFILE_JSON_MAX_BYTES });
@@ -84,3 +85,6 @@ export async function PATCH(request: Request) {
   });
   return Response.json({ profile: result.profile }, { headers: { "cache-control": "no-store" } });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);

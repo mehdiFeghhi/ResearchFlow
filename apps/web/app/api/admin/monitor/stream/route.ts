@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
 import { clientIp } from "@/lib/auth/rate-limit";
 import { createLogger } from "@/lib/logging/logger";
@@ -11,7 +12,7 @@ export const runtime = "nodejs";
 const log = createLogger({ category: "USER_ACTIVITY_AUDIT", subsystem: "AUDIT" });
 
 /** Server-Sent Events stream of genuine operational log records with cursor recovery. */
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const limit = accountFlowLimiter.consume("admin:stream:ip", clientIp(request), 30, 60_000);
@@ -110,3 +111,5 @@ export async function GET(request: Request) {
     }
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

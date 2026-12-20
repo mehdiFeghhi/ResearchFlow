@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
@@ -29,7 +30,7 @@ const resetSchema = z.object({
  * afterwards on purpose: proving the new password works at the login screen is
  * the point of having reset it.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const body = await readFormDataBody(request, { maxBytes: AUTH_FORM_MAX_BYTES });
   if (!body.ok) return bodyErrorResponse(body);
   const formData = body.value;
@@ -79,3 +80,5 @@ export async function POST(request: Request) {
 
   redirect("/login?reset=done");
 }
+
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { setSessionDefaultWorkspace } from "@/lib/session";
@@ -22,7 +23,7 @@ const patchSchema = z
 
 const deleteSchema = z.object({ confirmation: z.string().min(1).max(200) });
 
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -36,7 +37,7 @@ export async function GET(_request: Request, { params }: Params) {
   });
 }
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   // Resolve read access first: UNARCHIVE must be reachable while the workspace
   // is still ARCHIVED. Every other mutation is checked against writability below.
@@ -82,7 +83,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(request: Request, { params }: Params) {
+async function DELETEHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   // Soft delete is allowed from ACTIVE or ARCHIVED; an archived workspace is
   // still an OWNER-controlled object that can be retired without unarchiving.
@@ -116,3 +117,7 @@ export async function DELETE(request: Request, { params }: Params) {
     throw error;
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { transferOwnership, WorkspaceRuleError } from "@/lib/workspace-management";
@@ -5,7 +6,7 @@ import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const schema = z.object({ targetUserId: z.string().min(1).max(200) });
 
-export async function POST(request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -36,3 +37,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
     throw error;
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,7 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
 import { bindLogContext } from "@/lib/logging/context";
-import { withRequestLogging } from "@/lib/logging/http";
+import { withApiCorrelation, withRequestLogging } from "@/lib/logging/http";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { libraryResourceReadScopeWhere } from "@/lib/library-access";
@@ -230,7 +230,7 @@ export const POST = withRequestLogging(chatHandler, {
 });
 
 // GET: fetch chat history
-export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function GETHandler(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
 
@@ -241,3 +241,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
 
   return Response.json({ messages });
 }
+
+export const GET = withApiCorrelation(GETHandler);

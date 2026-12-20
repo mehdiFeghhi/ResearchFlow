@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { websiteErrorResponse } from "@/lib/websites/http";
 import { compareWebsiteSnapshots } from "@/lib/websites/service";
@@ -8,7 +9,7 @@ function versionParam(value: string | null): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-export async function GET(request: Request, { params }: { params: Promise<{ workspaceId: string; websiteId: string }> }) {
+async function GETHandler(request: Request, { params }: { params: Promise<{ workspaceId: string; websiteId: string }> }) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -25,3 +26,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ work
     return websiteErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

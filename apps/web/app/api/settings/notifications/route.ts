@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
@@ -77,14 +78,14 @@ async function authorize(): Promise<CurrentUser | Response> {
   return user;
 }
 
-export async function GET() {
+async function GETHandler() {
   const auth = await authorize();
   if (auth instanceof Response) return auth;
 
   return Response.json(toView(await loadPreferences(auth.workspaceId)));
 }
 
-export async function PUT(request: Request) {
+async function PUTHandler(request: Request) {
   const auth = await authorize();
   if (auth instanceof Response) return auth;
 
@@ -132,7 +133,7 @@ export async function PUT(request: Request) {
 }
 
 /** Only sends a test card, never persists anything; the address in the request body is used as-is, which makes it easy to try before saving. */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const auth = await authorize();
   if (auth instanceof Response) return auth;
 
@@ -157,3 +158,7 @@ export async function POST(request: Request) {
   const ok = await sendFeishuCard(webhookUrl, buildTestCard());
   return Response.json({ ok });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PUT = withApiCorrelation(PUTHandler);
+export const POST = withApiCorrelation(POSTHandler);

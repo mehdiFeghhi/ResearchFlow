@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
@@ -35,7 +36,7 @@ async function findOwnedLabel(labelId: string, workspaceId: string) {
   return label && label.workspaceId === workspaceId ? label : null;
 }
 
-export async function PATCH(request: Request, { params }: { params: Promise<{ labelId: string }> }) {
+async function PATCHHandler(request: Request, { params }: { params: Promise<{ labelId: string }> }) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -74,7 +75,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ la
   }
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ labelId: string }> }) {
+async function DELETEHandler(_request: Request, { params }: { params: Promise<{ labelId: string }> }) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -90,3 +91,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
   return Response.json({ ok: true });
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

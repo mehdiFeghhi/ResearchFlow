@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { cookies } from "next/headers";
 import { isAppLocale, LOCALE_COOKIE_NAME } from "@/i18n/config";
 import {
@@ -9,7 +10,7 @@ import { verifyEmailToken } from "@/lib/email-verification";
 import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 import { AUTH_VERIFY_EMAIL_JSON_MAX_BYTES } from "@/lib/http/body-limits";
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const jsonBody = await readJsonBody(request, { maxBytes: AUTH_VERIFY_EMAIL_JSON_MAX_BYTES });
   if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
   const body = jsonBody.value as { token?: unknown } | null;
@@ -41,3 +42,5 @@ export async function POST(request: Request) {
     { status: 200, headers: { "cache-control": "no-store" } }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

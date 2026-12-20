@@ -1,8 +1,9 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { getUsageDashboard, parseUsageRange } from "@/lib/usage/service";
 
-export async function GET(request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
+async function GETHandler(request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -18,3 +19,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ work
     { headers: { "cache-control": "no-store" } }
   );
 }
+
+export const GET = withApiCorrelation(GETHandler);

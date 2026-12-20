@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canDeleteAnnotation } from "@paper-viewer/core/permissions";
@@ -54,7 +55,7 @@ async function findAnnotation(
   });
 }
 
-export async function PATCH(
+async function PATCHHandler(
   request: Request,
   { params }: { params: Promise<{ paperId: string; annotationId: string }> }
 ) {
@@ -130,7 +131,7 @@ export async function PATCH(
   return Response.json({ annotation: toAnnotationView(updated) });
 }
 
-export async function DELETE(
+async function DELETEHandler(
   _request: Request,
   { params }: { params: Promise<{ paperId: string; annotationId: string }> }
 ) {
@@ -172,3 +173,6 @@ export async function DELETE(
 
   return Response.json({ ok: true, deletedComments: annotation._count.comments });
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

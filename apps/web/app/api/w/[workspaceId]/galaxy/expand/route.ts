@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { createTask } from "@/lib/background/store";
@@ -13,7 +14,7 @@ type Params = { params: Promise<{ workspaceId: string }> };
 const NO_STORE = { "cache-control": "no-store" };
 const MAX_MODES = GALAXY_EXPAND_MODES.length;
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -102,3 +103,5 @@ export async function POST(request: Request, { params }: Params) {
     { status: 202, headers: NO_STORE }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);
