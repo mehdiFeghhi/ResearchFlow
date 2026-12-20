@@ -599,6 +599,60 @@ test("provider operations paginate explicitly and minimize personal metadata", a
   await admin.close();
 });
 
+test("provider pagination clamps malformed, invalid and out-of-range page values", async ({ browser }) => {
+  const admin = await signInContext(browser, adminEmail);
+  const parse = async (query: string) => {
+    const response = await admin.request.get(`/api/admin/providers?${query}`);
+    expect(response.status(), `query ${query}`).toBe(200);
+    return (await response.json()) as {
+      connections: Array<{ id: string }>;
+      connectionsTotal: number;
+      connectionsPage: number;
+      connectionsPageSize: number;
+      connectionsTotalPages: number;
+    };
+  };
+  const pageOne = await parse("page=1&pageSize=10");
+  const lastPage = await parse(`page=${pageOne.connectionsTotalPages}&pageSize=10`);
+  expect(pageOne.connectionsTotal).toBeGreaterThanOrEqual(27);
+  expect(pageOne.connectionsTotalPages).toBeGreaterThanOrEqual(3);
+  expect(pageOne.connections).toHaveLength(10);
+
+  const fallbackQueries = [
+    "page=abc&pageSize=10",
+    "page=&pageSize=10",
+    "page=0&pageSize=10",
+    "page=-5&pageSize=10",
+    "page=2.5&pageSize=10",
+    "page=Infinity&pageSize=10",
+    "page=1e309&pageSize=10"
+  ];
+  for (const query of fallbackQueries) {
+    const body = await parse(query);
+    expect(body.connectionsPage, `query ${query}`).toBe(1);
+    expect(body.connectionsPageSize, `query ${query}`).toBe(10);
+    expect(body.connectionsTotal, `query ${query}`).toBe(pageOne.connectionsTotal);
+    expect(body.connectionsTotalPages, `query ${query}`).toBe(pageOne.connectionsTotalPages);
+    expect(body.connections.map((row) => row.id), `query ${query}`).toEqual(pageOne.connections.map((row) => row.id));
+  }
+
+  const clampedQueries = [
+    `page=${pageOne.connectionsTotalPages + 1}&pageSize=10`,
+    "page=999999&pageSize=10",
+    "page=2147483648&pageSize=10",
+    "page=9007199254740991&pageSize=10"
+  ];
+  for (const query of clampedQueries) {
+    const body = await parse(query);
+    expect(body.connectionsPage, `query ${query}`).toBe(pageOne.connectionsTotalPages);
+    expect(body.connectionsPageSize, `query ${query}`).toBe(10);
+    expect(body.connectionsTotal, `query ${query}`).toBe(pageOne.connectionsTotal);
+    expect(body.connectionsTotalPages, `query ${query}`).toBe(pageOne.connectionsTotalPages);
+    expect(body.connections.map((row) => row.id), `query ${query}`).toEqual(lastPage.connections.map((row) => row.id));
+  }
+  await admin.close();
+});
+
 test("health reports measured storage, Qdrant, queue, worker and Redis architecture states", async ({ browser }) => {
   const admin = await signInContext(browser, adminEmail);
   const response = await admin.request.get("/api/admin/health");

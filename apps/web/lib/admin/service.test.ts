@@ -161,6 +161,56 @@ describe("admin provider operations pagination and metadata minimization", () =>
     const ollama = data.summary.find((row) => row.provider === "OLLAMA");
     expect(ollama).toMatchObject({ total: 60, failed: 60 });
   });
+
+  const invalidPages: Array<[string, number | undefined, number]> = [
+    ["undefined", undefined, 1],
+    ["NaN", Number.NaN, 1],
+    ["negative", -5, 1],
+    ["zero", 0, 1],
+    ["fractional", 2.5, 1],
+    ["infinite", Number.POSITIVE_INFINITY, 1]
+  ];
+  it.each(invalidPages)("normalizes %s page input to page 1", async (_label, page, expected) => {
+    prismaMock.providerConnection.findMany.mockResolvedValue([]);
+    prismaMock.providerConnection.count.mockResolvedValue(260);
+    const data = await getAdminProviderOperations({ ...(page === undefined ? {} : { page }), pageSize: 25 });
+    expect(data.connectionsTotal).toBe(260);
+    expect(data.connectionsTotalPages).toBe(11);
+    expect(data.connectionsPage).toBe(expected);
+    expect(prismaMock.providerConnection.findMany.mock.calls.at(-1)?.[0]).toMatchObject({ skip: 0, take: 25 });
+  });
+
+  it("clamps out-of-range and extremely large pages to the last page", async () => {
+    prismaMock.providerConnection.findMany.mockResolvedValue([]);
+    prismaMock.providerConnection.count.mockResolvedValue(260);
+    for (const page of [11, 12, 999999, 2147483648, 9007199254740991]) {
+      const data = await getAdminProviderOperations({ page, pageSize: 25 });
+      expect(data.connectionsTotal).toBe(260);
+      expect(data.connectionsTotalPages).toBe(11);
+      expect(data.connectionsPage).toBe(11);
+      expect(prismaMock.providerConnection.findMany.mock.calls.at(-1)?.[0]).toMatchObject({ skip: 250, take: 25 });
+    }
+  });
+
+  it("clamps a huge page to page 1 when the total fits on one page", async () => {
+    prismaMock.providerConnection.findMany.mockResolvedValue([]);
+    prismaMock.providerConnection.count.mockResolvedValue(3);
+    const data = await getAdminProviderOperations({ page: 2147483648, pageSize: 25 });
+    expect(data.connectionsTotal).toBe(3);
+    expect(data.connectionsTotalPages).toBe(1);
+    expect(data.connectionsPage).toBe(1);
+    expect(prismaMock.providerConnection.findMany.mock.calls.at(-1)?.[0]).toMatchObject({ skip: 0, take: 25 });
+  });
+
+  it("keeps pageSize clamped while clamping huge pages to the last valid page", async () => {
+    prismaMock.providerConnection.findMany.mockResolvedValue([]);
+    prismaMock.providerConnection.count.mockResolvedValue(260);
+    const data = await getAdminProviderOperations({ page: 2147483648, pageSize: 999999 });
+    expect(data.connectionsPageSize).toBe(100);
+    expect(data.connectionsTotalPages).toBe(3);
+    expect(data.connectionsPage).toBe(3);
+    expect(prismaMock.providerConnection.findMany.mock.calls.at(-1)?.[0]).toMatchObject({ skip: 200, take: 100 });
+  });
 });
 
 describe("transactional admin account mutations", () => {

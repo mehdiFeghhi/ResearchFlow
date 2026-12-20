@@ -1152,10 +1152,13 @@ export async function getAdminHealth() {
 export async function getAdminProviderOperations(input: { page?: number; pageSize?: number } = {}) {
   const page = clampPage(input.page);
   const pageSize = clampPageSize(input.pageSize);
-  const [connections, connectionsTotal, activeGroups, revokedGroups, usage] = await Promise.all([
+  const connectionsTotal = await prisma.providerConnection.count();
+  const connectionsTotalPages = Math.max(1, Math.ceil(connectionsTotal / pageSize));
+  const safePage = Math.min(page, connectionsTotalPages);
+  const [connections, activeGroups, revokedGroups, usage] = await Promise.all([
     prisma.providerConnection.findMany({
       orderBy: [{ revokedAt: "asc" }, { updatedAt: "desc" }],
-      skip: (page - 1) * pageSize,
+      skip: (safePage - 1) * pageSize,
       take: pageSize,
       select: {
         id: true,
@@ -1173,7 +1176,6 @@ export async function getAdminProviderOperations(input: { page?: number; pageSiz
         workspace: { select: { name: true } }
       }
     }),
-    prisma.providerConnection.count(),
     prisma.providerConnection.groupBy({
       by: ["provider", "status"],
       where: { revokedAt: null },
@@ -1239,9 +1241,9 @@ export async function getAdminProviderOperations(input: { page?: number; pageSiz
       createdAt: row.createdAt.toISOString()
     })),
     connectionsTotal,
-    connectionsPage: page,
+    connectionsPage: safePage,
     connectionsPageSize: pageSize,
-    connectionsTotalPages: Math.max(1, Math.ceil(connectionsTotal / pageSize))
+    connectionsTotalPages
   };
 }
 
