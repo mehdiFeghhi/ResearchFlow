@@ -1,4 +1,5 @@
 import { withApiCorrelation } from "@/lib/logging/http";
+import { validatePdfBytes } from "@paper-viewer/core/upload-validation";
 import { prisma } from "@paper-viewer/db";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -55,20 +56,31 @@ async function POSTHandler(request: Request, { params }: { params: Promise<{ pap
     return Response.json({ ok: true, message: "PDF already downloaded", documentProcessing });
   }
 
-  const pdfResponse = await safeFetchUrl(
-    `https://arxiv.org/pdf/${parsed.data.arxivId}`,
-    {},
-    {
-      timeoutMs: 60_000,
-      allowedPorts: [80, 443],
-      maxResponseBytes: getEnv().MAX_PDF_UPLOAD_MB * 1024 * 1024
+  const maxBytes = getEnv().MAX_PDF_UPLOAD_MB * 1024 * 1024;
+  let bytes: Uint8Array;
+  try {
+    const pdfResponse = await safeFetchUrl(
+      `https://arxiv.org/pdf/${parsed.data.arxivId}`,
+      {},
+      {
+        timeoutMs: 60_000,
+        allowedPorts: [80, 443],
+        maxResponseBytes: maxBytes
+      }
+    );
+    if (!pdfResponse.ok) {
+      return Response.json({ error: `Failed to download PDF: ${pdfResponse.status}` }, { status: 502 });
     }
-  );
-  if (!pdfResponse.ok) {
-    return Response.json({ error: `Failed to download PDF: ${pdfResponse.status}` }, { status: 502 });
+    bytes = new Uint8Array(await pdfResponse.arrayBuffer());
+  } catch {
+    return Response.json({ error: "Failed to download PDF" }, { status: 502 });
   }
 
-  const bytes = new Uint8Array(await pdfResponse.arrayBuffer());
+  const validation = validatePdfBytes({ bytes, maxBytes });
+  if (!validation.ok) {
+    return Response.json({ error: "Downloaded content is not a valid PDF." }, { status: 502 });
+  }
+
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const stored = await storePrivatePdf({
     workspaceId: user.workspaceId,

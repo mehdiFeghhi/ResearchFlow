@@ -2,9 +2,9 @@
 
 ## Supported versions
 
-ResearchFlow has no tagged release yet; `v0.1.0` is a prepared release candidate
-(publication not authorized). Security fixes are applied to the canonical `main`
-branch only. There are no maintained release branches yet.
+ResearchFlow `v0.1.0` is the current public source release. Security fixes are
+applied to the canonical `main` branch and, when needed, to the current release
+line. There are no long-term support branches yet.
 
 ## Reporting a vulnerability
 

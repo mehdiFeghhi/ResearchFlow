@@ -11,7 +11,7 @@ Unlike a PDF reader, a reference manager, a chatbot or a project dashboard in is
 
 [![ResearchFlow — Research Journey with the Persian carpet and Literature Galaxy Portal](docs/media/screenshots/07-research-journey-portal.png)](docs/media/screenshots/07-research-journey-portal.png)
 
-> **Project status:** final production-readiness qualification verdict for the v0.1.0 release candidate is **CONDITIONAL GO** for self-hosted, non-Agent Profile A deployment, pending explicit human acceptance/authorization; **no `v0.1.0` tag, GitHub Release, public container image or public deployment exists yet**. `main` is governed by the `main-protection` ruleset with nine required checks; the required CI, CodeQL and Deployment smoke checks are green on `main`. See the [final release recommendation](./docs/reports/final-production-readiness/FINAL-V0.1.0-RELEASE-RECOMMENDATION.md), the [release-governance authorization package](./docs/reports/release-governance/RELEASE-GOVERNANCE-EXECUTIVE-REPORT.md) (risk acceptance, external infrastructure, DR/monitoring, integration/Agent governance, accessibility/scalability scope, proposed release manifest, authorization checklist), [`V0.1.0-RELEASE-DECISION.md`](./docs/release/V0.1.0-RELEASE-DECISION.md) and [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md). This README describes what the code actually implements, including functional limits and deployment requirements.
+> **Project status:** **v0.1.0 public source release** (annotated tag `v0.1.0`, public GitHub Release; optional GHCR image publication via the manual release workflow). Supported profile is self-hosted, single-node, non-Agent **Profile A** (`AGENT_ENABLED=false`). **No public production deployment is performed by the release**; production deployment remains an operator action requiring authorized infrastructure and the public deployment checklist. Release-owner risk acceptance for ACC-01/ACC-02 is recorded (2026-12-20), and final candidate/CI/scan evidence is in [`V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md`](./docs/reports/release-readiness/V0.1.0-FINAL-PUBLIC-RELEASE-REPORT.md). `main` is governed by the `main-protection` ruleset with nine required checks. See [`V0.1.0-RELEASE-NOTES.md`](./docs/release/V0.1.0-RELEASE-NOTES.md), the [release-governance package](./docs/reports/release-governance/RELEASE-GOVERNANCE-EXECUTIVE-REPORT.md), [`V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md`](./docs/release/V0.1.0-RELEASE-MANAGER-ACCEPTANCE.md) and [`RELEASE_PROCESS.md`](./docs/engineering/RELEASE_PROCESS.md). This README describes what the code actually implements, including functional limits and deployment requirements.
 
 ---
 
@@ -734,7 +734,7 @@ release roadmap is [`docs/release/ROADMAP.md`](./docs/release/ROADMAP.md).
 
 ## License
 
-ResearchFlow is licensed under the **GNU Affero General Public License v3.0**. See [`LICENSE`](./LICENSE) for the full text.
+ResearchFlow is licensed under the **GNU Affero General Public License v3.0**. See [`LICENSE`](./LICENSE) for the full text. Principal third-party components and dependency-license information are summarized in [`THIRD-PARTY-NOTICES.md`](./THIRD-PARTY-NOTICES.md); the release SPDX SBOM provides the per-package inventory.
 
 ---
 

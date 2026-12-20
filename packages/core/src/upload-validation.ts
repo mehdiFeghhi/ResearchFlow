@@ -90,8 +90,8 @@ export function validatePdfBytes(input: PdfBytesInput): UploadValidationResult {
  * metadata-only acceptance path.
  *
  * This is a signature gate, not a structural PDF parser (see `hasPdfSignature`).
- * Other ingestion paths (arXiv download, snapshot fetch, legacy migration) are
- * tracked separately as F-05 and do not call this validator yet.
+ * All PDF ingestion paths (multipart upload/replacement, arXiv download, PDF
+ * snapshot fetch and legacy migration) call this canonical validator.
  */
 export function validatePdfUpload(input: UploadInput): UploadValidationResult {
   const lowerName = input.fileName.toLowerCase();
