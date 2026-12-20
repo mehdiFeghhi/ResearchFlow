@@ -20,7 +20,8 @@
     "test:t3-6-lifecycle-db": "vitest run lib/documents/t3-6-lifecycle.db.test.ts",
     "test:t3-6-unit": "vitest run lib/documents/document-processing-status.test.ts components/paper-processing-status.test.tsx app/api/papers/[paperId]/reprocess/route.test.ts app/api/w/[workspaceId]/papers/[paperId]/processing/route.test.ts app/api/cron/document-backfill/route.test.ts",
     "test:embedding-index-db": "vitest run lib/embedding/index-task-handler.db.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:admin-invitations-db": "vitest run lib/admin/invitation-concurrency.db.test.ts"
   },
   "dependencies": {
     "@paper-viewer/core": "workspace:*",

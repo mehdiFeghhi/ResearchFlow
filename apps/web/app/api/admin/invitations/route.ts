@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { createAdminInvitation, listAdminInvitations } from "@/lib/admin/service";
+import { readJsonBody } from "@/lib/http/request-body";
+import { rejectCrossOriginRequest } from "@/lib/admin/csrf";
 import { requirePlatformAdminApi } from "@/lib/platform-admin";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +13,7 @@ const createSchema = z.object({
 });
 
 export async function GET(request: Request) {
-  const auth = await requirePlatformAdminApi();
+  const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const params = new URL(request.url).searchParams;
   const result = await listAdminInvitations({
@@ -24,9 +26,18 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requirePlatformAdminApi();
+  const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
-  const parsed = createSchema.safeParse(await request.json().catch(() => null));
+  const crossOrigin = rejectCrossOriginRequest(request);
+  if (crossOrigin) return crossOrigin;
+  const body = await readJsonBody(request);
+  if (!body.ok) {
+    return Response.json(
+      { error: body.error },
+      { status: body.status, headers: { "cache-control": "no-store" } }
+    );
+  }
+  const parsed = createSchema.safeParse(body.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
   }

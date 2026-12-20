@@ -1,0 +1,18 @@
+.                                        |  WARN  Unsupported engine: wanted: {"node":">=24.15.0"} (current: {"node":"v24.13.0","pnpm":"10.30.3"})
+
+Running 13 tests using 1 worker
+
+[1/13] [chromium] › tests/admin-security-regression.spec.ts:230:5 › unauthorized HTML and RSC requests to every Admin page never contain canary data
+[2/13] [chromium] › tests/admin-security-regression.spec.ts:249:5 › authenticated non-admin (workspace owner) receives redirects with no Admin data
+[3/13] [chromium] › tests/admin-security-regression.spec.ts:267:5 › all Admin APIs reject anonymous and non-admin callers while PlatformAdmin succeeds
+[4/13] [chromium] › tests/admin-security-regression.spec.ts:321:5 › valid PlatformAdmin can browse every Admin page and client-side RSC navigation works
+[5/13] [chromium] › tests/admin-security-regression.spec.ts:352:5 › invalid audit filters are rejected as 400 and page filtering never renders 500
+[6/13] [chromium] › tests/admin-security-regression.spec.ts:367:5 › CSRF same-origin validation rejects cross-origin Admin mutations
+[7/13] [chromium] › tests/admin-security-regression.spec.ts:383:5 › concurrent Admin invitation requests leave exactly one pending token
+[8/13] [chromium] › tests/admin-security-regression.spec.ts:401:5 › expired, suspended, revoked and role-changed Admin sessions cannot access Admin data
+[9/13] [chromium] › tests/admin-security-regression.spec.ts:471:5 › audit page views and denied admin operations are recorded as AuditEvents
+[10/13] [chromium] › tests/admin-security-regression.spec.ts:498:5 › Admin pages hydrate cleanly in all six locales and remain responsive without overflow
+[11/13] [chromium] › tests/admin-security-regression.spec.ts:541:5 › Admin tables are keyboard-focusable regions with scoped headers and named tables
+[12/13] [chromium] › tests/admin-security-regression.spec.ts:566:5 › provider operations paginate explicitly and minimize personal metadata
+[13/13] [chromium] › tests/admin-security-regression.spec.ts:602:5 › health reports measured storage, Qdrant, queue, worker and Redis architecture states
+  13 passed (27.1s)

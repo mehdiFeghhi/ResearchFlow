@@ -68,9 +68,9 @@ export function AdminUserActions({
   return (
     <div className="space-y-2">
       {!suspended ? (
-        <label className="grid gap-1 text-xs">
+        <label className="grid min-w-0 gap-1 text-xs">
           <span className="font-medium">{t("suspendReason")}</span>
-          <input className="rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm" maxLength={300} onChange={(event) => setReason(event.target.value)} placeholder={t("suspendReasonPlaceholder")} value={reason} />
+          <input className="w-full min-w-0 rounded border border-control bg-canvas/60 px-2.5 py-1.5 text-sm" maxLength={300} onChange={(event) => setReason(event.target.value)} placeholder={t("suspendReasonPlaceholder")} value={reason} />
         </label>
       ) : null}
       <div className="flex flex-wrap gap-2">

@@ -1,0 +1,278 @@
+{
+  "method": "Playwright Chromium headless with axe-core 4.14.1; 6 modes x 11 Admin pages = 66 contexts",
+  "modes": {
+    "lightDesktop": {
+      "pages": 11,
+      "statuses": [
+        200
+      ],
+      "overflow_pages": [],
+      "axe_violations": 0,
+      "page_errors": 0,
+      "console_errors": 0,
+      "bad_responses": 0,
+      "nav_current_ok": 11,
+      "scoped_headers_ok": 11,
+      "header_height_px": [
+        65
+      ],
+      "locale_attr": [
+        "en"
+      ],
+      "dir_attr": [
+        "ltr"
+      ]
+    },
+    "darkDesktop": {
+      "pages": 11,
+      "statuses": [
+        200
+      ],
+      "overflow_pages": [],
+      "axe_violations": 0,
+      "page_errors": 0,
+      "console_errors": 0,
+      "bad_responses": 0,
+      "nav_current_ok": 11,
+      "scoped_headers_ok": 11,
+      "header_height_px": [
+        65
+      ],
+      "locale_attr": [
+        "en"
+      ],
+      "dir_attr": [
+        "ltr"
+      ]
+    },
+    "systemDarkDesktop": {
+      "pages": 11,
+      "statuses": [
+        200
+      ],
+      "overflow_pages": [],
+      "axe_violations": 0,
+      "page_errors": 0,
+      "console_errors": 0,
+      "bad_responses": 0,
+      "nav_current_ok": 11,
+      "scoped_headers_ok": 11,
+      "header_height_px": [
+        65
+      ],
+      "locale_attr": [
+        "en"
+      ],
+      "dir_attr": [
+        "ltr"
+      ]
+    },
+    "mobileLight": {
+      "pages": 11,
+      "statuses": [
+        200
+      ],
+      "overflow_pages": [
+        {
+          "path": "/admin",
+          "scrollWidth": 401,
+          "clientWidth": 375
+        },
+        {
+          "path": "/admin/workspaces/vfy_ws_1",
+          "scrollWidth": 782,
+          "clientWidth": 375
+        }
+      ],
+      "axe_violations": 0,
+      "page_errors": 0,
+      "console_errors": 0,
+      "bad_responses": 0,
+      "nav_current_ok": 11,
+      "scoped_headers_ok": 11,
+      "header_height_px": [
+        92
+      ],
+      "locale_attr": [
+        "en"
+      ],
+      "dir_attr": [
+        "ltr"
+      ]
+    },
+    "faRtlDesktop": {
+      "pages": 11,
+      "statuses": [
+        200
+      ],
+      "overflow_pages": [],
+      "axe_violations": 0,
+      "page_errors": 0,
+      "console_errors": 0,
+      "bad_responses": 0,
+      "nav_current_ok": 11,
+      "scoped_headers_ok": 11,
+      "header_height_px": [
+        65
+      ],
+      "locale_attr": [
+        "fa"
+      ],
+      "dir_attr": [
+        "rtl"
+      ]
+    },
+    "arRtlDesktop": {
+      "pages": 11,
+      "statuses": [
+        200
+      ],
+      "overflow_pages": [],
+      "axe_violations": 0,
+      "page_errors": 0,
+      "console_errors": 0,
+      "bad_responses": 0,
+      "nav_current_ok": 11,
+      "scoped_headers_ok": 11,
+      "header_height_px": [
+        65
+      ],
+      "locale_attr": [
+        "ar"
+      ],
+      "dir_attr": [
+        "rtl"
+      ]
+    }
+  },
+  "all_six_locales": [
+    {
+      "locale": "en",
+      "dir": "ltr",
+      "pages": [
+        "/admin/invitations",
+        "/admin/providers",
+        "/admin/users/vfy_canary_user"
+      ],
+      "status": 200,
+      "page_errors": 0,
+      "console_errors": 0
+    },
+    {
+      "locale": "zh",
+      "dir": "ltr",
+      "pages": [
+        "/admin/invitations",
+        "/admin/providers",
+        "/admin/users/vfy_canary_user"
+      ],
+      "status": 200,
+      "page_errors": 0,
+      "console_errors": 0
+    },
+    {
+      "locale": "fa",
+      "dir": "rtl",
+      "pages": [
+        "/admin/invitations",
+        "/admin/providers",
+        "/admin/users/vfy_canary_user"
+      ],
+      "status": 200,
+      "page_errors": 0,
+      "console_errors": 0
+    },
+    {
+      "locale": "ar",
+      "dir": "rtl",
+      "pages": [
+        "/admin/invitations",
+        "/admin/providers",
+        "/admin/users/vfy_canary_user"
+      ],
+      "status": 200,
+      "page_errors": 0,
+      "console_errors": 0
+    },
+    {
+      "locale": "fr",
+      "dir": "ltr",
+      "pages": [
+        "/admin/invitations",
+        "/admin/providers",
+        "/admin/users/vfy_canary_user"
+      ],
+      "status": 200,
+      "page_errors": 0,
+      "console_errors": 0
+    },
+    {
+      "locale": "de",
+      "dir": "ltr",
+      "pages": [
+        "/admin/invitations",
+        "/admin/providers",
+        "/admin/users/vfy_canary_user"
+      ],
+      "status": 200,
+      "page_errors": 0,
+      "console_errors": 0
+    }
+  ],
+  "themes": [
+    {
+      "requested": "light",
+      "scheme": "light",
+      "data-theme": "light",
+      "pref": "light"
+    },
+    {
+      "requested": "dark",
+      "scheme": "dark",
+      "data-theme": "dark",
+      "pref": "dark"
+    },
+    {
+      "requested": "system",
+      "scheme": "dark",
+      "data-theme": "dark",
+      "pref": "system"
+    },
+    {
+      "requested": "system",
+      "scheme": "light",
+      "data-theme": "light",
+      "pref": "system"
+    }
+  ],
+  "new_finding_mobile_overflow": {
+    "severity": "Low",
+    "viewports": [
+      "375x812",
+      "320x640"
+    ],
+    "check_320_measurements": {
+      "/admin": "scrollWidth 401 / clientWidth 320",
+      "/admin/workspaces/vfy_ws_1": "scrollWidth 782 / clientWidth 320",
+      "header_height_px": 92,
+      "other_pages": "320/320 no overflow"
+    },
+    "cause": {
+      "/admin": "recent audit list line with long unbroken canary actor/workspace tokens (no wrapping/break)",
+      "/admin/workspaces/[workspaceId]": "workspace H1 long unbroken workspace name (no break/min-w-0)"
+    },
+    "scope": "Only manifests with pathological long unbroken workspace/audit tokens; user-detail page itself (AQ-06) has no overflow and is fixed."
+  },
+  "outside_admin_smoke": {
+    "admin_logout_form": "browser click POST /api/auth/logout -> redirected /login; subsequent /api/admin/overview = 401",
+    "owner_usage_page": "/settings/usage HTTP 200, no page/console errors",
+    "owner_workspace_projects": "/w/vfy_ws_1/projects HTTP 200",
+    "owner_admin_redirect": "/admin -> /no-access (200 after browser follows redirect)"
+  },
+  "fa_label_check": {
+    "providers_raw_enums": [],
+    "has_translated_status": true,
+    "user_raw_enums": [],
+    "has_translated_policy": true
+  }
+}

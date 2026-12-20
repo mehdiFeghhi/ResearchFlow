@@ -2427,7 +2427,8 @@
     "tableCacheWrite": "كتابة الذاكرة المؤقتة",
     "tableOutput": "الإخراج",
     "tableActualCost": "التكلفة الفعلية",
-    "tableSavings": "التوفير"
+    "tableSavings": "التوفير",
+    "usageTruncated": "تغطي إجماليات الاستخدام أحدث {limit} سجل فقط؛ السجلات الأقدم غير مشمولة."
   },
   "websites": {
     "eyebrow": "الموارد البحثية",
@@ -2762,7 +2763,7 @@
     "logsTruncated": "تم اقتطاع النتائج بسبب الفحص المحدود",
     "logsRange": "عرض {from}–{to}",
     "healthTitle": "الصحة التشغيلية",
-    "healthSubtitle": "تُعرض فقط الفحوصات المقاسة وأعداد قاعدة البيانات الحقيقية. يبلغ التخزين عن التهيئة، لا عن ادعاء اتصال اصطناعي.",
+    "healthSubtitle": "تُعرض فقط الفحوصات المقاسة وعداد قاعدة البيانات الحقيقية. يبلّغ التخزين عن الإعداد ويفحص الاتصال عند تكوين واجهة خلفية.",
     "metricSources": "مصادر المقاييس وجمعها",
     "providersTitle": "عمليات مزودي الذكاء الاصطناعي",
     "providersSubtitle": "حالة اتصالات المزودين على مستوى التثبيت واستخدام واعٍ بالذاكرة المؤقتة لمدة 30 يومًا. لا تُعرض بيانات الاعتماد أو المحادثات الخاصة أبدًا.",
@@ -2811,7 +2812,20 @@
     "workspacePrivacyNote": "تعرض إدارة المنصة العضوية والحالة والأعداد فقط؛ لا يُحمَّل أي محتوى بحثي خاص في هذه اللوحة.",
     "recentWorkspaceAudit": "أحداث التدقيق الأخيرة لمساحة العمل",
     "noWorkspaceAudit": "لا توجد أحداث تدقيق لمساحة العمل هذه بعد.",
-    "workspaceNotFound": "مساحة العمل غير موجودة."
+    "workspaceNotFound": "مساحة العمل غير موجودة.",
+    "providerHealthy": "سليم",
+    "providerFailed": "فشل",
+    "providerUntested": "غير مختبر",
+    "providerRevoked": "ملغى",
+    "roleOwner": "مالك",
+    "statusDisabled": "معطل",
+    "inferenceSharedOnly": "مشترك فقط",
+    "inferencePersonalOnly": "شخصي فقط",
+    "inferenceLocalOnly": "محلي فقط",
+    "inferenceExplicitFallback": "تراجع صريح",
+    "personalConnection": "شخصي",
+    "usageTruncated": "تغطي إجماليات الاستخدام أحدث {limit} سجل فقط؛ السجلات الأقدم غير مشمولة.",
+    "skipToContent": "انتقل إلى المحتوى الرئيسي"
   },
   "journeyColor": {
     "indigo": "نيلي",

@@ -4,7 +4,7 @@ import { requirePlatformAdminApi } from "@/lib/platform-admin";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const auth = await requirePlatformAdminApi();
+  const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const params = new URL(request.url).searchParams;
   const result = await listAdminUsers({

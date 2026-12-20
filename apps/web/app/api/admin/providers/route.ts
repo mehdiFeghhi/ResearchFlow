@@ -3,8 +3,13 @@ import { requirePlatformAdminApi } from "@/lib/platform-admin";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const auth = await requirePlatformAdminApi();
+export async function GET(request: Request) {
+  const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
-  return Response.json(await getAdminProviderOperations(), { headers: { "cache-control": "no-store" } });
+  const params = new URL(request.url).searchParams;
+  const result = await getAdminProviderOperations({
+    page: Number(params.get("page") ?? "1"),
+    pageSize: Number(params.get("pageSize") ?? "25")
+  });
+  return Response.json(result, { headers: { "cache-control": "no-store" } });
 }

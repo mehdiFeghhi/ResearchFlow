@@ -1,14 +1,18 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { getAdminHealth } from "@/lib/admin/service";
+import { formatAdminDateTime } from "@/lib/admin/format";
+import { requirePlatformAdminPage } from "@/lib/platform-admin";
 
 export default async function AdminHealthPage() {
+  const admin = await requirePlatformAdminPage();
+  const locale = await getLocale();
   const health = await getAdminHealth();
   const t = await getTranslations("admin");
   const entries = Object.entries(health.checks) as Array<[string, Record<string, unknown>]>;
   const statusClass = (status: unknown) =>
-    status === "ok" || status === "enabled" || status === "configured"
+    status === "ok" || status === "enabled" || status === "configured" || status === "active"
       ? "border-success-border bg-success-surface text-success-deep"
-      : status === "disabled" || status === "unconfigured" || status === "in-process-only"
+      : status === "disabled" || status === "unconfigured" || status === "in-process-only" || status === "idle" || status === "not-used"
         ? "border-border bg-surface text-muted"
         : "border-warning-border bg-warning-surface text-warning";
   return (
@@ -16,7 +20,7 @@ export default async function AdminHealthPage() {
       <header>
         <h1 className="text-2xl font-semibold">{t("healthTitle")}</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">{t("healthSubtitle")}</p>
-        <p className="mt-1 text-xs text-muted">{t("generatedAt", { time: new Date(health.generatedAt).toLocaleString() })} · {health.durationMs} ms</p>
+        <p className="mt-1 text-xs text-muted">{t("generatedAt", { time: formatAdminDateTime(health.generatedAt, locale, admin.timezone) })} · {health.durationMs} ms</p>
       </header>
       <section className="grid gap-3 md:grid-cols-2">
         {entries.map(([name, check]) => (

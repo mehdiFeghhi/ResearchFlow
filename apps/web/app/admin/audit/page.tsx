@@ -1,19 +1,33 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { AdminPagination } from "@/components/admin/admin-pagination";
-import { listAdminAudit } from "@/lib/admin/service";
+import { AdminTableScroll } from "@/components/admin/admin-table-scroll";
+import { isAuditAction, isAuditOutcome, listAdminAudit } from "@/lib/admin/service";
+import { formatAdminDateTime } from "@/lib/admin/format";
+import { recordPlatformAudit, requirePlatformAdminPage } from "@/lib/platform-admin";
 
 export default async function AdminAuditPage({
   searchParams
 }: {
   searchParams: Promise<{ action?: string; outcome?: string; query?: string; page?: string }>;
 }) {
+  const admin = await requirePlatformAdminPage();
+  const locale = await getLocale();
   const params = await searchParams;
   const page = Number(params.page ?? "1");
+  const action = isAuditAction(params.action) ? params.action : undefined;
+  const outcome = isAuditOutcome(params.outcome) ? params.outcome : undefined;
   const data = await listAdminAudit({
-    ...(params.action ? { action: params.action } : {}),
-    ...(params.outcome ? { outcome: params.outcome } : {}),
+    ...(action ? { action } : {}),
+    ...(outcome ? { outcome } : {}),
     ...(params.query ? { query: params.query } : {}),
     page: Number.isFinite(page) ? page : 1
+  });
+  await recordPlatformAudit({
+    actor: admin,
+    action: "AUDIT_VIEWED",
+    targetType: "PlatformAudit",
+    targetId: "platform-audit",
+    metadata: { page: data.page, view: "platform-audit-page" }
   });
   const t = await getTranslations("admin");
   return (
@@ -41,13 +55,13 @@ export default async function AdminAuditPage({
           <button className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-accent-contrast" type="submit">{t("filter")}</button>
         </form>
         {data.events.length === 0 ? <p className="mt-3 text-sm text-muted">{t("empty")}</p> : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-start text-xs" data-testid="admin-audit-table">
-              <thead className="border-b border-border text-muted"><tr><th className="py-2 pe-3 text-start font-medium">{t("time")}</th><th className="py-2 pe-3 text-start font-medium">{t("action")}</th><th className="py-2 pe-3 text-start font-medium">{t("actor")}</th><th className="py-2 pe-3 text-start font-medium">{t("workspace")}</th><th className="py-2 pe-3 text-start font-medium">{t("target")}</th><th className="py-2 text-start font-medium">{t("outcome")}</th></tr></thead>
+          <AdminTableScroll label={t("auditTitle")}>
+            <table aria-label={t("auditTitle")} className="min-w-full text-start text-xs" data-testid="admin-audit-table">
+              <thead className="border-b border-border text-muted"><tr><th scope="col" className="py-2 pe-3 text-start font-medium">{t("time")}</th><th scope="col" className="py-2 pe-3 text-start font-medium">{t("action")}</th><th scope="col" className="py-2 pe-3 text-start font-medium">{t("actor")}</th><th scope="col" className="py-2 pe-3 text-start font-medium">{t("workspace")}</th><th scope="col" className="py-2 pe-3 text-start font-medium">{t("target")}</th><th scope="col" className="py-2 text-start font-medium">{t("outcome")}</th></tr></thead>
               <tbody className="divide-y divide-border">
                 {data.events.map((event) => (
                   <tr key={event.id}>
-                    <td className="whitespace-nowrap py-2 pe-3">{new Date(event.createdAt).toLocaleString()}</td>
+                    <td className="whitespace-nowrap py-2 pe-3">{formatAdminDateTime(event.createdAt, locale, admin.timezone)}</td>
                     <td className="py-2 pe-3 font-mono text-[11px]">{event.event ?? event.action}</td>
                     <td className="py-2 pe-3">{event.actorName}</td>
                     <td className="py-2 pe-3">{event.workspaceName}</td>
@@ -57,10 +71,10 @@ export default async function AdminAuditPage({
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableScroll>
         )}
         <p className="mt-3 text-xs text-muted">{t("resultCount", { count: data.total })}</p>
-        <AdminPagination baseHref="/admin/audit" page={data.page} params={{ action: params.action, outcome: params.outcome, query: params.query }} totalPages={data.totalPages} />
+        <AdminPagination baseHref="/admin/audit" page={data.page} params={{ action, outcome, query: params.query }} totalPages={data.totalPages} />
       </section>
     </div>
   );

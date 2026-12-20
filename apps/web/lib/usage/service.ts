@@ -2,6 +2,7 @@ import { prisma } from "@paper-viewer/db";
 import type { Prisma } from "@prisma/client";
 
 export const USAGE_RANGES = ["today", "7d", "30d", "90d", "all"] as const;
+export const USAGE_ROW_LIMIT = 20_000;
 export type UsageRange = (typeof USAGE_RANGES)[number];
 
 export function parseUsageRange(value: string | undefined): UsageRange {
@@ -20,7 +21,7 @@ export function rangeStart(range: UsageRange, now = new Date()): Date | null {
 
 type UsageRow = Awaited<ReturnType<typeof fetchRows>>[number];
 
-async function fetchRows(input: { userId?: string | undefined; workspaceId?: string | undefined; from: Date | null }) {
+async function fetchRows(input: { userId?: string | undefined; workspaceId?: string | undefined; from: Date | null; limit?: number }) {
   const where: Prisma.LlmUsageRecordWhereInput = {
     ...(input.userId ? { userId: input.userId } : {}),
     ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
@@ -29,7 +30,7 @@ async function fetchRows(input: { userId?: string | undefined; workspaceId?: str
   return prisma.llmUsageRecord.findMany({
     where,
     orderBy: { createdAt: "desc" },
-    take: 20_000
+    take: (input.limit ?? USAGE_ROW_LIMIT) + 1
   });
 }
 
@@ -136,7 +137,14 @@ export async function getUsageDashboard(input: {
   includeUsers?: boolean;
 }) {
   const from = rangeStart(input.range);
-  const rows = await fetchRows({ userId: input.userId, workspaceId: input.workspaceId, from });
+  const fetchedRows = await fetchRows({
+    userId: input.userId,
+    workspaceId: input.workspaceId,
+    from,
+    limit: USAGE_ROW_LIMIT
+  });
+  const truncated = fetchedRows.length > USAGE_ROW_LIMIT;
+  const rows = truncated ? fetchedRows.slice(0, USAGE_ROW_LIMIT) : fetchedRows;
   const userIds = [...new Set(rows.map((row) => row.userId))];
   const agentIds = [...new Set(rows.map((row) => row.agentId).filter((id): id is string => Boolean(id)))];
   const conversationIds = [...new Set(rows.map((row) => row.conversationId).filter((id): id is string => Boolean(id)))];
@@ -159,6 +167,9 @@ export async function getUsageDashboard(input: {
     range: input.range,
     from: from?.toISOString() ?? null,
     generatedAt: new Date().toISOString(),
+    rowLimit: USAGE_ROW_LIMIT,
+    includedRows: rows.length,
+    truncated,
     totals: aggregate(rows),
     byProvider: groupBy(rows, (row) => row.provider, (row) => row.provider),
     byModel: groupBy(rows, (row) => `${row.provider}:${row.model}`, (row) => row.model),

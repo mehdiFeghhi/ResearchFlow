@@ -158,6 +158,11 @@ export default async function UsageSettingsPage({
           <h2 className="text-base font-semibold">{t("personalTitle")}</h2>
           <p className="text-xs text-muted">{t("accountingNote")}</p>
         </div>
+        {personal.truncated ? (
+          <p className="mt-2 rounded border border-warning-border bg-warning-surface p-2 text-xs text-warning" role="status">
+            {t("usageTruncated", { limit: personal.rowLimit })}
+          </p>
+        ) : null}
         <div className="mt-3">
           <Summary locale={locale} t={t} totals={personal.totals} />
         </div>
@@ -179,6 +184,11 @@ export default async function UsageSettingsPage({
           <h2 className="text-base font-semibold">{workspaceWide ? t("workspaceTitle") : t("workspacePersonalTitle")}</h2>
           <p className="text-xs text-muted">{workspaceWide ? t("workspaceScopeNote") : t("workspaceMemberNote")}</p>
         </div>
+        {workspace.truncated ? (
+          <p className="mt-2 rounded border border-warning-border bg-warning-surface p-2 text-xs text-warning" role="status">
+            {t("usageTruncated", { limit: workspace.rowLimit })}
+          </p>
+        ) : null}
         <div className="mt-3">
           <Summary locale={locale} t={t} totals={workspace.totals} />
         </div>

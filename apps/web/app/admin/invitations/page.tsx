@@ -1,13 +1,17 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { AdminInvitationManager } from "@/components/admin/admin-invitation-manager";
 import { AdminPagination } from "@/components/admin/admin-pagination";
 import { listAdminInvitations, listAdminWorkspaces } from "@/lib/admin/service";
+import { formatAdminDate } from "@/lib/admin/format";
+import { requirePlatformAdminPage } from "@/lib/platform-admin";
 
 export default async function AdminInvitationsPage({
   searchParams
 }: {
   searchParams: Promise<{ query?: string; state?: string; page?: string }>;
 }) {
+  const admin = await requirePlatformAdminPage();
+  const locale = await getLocale();
   const params = await searchParams;
   const page = Number(params.page ?? "1");
   const [data, allWorkspaces] = await Promise.all([
@@ -32,8 +36,7 @@ export default async function AdminInvitationsPage({
           role: invitation.role,
           workspaceName: invitation.workspaceName,
           state: invitation.state,
-          createdAt: invitation.createdAt,
-          expiresAt: invitation.expiresAt,
+          expiresAtLabel: formatAdminDate(invitation.expiresAt, locale, admin.timezone),
           delivery: invitation.delivery ? { status: invitation.delivery.status, provider: invitation.delivery.provider } : null
         }))}
         workspaces={allWorkspaces.workspaces.map((workspace) => ({ id: workspace.id, name: workspace.name, status: workspace.status }))}

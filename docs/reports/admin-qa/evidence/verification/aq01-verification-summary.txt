@@ -1,0 +1,16 @@
+Independent AQ-01 verification (commit 39a7365375e6eb57ba60291e723233a9b0307042, Next.js 16.5.3, Node v24.15.0)
+Methodology: raw curl with redirects disabled; 11 Admin pages x 3 unauthorized identities (anonymous, workspace owner, workspace admin) x 2 modes (HTML, RSC:1).
+Canaries were unique fixtures not used by the remediation report.
+
+Total checks: 66 (33 HTML, 33 RSC)
+Unauthorized HTML status/location: all 307 -> /no-access
+Unauthorized HTML canary leaks: 0/33
+Unauthorized RSC non-empty bodies: 0/33
+Extra RSC + Next-Router-State-Tree/Next-Router-Prefetch checks: 6/6 status 307, body 0, no canaries
+Valid PlatformAdmin pages: 11/11 HTTP 200 with expected canary visible (proves fixtures/canaries are real and rendered only when authorized)
+Session/state probes: expired 401 API + 307/0-byte page/RSC; suspended 401 + 307/0; revoked 401 + 307/0; role-demoted 403 + 307/0 + DENIED audit; unverified admin 403 + 307/0; restored states 200.
+Manipulated/nested IDs: /admin/users/vfy_canary_user and /admin/workspaces/vfy_ws_1 return 307 with only requested path segment echo; no page data/canary values.
+
+Residual unauthorized 307 HTML body: ~154 KB generic Next.js error/root shell (html id="__next_error__"): no <main>, no <h1>, no data-testid="admin-*", no canary values, no DB URL, no secrets, no source paths/stack traces.
+It contains serialized current-locale static i18n messages from the root provider (e.g. static labels listed in JSON) and the server host default timezone Asia/Tehran (escaped in RSC payload), plus caller-supplied route path segments. None is protected Admin data; the host timezone is not the canary user timezone Pacific/Kiritimati.
+Assessment: generic framework output/static UI strings only; not an AQ-01 disclosure. Optional hardening: pass an explicit UTC timezone to the root provider and reduce serialized catalog if desired.

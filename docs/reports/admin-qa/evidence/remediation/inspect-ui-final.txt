@@ -1,0 +1,252 @@
+OVERFLOW 1440 {
+  "cw": 1440,
+  "sw": 1440,
+  "els": []
+}
+OVERFLOW 375 {
+  "cw": 375,
+  "sw": 375,
+  "els": [
+    {
+      "tag": "A",
+      "cls": "shrink-0 rounded px-2.5 py-1.5 text-xs transition-colors hover:bg-raised hover:text-ink text-muted",
+      "text": "Invitations",
+      "left": 336,
+      "right": 415,
+      "width": 80,
+      "sw": 80,
+      "cw": 80
+    },
+    {
+      "tag": "A",
+      "cls": "shrink-0 rounded px-2.5 py-1.5 text-xs transition-colors hover:bg-raised hover:text-ink text-muted",
+      "text": "Workspaces",
+      "left": 419,
+      "right": 507,
+      "width": 88,
+      "sw": 88,
+      "cw": 88
+    },
+    {
+      "tag": "A",
+      "cls": "shrink-0 rounded px-2.5 py-1.5 text-xs transition-colors hover:bg-raised hover:text-ink text-muted",
+      "text": "Live monitor",
+      "left": 511,
+      "right": 602,
+      "width": 91,
+      "sw": 91,
+      "cw": 91
+    },
+    {
+      "tag": "A",
+      "cls": "shrink-0 rounded px-2.5 py-1.5 text-xs transition-colors hover:bg-raised hover:text-ink text-muted",
+      "text": "Logs",
+      "left": 606,
+      "right": 652,
+      "width": 47,
+      "sw": 47,
+      "cw": 47
+    },
+    {
+      "tag": "A",
+      "cls": "shrink-0 rounded px-2.5 py-1.5 text-xs transition-colors hover:bg-raised hover:text-ink text-muted",
+      "text": "Audit log",
+      "left": 656,
+      "right": 727,
+      "width": 71,
+      "sw": 71,
+      "cw": 71
+    },
+    {
+      "tag": "A",
+      "cls": "shrink-0 rounded px-2.5 py-1.5 text-xs transition-colors hover:bg-raised hover:text-ink text-muted",
+      "text": "Health",
+      "left": 731,
+      "right": 788,
+      "width": 57,
+      "sw": 57,
+      "cw": 57
+    },
+    {
+      "tag": "A",
+      "cls": "shrink-0 rounded px-2.5 py-1.5 text-xs transition-colors hover:bg-raised hover:text-ink text-muted",
+      "text": "AI operations",
+      "left": 792,
+      "right": 888,
+      "width": 96,
+      "sw": 96,
+      "cw": 96
+    }
+  ]
+}
+LOCALE fa-IR pageErrors [] console [] sampleDate ایمیل	فضای کاری	نقش	وضعیت	تحویل	انقضا	اقدام‌ها | final-race-1797725000@example.test	QA Active Workspace One	عضو	در انتظار	SENT (file)	۶ دی ۱۴۰۵	 | ارسال دوباره | لغو |  | final-race-1797725000@example
+LOCALE ar-EG pageErrors [] console [] sampleDate البريد الإلكتروني	مساحة العمل	الدور	الحالة	التسليم	تنتهي	الإجراءات | final-race-1797725000@example.test	QA Active Workspace One	عضو	معلق	SENT (file)	27 ديسمبر 2026	 | إعادة الإرسال | إلغاء |  | final-
+LOCALE fr-FR pageErrors [] console [] sampleDate E-mail	Espace de travail	Rôle	Statut	Envoi	Expire	Actions | final-race-1797725000@example.test	QA Active Workspace One	Membre	En attente	SENT (file)	27 déc. 2026	 | Renvoyer | Révoquer |  | final-race
+LOCALE de-DE pageErrors [] console [] sampleDate E-Mail	Arbeitsbereich	Rolle	Status	Zustellung	Läuft ab	Aktionen | final-race-1797725000@example.test	QA Active Workspace One	Mitglied	Ausstehend	SENT (file)	27. Dez. 2026	 | Erneut senden | Widerrufen
+LOCALE zh-CN pageErrors [] console [] sampleDate 邮箱	工作区	角色	状态	投递	到期	操作 | final-race-1797725000@example.test	QA Active Workspace One	成员	待处理	SENT (file)	2026年12月27日	 | 重新发送 | 撤销 |  | final-race-1797725000@example.test	QA Active Workspace One	成员	已撤销	SE
+LOCALE en-US pageErrors [] console [] sampleDate Email	Workspace	Role	Status	Delivery	Expires	Actions | final-race-1797725000@example.test	QA Active Workspace One	Member	Pending	SENT (file)	Dec 27, 2026	 | Resend | Revoke |  | final-race-1797725000@
+KEYBOARD [
+  {
+    "tag": "A",
+    "text": "Skip to main content",
+    "href": "#admin-main",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Overview",
+    "href": "/admin",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Users",
+    "href": "/admin/users",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Invitations",
+    "href": "/admin/invitations",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Workspaces",
+    "href": "/admin/workspaces",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Live monitor",
+    "href": "/admin/monitor",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Logs",
+    "href": "/admin/logs",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Audit log",
+    "href": "/admin/audit",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Health",
+    "href": "/admin/health",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "AI operations",
+    "href": "/admin/providers",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Workstation",
+    "href": "/today",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "BUTTON",
+    "text": "Sign out",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "INPUT",
+    "text": "query",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "SELECT",
+    "text": "AllActiveSuspended",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "SELECT",
+    "text": "AllVerifiedUnverified",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "BUTTON",
+    "text": "Filter",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "Reset",
+    "href": "/admin/users",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "DIV",
+    "text": "UserEmail verificationStatusAccount role",
+    "href": null,
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 01",
+    "href": "/admin/users/qa_filler_01",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 02",
+    "href": "/admin/users/qa_filler_02",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 03",
+    "href": "/admin/users/qa_filler_03",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  },
+  {
+    "tag": "A",
+    "text": "QA Filler 04",
+    "href": "/admin/users/qa_filler_04",
+    "outline": "solid 2px rgb(12, 107, 100)",
+    "boxShadow": "none"
+  }
+]
+LINK_FOCUS {"outline":"solid 2px rgb(12, 107, 100)","boxShadow":"none"}
+NARROW320 /admin {"sw":320,"cw":320,"navH":92,"navOverflow":true}
+NARROW320 /admin/users {"sw":320,"cw":320,"navH":92,"navOverflow":true}
+NARROW320 /admin/users/qa_victim_1 {"sw":320,"cw":320,"navH":92,"navOverflow":true}
+NARROW320 /admin/invitations {"sw":320,"cw":320,"navH":92,"navOverflow":true}
+NARROW320 /admin/workspaces {"sw":320,"cw":320,"navH":92,"navOverflow":true}
+NARROW320 /admin/monitor {"sw":320,"cw":320,"navH":92,"navOverflow":true}
+NARROW320 /admin/audit {"sw":320,"cw":320,"navH":92,"navOverflow":true}
+NARROW320 /admin/providers {"sw":320,"cw":320,"navH":92,"navOverflow":true}

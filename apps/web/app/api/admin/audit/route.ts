@@ -1,15 +1,29 @@
-import { listAdminAudit } from "@/lib/admin/service";
+import { isAuditAction, isAuditOutcome, listAdminAudit } from "@/lib/admin/service";
 import { recordPlatformAudit, requirePlatformAdminApi } from "@/lib/platform-admin";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const auth = await requirePlatformAdminApi();
+  const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const params = new URL(request.url).searchParams;
+  const action = params.get("action");
+  const outcome = params.get("outcome");
+  if (action && !isAuditAction(action)) {
+    return Response.json(
+      { error: "Invalid audit action filter" },
+      { status: 400, headers: { "cache-control": "no-store" } }
+    );
+  }
+  if (outcome && !isAuditOutcome(outcome)) {
+    return Response.json(
+      { error: "Invalid audit outcome filter" },
+      { status: 400, headers: { "cache-control": "no-store" } }
+    );
+  }
   const result = await listAdminAudit({
-    ...(params.get("action") ? { action: params.get("action")! } : {}),
-    ...(params.get("outcome") ? { outcome: params.get("outcome")! } : {}),
+    ...(action ? { action } : {}),
+    ...(outcome ? { outcome } : {}),
     ...(params.get("query") ? { query: params.get("query")! } : {}),
     ...(params.get("from") ? { from: params.get("from")! } : {}),
     ...(params.get("to") ? { to: params.get("to")! } : {}),

@@ -1,13 +1,18 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { AdminPagination } from "@/components/admin/admin-pagination";
 import { listAdminUsers } from "@/lib/admin/service";
+import { formatAdminDate } from "@/lib/admin/format";
+import { requirePlatformAdminPage } from "@/lib/platform-admin";
+import { AdminTableScroll } from "@/components/admin/admin-table-scroll";
 
 export default async function AdminUsersPage({
   searchParams
 }: {
   searchParams: Promise<{ query?: string; status?: string; verification?: string; page?: string }>;
 }) {
+  const admin = await requirePlatformAdminPage();
+  const locale = await getLocale();
   const params = await searchParams;
   const page = Number(params.page ?? "1");
   const data = await listAdminUsers({
@@ -53,17 +58,17 @@ export default async function AdminUsersPage({
         {data.users.length === 0 ? (
           <p className="mt-3 text-sm text-muted">{t("noUsers")}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full text-start text-xs" data-testid="admin-users-table">
+          <AdminTableScroll label={t("usersTitle")}>
+            <table aria-label={t("usersTitle")} className="min-w-full text-start text-xs" data-testid="admin-users-table">
               <thead className="border-b border-border text-muted">
                 <tr>
-                  <th className="py-2 pe-3 text-start font-medium">{t("user")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("verification")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("status")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("platformRole")}</th>
-                  <th className="py-2 pe-3 text-end font-medium">{t("workspaces")}</th>
-                  <th className="py-2 pe-3 text-end font-medium">{t("sessions")}</th>
-                  <th className="py-2 text-start font-medium">{t("created")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("user")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("verification")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("status")}</th>
+                  <th scope="col" className="py-2 pe-3 text-start font-medium">{t("platformRole")}</th>
+                  <th scope="col" className="py-2 pe-3 text-end font-medium">{t("workspaces")}</th>
+                  <th scope="col" className="py-2 pe-3 text-end font-medium">{t("sessions")}</th>
+                  <th scope="col" className="py-2 text-start font-medium">{t("created")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -78,12 +83,12 @@ export default async function AdminUsersPage({
                     <td className="py-2 pe-3">{user.platformRole === "PLATFORM_ADMIN" ? t("platformAdmin") : t("platformUser")}</td>
                     <td className="py-2 pe-3 text-end tabular-nums">{user.activeWorkspaces}</td>
                     <td className="py-2 pe-3 text-end tabular-nums">{user.activeSessions}</td>
-                    <td className="whitespace-nowrap py-2">{new Date(user.createdAt).toLocaleDateString()}</td>
+                    <td className="whitespace-nowrap py-2">{formatAdminDate(user.createdAt, locale, admin.timezone)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminTableScroll>
         )}
         <AdminPagination baseHref="/admin/users" page={data.page} params={{ query: params.query, status: params.status, verification: params.verification }} totalPages={data.totalPages} />
       </section>

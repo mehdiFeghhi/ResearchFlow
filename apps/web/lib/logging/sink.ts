@@ -189,7 +189,7 @@ export function getRecentLogRecords(options: { limit?: number; after?: Date } = 
   const filtered =
     afterMs === undefined
       ? recentRecords
-      : recentRecords.filter((record) => Date.parse(record.timestamp) > afterMs);
+      : recentRecords.filter((record) => Date.parse(record.timestamp) >= afterMs);
   return filtered.slice(-limit);
 }
 

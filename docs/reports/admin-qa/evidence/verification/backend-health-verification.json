@@ -1,0 +1,306 @@
+{
+  "isolated_services": {
+    "qdrant": "Qdrant v1.20.3 musl binary, localhost:16333, API key configured, disposable storage /tmp/opencode/qdrant-run",
+    "s3": "Moto 5.2.7 S3-compatible server, localhost:5000, disposable bucket verify-private-pdfs (isolated local service; upstream AWS S3/MinIO not contacted)",
+    "app_port": 3010,
+    "no_production_credentials_or_data": true
+  },
+  "unconfigured_main_app": {
+    "status": "200",
+    "checks": {
+      "api": {
+        "status": "ok"
+      },
+      "environment": {
+        "status": "ok"
+      },
+      "database": {
+        "status": "ok",
+        "latencyMs": 0
+      },
+      "storage": {
+        "status": "unconfigured",
+        "configured": false,
+        "backend": "none",
+        "latencyMs": null
+      },
+      "email": {
+        "status": "configured"
+      },
+      "agentRuntime": {
+        "status": "disabled"
+      },
+      "backgroundProcessing": {
+        "status": "degraded"
+      },
+      "workers": {
+        "status": "idle"
+      },
+      "queue": {
+        "status": "ok"
+      },
+      "redis": {
+        "status": "not-used"
+      },
+      "qdrant": {
+        "status": "disabled"
+      },
+      "eventStream": {
+        "status": "ok"
+      },
+      "providers": {
+        "status": "degraded"
+      }
+    },
+    "secret_values_present": false,
+    "db_url_present": false
+  },
+  "dynamic_healthy_unhealthy_recovery": [
+    {
+      "label": "both_healthy",
+      "http": 0,
+      "wallMs": 51,
+      "reportedDurationMs": 18,
+      "storage": {
+        "status": "ok",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 10
+      },
+      "qdrant": {
+        "status": "ok",
+        "latencyMs": 3,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    },
+    {
+      "label": "s3_bucket_missing",
+      "http": 0,
+      "wallMs": 39,
+      "reportedDurationMs": 15,
+      "storage": {
+        "status": "error",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 10
+      },
+      "qdrant": {
+        "status": "ok",
+        "latencyMs": 2,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    },
+    {
+      "label": "s3_bucket_recreated",
+      "http": 0,
+      "wallMs": 35,
+      "reportedDurationMs": 13,
+      "storage": {
+        "status": "ok",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 8
+      },
+      "qdrant": {
+        "status": "ok",
+        "latencyMs": 2,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    },
+    {
+      "label": "s3_service_down",
+      "http": 0,
+      "wallMs": 166,
+      "reportedDurationMs": 138,
+      "storage": {
+        "status": "error",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 132
+      },
+      "qdrant": {
+        "status": "ok",
+        "latencyMs": 3,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    },
+    {
+      "label": "s3_service_recovered",
+      "http": 0,
+      "wallMs": 40,
+      "reportedDurationMs": 13,
+      "storage": {
+        "status": "ok",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 7
+      },
+      "qdrant": {
+        "status": "ok",
+        "latencyMs": 2,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    },
+    {
+      "label": "qdrant_service_down",
+      "http": 0,
+      "wallMs": 40,
+      "reportedDurationMs": 13,
+      "storage": {
+        "status": "ok",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 8
+      },
+      "qdrant": {
+        "status": "error",
+        "latencyMs": 3,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    },
+    {
+      "label": "qdrant_service_recovered",
+      "http": 0,
+      "wallMs": 56,
+      "reportedDurationMs": 23,
+      "storage": {
+        "status": "ok",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 14
+      },
+      "qdrant": {
+        "status": "ok",
+        "latencyMs": 3,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    },
+    {
+      "label": "qdrant_wrong_api_key",
+      "http": 0,
+      "wallMs": 61,
+      "reportedDurationMs": 27,
+      "storage": {
+        "status": "ok",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 13
+      },
+      "qdrant": {
+        "status": "error",
+        "latencyMs": 3,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    },
+    {
+      "label": "qdrant_original_key_restored",
+      "http": 0,
+      "wallMs": 44,
+      "reportedDurationMs": 17,
+      "storage": {
+        "status": "ok",
+        "configured": true,
+        "backend": "s3",
+        "latencyMs": 9
+      },
+      "qdrant": {
+        "status": "ok",
+        "latencyMs": 4,
+        "errorCode": null
+      },
+      "secret_or_endpoint_present": false,
+      "unrelated_checks": {
+        "database": "ok",
+        "redis": "not-used",
+        "workers": "idle"
+      }
+    }
+  ],
+  "timeout_blackhole": {
+    "durationMs": 6122,
+    "storage": {
+      "status": "error",
+      "configured": true,
+      "backend": "s3",
+      "latencyMs": 3019
+    },
+    "qdrant": {
+      "status": "error",
+      "latencyMs": 3010,
+      "errorCode": null
+    }
+  },
+  "worker_db_probe": {
+    "injected_stale_running": 1,
+    "injected_overdue_pending": 1,
+    "observed": {
+      "backgroundProcessing": "degraded",
+      "workers": "degraded",
+      "queue": "degraded",
+      "staleRunningLeases": 1,
+      "pendingDue": 1,
+      "oldestPendingAgeMs": 600032
+    },
+    "after_cleanup": {
+      "backgroundProcessing": "degraded",
+      "workers": "idle",
+      "queue": "ok",
+      "staleLeases": 0,
+      "pendingDue": 0
+    },
+    "note": "backgroundProcessing remains degraded after cleanup because seeded FAILED task exists; workers idle/queue ok after cleanup."
+  },
+  "secret_sanitization": "No configured endpoint, access key, secret, API key, or DB URL appeared in any health response.",
+  "unverified": [
+    "Vercel Blob live probe path (no real token used)",
+    "upstream AWS S3 / MinIO specifically (S3-compatible protocol exercised via Moto only)"
+  ]
+}

@@ -113,6 +113,8 @@ enum AuditAction {
   USER_REGISTERED
   EMAIL_VERIFICATION_REQUESTED
   EMAIL_VERIFIED
+  /// A signed-in non-PlatformAdmin tried to call a Platform Admin API.
+  PLATFORM_ADMIN_ACCESS_DENIED
   USER_SUSPENDED
   USER_REACTIVATED
   USER_SESSIONS_REVOKED
@@ -960,6 +962,8 @@ model Invitation {
   invitedById String?
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   invitedBy   User?         @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  /// Database invariant: migration 20261220090000 adds a partial unique index
+  /// on (workspaceId, email) WHERE acceptedAt IS NULL AND revokedAt IS NULL.
 
   @@index([workspaceId, email])
   @@index([workspaceId, revokedAt])

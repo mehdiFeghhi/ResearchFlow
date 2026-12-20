@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@paper-viewer/db";
 import { recordAuditSafe } from "@/lib/audit";
 import { createLogger } from "@/lib/logging/logger";
@@ -6,7 +7,7 @@ import { getSessionPayload } from "@/lib/session";
 
 const log = createLogger({ category: "AUTHORIZATION_SECURITY", subsystem: "AUTHORIZATION" });
 
-export type PlatformAdminUser = { id: string; email: string; name: string | null };
+export type PlatformAdminUser = { id: string; email: string; name: string | null; timezone: string };
 
 /**
  * Resolve the canonical platform administrator from the session. Workspace
@@ -18,7 +19,7 @@ export async function getPlatformAdminUser(): Promise<PlatformAdminUser | null> 
   if (!session?.userId) return null;
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { id: true, email: true, name: true, platformRole: true, disabledAt: true, emailVerifiedAt: true }
+    select: { id: true, email: true, name: true, timezone: true, platformRole: true, disabledAt: true, emailVerifiedAt: true }
   });
   if (
     !user ||
@@ -28,10 +29,22 @@ export async function getPlatformAdminUser(): Promise<PlatformAdminUser | null> 
   ) {
     return null;
   }
-  return { id: user.id, email: user.email, name: user.name };
+  return { id: user.id, email: user.email, name: user.name, timezone: user.timezone };
 }
 
-export async function requirePlatformAdminApi(): Promise<
+/**
+ * Page-level Admin guard. Every Admin Server Component must call this before
+ * fetching or rendering protected data. A layout-only guard is insufficient in
+ * the App Router because layouts and pages render in parallel, which can place
+ * rendered page data in a redirect response body.
+ */
+export async function requirePlatformAdminPage(): Promise<PlatformAdminUser> {
+  const admin = await getPlatformAdminUser();
+  if (!admin) redirect("/no-access");
+  return admin;
+}
+
+export async function requirePlatformAdminApi(request?: Request): Promise<
   { ok: true; user: PlatformAdminUser } | { ok: false; response: Response }
 > {
   const session = await getSessionPayload();
@@ -44,6 +57,25 @@ export async function requirePlatformAdminApi(): Promise<
       message: "Platform administration access denied",
       userId: session.userId,
       outcome: "DENIED"
+    });
+    let targetId: string | null = null;
+    let method: string | null = null;
+    if (request) {
+      try {
+        method = request.method;
+        targetId = `${request.method} ${new URL(request.url).pathname}`.slice(0, 200);
+      } catch {
+        targetId = request.method;
+      }
+    }
+    await recordPlatformAudit({
+      actor: { id: session.userId, name: null },
+      action: "PLATFORM_ADMIN_ACCESS_DENIED",
+      targetType: "AdminApi",
+      targetId,
+      outcome: "DENIED",
+      errorCode: "FORBIDDEN",
+      metadata: { ...(method ? { method } : {}), ...(targetId ? { route: targetId } : {}) }
     });
     return {
       ok: false,

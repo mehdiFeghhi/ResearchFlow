@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   GetObjectAclCommand,
   GetObjectCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -76,6 +77,14 @@ export async function getPdfObject(params: {
 }
 
 /** P1-T10-C: confirm a private object actually exists after a write. */
+/** Connectivity probe used by Admin health without reading or writing objects. */
+export async function headPdfBucket(params: { client: S3Client; bucket: string; abortSignal?: AbortSignal }) {
+  return params.client.send(
+    new HeadBucketCommand({ Bucket: params.bucket }),
+    params.abortSignal ? { abortSignal: params.abortSignal } : undefined
+  );
+}
+
 export async function headPdfObject(params: { client: S3Client; bucket: string; key: string }) {
   return params.client.send(new HeadObjectCommand({ Bucket: params.bucket, Key: params.key }));
 }

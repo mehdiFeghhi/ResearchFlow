@@ -1,0 +1,6 @@
+.                                        |  WARN  Unsupported engine: wanted: {"node":">=24.15.0"} (current: {"node":"v24.13.0","pnpm":"10.30.3"})
+
+Running 1 test using 1 worker
+
+[1/1] [chromium] › tests/product-completion.spec.ts:286:5 › platform admin resends invitations, revokes sessions and reports email health
+  1 passed (8.2s)
