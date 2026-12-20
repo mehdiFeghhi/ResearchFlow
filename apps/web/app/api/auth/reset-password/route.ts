@@ -9,7 +9,8 @@ import {
   rateLimitedResponse,
   recordAuthFailure
 } from "@/lib/auth/rate-limit";
-import { formBodyTooLarge } from "@/lib/http/request-body";
+import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
+import { AUTH_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { recordAuditSafe } from "@/lib/audit";
 import { consumePasswordReset, resolvePasswordReset } from "@/lib/password-reset";
@@ -29,10 +30,9 @@ const resetSchema = z.object({
  * the point of having reset it.
  */
 export async function POST(request: Request) {
-  if (formBodyTooLarge(request, 16 * 1024)) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
-  const formData = await request.formData();
+  const body = await readFormDataBody(request, { maxBytes: AUTH_FORM_MAX_BYTES });
+  if (!body.ok) return bodyErrorResponse(body);
+  const formData = body.value;
   const token = String(formData.get("token") ?? "");
   const attempt = { ip: clientIp(request), account: token || "missing-token" };
   const limit = checkAuthAttempt(attempt);

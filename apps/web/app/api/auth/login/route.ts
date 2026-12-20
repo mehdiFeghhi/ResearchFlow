@@ -10,7 +10,8 @@ import {
   rateLimitedResponse,
   recordAuthFailure
 } from "@/lib/auth/rate-limit";
-import { formBodyTooLarge } from "@/lib/http/request-body";
+import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
+import { AUTH_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 import { bindLogContext } from "@/lib/logging/context";
 import { withRequestLogging } from "@/lib/logging/http";
 import { createLogger } from "@/lib/logging/logger";
@@ -41,11 +42,9 @@ const UNKNOWN_USER_PASSWORD_HASH =
   "$2a$12$R2AUkfOx7V44njgGVzNCVeNgU/7eGYm/kqtIOrDTNDblsn199IQ7S";
 
 async function loginHandler(request: Request) {
-  if (formBodyTooLarge(request, 16 * 1024)) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
-
-  const formData = await request.formData();
+  const body = await readFormDataBody(request, { maxBytes: AUTH_FORM_MAX_BYTES });
+  if (!body.ok) return bodyErrorResponse(body);
+  const formData = body.value;
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password")

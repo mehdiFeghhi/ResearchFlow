@@ -7,6 +7,8 @@ import { sendTrackedEmail } from "@/lib/email";
 import { renderInvitationEmail } from "@/lib/email-templates";
 import { getEnv } from "@/lib/env";
 import { createInvitation } from "@/lib/invitations";
+import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 const invitationSchema = z.object({
   email: z.string().email(),
@@ -21,7 +23,9 @@ export async function POST(request: Request) {
     return new Response("Forbidden", { status: 403 });
   }
 
-  const formData = await request.formData();
+  const body = await readFormDataBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!body.ok) return bodyErrorResponse(body);
+  const formData = body.value;
   const input = invitationSchema.parse({
     email: formData.get("email"),
     role: formData.get("role")

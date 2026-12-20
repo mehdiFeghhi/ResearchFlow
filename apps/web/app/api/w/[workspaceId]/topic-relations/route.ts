@@ -16,6 +16,7 @@ import {
   listTopicRelations,
   topicErrorResponse
 } from "@/lib/topic-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -71,7 +72,9 @@ export async function POST(request: Request, { params }: Params) {
     return forbiddenError();
   }
 
-  const parsed = createRelationSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = createRelationSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return validationError();
   }

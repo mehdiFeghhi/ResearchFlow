@@ -2,6 +2,7 @@ import { z } from "zod";
 import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
 import { clientIp } from "@/lib/auth/rate-limit";
 import { withRequestLogging } from "@/lib/logging/http";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 import { getSessionPayload, setSessionDefaultWorkspace } from "@/lib/session";
 import { getAuthenticatedUser } from "@/lib/workspace-context";
 import {
@@ -64,13 +65,9 @@ async function createWorkspaceHandler(request: Request) {
       { status: 403 }
     );
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  const parsed = createSchema.safeParse(body);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) return bodyErrorResponse(bodyResult);
+  const parsed = createSchema.safeParse(bodyResult.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
   }

@@ -17,6 +17,8 @@ import {
   readStoredApiKey
 } from "@/lib/llm-key-store";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 type ConfigSource = "db" | "env" | "none";
 
@@ -180,7 +182,9 @@ export async function PATCH(request: Request) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = (await request.json()) as { outputLanguage?: unknown };
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as { outputLanguage?: unknown };
   if (!isOutputLanguage(body.outputLanguage)) {
     return Response.json({ error: "Unsupported output language" }, { status: 400 });
   }
@@ -206,7 +210,13 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const input = updateSchema.parse(await request.json());
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedInput = updateSchema.safeParse(jsonBody.value);
+  if (!parsedInput.success) {
+    return Response.json({ error: "Validation failed", details: parsedInput.error.issues }, { status: 400 });
+  }
+  const input = parsedInput.data;
   const baseUrl = input.baseUrl.trim();
   const model = input.model.trim();
   const submittedKey = trimmedOrEmpty(input.apiKey);
@@ -278,7 +288,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const input = testSchema.parse(await request.json());
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedInput = testSchema.safeParse(jsonBody.value);
+  if (!parsedInput.success) {
+    return Response.json({ error: "Validation failed", details: parsedInput.error.issues }, { status: 400 });
+  }
+  const input = parsedInput.data;
   const row = await prisma.llmConfig.findUnique({ where: { workspaceId: user.workspaceId } });
   const env = getEnv();
   const baseUrl = trimmedOrEmpty(input.baseUrl) || row?.baseUrl || env.LLM_BASE_URL;

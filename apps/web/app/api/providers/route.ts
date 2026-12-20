@@ -12,6 +12,7 @@ import {
 import { providerErrorResponse } from "@/lib/providers/auth";
 import { getWorkspaceContext } from "@/lib/workspace-context";
 import { getSessionPayload } from "@/lib/session";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
@@ -68,7 +69,9 @@ export async function POST(request: Request) {
   if (!limit.allowed) {
     return Response.json({ error: "Too many provider operations" }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
   }
-  const body = await request.json().catch(() => null);
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   try {
     const row = await createProviderConnection({
       ownerType: "USER",

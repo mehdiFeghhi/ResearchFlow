@@ -7,6 +7,7 @@ import { getEnv } from "@/lib/env";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 import { enqueuePaperFileProcessing } from "@/lib/documents/document-lifecycle";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const downloadSchema = z.object({ arxivId: z.string().min(1) });
 
@@ -19,7 +20,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
-  const body = await request.json().catch(() => null);
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   const parsed = downloadSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed" }, { status: 400 });

@@ -7,6 +7,7 @@ import {
   decideApproval,
   serializeApproval
 } from "@/lib/agent/actions/approvals";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,9 @@ export async function POST(request: Request, { params }: Params) {
       { status: 404 }
     );
   }
-  const parsed = decisionSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = decisionSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json(
       { error: { code: "INVALID_ARGUMENT", message: "Decision is invalid" } },

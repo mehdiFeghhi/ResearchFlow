@@ -1,0 +1,30 @@
+Live production server http://127.0.0.1:3100 (Next.js 16.5.3, Node v24.24.0)
+Isolated PostgreSQL test DB: p0_live_evidence_test_1797775666
+--- early rejection with an incomplete body (raw socket) ---
+partial declared 100MB body (only 1KB sent) -> HTTP/1.1 413 Payload Too Large in 0.021 s
+partial chunked 20000-byte chunk (no end chunk) -> HTTP/1.1 413 Payload Too Large in 0.009 s
+--- auth/bootstrap/workspace checks ---
+signup chunked >16KiB -> 413 {"error":"Request body too large"}
+signup declared 20000 >16KiB -> 413 {"error":"Request body too large"}
+signup chunked within limit (invalid payload) -> 400
+login chunked multipart >16KiB -> 413 {"error":"Request body too large"}
+login chunked multipart within limit (unknown user) -> 303 /login?error=invalid
+verify-email chunked >8KiB -> 413 {"error":"Request body too large"}
+bootstrap chunked form >16KiB -> 413 {"error":"Request body too large"}
+bootstrap chunked form within limit -> 303 /
+workspace presence chunked >2MiB default -> 413 {"error":"Request body too large"}
+workspace presence chunked within limit -> 200 {"observedSeconds":0}
+--- PDF upload/replacement checks ---
+12MiB PDF upload to /api/papers -> 200 {"ok":true,"paperId":"1088e43b-7ef2-4089-95f2-da4a59cee481","documentProcessing":{"state":"QUEUED","documentId":"cmxvx7xy3000li0iutzugwr73","documentVersionId":"cmxvx7xyi000mi0iubj
+replacement HTML renamed .pdf -> 400 {"error":"The uploaded file is not a valid PDF."}
+replacement truncated %PDF- -> 400 {"error":"The uploaded file is not a valid PDF."}
+replacement wrong MIME -> 400 {"error":"Only PDF files are supported."}
+replacement valid 1MiB PDF -> 200 {"ok":true,"paperFileId":"cmxvx7y1k000qi0iurduso6zb","documentProcessing":{"state":"QUEUED","documentId":"cmxvx7xy3000li0iutzugwr73","documentVersionId":"cmxvx7
+expected replacement sha256= 4723114ae7b0bdd20a9a740e0d2a410ff49fd47a2114f8ebe2cc8620e31200e7 byteLength= 1048576
+paper_id= 1088e43b-7ef2-4089-95f2-da4a59cee481 workspace= cmxvx7xhg0002i0iuis83ttem
+RESULT: PASS
+replacement.pdf|1048576|4723114ae7b0bdd20a9a740e0d2a410ff49fd47a2114f8ebe2cc8620e31200e7|ready
+large.pdf|12582912|b08414f4f43bd1b50eead35492d7673b73ace069a9630d906c35d676dd821330|ready
+download replaced private PDF -> 200 bytes 1048576 sha256 4723114ae7b0bdd20a9a740e0d2a410ff49fd47a2114f8ebe2cc8620e31200e7
+download without session -> 401
+READ_BACK_RESULT: PASS

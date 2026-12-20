@@ -1,6 +1,7 @@
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { websiteErrorResponse } from "@/lib/websites/http";
 import { createWebsiteAnnotation, getWebsiteDetail } from "@/lib/websites/service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; websiteId: string }> };
 
@@ -17,7 +18,9 @@ export async function POST(request: Request, { params }: Params) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as Record<string, unknown> | null;
   if (!body || typeof body.quote !== "string") {
     return Response.json({ error: "quote is required", code: "INVALID_QUOTE" }, { status: 400 });
   }

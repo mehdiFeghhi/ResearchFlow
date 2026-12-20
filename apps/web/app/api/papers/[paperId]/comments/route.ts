@@ -8,6 +8,8 @@ import {
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { recordContributionActivity } from "@/lib/background/activities";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { bodyErrorResponse, readFormDataBody, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 const commentSchema = z.object({
   body: z.string().min(1).max(5000),
@@ -29,12 +31,18 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
   }
 }
 
-async function readRawInput(request: Request): Promise<Record<string, unknown>> {
+async function readRawInput(
+  request: Request
+): Promise<{ ok: true; value: Record<string, unknown> } | { ok: false; response: Response }> {
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
-    return (await request.json()) as Record<string, unknown>;
+    const body = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+    if (!body.ok) return { ok: false, response: bodyErrorResponse(body) };
+    return { ok: true, value: (body.value ?? {}) as Record<string, unknown> };
   }
-  return Object.fromEntries((await request.formData()).entries());
+  const body = await readFormDataBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!body.ok) return { ok: false, response: bodyErrorResponse(body) };
+  return { ok: true, value: Object.fromEntries(body.value.entries()) };
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
@@ -48,7 +56,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
-  const raw = await readRawInput(request);
+  const rawResult = await readRawInput(request);
+  if (!rawResult.ok) return rawResult.response;
+  const raw = rawResult.value;
   const input = commentSchema.parse({
     ...raw,
     pageNumber: raw.pageNumber || undefined,

@@ -1,6 +1,7 @@
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { websiteErrorResponse } from "@/lib/websites/http";
 import { addWebsite, listWebsites } from "@/lib/websites/service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -17,7 +18,9 @@ export async function POST(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const body = (await request.json().catch(() => null)) as { url?: unknown } | null;
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as { url?: unknown } | null;
   if (!body || typeof body.url !== "string") {
     return Response.json({ error: "URL is required", code: "INVALID_URL" }, { status: 400 });
   }

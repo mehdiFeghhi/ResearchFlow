@@ -3,6 +3,7 @@ import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
 import { agentErrorResponse, AgentError } from "@/lib/agent/errors";
 import { decidePendingWrite, getPendingDetail } from "@/lib/agent/memory";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,7 +48,9 @@ export async function POST(request: Request, { params }: Params) {
   if (!getAgentConfig().enabled) {
     return Response.json({ error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });
   }
-  const parsed = decisionSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = decisionSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json(
       { error: { code: "INVALID_ARGUMENT", message: "Expected { decision: 'approve' | 'reject' }" } },

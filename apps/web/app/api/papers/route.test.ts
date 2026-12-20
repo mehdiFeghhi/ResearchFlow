@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -124,6 +125,49 @@ function uploadRequest(
     })
   );
   return new Request("http://localhost/api/papers", { method: "POST", body: formData });
+}
+
+function streamingUploadRequest(
+  bytes: Uint8Array,
+  options: { chunkSize?: number; headers?: Record<string, string> } = {}
+): Request {
+  const boundary = "----rf-papers-boundary";
+  const prefix = encoder.encode(
+    `--${boundary}\r\nContent-Disposition: form-data; name="pdf"; filename="paper.pdf"\r\n` +
+      `Content-Type: application/pdf\r\n\r\n`
+  );
+  const suffix = encoder.encode(`\r\n--${boundary}--\r\n`);
+  const chunks: Uint8Array[] = [];
+  const chunkSize = options.chunkSize ?? 64 * 1024;
+  for (let offset = 0; offset < prefix.byteLength; offset += chunkSize) {
+    chunks.push(prefix.slice(offset, offset + chunkSize));
+  }
+  for (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
+    chunks.push(bytes.slice(offset, offset + chunkSize));
+  }
+  for (let offset = 0; offset < suffix.byteLength; offset += chunkSize) {
+    chunks.push(suffix.slice(offset, offset + chunkSize));
+  }
+  let index = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (index >= chunks.length) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(chunks[index]!);
+      index += 1;
+    }
+  }, { highWaterMark: 0 });
+  return new Request("http://localhost/api/papers", {
+    method: "POST",
+    headers: {
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+      ...options.headers
+    },
+    body: stream,
+    duplex: "half"
+  } as RequestInit);
 }
 
 function urlRequest(url = "https://arxiv.org/pdf/2307.08691"): Request {
@@ -332,6 +376,54 @@ describe("POST /api/papers — local multipart upload", () => {
     expect(body.error).toBe("paper_persist_failed");
     expect(prismaMock.paper.delete).not.toHaveBeenCalled();
     expect(deletePrivatePdf).not.toHaveBeenCalled();
+  });
+
+  it("returns 413 for a chunked multipart upload above the configured body limit", async () => {
+    getEnv.mockReturnValue({ MAX_PDF_UPLOAD_MB: 1 });
+    const oversized = new Uint8Array(2 * 1024 * 1024 + 1024);
+    oversized.set(encoder.encode("%PDF-1.7\n"));
+    const request = streamingUploadRequest(oversized);
+    expect(request.headers.get("content-length")).toBeNull();
+
+    const response = await callPost(request);
+
+    expect(response.status).toBe(413);
+    expect(await json(response)).toEqual({ error: "Request body too large" });
+    expect(storePrivatePdf).not.toHaveBeenCalled();
+    expect(prismaMock.paper.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 413 for a declared oversized multipart upload before parsing", async () => {
+    const request = streamingUploadRequest(validPdf, {
+      headers: { "content-length": "99999999" }
+    });
+
+    const response = await callPost(request);
+
+    expect(response.status).toBe(413);
+    expect(storePrivatePdf).not.toHaveBeenCalled();
+    expect(prismaMock.paper.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts a legitimate large PDF upload within the configured limit", async () => {
+    const largePdf = new Uint8Array(1024 * 1024);
+    largePdf.set(encoder.encode("%PDF-1.7\n"));
+    const request = streamingUploadRequest(largePdf);
+    expect(request.headers.get("content-length")).toBeNull();
+
+    const response = await callPost(request);
+
+    expect(response.status).toBe(200);
+    const stored = storePrivatePdf.mock.calls.at(-1)?.[0] as {
+      workspaceId: string;
+      paperId: string;
+      sha256: string;
+      bytes: Uint8Array;
+    };
+    expect(stored.workspaceId).toBe("w1");
+    expect(stored.paperId).toEqual(expect.any(String));
+    expect(stored.bytes.byteLength).toBe(largePdf.byteLength);
+    expect(createHash("sha256").update(stored.bytes).digest("hex")).toBe(stored.sha256);
   });
 });
 

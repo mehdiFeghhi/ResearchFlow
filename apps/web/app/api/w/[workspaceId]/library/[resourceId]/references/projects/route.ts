@@ -4,6 +4,7 @@ import {
   createLibraryProjectReference,
   libraryReferenceErrorResponse
 } from "@/lib/library-references";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; resourceId: string }> };
 
@@ -14,7 +15,9 @@ export async function POST(request: Request, { params }: Params) {
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
 
-  const parsed = createSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = createSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
   }

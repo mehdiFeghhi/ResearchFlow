@@ -1,0 +1,10 @@
+Command: pnpm --filter @paper-viewer/web lint
+
+> @paper-viewer/web@ lint /home/mehd/Researcher_Lab/ResearchFlow/apps/web
+> tsc -p tsconfig.json --noEmit
+
+exit=0
+Command: pnpm --filter @paper-viewer/core exec tsc -p tsconfig.json --noEmit
+exit=0
+Command: python3 -m py_compile deploy/scripts/healthcheck.py deploy/scripts/test_healthcheck.py
+exit=0

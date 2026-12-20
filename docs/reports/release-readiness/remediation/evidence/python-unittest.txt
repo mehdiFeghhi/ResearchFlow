@@ -1,0 +1,31 @@
+Command: python3 -m unittest discover -s deploy/scripts -p 'test_*.py' -v
+test_hermes_home_manifest_destination_is_created_for_empty_root (test_backup_script.BackupScriptTests) ... ok
+test_clean_report_passes (test_check_image_vulns.ImageVulnPolicyTests) ... ok
+test_critical_is_never_excepted (test_check_image_vulns.ImageVulnPolicyTests) ... ok
+test_exception_matching_wrong_package_or_version_does_not_apply (test_check_image_vulns.ImageVulnPolicyTests) ... ok
+test_expired_or_invalid_exception_is_rejected (test_check_image_vulns.ImageVulnPolicyTests) ... ok
+test_high_without_exception_blocks (test_check_image_vulns.ImageVulnPolicyTests) ... ok
+test_specific_active_high_exception_is_accepted (test_check_image_vulns.ImageVulnPolicyTests) ... ok
+test_blob_only_deployment_does_not_require_s3 (test_healthcheck.HealthcheckIntegrationTests) ... ok
+test_generic_check_does_not_require_minio_endpoint (test_healthcheck.HealthcheckIntegrationTests) ... ok
+test_main_exit_codes_and_credential_redaction (test_healthcheck.HealthcheckIntegrationTests) ... ok
+test_minio_readiness_is_explicit_and_conditional (test_healthcheck.HealthcheckIntegrationTests) ... ok
+test_connection_refused_is_unavailable_and_redacted (test_healthcheck.S3ProbeTests) ... ok
+test_endpoint_misconfiguration_and_wrong_region (test_healthcheck.S3ProbeTests) ... ok
+test_healthy_aws_compatible_response (test_healthcheck.S3ProbeTests) ... ok
+test_healthy_minio_and_moto_style_endpoint_without_minio_health_path (test_healthcheck.S3ProbeTests) ... ok
+test_invalid_credentials_and_access_denied_are_auth_failures (test_healthcheck.S3ProbeTests) ... ok
+test_invalid_s3_configuration_is_rejected (test_healthcheck.S3ProbeTests) ... ok
+test_missing_bucket (test_healthcheck.S3ProbeTests) ... ok
+test_service_unavailable (test_healthcheck.S3ProbeTests) ... ok
+test_timeout (test_healthcheck.S3ProbeTests) ... ok
+test_path_style_request_uses_sigv4_and_bucket_path (test_healthcheck.S3RequestSigningTests) ... ok
+test_virtual_hosted_style_and_region_are_respected (test_healthcheck.S3RequestSigningTests) ... ok
+test_postgres_commands_use_the_env_file_connection (test_restore_script.RestoreVerifyScriptTests) ... ok
+test_refuses_invalid_target_database_identifier (test_restore_script.RestoreVerifyScriptTests) ... ok
+test_refuses_live_database_target_before_connecting (test_restore_script.RestoreVerifyScriptTests) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 5.598s
+
+OK

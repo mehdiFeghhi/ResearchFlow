@@ -11,6 +11,7 @@ import {
 } from "@/lib/projects";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { forbiddenError, projectErrorResponse, validationError } from "@/lib/project-api";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; projectId: string }> };
 
@@ -53,7 +54,9 @@ export async function PATCH(request: Request, { params }: Params) {
   if (resolved.error) return resolved.error;
   if (!canManageProjects(resolved.context.role)) return forbiddenError();
 
-  const parsed = updateProjectSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = updateProjectSchema.safeParse(jsonBody.value);
   if (!parsed.success) return validationError();
 
   try {

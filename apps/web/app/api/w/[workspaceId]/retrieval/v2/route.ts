@@ -11,6 +11,7 @@ import {
   RETRIEVAL_V2_SCOPES,
   retrievalErrorResponse
 } from "@/lib/retrieval-v2/types";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -102,7 +103,9 @@ export async function POST(request: Request, { params }: Params) {
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return withNoStore(resolved.error);
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = bodySchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return invalidInputResponse(parsed.error);
   }

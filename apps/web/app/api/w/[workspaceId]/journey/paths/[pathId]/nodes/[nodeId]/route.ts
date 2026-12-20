@@ -6,6 +6,7 @@ import {
   removeJourneyNode,
   updateJourneyNodeStatus
 } from "@/lib/journey";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; pathId: string; nodeId: string }> };
 
@@ -23,7 +24,9 @@ export async function PATCH(request: Request, { params }: Params) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const parsed = statusSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = statusSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
   }

@@ -1,0 +1,18 @@
+Command: pnpm --filter @paper-viewer/web exec playwright test tests/workspace-isolation.spec.ts --workers=1
+
+Running 12 tests using 1 worker
+
+  ✓   1 [chromium] › tests/workspace-isolation.spec.ts:217:5 › an authenticated visitor with zero workspaces can create one (2.7s)
+  ✓   2 [chromium] › tests/workspace-isolation.spec.ts:242:5 › a member of two workspaces sees both and switching changes file access (2.1s)
+  ✓   3 [chromium] › tests/workspace-isolation.spec.ts:267:5 › switching to a workspace the user does not belong to is rejected (2.3s)
+  ✓   4 [chromium] › tests/workspace-isolation.spec.ts:278:5 › an owner can issue a workspace-scoped invitation (2.0s)
+  ✓   5 [chromium] › tests/workspace-isolation.spec.ts:297:5 › a plain member cannot list members or read the audit log (2.3s)
+  ✓   6 [chromium] › tests/workspace-isolation.spec.ts:310:5 › an owner can read the audit log of their own workspace (1.9s)
+  ✓   7 [chromium] › tests/workspace-isolation.spec.ts:323:5 › cross-workspace reads return 404 for non-members (2.0s)
+  ✓   8 [chromium] › tests/workspace-isolation.spec.ts:332:5 › an outsider cannot read or fetch another workspace's paper (1.9s)
+  ✓   9 [chromium] › tests/workspace-isolation.spec.ts:343:5 › a workspace member can reach its private PDF; a legacy public URL is never used (2.0s)
+  ✓  10 [chromium] › tests/workspace-isolation.spec.ts:358:5 › an archived workspace is readable but rejects every mutation (1.9s)
+  ✓  11 [chromium] › tests/workspace-isolation.spec.ts:379:5 › an owner can unarchive an archived workspace (1.9s)
+  ✓  12 [chromium] › tests/workspace-isolation.spec.ts:393:5 › the last active owner cannot be demoted or removed (1.9s)
+
+  12 passed (26.6s)

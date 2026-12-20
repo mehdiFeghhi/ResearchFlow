@@ -8,6 +8,7 @@ import {
   toConnectionView
 } from "@/lib/providers/connections";
 import { assertWritableWorkspaceProvider, providerErrorResponse } from "@/lib/providers/auth";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
@@ -28,7 +29,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
   if (resolved.error) return resolved.error;
   try {
     assertWritableWorkspaceProvider(resolved.context);
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as Record<string, unknown> | null;
     const row = await createProviderConnection({
       ownerType: "WORKSPACE",
       userId: null,

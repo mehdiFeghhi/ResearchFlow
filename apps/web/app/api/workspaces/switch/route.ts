@@ -4,6 +4,7 @@ import { prisma } from "@paper-viewer/db";
 import { setSessionDefaultWorkspace } from "@/lib/session";
 import { getAuthenticatedUser } from "@/lib/workspace-context";
 import { VIEW_MODE_COOKIE } from "@/lib/view-mode";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const switchSchema = z.object({ workspaceId: z.string().min(1).max(200) });
 
@@ -13,13 +14,9 @@ export async function POST(request: Request) {
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
-  const parsed = switchSchema.safeParse(body);
+  const bodyResult = await readJsonBody(request);
+  if (!bodyResult.ok) return bodyErrorResponse(bodyResult);
+  const parsed = switchSchema.safeParse(bodyResult.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed" }, { status: 400 });
   }

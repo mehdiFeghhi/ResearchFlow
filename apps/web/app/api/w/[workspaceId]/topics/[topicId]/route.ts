@@ -4,6 +4,7 @@ import { canManageTopicStructure, canReadTopics } from "@paper-viewer/core/permi
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { forbiddenError, validationError } from "@/lib/topic-api";
 import { getTopic, topicErrorResponse, updateTopic } from "@/lib/topic-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; topicId: string }> };
 
@@ -50,7 +51,9 @@ export async function PATCH(request: Request, { params }: Params) {
     return forbiddenError();
   }
 
-  const parsed = updateTopicSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = updateTopicSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return validationError();
   }

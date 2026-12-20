@@ -3,6 +3,8 @@ import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
 import { canProcessPaperForUser } from "@/lib/paper-access";
 import { reprocessDocument } from "@/lib/documents/document-lifecycle";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 type Params = { params: Promise<{ paperId: string }> };
 
@@ -44,7 +46,12 @@ export async function POST(request: Request, { params }: Params) {
     );
   }
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
+  const jsonBody = await readJsonBody(request, {
+    maxBytes: SMALL_FORM_MAX_BYTES,
+    allowEmpty: true
+  });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = bodySchema.safeParse(jsonBody.value ?? {});
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
   }

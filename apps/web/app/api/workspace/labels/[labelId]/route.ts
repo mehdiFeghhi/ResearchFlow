@@ -2,6 +2,8 @@ import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import type { LabelView } from "@/lib/annotation-types";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 const updateLabelSchema = z.object({
   name: z.string().trim().min(1).max(50).optional(),
@@ -46,7 +48,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ la
     return Response.json({ error: "Label not found" }, { status: 404 });
   }
 
-  const input = updateLabelSchema.parse(await request.json());
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedInput = updateLabelSchema.safeParse(jsonBody.value);
+  if (!parsedInput.success) {
+    return Response.json({ error: "Validation failed" }, { status: 400 });
+  }
+  const input = parsedInput.data;
   const data = {
     ...(input.name === undefined ? {} : { name: input.name }),
     ...(input.color === undefined ? {} : { color: input.color })

@@ -1,0 +1,10 @@
+Command: pnpm --filter @paper-viewer/db exec vitest run --reporter=dot
+
+ RUN  v4.1.12 /home/mehd/Researcher_Lab/ResearchFlow/packages/db
+
+···············································································-··-························------------·---------------------------------------------------------------------------····--------------------------------------------------------------------------------------------------------------------
+
+ Test Files  17 passed | 16 skipped (33)
+      Tests  110 passed | 205 skipped (315)
+   Start at  17:41:23
+   Duration  3.34s (transform 5.50s, setup 0ms, import 11.61s, tests 2.60s, environment 7ms)

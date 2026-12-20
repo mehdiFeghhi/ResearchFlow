@@ -10,6 +10,7 @@ import {
   getActivity,
   updateActivity
 } from "@/lib/activity/service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; sessionId: string }> };
 
@@ -35,7 +36,9 @@ export async function PATCH(request: Request, { params }: Params) {
   const { workspaceId, sessionId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const parsed = updateSessionSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = updateSessionSchema.safeParse(jsonBody.value);
   if (!parsed.success) return validationError();
   const startedAt = parsed.data.startedAt ? new Date(parsed.data.startedAt) : undefined;
   const endedAt = parsed.data.endedAt ? new Date(parsed.data.endedAt) : undefined;

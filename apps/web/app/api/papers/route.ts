@@ -28,6 +28,8 @@ import { getExistingTopics, assignTopics } from "@/lib/topics";
 import { syncPaperTopicsInTransaction } from "@/lib/paper-topics";
 import { extractPdfText } from "@/lib/pdf-extract";
 import { SafeFetchError, safeFetchUrl } from "@/lib/safe-fetch-url";
+import { bodyErrorResponse, readFormDataBody, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES, maxPdfUploadBytes } from "@/lib/http/body-limits";
 
 const log = createLogger({ category: "DOCUMENT_INGESTION", subsystem: "INGESTION" });
 
@@ -369,7 +371,9 @@ async function ingestPaperHandler(request: Request) {
   let pdfUrl: string | null = null;
 
   if (contentType.includes("application/json")) {
-    const body = await request.json() as { url?: string };
+    const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+    if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+    const body = jsonBody.value as { url?: string };
     const url = body.url?.trim();
     if (!url) {
       return new Response("URL is required", { status: 400 });
@@ -397,7 +401,11 @@ async function ingestPaperHandler(request: Request) {
       return new Response(validation.reason, { status: 400 });
     }
   } else {
-    const formData = await request.formData();
+    const formResult = await readFormDataBody(request, {
+      maxBytes: maxPdfUploadBytes(env.MAX_PDF_UPLOAD_MB)
+    });
+    if (!formResult.ok) return bodyErrorResponse(formResult);
+    const formData = formResult.value;
     const file = formData.get("pdf");
 
     if (!(file instanceof File)) {

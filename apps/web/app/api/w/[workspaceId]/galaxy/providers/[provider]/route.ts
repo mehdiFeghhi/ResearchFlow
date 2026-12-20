@@ -7,6 +7,7 @@ import { createWorkspaceRegistry } from "@/lib/galaxy/workspace-registry";
 import { encryptApiKey, normalizeLlmDestination } from "@/lib/llm-key-store";
 import { PROVIDER_SLUGS } from "@/lib/galaxy/types";
 import type { WorkspaceProviderConfigRow } from "@/lib/galaxy/types";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; provider: string }> };
 
@@ -31,7 +32,9 @@ export async function PUT(request: Request, { params }: Params) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as {
     enabled?: unknown;
     cacheEnabled?: unknown;
     cacheTtlHours?: unknown;

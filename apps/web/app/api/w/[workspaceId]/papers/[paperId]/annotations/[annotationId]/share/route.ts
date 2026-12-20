@@ -6,6 +6,8 @@ import { buildAuditEventData } from "@/lib/audit";
 import { recordContributionActivity } from "@/lib/background/activities";
 import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 /**
  * P3-T05 — explicit, one-way `PERSONAL → WORKSPACE` share (D-02c).
@@ -48,7 +50,12 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ error: "Annotation not found" }, { status: 404 });
   }
 
-  const body = await request.json().catch(() => ({}));
+  const jsonBody = await readJsonBody(request, {
+    maxBytes: SMALL_FORM_MAX_BYTES,
+    allowEmpty: true
+  });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   if (!shareAnnotationSchema.safeParse(body ?? {}).success) {
     return Response.json({ error: "Invalid request body" }, { status: 400 });
   }

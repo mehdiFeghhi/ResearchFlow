@@ -8,6 +8,7 @@ import {
   moveTopic,
   topicErrorResponse
 } from "@/lib/topic-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; topicId: string }> };
 
@@ -45,7 +46,9 @@ export async function PATCH(request: Request, { params }: Params) {
     return forbiddenError();
   }
 
-  const parsed = moveSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = moveSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return validationError();
   }

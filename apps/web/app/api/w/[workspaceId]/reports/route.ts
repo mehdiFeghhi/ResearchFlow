@@ -13,6 +13,7 @@ import {
   parseReadingReportQuery,
   researchOutputErrorResponse
 } from "@/lib/research-outputs";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -56,7 +57,9 @@ export async function POST(request: Request, { params }: Params) {
   if (!canCreateResearchOutput(resolved.context.role)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
-  const parsed = createSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = createSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
   }

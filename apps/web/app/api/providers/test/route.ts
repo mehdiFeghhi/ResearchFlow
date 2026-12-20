@@ -10,6 +10,7 @@ import {
 } from "@/lib/providers/connections";
 import { providerErrorResponse } from "@/lib/providers/auth";
 import { getSessionPayload } from "@/lib/session";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 /** Draft connection test before saving: validates destination policy and performs a real models check. */
 export async function POST(request: Request) {
@@ -49,7 +50,9 @@ export async function POST(request: Request) {
   if (!limit.allowed) {
     return Response.json({ error: "Too many provider requests" }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
   }
-  const body = (await request.json().catch(() => null)) as {
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as {
     provider?: unknown;
     baseUrl?: unknown;
     apiKey?: unknown;

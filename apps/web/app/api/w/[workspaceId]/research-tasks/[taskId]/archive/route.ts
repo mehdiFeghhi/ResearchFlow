@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { canArchiveResearchTask } from "@paper-viewer/core/research-tasks";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 import {
   archiveResearchTask,
   findResearchTaskForWrite,
@@ -23,7 +25,12 @@ export async function POST(request: Request, { params }: Params) {
     return resolved.error;
   }
 
-  const body = await request.json().catch(() => ({}));
+  const jsonBody = await readJsonBody(request, {
+    maxBytes: SMALL_FORM_MAX_BYTES,
+    allowEmpty: true
+  });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   if (!archiveSchema.safeParse(body ?? {}).success) {
     return Response.json({ error: "Invalid request body", code: "INVALID_INPUT" }, { status: 400 });
   }

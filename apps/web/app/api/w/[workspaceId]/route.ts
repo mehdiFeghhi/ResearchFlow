@@ -7,6 +7,7 @@ import {
   softDeleteWorkspace,
   WorkspaceRuleError
 } from "@/lib/workspace-management";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -47,7 +48,9 @@ export async function PATCH(request: Request, { params }: Params) {
   if (context.role !== "owner") {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
-  const body = await request.json().catch(() => null);
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed" }, { status: 400 });
@@ -91,7 +94,9 @@ export async function DELETE(request: Request, { params }: Params) {
   if (context.role !== "owner") {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
-  const body = await request.json().catch(() => null);
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   const parsed = deleteSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed" }, { status: 400 });

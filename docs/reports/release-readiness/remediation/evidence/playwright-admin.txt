@@ -1,0 +1,21 @@
+Command: pnpm --filter @paper-viewer/web exec playwright test tests/admin-security-regression.spec.ts tests/admin-overflow-regression.spec.ts --workers=1
+
+Running 15 tests using 1 worker
+
+  ✓   1 [chromium] › tests/admin-overflow-regression.spec.ts:95:5 › long unbroken workspace and audit tokens do not overflow overview or workspace detail (13.3s)
+  ✓   2 [chromium] › tests/admin-security-regression.spec.ts:230:5 › unauthorized HTML and RSC requests to every Admin page never contain canary data (605ms)
+  ✓   3 [chromium] › tests/admin-security-regression.spec.ts:249:5 › authenticated non-admin (workspace owner) receives redirects with no Admin data (847ms)
+  ✓   4 [chromium] › tests/admin-security-regression.spec.ts:267:5 › all Admin APIs reject anonymous and non-admin callers while PlatformAdmin succeeds (1.3s)
+  ✓   5 [chromium] › tests/admin-security-regression.spec.ts:321:5 › valid PlatformAdmin can browse every Admin page and client-side RSC navigation works (9.5s)
+  ✓   6 [chromium] › tests/admin-security-regression.spec.ts:352:5 › invalid audit filters are rejected as 400 and page filtering never renders 500 (1.1s)
+  ✓   7 [chromium] › tests/admin-security-regression.spec.ts:367:5 › CSRF same-origin validation rejects cross-origin Admin mutations (191ms)
+  ✓   8 [chromium] › tests/admin-security-regression.spec.ts:383:5 › concurrent Admin invitation requests leave exactly one pending token (228ms)
+  ✓   9 [chromium] › tests/admin-security-regression.spec.ts:401:5 › expired, suspended, revoked and role-changed Admin sessions cannot access Admin data (932ms)
+  ✓  10 [chromium] › tests/admin-security-regression.spec.ts:471:5 › audit page views and denied admin operations are recorded as AuditEvents (1.9s)
+  ✓  11 [chromium] › tests/admin-security-regression.spec.ts:498:5 › Admin pages hydrate cleanly in all six locales and remain responsive without overflow (8.4s)
+  ✓  12 [chromium] › tests/admin-security-regression.spec.ts:541:5 › Admin tables are keyboard-focusable regions with scoped headers and named tables (3.9s)
+  ✓  13 [chromium] › tests/admin-security-regression.spec.ts:566:5 › provider operations paginate explicitly and minimize personal metadata (1.1s)
+  ✓  14 [chromium] › tests/admin-security-regression.spec.ts:602:5 › provider pagination clamps malformed, invalid and out-of-range page values (454ms)
+  ✓  15 [chromium] › tests/admin-security-regression.spec.ts:656:5 › health reports measured storage, Qdrant, queue, worker and Redis architecture states (185ms)
+
+  15 passed (45.7s)

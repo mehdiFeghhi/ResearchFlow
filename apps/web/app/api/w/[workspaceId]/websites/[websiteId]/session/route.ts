@@ -6,6 +6,7 @@ import {
   revokeWebsiteSession,
   saveWebsiteSession
 } from "@/lib/websites/sessions";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; websiteId: string }> };
 
@@ -30,7 +31,9 @@ export async function PUT(request: Request, { params }: Params) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const body = (await request.json().catch(() => null)) as { headerName?: unknown; value?: unknown } | null;
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as { headerName?: unknown; value?: unknown } | null;
   try {
     const resource = await assertWebsiteForSession(workspaceId, websiteId);
     const session = await saveWebsiteSession({

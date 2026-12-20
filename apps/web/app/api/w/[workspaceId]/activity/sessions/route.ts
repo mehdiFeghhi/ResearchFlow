@@ -10,6 +10,7 @@ import {
 } from "@/lib/activity/api";
 import { createManualActivity, listActivities } from "@/lib/activity/service";
 import type { ActivityReviewStatusValue, ActivitySourceValue } from "@paper-viewer/core/activity-tracking";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -77,7 +78,9 @@ export async function POST(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const parsed = manualSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = manualSchema.safeParse(jsonBody.value);
   if (!parsed.success) return validationError();
   const startedAt = new Date(parsed.data.startedAt);
   const endedAt = parsed.data.endedAt ? new Date(parsed.data.endedAt) : undefined;

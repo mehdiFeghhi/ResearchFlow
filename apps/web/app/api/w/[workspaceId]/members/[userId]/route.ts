@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { changeMemberRole, removeMember, WorkspaceRuleError } from "@/lib/workspace-management";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; userId: string }> };
 
@@ -16,7 +17,9 @@ export async function PATCH(request: Request, { params }: Params) {
   if (context.role !== "owner") {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
-  const body = await request.json().catch(() => null);
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   const parsed = roleSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed" }, { status: 400 });

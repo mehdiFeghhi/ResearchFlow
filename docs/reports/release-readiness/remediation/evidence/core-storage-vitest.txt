@@ -1,0 +1,21 @@
+Command: pnpm --filter @paper-viewer/core exec vitest run --reporter=dot
+
+ RUN  v4.1.12 /home/mehd/Researcher_Lab/ResearchFlow/packages/core
+
+·························································································································································································································································
+
+ Test Files  25 passed (25)
+      Tests  249 passed (249)
+   Start at  17:41:19
+   Duration  2.17s (transform 4.35s, setup 0ms, import 7.18s, tests 1.12s, environment 6ms)
+
+Command: pnpm --filter @paper-viewer/storage exec vitest run --reporter=dot
+
+ RUN  v4.1.12 /home/mehd/Researcher_Lab/ResearchFlow/packages/storage
+
+··
+
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+   Start at  17:41:22
+   Duration  662ms (transform 196ms, setup 0ms, import 419ms, tests 30ms, environment 0ms)

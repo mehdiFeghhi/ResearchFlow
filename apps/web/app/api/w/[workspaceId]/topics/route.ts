@@ -4,6 +4,7 @@ import { canCreateTopic, canReadTopics } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { booleanParam, forbiddenError, validationError } from "@/lib/topic-api";
 import { listTopics, createTopic, topicErrorResponse } from "@/lib/topic-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -48,7 +49,9 @@ export async function POST(request: Request, { params }: Params) {
     return forbiddenError();
   }
 
-  const parsed = createTopicSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = createTopicSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return validationError();
   }

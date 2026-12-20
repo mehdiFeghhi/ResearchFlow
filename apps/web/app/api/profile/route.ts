@@ -10,6 +10,8 @@ import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { getProfileOverview, updateProfile } from "@/lib/profile";
 import { getSessionPayload } from "@/lib/session";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { PROFILE_JSON_MAX_BYTES } from "@/lib/http/body-limits";
 
 const log = createLogger({ category: "AUTHENTICATION", subsystem: "AUTH" });
 
@@ -36,11 +38,9 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 16 * 1024) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
-  const parsed = patchSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request, { maxBytes: PROFILE_JSON_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = patchSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
   }

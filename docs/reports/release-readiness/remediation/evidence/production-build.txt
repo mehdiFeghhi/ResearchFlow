@@ -1,0 +1,16 @@
+Command: pnpm --filter @paper-viewer/web build
+exit=0
+├ ƒ /w/[workspaceId]/journey/art-direction
+├ ƒ /w/[workspaceId]/projects
+├ ƒ /w/[workspaceId]/projects/[projectId]
+├ ƒ /w/[workspaceId]/settings
+├ ƒ /w/[workspaceId]/websites
+├ ƒ /w/[workspaceId]/websites/[websiteId]
+├ ƒ /w/[workspaceId]/work/tasks
+└ ƒ /workspaces/new
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand

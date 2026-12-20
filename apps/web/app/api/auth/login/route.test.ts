@@ -31,6 +31,54 @@ function loginRequest(email: string, password: string): Request {
   return new Request("http://localhost/api/auth/login", { method: "POST", body: form });
 }
 
+const encoder = new TextEncoder();
+
+function multipartChunks(
+  boundary: string,
+  fields: Record<string, string>,
+  chunkSize = 64
+): Uint8Array[] {
+  const text = [
+    ...Object.entries(fields).map(
+      ([name, value]) =>
+        `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`
+    ),
+    `--${boundary}--\r\n`
+  ].join("");
+  const bytes = encoder.encode(text);
+  const chunks: Uint8Array[] = [];
+  for (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
+    chunks.push(bytes.slice(offset, offset + chunkSize));
+  }
+  return chunks;
+}
+
+function streamingMultipartRequest(
+  chunks: Uint8Array[],
+  headers: Record<string, string> = {}
+): Request {
+  let index = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (index >= chunks.length) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(chunks[index]!);
+      index += 1;
+    }
+  }, { highWaterMark: 0 });
+  return new Request("http://localhost/api/auth/login", {
+    method: "POST",
+    headers: {
+      "content-type": "multipart/form-data; boundary=----rf-login-boundary",
+      ...headers
+    },
+    body: stream,
+    duplex: "half"
+  } as RequestInit);
+}
+
 beforeEach(() => {
   authRateLimiter.reset();
   mocks.findUnique.mockReset();
@@ -85,5 +133,52 @@ describe("POST /api/auth/login", () => {
 
     expect(known.status).toBe(429);
     expect(unknown.status).toBe(429);
+  });
+
+
+  it("accepts a chunked multipart login without Content-Length", async () => {
+    mocks.findUnique.mockResolvedValue({ id: "user-1", passwordHash: "stored-hash" });
+    mocks.compare.mockResolvedValue(true);
+    const chunks = multipartChunks("----rf-login-boundary", {
+      email: "User@Example.com",
+      password: "correct-password"
+    });
+    const request = streamingMultipartRequest(chunks);
+    expect(request.headers.get("content-length")).toBeNull();
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("/");
+    expect(mocks.findUnique).toHaveBeenCalledWith({ where: { email: "user@example.com" } });
+  });
+
+  it("returns 413 for a chunked multipart login that exceeds the 16 KiB limit", async () => {
+    const chunks = multipartChunks("----rf-login-boundary", {
+      email: "user@example.com",
+      password: "x".repeat(17 * 1024)
+    });
+    const request = streamingMultipartRequest(chunks);
+    expect(request.headers.get("content-length")).toBeNull();
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: "Request body too large" });
+    expect(mocks.findUnique).not.toHaveBeenCalled();
+    expect(mocks.compare).not.toHaveBeenCalled();
+  });
+
+  it("returns 413 for a declared oversized login body before parsing", async () => {
+    const chunks = multipartChunks("----rf-login-boundary", {
+      email: "user@example.com",
+      password: "short"
+    });
+    const request = streamingMultipartRequest(chunks, { "content-length": "20000" });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(413);
+    expect(mocks.findUnique).not.toHaveBeenCalled();
   });
 });

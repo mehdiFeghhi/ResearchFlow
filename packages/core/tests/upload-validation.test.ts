@@ -144,4 +144,29 @@ describe("validatePdfBytes", () => {
       reason: "PDF exceeds the configured size limit."
     });
   });
+
+  it("rejects a truncated header with no version", () => {
+    expect(hasPdfSignature(encoder.encode("%PDF-"))).toBe(false);
+    expect(hasPdfSignature(encoder.encode("%PDF-1"))).toBe(false);
+    expect(validatePdfBytes({ bytes: encoder.encode("%PDF-"), maxBytes: 10_000 })).toEqual({
+      ok: false,
+      reason: "The uploaded file is not a valid PDF."
+    });
+  });
+
+  it("rejects malformed PDF headers", () => {
+    expect(hasPdfSignature(encoder.encode("%PDF-x.y\nbody"))).toBe(false);
+    expect(hasPdfSignature(encoder.encode("%PDF-1x7\nbody"))).toBe(false);
+    expect(hasPdfSignature(encoder.encode("%PDF1.7\nbody"))).toBe(false);
+    expect(validatePdfBytes({ bytes: encoder.encode("%PDF-abc\nbody"), maxBytes: 10_000 })).toEqual({
+      ok: false,
+      reason: "The uploaded file is not a valid PDF."
+    });
+  });
+
+  it("accepts a PDF 2.0 header", () => {
+    const pdf20 = encoder.encode("%PDF-2.0\n%\xE2\xE3\xCF\xD3\n");
+    expect(hasPdfSignature(pdf20)).toBe(true);
+    expect(validatePdfBytes({ bytes: pdf20, maxBytes: 10_000 })).toEqual({ ok: true });
+  });
 });

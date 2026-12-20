@@ -5,6 +5,7 @@ import { maskWebhookUrl } from "@paper-viewer/core/notify";
 import { buildTestCard, sendFeishuCard } from "@/lib/feishu";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { DEFAULT_PUSH_HOUR } from "@/lib/push-schedule";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type NotificationView = {
   configured: boolean;
@@ -87,7 +88,9 @@ export async function PUT(request: Request) {
   const auth = await authorize();
   if (auth instanceof Response) return auth;
 
-  const parsed = updateSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = updateSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "请求格式不正确" }, { status: 400 });
   }
@@ -133,7 +136,9 @@ export async function POST(request: Request) {
   const auth = await authorize();
   if (auth instanceof Response) return auth;
 
-  const parsed = testSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = testSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "请求格式不正确" }, { status: 400 });
   }

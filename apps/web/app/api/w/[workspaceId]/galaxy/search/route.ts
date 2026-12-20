@@ -1,5 +1,6 @@
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { searchGalaxy } from "@/lib/galaxy/graph-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -12,7 +13,9 @@ export async function POST(request: Request, { params }: Params) {
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
 
-  const body = (await request.json().catch(() => null)) as {
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as {
     query?: unknown;
     scope?: unknown;
     limit?: unknown;

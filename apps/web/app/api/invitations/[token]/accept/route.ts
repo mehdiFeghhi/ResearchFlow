@@ -7,6 +7,8 @@ import { isUniqueViolation } from "@/lib/daily-digest";
 import { acceptInvitationForUser } from "@/lib/invitations";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { getSessionPayload, setSession, setSessionDefaultWorkspace } from "@/lib/session";
+import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 const acceptInvitationSchema = z.object({
   name: z.string().min(1),
@@ -60,7 +62,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
 
   // New-user path: validate the form and create the account first, then use the
   // shared acceptance routine so both paths emit identical audit/activity rows.
-  const formData = await request.formData();
+  const body = await readFormDataBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!body.ok) return bodyErrorResponse(body);
+  const formData = body.value;
   const parsed = acceptInvitationSchema.safeParse({
     name: formData.get("name"),
     password: formData.get("password"),

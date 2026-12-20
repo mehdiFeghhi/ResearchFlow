@@ -1,6 +1,7 @@
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { activityErrorResponse, categorySchema, validationError } from "@/lib/activity/api";
 import { createCategory, listCategories } from "@/lib/activity/service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -27,7 +28,9 @@ export async function POST(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const parsed = categorySchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = categorySchema.safeParse(jsonBody.value);
   if (!parsed.success) return validationError();
   try {
     return Response.json(

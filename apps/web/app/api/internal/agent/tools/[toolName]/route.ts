@@ -2,13 +2,13 @@ import { prisma } from "@paper-viewer/db";
 import { getAgentConfig } from "@/lib/agent/config";
 import { agentErrorResponse, AgentError } from "@/lib/agent/errors";
 import { authenticateSandboxRequest, executeToolCall } from "@/lib/agent/tool-gateway";
+import { readJsonBody } from "@/lib/http/request-body";
+import { AGENT_TOOL_MAX_BYTES } from "@/lib/http/body-limits";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ toolName: string }> };
-
-const MAX_BODY_BYTES = 262_144;
 
 function bearer(request: Request): string | null {
   const header = request.headers.get("authorization") ?? "";
@@ -25,13 +25,22 @@ export async function POST(request: Request, { params }: Params) {
   if (!token) {
     return Response.json({ ok: false, error: { code: "UNAUTHENTICATED", message: "Missing sandbox credential" } }, { status: 401 });
   }
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-    return Response.json({ ok: false, error: { code: "INVALID_ARGUMENT", message: "Body too large" } }, { status: 400 });
-  }
   const { toolName } = await params;
-  const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!raw || typeof raw !== "object") {
+  const body = await readJsonBody(request, { maxBytes: AGENT_TOOL_MAX_BYTES });
+  if (!body.ok) {
+    if (body.status === 413) {
+      return Response.json(
+        { ok: false, error: { code: "PAYLOAD_TOO_LARGE", message: "Request body too large" } },
+        { status: 413, headers: { "cache-control": "no-store" } }
+      );
+    }
+    return Response.json(
+      { ok: false, error: { code: "INVALID_ARGUMENT", message: "Invalid body" } },
+      { status: 400 }
+    );
+  }
+  const raw = body.value as Record<string, unknown> | null;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return Response.json({ ok: false, error: { code: "INVALID_ARGUMENT", message: "Invalid body" } }, { status: 400 });
   }
   const sessionId = typeof raw.session_id === "string" ? raw.session_id : "";

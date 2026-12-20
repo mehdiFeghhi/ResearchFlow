@@ -1,0 +1,75 @@
+{
+  "ok": true,
+  "checkedAt": "2026-12-20T14:08:12Z",
+  "checks": [
+    {
+      "name": "application",
+      "ok": true,
+      "required": true,
+      "detail": "HTTP 200 status=ok"
+    },
+    {
+      "name": "s3",
+      "ok": true,
+      "required": true,
+      "detail": "HTTP 200 HeadBucket",
+      "category": "healthy"
+    },
+    {
+      "name": "minio-readiness",
+      "ok": true,
+      "required": false,
+      "detail": "disabled (generic S3 HeadBucket check is authoritative)",
+      "category": "disabled"
+    },
+    {
+      "name": "qdrant",
+      "ok": false,
+      "required": false,
+      "detail": "QDRANT_URL is not configured"
+    },
+    {
+      "name": "embedding",
+      "ok": false,
+      "required": false,
+      "detail": "EMBEDDING_SERVICE_URL is not configured (lexical-only)"
+    },
+    {
+      "name": "external-search",
+      "ok": true,
+      "required": false,
+      "detail": "disabled"
+    },
+    {
+      "name": "worker-unit",
+      "ok": true,
+      "required": false,
+      "detail": "systemd check skipped"
+    },
+    {
+      "name": "sandboxes",
+      "ok": true,
+      "required": false,
+      "detail": "database query skipped"
+    },
+    {
+      "name": "sandbox-posture",
+      "ok": true,
+      "required": true,
+      "detail": "AGENT_SANDBOX_ROOT not configured (skipped)"
+    },
+    {
+      "name": "hermes-homes",
+      "ok": true,
+      "required": true,
+      "detail": "AGENT_SANDBOX_ROOT not configured (skipped)"
+    },
+    {
+      "name": "hermes-pending",
+      "ok": true,
+      "required": false,
+      "detail": "0 pending write(s)"
+    }
+  ],
+  "failures": []
+}

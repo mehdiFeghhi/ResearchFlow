@@ -4,6 +4,7 @@ import {
   touchGalaxyExploration
 } from "@/lib/galaxy/graph-service";
 import { isSafeGalaxyId } from "@/lib/galaxy/navigation";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; sessionId: string }> };
 
@@ -16,7 +17,9 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!isSafeGalaxyId(sessionId)) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
-  const body = (await request.json().catch(() => null)) as {
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as {
     focalPaperId?: unknown;
     expandedPaperIds?: unknown;
     filters?: unknown;

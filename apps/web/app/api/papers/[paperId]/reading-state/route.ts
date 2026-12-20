@@ -3,6 +3,8 @@ import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { bodyErrorResponse, readFormDataBody, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
@@ -13,10 +15,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
   const isJson = (request.headers.get("content-type") ?? "").includes("application/json");
   let state = "";
   if (isJson) {
-    const body = (await request.json().catch(() => null)) as { state?: unknown } | null;
+    const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+    if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+    const body = jsonBody.value as { state?: unknown } | null;
     state = typeof body?.state === "string" ? body.state : "";
   } else {
-    const formData = await request.formData();
+    const formBody = await readFormDataBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+    if (!formBody.ok) return bodyErrorResponse(formBody);
+    const formData = formBody.value;
     state = formData.get("state")?.toString() ?? "";
   }
 

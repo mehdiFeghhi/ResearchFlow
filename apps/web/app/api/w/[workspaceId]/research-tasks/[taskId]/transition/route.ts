@@ -10,6 +10,7 @@ import {
   researchTaskErrorResponse,
   transitionResearchTask
 } from "@/lib/research-tasks";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; taskId: string }> };
 
@@ -47,7 +48,9 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ error: "Task is archived", code: "TASK_ARCHIVED" }, { status: 409 });
   }
 
-  const parsed = transitionSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = transitionSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
   }
