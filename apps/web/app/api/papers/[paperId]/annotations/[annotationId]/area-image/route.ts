@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser } from "@/lib/auth";
@@ -9,7 +10,7 @@ import { libraryResourceReadScopeWhere } from "@/lib/library-access";
  * once and caches it — an annotation's image never changes after creation, so
  * the response is immutable.
  */
-export async function GET(
+async function GETHandler(
   _request: Request,
   { params }: { params: Promise<{ paperId: string; annotationId: string }> }
 ) {
@@ -49,3 +50,5 @@ export async function GET(
     }
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

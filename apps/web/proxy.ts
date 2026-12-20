@@ -8,9 +8,21 @@ import {
   normalizeTraceId,
   parseTraceParent
 } from "@/lib/logging/ids";
-
-const DEFAULT_API_BODY_LIMIT = 2 * 1024 * 1024;
-const UPLOAD_BODY_LIMIT = 64 * 1024 * 1024;
+import {
+  AGENT_LLM_MAX_BYTES,
+  AGENT_TOOL_MAX_BYTES,
+  ANNOTATION_JSON_MAX_BYTES,
+  AUTH_FORM_MAX_BYTES,
+  AUTH_SIGNUP_JSON_MAX_BYTES,
+  AUTH_VERIFY_EMAIL_JSON_MAX_BYTES,
+  INGEST_JSON_MAX_BYTES,
+  PROFILE_JSON_MAX_BYTES,
+  SMALL_FORM_MAX_BYTES,
+  WEBHOOK_TEXT_MAX_BYTES,
+  maxJsonBodyBytesFromEnv,
+  maxPdfUploadBytesFromEnv,
+  parseContentLengthHeader
+} from "@/lib/http/body-limits";
 
 function contentSecurityPolicy(nonce: string): string {
   const development = process.env.NODE_ENV !== "production";
@@ -36,34 +48,83 @@ function contentSecurityPolicy(nonce: string): string {
   ].join("; ");
 }
 
-function bodyLimitFor(pathname: string, method: string): number | null {
+function bodyLimitFor(pathname: string, method: string, contentType: string): number | null {
   if (!pathname.startsWith("/api/")) return null;
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(method)) return null;
   // Multipart PDF upload routes enforce MAX_PDF_UPLOAD_MB themselves; allow the
   // documented maximum plus multipart overhead before rejecting at the edge.
-  if (pathname === "/api/papers" || pathname.endsWith("/files")) {
-    return UPLOAD_BODY_LIMIT;
+  if (pathname === "/api/papers") {
+    return contentType.includes("application/json")
+      ? SMALL_FORM_MAX_BYTES
+      : maxPdfUploadBytesFromEnv(process.env.MAX_PDF_UPLOAD_MB);
   }
-  return DEFAULT_API_BODY_LIMIT;
+  if (pathname.endsWith("/files")) {
+    return maxPdfUploadBytesFromEnv(process.env.MAX_PDF_UPLOAD_MB);
+  }
+  if (pathname === "/api/papers/ingest") return INGEST_JSON_MAX_BYTES;
+  if (/^\/api\/papers\/[^/]+\/annotations$/.test(pathname)) return ANNOTATION_JSON_MAX_BYTES;
+  if (pathname.startsWith("/api/internal/agent/tools/")) return AGENT_TOOL_MAX_BYTES;
+  if (pathname === "/api/internal/agent/llm/v1/chat/completions") return AGENT_LLM_MAX_BYTES;
+  if (pathname === "/api/auth/signup") return AUTH_SIGNUP_JSON_MAX_BYTES;
+  if (pathname === "/api/auth/verify-email") return AUTH_VERIFY_EMAIL_JSON_MAX_BYTES;
+  if (pathname.startsWith("/api/auth/") || pathname === "/api/bootstrap") return AUTH_FORM_MAX_BYTES;
+  if (pathname === "/api/profile") return PROFILE_JSON_MAX_BYTES;
+  if (pathname === "/api/webhooks/resend") return WEBHOOK_TEXT_MAX_BYTES;
+  if (
+    pathname === "/api/settings/preferences" ||
+    pathname === "/api/settings/llm" ||
+    pathname === "/api/members/invitations" ||
+    pathname === "/api/workspace/labels" ||
+    pathname.startsWith("/api/workspace/labels/") ||
+    /^\/api\/invitations\/[^/]+\/accept$/.test(pathname) ||
+    /^\/api\/papers\/[^/]+\/(comments|reading-state)$/.test(pathname)
+  ) {
+    return SMALL_FORM_MAX_BYTES;
+  }
+  return maxJsonBodyBytesFromEnv(process.env.MAX_JSON_BODY_BYTES);
 }
 
 /**
- * Correlation at the edge. Route handlers wrapped with withRequestLogging read
- * these headers; unwrapped handlers still receive correlation ids, and callers
- * receive them back even when a handler does not log.
+ * Correlation at the edge for page requests. Route handlers wrapped with
+ * withRequestLogging read these headers and emit correlation response headers;
+ * API routes use the centralized route-level wrapper (`withApiCorrelation` /
+ * `withRequestLogging` in `lib/logging/http.ts`) instead of this proxy.
  *
- * Declared oversized API bodies are rejected here before a route parser sees
- * them; route-level bounded readers cover chunked bodies.
+ * The matcher below excludes `/api/*`. Next.js clones/buffers a matched
+ * request body (up to `experimental.proxyClientMaxBodySize`, default 10 MiB)
+ * before invoking a Node/Edge proxy and waits for the body to finish before
+ * finalizing the response; it also truncates bodies above that limit. Keeping
+ * API routes out of the proxy lets route handlers receive the original stream
+ * and enforce the bounded readers in `lib/http/request-body.ts` (declared
+ * Content-Length rejection plus streaming byte caps) without framework
+ * buffering or upload truncation.
+ *
+ * Intentional page/API header difference: page responses receive the
+ * per-request nonce Content-Security-Policy below; API responses bypass this
+ * proxy and instead get the static security headers from next.config.mjs plus
+ * the API correlation wrapper, which adds a restrictive CSP for active content
+ * types (HTML/XML/SVG/JS). API endpoints otherwise return JSON, PDF, images,
+ * CSV or SSE and do not use the page nonce CSP.
+ *
+ * The declared-size check below remains as defense-in-depth if an API request
+ * is ever routed through the proxy directly (for example a future matcher
+ * change); it is not the primary API enforcement path.
  */
 export function proxy(request: NextRequest): NextResponse {
-  const limit = bodyLimitFor(request.nextUrl.pathname, request.method);
+  const limit = bodyLimitFor(
+    request.nextUrl.pathname,
+    request.method,
+    request.headers.get("content-type") ?? ""
+  );
   if (limit !== null) {
-    const declared = request.headers.get("content-length");
-    const length = declared ? Number(declared) : Number.NaN;
-    if (Number.isFinite(length) && length > limit) {
-      // Reject before the route (and any parser) runs. Chunked bodies without a
-      // Content-Length are still bounded by the route-level readers used on
-      // credential, annotation, ingest, and agent endpoints.
+    const declared = parseContentLengthHeader(request.headers.get("content-length"));
+    if (!declared.ok) {
+      return NextResponse.json(
+        { error: "Invalid Content-Length header" },
+        { status: 400, headers: { "cache-control": "no-store" } }
+      );
+    }
+    if (declared.value !== null && declared.value > limit) {
       return NextResponse.json(
         { error: "Request body too large" },
         { status: 413, headers: { "cache-control": "no-store" } }
@@ -100,8 +161,9 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   matcher: [
-    // Everything except static assets and image optimisation; API and page
-    // requests both get correlation ids.
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|woff2?)$).*)"
+    // Page requests only: static assets are excluded and `/api/*` bypasses the
+    // proxy so Next does not clone/buffer/truncate request bodies before the
+    // route-level bounded readers run (see the proxy comment above).
+    "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|woff2?)$).*)"
   ]
 };

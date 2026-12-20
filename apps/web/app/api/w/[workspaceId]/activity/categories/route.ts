@@ -1,10 +1,12 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { activityErrorResponse, categorySchema, validationError } from "@/lib/activity/api";
 import { createCategory, listCategories } from "@/lib/activity/service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -23,11 +25,13 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const parsed = categorySchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = categorySchema.safeParse(jsonBody.value);
   if (!parsed.success) return validationError();
   try {
     return Response.json(
@@ -43,3 +47,6 @@ export async function POST(request: Request, { params }: Params) {
     return activityErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canFilePaperToProject, canViewProjects } from "@paper-viewer/core/permissions";
@@ -5,6 +6,7 @@ import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { forbiddenError, projectErrorResponse, validationError } from "@/lib/project-api";
 import { filePaperInProject, getPaperProject } from "@/lib/projects";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; paperId: string }> };
 
@@ -14,7 +16,7 @@ const fileProjectSchema = z
   })
   .strict();
 
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, paperId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -33,7 +35,7 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, paperId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -43,7 +45,9 @@ export async function PATCH(request: Request, { params }: Params) {
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
-  const parsed = fileProjectSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = fileProjectSchema.safeParse(jsonBody.value);
   if (!parsed.success) return validationError();
 
   try {
@@ -58,3 +62,6 @@ export async function PATCH(request: Request, { params }: Params) {
     return projectErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);

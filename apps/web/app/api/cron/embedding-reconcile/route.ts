@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * T3-5a/D-38 — scheduled reconciliation of the derived Qdrant index.
  *
@@ -14,7 +15,7 @@ import { createTask } from "@/lib/background/store";
 
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const secret = getEnv().CRON_SECRET;
   if (!secret) {
     return new Response("Not Found", { status: 404 });
@@ -61,3 +62,5 @@ export async function GET(request: Request) {
 
   return Response.json({ ok: true, workspaces: workspaces.length, queued, skipped });
 }
+
+export const GET = withApiCorrelation(GETHandler);

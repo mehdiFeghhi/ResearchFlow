@@ -1,10 +1,12 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { websiteErrorResponse } from "@/lib/websites/http";
 import { getWebsiteDetail, updateWebsiteResourceType } from "@/lib/websites/service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; websiteId: string }> };
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -23,11 +25,13 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const body = (await request.json().catch(() => null)) as { resourceType?: unknown } | null;
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as { resourceType?: unknown } | null;
   if (!body || typeof body.resourceType !== "string") {
     return Response.json({ error: "resourceType is required" }, { status: 400 });
   }
@@ -39,3 +43,6 @@ export async function PATCH(request: Request, { params }: Params) {
     return websiteErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canReadResearchTasks } from "@paper-viewer/core/research-tasks";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import {
@@ -13,7 +14,7 @@ type Params = { params: Promise<{ workspaceId: string }> };
  * The route workspace id is resolved server-side; a client cannot widen the
  * aggregate to another tenant through a query parameter.
  */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -35,3 +36,5 @@ export async function GET(request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

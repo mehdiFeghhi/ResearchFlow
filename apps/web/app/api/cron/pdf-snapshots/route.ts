@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * Vercel Cron: daily at 20:00 UTC (vercel.json), which is 04:00 Beijing, clear
  * of the Today digest and Researchers runs. Deletes the PDF snapshots that only
@@ -12,7 +13,7 @@ import { pruneSnapshots } from "@/lib/pdf-snapshot";
 
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const secret = getEnv().CRON_SECRET;
   if (!secret) {
     return new Response("Not Found", { status: 404 });
@@ -24,3 +25,5 @@ export async function GET(request: Request) {
   const pruned = await pruneSnapshots();
   return Response.json(pruned ? { ok: true, ...pruned } : { ok: true, skipped: "no Blob store" });
 }
+
+export const GET = withApiCorrelation(GETHandler);

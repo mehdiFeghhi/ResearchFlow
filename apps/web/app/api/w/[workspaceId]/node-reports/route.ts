@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canReadResearchOutputs } from "@paper-viewer/core/research-outputs";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getNodeReportBundle, withReportPermissions } from "@/lib/node-reports";
@@ -5,7 +6,7 @@ import { researchOutputErrorResponse } from "@/lib/research-outputs";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -41,3 +42,5 @@ export async function GET(request: Request, { params }: Params) {
     return researchOutputErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

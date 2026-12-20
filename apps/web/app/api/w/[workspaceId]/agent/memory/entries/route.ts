@@ -1,8 +1,10 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
 import { agentErrorResponse } from "@/lib/agent/errors";
 import { deleteMemoryEntry } from "@/lib/agent/memory";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +23,7 @@ const deleteSchema = z
  * This is an explicit user action, applied through Hermes' own MemoryStore
  * under its cross-process lock; it is not an agent write.
  */
-export async function DELETE(request: Request, { params }: Params) {
+async function DELETEHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   // Personal memory is edited through the Workspace surface; an ARCHIVED
   // workspace remains read-only.
@@ -30,7 +32,9 @@ export async function DELETE(request: Request, { params }: Params) {
   if (!getAgentConfig().enabled) {
     return Response.json({ error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });
   }
-  const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = deleteSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json(
       { error: { code: "INVALID_ARGUMENT", message: "Expected { target, entry }" } },
@@ -51,3 +55,5 @@ export async function DELETE(request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const DELETE = withApiCorrelation(DELETEHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import type { CommandResponse, CommandResult } from "@/lib/experience-types";
@@ -11,7 +12,7 @@ import { getWorkspaceContext } from "@/lib/workspace-context";
  * creates a second index and never widens visibility. Library papers honour the
  * same access-scope predicate as the Library list.
  */
-export async function GET(
+async function GETHandler(
   request: Request,
   { params }: { params: Promise<{ workspaceId: string }> }
 ) {
@@ -152,3 +153,5 @@ export async function GET(
 function libraryResourceReadScopePredicate(viewerId: string) {
   return libraryResourceReadScopeWhere(viewerId);
 }
+
+export const GET = withApiCorrelation(GETHandler);

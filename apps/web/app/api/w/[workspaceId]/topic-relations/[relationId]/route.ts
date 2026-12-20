@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import {
@@ -13,6 +14,7 @@ import {
   topicErrorResponse,
   updateTopicRelation
 } from "@/lib/topic-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; relationId: string }> };
 
@@ -46,7 +48,7 @@ const updateRelationSchema = z
     }
   });
 
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, relationId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -65,14 +67,16 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, relationId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
     return resolved.error;
   }
 
-  const parsed = updateRelationSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = updateRelationSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return validationError();
   }
@@ -105,7 +109,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const { workspaceId, relationId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -128,3 +132,7 @@ export async function DELETE(_request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

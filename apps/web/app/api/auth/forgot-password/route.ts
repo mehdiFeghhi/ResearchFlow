@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -6,7 +7,8 @@ import {
   clientIp,
   recordAuthFailure
 } from "@/lib/auth/rate-limit";
-import { formBodyTooLarge } from "@/lib/http/request-body";
+import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
+import { AUTH_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 import { isEmailConfigured, sendTrackedEmail } from "@/lib/email";
 import { renderPasswordResetEmail } from "@/lib/email-templates";
 import { getEnv } from "@/lib/env";
@@ -22,12 +24,11 @@ const requestSchema = z.object({ email: z.string().email() });
  * reachable without logging in. Both paths land on the same "check your inbox"
  * page.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const env = getEnv();
-  if (formBodyTooLarge(request, 16 * 1024)) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
-  const formData = await request.formData();
+  const body = await readFormDataBody(request, { maxBytes: AUTH_FORM_MAX_BYTES });
+  if (!body.ok) return bodyErrorResponse(body);
+  const formData = body.value;
   const parsed = requestSchema.safeParse({ email: formData.get("email") });
 
   // Count every reset request, not only failures: this endpoint sends mail and
@@ -80,3 +81,5 @@ export async function POST(request: Request) {
 
   redirect("/forgot-password?state=sent");
 }
+
+export const POST = withApiCorrelation(POSTHandler);

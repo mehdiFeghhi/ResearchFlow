@@ -1,0 +1,4 @@
+Moto 5.2.7 healthy bucket HeadBucket -> {'ok': True, 'detail': 'HTTP 200 HeadBucket', 'category': 'healthy'}
+Moto 5.2.7 missing bucket HeadBucket -> {'ok': False, 'detail': 'HTTP 404 bucket not found or endpoint is not S3-compatible', 'category': 'bucket-missing'}
+Note: Moto does not enforce credential validation; invalid-credential behavior is covered by deterministic HTTP-server tests in deploy/scripts/test_healthcheck.py.
+RESULT: PASS (Moto S3-compatible compatibility only; not AWS production verification)

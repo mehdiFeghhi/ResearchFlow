@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * Vercel Cron entry point: runs the daily digest serially for every workspace that
  * has research preferences configured.
@@ -64,7 +65,7 @@ function devWorkspaceFilter(request: Request): string | null {
   return new URL(request.url).searchParams.get("workspaceId");
 }
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const secret = getEnv().CRON_SECRET;
   if (!secret) {
     return new Response("Not Found", { status: 404 });
@@ -120,3 +121,5 @@ export async function GET(request: Request) {
 
   return Response.json({ ok: true, ranAt: new Date().toISOString(), results });
 }
+
+export const GET = withApiCorrelation(GETHandler);

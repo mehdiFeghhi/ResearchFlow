@@ -10,6 +10,8 @@
 import type { AgentRun, PrismaClient } from "@prisma/client";
 import { safeFetchUrl } from "../safe-fetch-url";
 import { AgentError } from "./errors";
+import { readJsonBody } from "../http/request-body";
+import { AGENT_LLM_MAX_BYTES } from "../http/body-limits";
 import type { AgentConfig } from "./config";
 import { redactText, boundedPreview } from "./security";
 import { authenticateSandboxRequest, type SandboxIdentity } from "./tool-gateway";
@@ -36,7 +38,6 @@ const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 type Db = PrismaClient;
 
 const MAX_MESSAGES = 200;
-const MAX_BODY_BYTES = 1_048_576;
 const MAX_OUTPUT_TOKENS = 32_000;
 const REQUEST_TIMEOUT_MS = 300_000;
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
@@ -256,12 +257,14 @@ export async function handleChatCompletions(input: {
   const run = await resolveActiveRun({ db: input.db, identity });
   checkRateLimit(run.id, input.config.llmRequestsPerMinute);
 
-  const contentLength = Number(input.request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-    throw new AgentError("INVALID_ARGUMENT", "Request body is too large");
+  const body = await readJsonBody(input.request, { maxBytes: AGENT_LLM_MAX_BYTES });
+  if (!body.ok) {
+    if (body.status === 413) {
+      throw new AgentError("PAYLOAD_TOO_LARGE", "Request body is too large");
+    }
+    throw new AgentError("INVALID_ARGUMENT", "Invalid request body");
   }
-  const raw = await input.request.json().catch(() => null);
-  const parsed = parseChatBody(raw);
+  const parsed = parseChatBody(body.value);
 
   const tools = Array.isArray(parsed.passthrough.tools) ? parsed.passthrough.tools : [];
   const toolNames = tools

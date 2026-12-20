@@ -1,32 +1,29 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { mapResendWebhookEvent, verifyResendWebhookSignature } from "@/lib/email-webhook";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
+import { bodyErrorResponse, readTextBody } from "@/lib/http/request-body";
+import { WEBHOOK_TEXT_MAX_BYTES } from "@/lib/http/body-limits";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const log = createLogger({ category: "EXTERNAL_INTEGRATIONS", subsystem: "INTEGRATIONS" });
-const MAX_BODY_BYTES = 64 * 1024;
 
 /**
  * Resend delivery/bounce webhook. The endpoint is unauthenticated at the HTTP
  * layer by design, but every event must pass Svix HMAC signature + timestamp
  * verification before it can update a delivery row. No raw body is logged.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const secret = process.env.RESEND_WEBHOOK_SECRET;
   if (!secret) {
     return Response.json({ error: "Webhook not configured" }, { status: 503 });
   }
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
-  const rawBody = await request.text();
-  if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
+  const rawResult = await readTextBody(request, { maxBytes: WEBHOOK_TEXT_MAX_BYTES });
+  if (!rawResult.ok) return bodyErrorResponse(rawResult);
+  const rawBody = rawResult.value;
   const verification = verifyResendWebhookSignature({
     rawBody,
     secret,
@@ -81,3 +78,5 @@ export async function POST(request: Request) {
     { headers: { "cache-control": "no-store" } }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

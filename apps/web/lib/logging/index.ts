@@ -4,6 +4,7 @@ export { classifyError, classifyRetryability, safeErrorMessage, serializeError }
 export { newJobId, newRequestId, newSpanId, newTraceId, parseTraceParent } from "./ids";
 export { buildLogRecord, createLogger, logger, type Logger, type LoggerDefaults } from "./logger";
 export { withApiLogging, withRequestLogging, type RequestLoggingOptions, type RouteHandler } from "./http";
+export { withApiCorrelation, type CorrelatedRouteHandler } from "./http";
 export { queryOperationalLogs, type LogQuery, type LogQueryResult } from "./query";
 export { flushLogsSync, getLogSinkStatus, pruneLogFiles, setLogSinkForTests, writeLogRecord, type LogSinkStatus } from "./sink";
 export { isSensitiveKey, redactMetadata, redactString, REDACTED } from "./redact";

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { requireCurrentUser } from "@/lib/auth";
 import { runResearchers } from "@/lib/researcher-run";
@@ -12,7 +13,7 @@ export const maxDuration = 300;
  * first one. The route is admin-gated, so returning the concrete messages is
  * safe.
  */
-export async function POST() {
+async function POSTHandler() {
   let user;
   try {
     user = await requireCurrentUser();
@@ -26,3 +27,5 @@ export async function POST() {
 
   return Response.json({ ok: true, ...(await runResearchers([user.workspaceId])) });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

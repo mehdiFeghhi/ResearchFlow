@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import {
   ensureLibraryResourceForWorkspacePaper
@@ -31,7 +32,7 @@ export const maxDuration = 120;
  * row, answered `saved: true`, and changed nothing — leaving the paper stuck
  * out of the library with no way back through the UI.
  */
-export async function POST(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function POSTHandler(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   let user;
   try {
     user = await requireCurrentUser();
@@ -180,3 +181,5 @@ export async function POST(_request: Request, { params }: { params: Promise<{ pa
 
   return Response.json({ saved: true });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

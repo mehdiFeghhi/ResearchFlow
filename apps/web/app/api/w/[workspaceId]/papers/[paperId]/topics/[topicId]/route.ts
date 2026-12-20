@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { canAssociatePaperTopic } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -9,7 +10,7 @@ type Params = {
   params: Promise<{ workspaceId: string; paperId: string; topicId: string }>;
 };
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const { workspaceId, paperId, topicId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -30,3 +31,5 @@ export async function DELETE(_request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const DELETE = withApiCorrelation(DELETEHandler);

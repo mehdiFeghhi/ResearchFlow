@@ -1,7 +1,9 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { JOURNEY_PATH_NAME_MAX, canCreateJourneyPath } from "@paper-viewer/core/journey";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { createJourneyPath, journeyErrorResponse, listJourneySnapshot } from "@/lib/journey";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -12,7 +14,7 @@ const createSchema = z
   })
   .strict();
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -20,7 +22,9 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const parsed = createSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = createSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
   }
@@ -42,7 +46,7 @@ export async function POST(request: Request, { params }: Params) {
   }
 }
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -64,3 +68,6 @@ export async function GET(request: Request, { params }: Params) {
     return journeyErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);
+export const GET = withApiCorrelation(GETHandler);

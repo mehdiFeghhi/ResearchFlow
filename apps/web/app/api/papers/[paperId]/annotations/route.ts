@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
@@ -32,7 +33,7 @@ async function workspacePaperExists(
   return workspacePaper !== null;
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function GETHandler(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -72,7 +73,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
   return Response.json({ annotations: visible.map(toAnnotationView) });
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -157,3 +158,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
 
   return Response.json({ annotation: toAnnotationView(annotation) }, { status: 201 });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

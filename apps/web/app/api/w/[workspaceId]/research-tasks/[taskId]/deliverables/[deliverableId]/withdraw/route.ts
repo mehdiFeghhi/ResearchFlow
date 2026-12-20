@@ -1,6 +1,9 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { canWithdrawTaskDeliverable } from "@paper-viewer/core/research-tasks";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 import {
   findResearchTaskForWrite,
   findTaskDeliverableForWrite,
@@ -18,7 +21,7 @@ const withdrawSchema = z.object({}).strict();
  * P4-T04 — soft withdrawal. The submitter, task creator or OWNER/ADMIN may
  * withdraw. The row remains for history; there is no hard-delete route.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, taskId, deliverableId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -50,7 +53,12 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = await request.json().catch(() => ({}));
+  const jsonBody = await readJsonBody(request, {
+    maxBytes: SMALL_FORM_MAX_BYTES,
+    allowEmpty: true
+  });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   if (!withdrawSchema.safeParse(body ?? {}).success) {
     return Response.json({ error: "Invalid request body", code: "INVALID_INPUT" }, { status: 400 });
   }
@@ -67,3 +75,5 @@ export async function POST(request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

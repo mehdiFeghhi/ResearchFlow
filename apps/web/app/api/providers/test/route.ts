@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { PROVIDER_CATALOG, isExecutableProvider, isProviderKind } from "@paper-viewer/core/providers";
 import { accountFlowLimiter } from "@/lib/abuse-rate-limit";
@@ -10,9 +11,10 @@ import {
 } from "@/lib/providers/connections";
 import { providerErrorResponse } from "@/lib/providers/auth";
 import { getSessionPayload } from "@/lib/session";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 /** Draft connection test before saving: validates destination policy and performs a real models check. */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
 
@@ -49,7 +51,9 @@ export async function POST(request: Request) {
   if (!limit.allowed) {
     return Response.json({ error: "Too many provider requests" }, { status: 429, headers: { "retry-after": String(limit.retryAfterSeconds) } });
   }
-  const body = (await request.json().catch(() => null)) as {
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as {
     provider?: unknown;
     baseUrl?: unknown;
     apiKey?: unknown;
@@ -76,3 +80,5 @@ export async function POST(request: Request) {
     return providerErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

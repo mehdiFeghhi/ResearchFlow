@@ -1,8 +1,11 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
 import { canProcessPaperForUser } from "@/lib/paper-access";
 import { reprocessDocument } from "@/lib/documents/document-lifecycle";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 type Params = { params: Promise<{ paperId: string }> };
 
@@ -22,7 +25,7 @@ const bodySchema = z
  * idempotency, and forced-vs-duplicate behavior; this route only maps it to a
  * deterministic response. It never deletes a previous generation.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   let user;
   try {
     user = await requireCurrentUser();
@@ -44,7 +47,12 @@ export async function POST(request: Request, { params }: Params) {
     );
   }
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
+  const jsonBody = await readJsonBody(request, {
+    maxBytes: SMALL_FORM_MAX_BYTES,
+    allowEmpty: true
+  });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = bodySchema.safeParse(jsonBody.value ?? {});
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
   }
@@ -95,3 +103,5 @@ export async function POST(request: Request, { params }: Params) {
     { status: result.state === "QUEUED" ? 202 : 200, headers }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,8 +1,9 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { websiteErrorResponse } from "@/lib/websites/http";
 import { deleteWebsiteAnnotation } from "@/lib/websites/service";
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ workspaceId: string; websiteId: string; annotationId: string }> }) {
+async function DELETEHandler(_request: Request, { params }: { params: Promise<{ workspaceId: string; websiteId: string; annotationId: string }> }) {
   const { workspaceId, websiteId, annotationId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -13,3 +14,5 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return websiteErrorResponse(error);
   }
 }
+
+export const DELETE = withApiCorrelation(DELETEHandler);

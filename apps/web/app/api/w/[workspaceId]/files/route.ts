@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { createHash } from "node:crypto";
 import { validatePdfUpload } from "@paper-viewer/core/upload-validation";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
@@ -8,6 +9,8 @@ import { persistS3PaperFileReplacement } from "@/lib/paper-file-replacement";
 import { storePrivatePdf } from "@/lib/private-storage";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 import { enqueuePaperFileProcessing } from "@/lib/documents/document-lifecycle";
+import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
+import { maxPdfUploadBytes } from "@/lib/http/body-limits";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -16,7 +19,7 @@ type Params = { params: Promise<{ workspaceId: string }> };
  * owning workspace may do this. Old object versions and derived caches are
  * invalidated after the new private object is stored.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -27,18 +30,26 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const formData = await request.formData().catch(() => null);
-  const paperIdValue = formData?.get("paperId");
-  const file = formData?.get("file");
+  const maxBytes = getEnv().MAX_PDF_UPLOAD_MB * 1024 * 1024;
+  const formResult = await readFormDataBody(request, {
+    maxBytes: maxPdfUploadBytes(getEnv().MAX_PDF_UPLOAD_MB)
+  });
+  if (!formResult.ok) return bodyErrorResponse(formResult);
+  const formData = formResult.value;
+  const paperIdValue = formData.get("paperId");
+  const file = formData.get("file");
   if (typeof paperIdValue !== "string" || !(file instanceof File)) {
     return Response.json({ error: "paperId and file are required" }, { status: 400 });
+  }
+  if (file.size > maxBytes) {
+    return Response.json({ error: "PDF exceeds the configured size limit." }, { status: 400 });
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const validation = validatePdfUpload({
     fileName: file.name,
     contentType: file.type,
-    byteLength: bytes.byteLength,
-    maxBytes: getEnv().MAX_PDF_UPLOAD_MB * 1024 * 1024
+    maxBytes,
+    bytes
   });
   if (!validation.ok) {
     return Response.json({ error: validation.reason }, { status: 400 });
@@ -143,3 +154,5 @@ export async function POST(request: Request, { params }: Params) {
       : { ok: true, documentProcessing }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

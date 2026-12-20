@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { DEFAULT_ANNOTATION_LABELS } from "@paper-viewer/core/labels";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
@@ -9,7 +10,8 @@ import {
   rateLimitedResponse,
   recordAuthFailure
 } from "@/lib/auth/rate-limit";
-import { formBodyTooLarge } from "@/lib/http/request-body";
+import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
+import { AUTH_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { setSession } from "@/lib/session";
 
@@ -19,11 +21,7 @@ const bootstrapSchema = z.object({
   password: z.string().min(MIN_PASSWORD_LENGTH)
 });
 
-export async function POST(request: Request) {
-  if (formBodyTooLarge(request, 16 * 1024)) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
-
+async function POSTHandler(request: Request) {
   const existingOwner = await prisma.workspaceMembership.findFirst({
     where: { role: "owner", status: "ACTIVE", workspace: { deletedAt: null } }
   });
@@ -32,7 +30,9 @@ export async function POST(request: Request) {
     redirect("/login");
   }
 
-  const formData = await request.formData();
+  const body = await readFormDataBody(request, { maxBytes: AUTH_FORM_MAX_BYTES });
+  if (!body.ok) return bodyErrorResponse(body);
+  const formData = body.value;
   const parsed = bootstrapSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
@@ -120,3 +120,5 @@ export async function POST(request: Request) {
   await setSession(created.user.id, created.membership.workspaceId);
   redirect("/");
 }
+
+export const POST = withApiCorrelation(POSTHandler);

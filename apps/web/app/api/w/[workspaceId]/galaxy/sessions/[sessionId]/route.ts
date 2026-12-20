@@ -1,22 +1,26 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import {
   deleteGalaxyExploration,
   touchGalaxyExploration
 } from "@/lib/galaxy/graph-service";
 import { isSafeGalaxyId } from "@/lib/galaxy/navigation";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; sessionId: string }> };
 
 const NO_STORE = { "cache-control": "no-store" };
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, sessionId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   if (!isSafeGalaxyId(sessionId)) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
-  const body = (await request.json().catch(() => null)) as {
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as {
     focalPaperId?: unknown;
     expandedPaperIds?: unknown;
     filters?: unknown;
@@ -46,7 +50,7 @@ export async function PATCH(request: Request, { params }: Params) {
   return Response.json({ session }, { headers: NO_STORE });
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const { workspaceId, sessionId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -61,3 +65,6 @@ export async function DELETE(_request: Request, { params }: Params) {
   if (!ok) return Response.json({ error: "Not found" }, { status: 404 });
   return Response.json({ ok: true }, { headers: NO_STORE });
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
@@ -17,6 +18,8 @@ import {
   readStoredApiKey
 } from "@/lib/llm-key-store";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 type ConfigSource = "db" | "env" | "none";
 
@@ -155,7 +158,7 @@ function extractErrorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
-export async function GET() {
+async function GETHandler() {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -171,7 +174,7 @@ export async function GET() {
   return Response.json({ ...toConfigView(config), outputLanguage });
 }
 
-export async function PATCH(request: Request) {
+async function PATCHHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -180,7 +183,9 @@ export async function PATCH(request: Request) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = (await request.json()) as { outputLanguage?: unknown };
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as { outputLanguage?: unknown };
   if (!isOutputLanguage(body.outputLanguage)) {
     return Response.json({ error: "Unsupported output language" }, { status: 400 });
   }
@@ -197,7 +202,7 @@ export async function PATCH(request: Request) {
   return Response.json({ outputLanguage });
 }
 
-export async function PUT(request: Request) {
+async function PUTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -206,7 +211,13 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const input = updateSchema.parse(await request.json());
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedInput = updateSchema.safeParse(jsonBody.value);
+  if (!parsedInput.success) {
+    return Response.json({ error: "Validation failed", details: parsedInput.error.issues }, { status: 400 });
+  }
+  const input = parsedInput.data;
   const baseUrl = input.baseUrl.trim();
   const model = input.model.trim();
   const submittedKey = trimmedOrEmpty(input.apiKey);
@@ -269,7 +280,7 @@ export async function PUT(request: Request) {
   );
 }
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -278,7 +289,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const input = testSchema.parse(await request.json());
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedInput = testSchema.safeParse(jsonBody.value);
+  if (!parsedInput.success) {
+    return Response.json({ error: "Validation failed", details: parsedInput.error.issues }, { status: 400 });
+  }
+  const input = parsedInput.data;
   const row = await prisma.llmConfig.findUnique({ where: { workspaceId: user.workspaceId } });
   const env = getEnv();
   const baseUrl = trimmedOrEmpty(input.baseUrl) || row?.baseUrl || env.LLM_BASE_URL;
@@ -366,3 +383,8 @@ export async function POST(request: Request) {
     modelFound: modelIds.includes(model)
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const PUT = withApiCorrelation(PUTHandler);
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,6 +1,9 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { canArchiveResearchTask } from "@paper-viewer/core/research-tasks";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 import {
   archiveResearchTask,
   findResearchTaskForWrite,
@@ -16,14 +19,19 @@ const archiveSchema = z.object({}).strict();
  * P4-T01 — soft archive. There is deliberately no hard-delete route: research
  * task history stays attributable after a task is removed from the active list.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
     return resolved.error;
   }
 
-  const body = await request.json().catch(() => ({}));
+  const jsonBody = await readJsonBody(request, {
+    maxBytes: SMALL_FORM_MAX_BYTES,
+    allowEmpty: true
+  });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   if (!archiveSchema.safeParse(body ?? {}).success) {
     return Response.json({ error: "Invalid request body", code: "INVALID_INPUT" }, { status: 400 });
   }
@@ -52,3 +60,5 @@ export async function POST(request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

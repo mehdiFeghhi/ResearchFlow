@@ -1,8 +1,11 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import type { LabelView } from "@/lib/annotation-types";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 const updatePaperLabelsSchema = z.object({
   labelIds: z.array(z.string()).max(20)
@@ -25,7 +28,7 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
  * Any workspace member may retag a paper: paper labels are shared vocabulary,
  * not per-author annotation state, so there is no author check here.
  */
-export async function PUT(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function PUTHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -36,7 +39,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ pape
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
-  const input = updatePaperLabelsSchema.parse(await request.json());
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedInput = updatePaperLabelsSchema.safeParse(jsonBody.value);
+  if (!parsedInput.success) {
+    return Response.json({ error: "Validation failed" }, { status: 400 });
+  }
+  const input = parsedInput.data;
   const labelIds = [...new Set(input.labelIds)];
 
   if (labelIds.length > 0) {
@@ -73,3 +82,5 @@ export async function PUT(request: Request, { params }: { params: Promise<{ pape
 
   return Response.json({ labels: links.map((link) => toLabelView(link.label)) });
 }
+
+export const PUT = withApiCorrelation(PUTHandler);

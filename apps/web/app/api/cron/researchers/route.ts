@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * Vercel Cron entry for the Researchers page: daily at 00:00 UTC (vercel.json),
  * which is 08:00 Beijing. Hobby fires anywhere within that hour, so a month's
@@ -21,7 +22,7 @@ import { runResearchers } from "@/lib/researcher-run";
 // lib/researcher-run.ts budgets the run to leave 50s of headroom under this.
 export const maxDuration = 300;
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const secret = getEnv().CRON_SECRET;
   if (!secret) {
     return new Response("Not Found", { status: 404 });
@@ -42,3 +43,5 @@ export async function GET(request: Request) {
   });
   return Response.json({ ok: true, ...(await runResearchers(workspaces.map((row) => row.id))) });
 }
+
+export const GET = withApiCorrelation(GETHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * P1-T06 — workspace embedding provider settings.
  *
@@ -33,6 +34,7 @@ import {
   MAX_EMBEDDING_TIMEOUT_MS,
   MIN_EMBEDDING_TIMEOUT_MS
 } from "@/lib/embedding/types";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const TEST_TIMEOUT_MS = 15_000;
 
@@ -142,7 +144,7 @@ function maskStoredKey(row: EmbeddingConfigRow): string {
   }
 }
 
-export async function GET() {
+async function GETHandler() {
   const user = await resolveCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
   if (!canManageWorkspaceSettings(user.role)) {
@@ -153,14 +155,16 @@ export async function GET() {
   return Response.json(view(row, row ? maskStoredKey(row) : ""));
 }
 
-export async function PUT(request: Request) {
+async function PUTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
   if (!canManageWorkspaceSettings(user.role)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const parsed = putSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = putSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
   }
@@ -288,14 +292,16 @@ export async function PUT(request: Request) {
   return Response.json(view(row, apiKey ? maskApiKey(apiKey) : maskStoredKey(row)));
 }
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
   if (!canManageWorkspaceSettings(user.role)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const parsed = testSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = testSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
   }
@@ -354,3 +360,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, code: "network-error", message: "Embedding provider request failed." });
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PUT = withApiCorrelation(PUTHandler);
+export const POST = withApiCorrelation(POSTHandler);

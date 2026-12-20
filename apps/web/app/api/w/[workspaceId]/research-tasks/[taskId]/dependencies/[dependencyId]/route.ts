@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canManageTaskDependencies } from "@paper-viewer/core/research-tasks";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import {
@@ -13,7 +14,7 @@ type Params = { params: Promise<{ workspaceId: string; taskId: string; dependenc
  * The dependency id is scoped by (workspaceId, taskId); a guessed id in another
  * task/workspace is a uniform 404.
  */
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const { workspaceId, taskId, dependencyId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -48,3 +49,5 @@ export async function DELETE(_request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const DELETE = withApiCorrelation(DELETEHandler);

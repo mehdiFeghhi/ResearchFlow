@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { visibleResearchOutputWhere } from "@paper-viewer/core/visibility";
 import {
@@ -17,7 +18,7 @@ import { getWorkspaceContext } from "@/lib/workspace-context";
  * personal agent runs are readable only by the researcher who launched them.
  * The response is a normalized view, not a second domain model.
  */
-export async function GET(
+async function GETHandler(
   request: Request,
   { params }: { params: Promise<{ workspaceId: string }> }
 ) {
@@ -833,3 +834,5 @@ async function inspectAgentRun(
     ].filter((group) => group.items.length > 0)
   };
 }
+
+export const GET = withApiCorrelation(GETHandler);

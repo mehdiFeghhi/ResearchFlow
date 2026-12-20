@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import {
   JOURNEY_ENTITY_TYPES,
@@ -11,6 +12,7 @@ import {
   resetJourneyLayout,
   saveJourneyLayout
 } from "@/lib/journey";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; journeyId: string }> };
 
@@ -36,7 +38,7 @@ const saveSchema = z
   })
   .strict();
 
-export async function PUT(request: Request, { params }: Params) {
+async function PUTHandler(request: Request, { params }: Params) {
   const { workspaceId, journeyId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -46,7 +48,9 @@ export async function PUT(request: Request, { params }: Params) {
   ) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
-  const parsed = saveSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = saveSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json(
       { error: "Validation failed", code: "INVALID_INPUT" },
@@ -73,7 +77,7 @@ export async function PUT(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(request: Request, { params }: Params) {
+async function DELETEHandler(request: Request, { params }: Params) {
   const { workspaceId, journeyId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -113,3 +117,6 @@ export async function DELETE(request: Request, { params }: Params) {
     return journeyErrorResponse(error);
   }
 }
+
+export const PUT = withApiCorrelation(PUTHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

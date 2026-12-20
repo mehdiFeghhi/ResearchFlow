@@ -1,0 +1,55 @@
+ResearchFlow — PR #62 independent-review findings closure verification
+Date: 2026-12-20
+Branch: fix/p0-release-blockers
+Base: 1eaa89b118c5b918446b7a8c80dec7d4f8ae57c9
+Historical review: docs/reports/release-readiness/remediation/INDEPENDENT-PR-62-REVIEW.md
+
+Runtime used for local verification
+- Node.js v24.24.0 (isolated binary at /tmp/opencode/node/bin; satisfies engines.node >=24.15.0)
+- pnpm 10.30.3
+- Python 3.10.12
+- PostgreSQL 16.14 (local disposable test database rf_followup_e2e_test, created and dropped for Playwright)
+- Google Chrome 159.0.8154.58 via E2E_CHROMIUM_PATH
+
+Local verification commands and results
+1. python3 -m unittest discover -s deploy/scripts -p 'test_*.py' -v
+   Result: 33 tests passed (23 healthcheck tests including redirect-with-Location 301/302/303/307/308,
+   no-target-contact/no-credential-forwarding, Qdrant http_json no-redirect, known-answer SigV4 vectors,
+   IPv6 path-style bracketed host/signature, virtual-hosted IPv6 rejection, non-sensitive env parsing and
+   in-memory credential redaction; plus 10 existing backup/restore/image-policy tests).
+2. pnpm --filter @paper-viewer/core exec vitest run --reporter=dot
+   Result: 25 files passed; 250 tests passed (upload-validation.test.ts: 17 passed).
+3. pnpm --filter @paper-viewer/storage exec vitest run --reporter=dot
+   Result: 2 files passed; 2 tests passed.
+4. pnpm --filter @paper-viewer/web exec vitest run --reporter=dot
+   Result: 235 files passed, 55 skipped; 1,966 tests passed, 556 skipped (2,522 total).
+5. Targeted request-body/logging/agent-route tests
+   pnpm --filter @paper-viewer/web exec vitest run lib/http/request-body.test.ts lib/logging/http.test.ts lib/logging/context.test.ts lib/http/proxy-body-limit.test.ts 'app/api/internal/agent/tools/[toolName]/route.test.ts'
+   Result: 5 files passed; 40 tests passed (includes stalled-cancel JSON/multipart 413 promptness tests,
+   normalized API correlation/CSP tests, Agent tool gateway correlation tests, proxy matcher/page CSP tests).
+6. pnpm --filter @paper-viewer/web lint
+   Result: exit 0 (tsc -p tsconfig.json --noEmit).
+7. pnpm --filter @paper-viewer/core exec tsc -p tsconfig.json --noEmit
+   Result: exit 0.
+8. python3 -m py_compile deploy/scripts/healthcheck.py deploy/scripts/test_healthcheck.py
+   Result: exit 0.
+9. pnpm --filter @paper-viewer/web build (NEXT_TELEMETRY_DISABLED=1, disposable/CI-style DATABASE_URL/DIRECT_URL)
+   Result: exit 0; production build completed without warnings/errors.
+10. Playwright Admin security + overflow against production server on disposable PostgreSQL database
+    pnpm exec dotenv -e .env -- pnpm --filter @paper-viewer/web exec playwright test tests/admin-security-regression.spec.ts tests/admin-overflow-regression.spec.ts --workers=1
+    Result: 15 passed (43.5s).
+11. Playwright workspace isolation
+    pnpm exec dotenv -e .env -- pnpm --filter @paper-viewer/web exec playwright test tests/workspace-isolation.spec.ts --workers=1
+    Result: 12 passed (23.9s).
+
+CodeQL / CI on pushed follow-up head
+- Implementation commit: 4991f216e2de1f8635e62bc6dfe002c9d01722fe (branch fix/p0-release-blockers, PR #62 open, not merged).
+- Required checks (all success on exact head):
+  - CI run 50644635232: Static checks and standard tests; PostgreSQL migrations and DB-gated tests; Production build; Python service contract tests; Browser E2E.
+  - Deployment smoke run 50644635199: Build, SBOM and scan the application image; Start the Compose stack and exercise first use.
+  - CodeQL run 50644635254: Analyze (javascript-typescript); Analyze (python).
+  - Standalone GitHub CodeQL code-scanning check: success (run 156272682073).
+  - GitGuardian Security Checks: success.
+- Note: the first PostgreSQL job attempt failed during "Initialize containers" (service-container startup) before any code or test step; the rerun on the same head passed in 4m41s.
+- Open code-scanning alerts: 0 (checked after CodeQL completed).
+- PR state after checks: OPEN, mergeable, mergeStateStatus CLEAN, reviewDecision empty (human approval/review outstanding; PR was not merged).

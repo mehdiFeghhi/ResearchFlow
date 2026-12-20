@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { isAppLocale, LOCALE_COOKIE_NAME } from "@/i18n/config";
@@ -10,6 +11,8 @@ import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { getProfileOverview, updateProfile } from "@/lib/profile";
 import { getSessionPayload } from "@/lib/session";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { PROFILE_JSON_MAX_BYTES } from "@/lib/http/body-limits";
 
 const log = createLogger({ category: "AUTHENTICATION", subsystem: "AUTH" });
 
@@ -25,7 +28,7 @@ const patchSchema = z
   })
   .strict();
 
-export async function GET() {
+async function GETHandler() {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const profile = await getProfileOverview(session.userId);
@@ -33,14 +36,12 @@ export async function GET() {
   return Response.json({ profile }, { headers: { "cache-control": "no-store" } });
 }
 
-export async function PATCH(request: Request) {
+async function PATCHHandler(request: Request) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 16 * 1024) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
-  const parsed = patchSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request, { maxBytes: PROFILE_JSON_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = patchSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
   }
@@ -84,3 +85,6 @@ export async function PATCH(request: Request) {
   });
   return Response.json({ profile: result.profile }, { headers: { "cache-control": "no-store" } });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);

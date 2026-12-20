@@ -5,7 +5,7 @@ import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { getCurrentUser } from "@/lib/auth";
 import { bindLogContext } from "@/lib/logging/context";
-import { withRequestLogging } from "@/lib/logging/http";
+import { withApiCorrelation, withRequestLogging } from "@/lib/logging/http";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { canAccessPaperForUser, canUsePaperForEmbedding } from "@/lib/paper-access";
@@ -17,6 +17,7 @@ import { serializeTask, serializeTaskForViewer } from "@/lib/background/serializ
 import { listReadableLibraryPaperIds } from "@/lib/library-access";
 import { TASK_STATUSES } from "@/lib/background/task-state";
 import { EMBEDDING_HANDLERS, EMBEDDING_TASK_TYPE } from "@/lib/embedding/task-handler";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const createSchema = z.object({
   type: z.string().min(1).max(100),
@@ -40,7 +41,9 @@ async function createTaskHandler(request: Request) {
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
   bindLogContext({ userId: user.id, workspaceId: user.workspaceId, operation: "createBackgroundTask" });
 
-  const parsed = createSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = createSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
   }
@@ -108,7 +111,7 @@ export const POST = withRequestLogging(createTaskHandler, {
   operation: "createBackgroundTask"
 });
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
 
@@ -137,3 +140,5 @@ export async function GET(request: Request) {
     tasks: tasks.map((task) => serializeTaskForViewer(task, readablePaperIds))
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

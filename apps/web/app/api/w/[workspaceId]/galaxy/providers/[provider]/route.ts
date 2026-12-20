@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -7,12 +8,13 @@ import { createWorkspaceRegistry } from "@/lib/galaxy/workspace-registry";
 import { encryptApiKey, normalizeLlmDestination } from "@/lib/llm-key-store";
 import { PROVIDER_SLUGS } from "@/lib/galaxy/types";
 import type { WorkspaceProviderConfigRow } from "@/lib/galaxy/types";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; provider: string }> };
 
 const NO_STORE = { "cache-control": "no-store" };
 
-export async function PUT(request: Request, { params }: Params) {
+async function PUTHandler(request: Request, { params }: Params) {
   const { workspaceId, provider: providerParam } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -31,7 +33,9 @@ export async function PUT(request: Request, { params }: Params) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as {
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as {
     enabled?: unknown;
     cacheEnabled?: unknown;
     cacheTtlHours?: unknown;
@@ -188,3 +192,5 @@ export async function PUT(request: Request, { params }: Params) {
     .find((status) => status.id === providerId);
   return Response.json({ provider: providerStatus }, { headers: NO_STORE });
 }
+
+export const PUT = withApiCorrelation(PUTHandler);

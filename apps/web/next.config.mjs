@@ -21,6 +21,12 @@ const isProduction = process.env.NODE_ENV === "production";
  * `'unsafe-inline'` and defeat that control. Styles still allow inline
  * attributes (React `style={{…}}` and the annotation renderer); that exception
  * is documented in docs/audits/M12-PRIVATE-BETA-READINESS-REPORT.md.
+ *
+ * These static headers apply to page and API responses. `/api/*` bypasses
+ * proxy.ts so request bodies are not buffered; API route handlers add
+ * correlation headers and a restrictive CSP for active content types via the
+ * centralized wrapper in lib/logging/http.ts (see docs/reports/release-readiness/
+ * remediation/REQUEST-BODY-LIMITS.md).
  */
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },

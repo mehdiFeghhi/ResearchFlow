@@ -1,7 +1,7 @@
 import { prisma } from "@paper-viewer/db";
 import { requireCurrentUser } from "@/lib/auth";
 import { bindLogContext } from "@/lib/logging/context";
-import { withRequestLogging } from "@/lib/logging/http";
+import { withApiCorrelation, withRequestLogging } from "@/lib/logging/http";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { libraryResourceReadScopeWhere } from "@/lib/library-access";
@@ -10,6 +10,8 @@ import { resolveLlmConfig, type LlmRuntimeConfig } from "@/lib/llm-config";
 import { requestChatCompletions } from "@/lib/llm";
 import { getPaperText } from "@/lib/paper-text";
 import { z } from "zod";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 // Streaming a full answer over a large paper context takes minutes; the
 // default function time limit would cut the stream off mid-sentence.
@@ -64,8 +66,13 @@ async function chatHandler(request: Request, { params }: { params: Promise<{ pap
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
-  const body = await request.json();
-  const { message } = chatSchema.parse(body);
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedBody = chatSchema.safeParse(jsonBody.value);
+  if (!parsedBody.success) {
+    return Response.json({ error: "Validation failed", details: parsedBody.error.issues }, { status: 400 });
+  }
+  const { message } = parsedBody.data;
   log.info(LOG_EVENTS.LLM_REQUEST_STARTED, {
     message: "Paper chat request started",
     metadata: { messageCharacters: message.length, historyRequested: 20 }
@@ -223,7 +230,7 @@ export const POST = withRequestLogging(chatHandler, {
 });
 
 // GET: fetch chat history
-export async function GET(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function GETHandler(_request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
 
@@ -234,3 +241,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pap
 
   return Response.json({ messages });
 }
+
+export const GET = withApiCorrelation(GETHandler);

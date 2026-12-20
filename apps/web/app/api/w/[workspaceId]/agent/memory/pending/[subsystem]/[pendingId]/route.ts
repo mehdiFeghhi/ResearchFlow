@@ -1,8 +1,10 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
 import { agentErrorResponse, AgentError } from "@/lib/agent/errors";
 import { decidePendingWrite, getPendingDetail } from "@/lib/agent/memory";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +19,7 @@ function subsystemOf(value: string): "memory" | "skills" {
 }
 
 /** Review one staged native Hermes write. The full diff is owner-only. */
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, subsystem, pendingId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -38,7 +40,7 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 /** Approve or reject a staged write. Approval replays Hermes' native applier. */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, subsystem, pendingId } = await params;
   // Approving a pending memory/skill write mutates the user's Hermes home; an
   // ARCHIVED workspace must not permit it.
@@ -47,7 +49,9 @@ export async function POST(request: Request, { params }: Params) {
   if (!getAgentConfig().enabled) {
     return Response.json({ error: { code: "AGENT_DISABLED", message: "The Agent is not enabled" } }, { status: 404 });
   }
-  const parsed = decisionSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = decisionSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json(
       { error: { code: "INVALID_ARGUMENT", message: "Expected { decision: 'approve' | 'reject' }" } },
@@ -69,3 +73,6 @@ export async function POST(request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

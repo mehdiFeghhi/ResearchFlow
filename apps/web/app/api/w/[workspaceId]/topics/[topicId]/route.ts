@@ -1,9 +1,11 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canManageTopicStructure, canReadTopics } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { forbiddenError, validationError } from "@/lib/topic-api";
 import { getTopic, topicErrorResponse, updateTopic } from "@/lib/topic-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; topicId: string }> };
 
@@ -23,7 +25,7 @@ const updateTopicSchema = z
     { message: "Nothing to update" }
   );
 
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, topicId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -40,7 +42,7 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const { workspaceId, topicId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -50,7 +52,9 @@ export async function PATCH(request: Request, { params }: Params) {
     return forbiddenError();
   }
 
-  const parsed = updateTopicSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = updateTopicSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return validationError();
   }
@@ -71,3 +75,6 @@ export async function PATCH(request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);

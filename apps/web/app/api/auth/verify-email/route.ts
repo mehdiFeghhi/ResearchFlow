@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { cookies } from "next/headers";
 import { isAppLocale, LOCALE_COOKIE_NAME } from "@/i18n/config";
 import {
@@ -6,13 +7,13 @@ import {
   THEME_COOKIE_NAME
 } from "@/lib/theme";
 import { verifyEmailToken } from "@/lib/email-verification";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { AUTH_VERIFY_EMAIL_JSON_MAX_BYTES } from "@/lib/http/body-limits";
 
-export async function POST(request: Request) {
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 8 * 1024) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
-  const body = (await request.json().catch(() => null)) as { token?: unknown } | null;
+async function POSTHandler(request: Request) {
+  const jsonBody = await readJsonBody(request, { maxBytes: AUTH_VERIFY_EMAIL_JSON_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as { token?: unknown } | null;
   const token = typeof body?.token === "string" ? body.token : "";
   const result = await verifyEmailToken(token);
   if (result.status === "invalid") {
@@ -41,3 +42,5 @@ export async function POST(request: Request) {
     { status: 200, headers: { "cache-control": "no-store" } }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

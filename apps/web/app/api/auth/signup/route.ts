@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
@@ -12,6 +13,8 @@ import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { setSession } from "@/lib/session";
 import { isThemePreference, THEME_COOKIE_NAME } from "@/lib/theme";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { AUTH_SIGNUP_JSON_MAX_BYTES } from "@/lib/http/body-limits";
 
 const log = createLogger({ category: "AUTHENTICATION", subsystem: "AUTH" });
 
@@ -34,11 +37,7 @@ function readIp(request: Request): string {
  * New accounts receive a one-time verification email; existing accounts are
  * never modified or signed in here.
  */
-export async function POST(request: Request) {
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 16 * 1024) {
-    return Response.json({ error: "Request body too large" }, { status: 413 });
-  }
+async function POSTHandler(request: Request) {
   const ip = readIp(request);
   const limit = accountFlowLimiter.consume("signup:ip", ip, 10, 15 * 60 * 1000);
   if (!limit.allowed) {
@@ -48,7 +47,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const raw = await request.json().catch(() => null);
+  const jsonBody = await readJsonBody(request, { maxBytes: AUTH_SIGNUP_JSON_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const raw = jsonBody.value;
   const parsed = signupSchema.safeParse(raw);
   if (!parsed.success) {
     return Response.json({ error: "Invalid registration details", details: parsed.error.issues.map((issue) => ({ path: issue.path, message: issue.message })) }, { status: 400 });
@@ -143,3 +144,5 @@ export async function POST(request: Request) {
   });
   return Response.json(GENERIC_ACCEPTED, { status: 202, headers: { "cache-control": "no-store" } });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

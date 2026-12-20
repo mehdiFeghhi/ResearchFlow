@@ -1,8 +1,9 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 
-export async function GET(_request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
+async function GETHandler(_request: Request, { params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -18,3 +19,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ wor
   });
   return Response.json({ invitations });
 }
+
+export const GET = withApiCorrelation(GETHandler);

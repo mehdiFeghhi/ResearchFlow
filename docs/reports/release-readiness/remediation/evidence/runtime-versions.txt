@@ -1,0 +1,10 @@
+node=v24.24.0
+pnpm=10.30.3
+python=Python 3.10.12
+psql=psql (PostgreSQL) 16.14 (Homebrew)
+moto=5.2.7
+boto3=1.45.5
+chrome=Google Chrome 159.0.8154.58
+git=git version 2.34.1
+base_commit=1eaa89b118c5b918446b7a8c80dec7d4f8ae57c9
+origin_main=1eaa89b118c5b918446b7a8c80dec7d4f8ae57c9

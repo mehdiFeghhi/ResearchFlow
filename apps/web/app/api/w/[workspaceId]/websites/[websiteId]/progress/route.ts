@@ -1,12 +1,16 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { websiteErrorResponse } from "@/lib/websites/http";
 import { saveWebsiteReadingProgress } from "@/lib/websites/service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
-export async function PUT(request: Request, { params }: { params: Promise<{ workspaceId: string; websiteId: string }> }) {
+async function PUTHandler(request: Request, { params }: { params: Promise<{ workspaceId: string; websiteId: string }> }) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const body = (await request.json().catch(() => null)) as { progress?: unknown; scrollOffset?: unknown; snapshotId?: unknown } | null;
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as { progress?: unknown; scrollOffset?: unknown; snapshotId?: unknown } | null;
   try {
     const state = await saveWebsiteReadingProgress({
       workspaceId,
@@ -21,3 +25,5 @@ export async function PUT(request: Request, { params }: { params: Promise<{ work
     return websiteErrorResponse(error);
   }
 }
+
+export const PUT = withApiCorrelation(PUTHandler);

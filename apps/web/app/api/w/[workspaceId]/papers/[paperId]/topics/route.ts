@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canAssociatePaperTopic, canReadTopics } from "@paper-viewer/core/permissions";
@@ -9,12 +10,13 @@ import {
   listTopicsForPaper,
   topicErrorResponse
 } from "@/lib/topic-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; paperId: string }> };
 
 const associateSchema = z.object({ topicId: z.string().min(1).max(200) });
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, paperId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -42,7 +44,7 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, paperId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -56,7 +58,9 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
-  const parsed = associateSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = associateSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return validationError();
   }
@@ -73,3 +77,6 @@ export async function POST(request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

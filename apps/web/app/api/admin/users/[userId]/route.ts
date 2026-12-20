@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { getAdminUserDetail, setUserSuspended } from "@/lib/admin/service";
 import { readJsonBody } from "@/lib/http/request-body";
@@ -11,7 +12,7 @@ const patchSchema = z.object({
   reason: z.string().max(300).optional()
 });
 
-export async function GET(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+async function GETHandler(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const { userId } = await params;
@@ -27,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   return Response.json(detail, { headers: { "cache-control": "no-store" } });
 }
 
-export async function PATCH(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+async function PATCHHandler(request: Request, { params }: { params: Promise<{ userId: string }> }) {
   const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -55,3 +56,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ us
   if (!detail) return Response.json({ error: "User not found" }, { status: 404 });
   return Response.json({ ok: true, ...detail }, { headers: { "cache-control": "no-store" } });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PATCH = withApiCorrelation(PATCHHandler);

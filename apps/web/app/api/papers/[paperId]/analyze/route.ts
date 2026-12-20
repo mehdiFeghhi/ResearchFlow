@@ -6,6 +6,8 @@ import { withRequestLogging } from "@/lib/logging/http";
 import { createLogger } from "@/lib/logging/logger";
 import { LOG_EVENTS } from "@/lib/logging/types";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
@@ -51,7 +53,12 @@ async function analyzeHandler(request: Request, { params }: { params: Promise<{ 
   // `regenerate: true` (the ⋮ menu on the Intro card) runs the analysis again
   // and replaces the existing one; the plain call keeps its first-writer-wins
   // behaviour. The body is optional — the original generate button sends none.
-  const body = (await request.json().catch(() => ({}))) as { regenerate?: boolean };
+  const jsonBody = await readJsonBody(request, {
+    maxBytes: SMALL_FORM_MAX_BYTES,
+    allowEmpty: true
+  });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = (jsonBody.value ?? {}) as { regenerate?: boolean };
   const regenerate = body.regenerate === true;
 
   const workspacePaper = await prisma.workspacePaper.findUnique({

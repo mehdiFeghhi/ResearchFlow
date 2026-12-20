@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getAgentConfig } from "@/lib/agent/config";
 import { agentErrorResponse } from "@/lib/agent/errors";
@@ -12,7 +13,7 @@ const POLL_MS = 1_000;
 const MAX_STREAM_MS = 600_000;
 const TERMINAL = new Set(["SUCCEEDED", "FAILED", "CANCELLED", "PAUSED"]);
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, runId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -108,3 +109,5 @@ export async function GET(request: Request, { params }: Params) {
     }
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

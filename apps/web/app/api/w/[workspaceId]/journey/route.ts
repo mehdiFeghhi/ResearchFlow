@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canViewJourney } from "@paper-viewer/core/journey";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import {
@@ -8,7 +9,7 @@ import {
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -51,3 +52,5 @@ export async function GET(request: Request, { params }: Params) {
     return journeyErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

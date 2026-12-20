@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canModifyComment } from "@paper-viewer/core/permissions";
@@ -6,6 +7,7 @@ import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import { recordContributionActivity } from "@/lib/background/activities";
 import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { canMutatePaperForUser } from "@/lib/paper-access";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const updateCommentSchema = z.object({
   body: z.string().min(1).max(5000)
@@ -61,7 +63,7 @@ async function findComment(
   });
 }
 
-export async function PATCH(
+async function PATCHHandler(
   request: Request,
   { params }: { params: Promise<{ paperId: string; commentId: string }> }
 ) {
@@ -92,7 +94,9 @@ export async function PATCH(
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const parsed = updateCommentSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = updateCommentSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Invalid comment body" }, { status: 400 });
   }
@@ -126,7 +130,7 @@ export async function PATCH(
   return Response.json({ comment: updated });
 }
 
-export async function DELETE(
+async function DELETEHandler(
   _request: Request,
   { params }: { params: Promise<{ paperId: string; commentId: string }> }
 ) {
@@ -177,3 +181,6 @@ export async function DELETE(
 
   return Response.json({ ok: true, deletedReplies: comment._count.replies });
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

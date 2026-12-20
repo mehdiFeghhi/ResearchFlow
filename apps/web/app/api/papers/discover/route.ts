@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { requireCurrentUser } from "@/lib/auth";
 import { runDailyDigest } from "@/lib/daily-digest";
 import { bindLogContext } from "@/lib/logging/context";
@@ -11,7 +12,7 @@ export const maxDuration = 300;
 /** Leaves 50s of headroom for generating the overview and pushing to Feishu, so the run does not hit maxDuration and get cut off. */
 const RUN_BUDGET_MS = 250_000;
 
-export async function POST() {
+async function POSTHandler() {
   const startedAt = Date.now();
   let user;
   try {
@@ -60,3 +61,5 @@ export async function POST() {
       return Response.json({ error: result.message ?? "Daily digest failed" }, { status: 500 });
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -7,11 +8,12 @@ import { getEnv } from "@/lib/env";
 import { safeFetchUrl } from "@/lib/safe-fetch-url";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 import { enqueuePaperFileProcessing } from "@/lib/documents/document-lifecycle";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const downloadSchema = z.object({ arxivId: z.string().min(1) });
 
 /** First-download-from-arXiv: the resulting object is private and workspace-owned. */
-export async function POST(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ paperId: string }> }) {
   const user = await requireCurrentUser();
   const { paperId } = await params;
 
@@ -19,7 +21,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
     return Response.json({ error: "Paper not found" }, { status: 404 });
   }
 
-  const body = await request.json().catch(() => null);
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value;
   const parsed = downloadSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed" }, { status: 400 });
@@ -102,3 +106,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ pap
 
   return Response.json({ ok: true, documentProcessing });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

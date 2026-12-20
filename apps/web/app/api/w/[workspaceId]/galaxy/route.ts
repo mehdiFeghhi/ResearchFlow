@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { getGalaxyNeighborhood } from "@/lib/galaxy/graph-service";
 import { isSafeGalaxyId } from "@/lib/galaxy/navigation";
@@ -6,7 +7,7 @@ type Params = { params: Promise<{ workspaceId: string }> };
 
 const NO_STORE = { "cache-control": "no-store" };
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -39,3 +40,5 @@ export async function GET(request: Request, { params }: Params) {
   }
   return Response.json(result.data, { headers: NO_STORE });
 }
+
+export const GET = withApiCorrelation(GETHandler);

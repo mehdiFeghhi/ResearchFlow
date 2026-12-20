@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { recordAuditSafe } from "@/lib/audit";
 import { createLogger } from "@/lib/logging/logger";
@@ -9,12 +10,13 @@ import {
 } from "@/lib/providers/connections";
 import { getSessionPayload } from "@/lib/session";
 import { getWorkspaceContext } from "@/lib/workspace-context";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const log = createLogger({ category: "AI_AND_LLM", subsystem: "LLM" });
 
 type Params = { params: Promise<{ connectionId: string }> };
 
-export async function PATCH(request: Request, { params }: Params) {
+async function PATCHHandler(request: Request, { params }: Params) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const { connectionId } = await params;
@@ -26,7 +28,9 @@ export async function PATCH(request: Request, { params }: Params) {
         return Response.json({ error: "Forbidden" }, { status: 403 });
       }
     }
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as Record<string, unknown> | null;
     const updated = await updateProviderConnection({ row, data: body ?? {} });
     const actorName = await prisma.user.findUnique({ where: { id: session.userId }, select: { name: true } });
     await recordAuditSafe({
@@ -51,7 +55,7 @@ export async function PATCH(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const session = await getSessionPayload();
   if (!session?.userId) return Response.json({ error: "Authentication required" }, { status: 401 });
   const { connectionId } = await params;
@@ -109,3 +113,6 @@ export async function DELETE(_request: Request, { params }: Params) {
     return providerErrorResponse(error);
   }
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

@@ -1,16 +1,21 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { canManageWorkspaceSettings } from "@paper-viewer/core/permissions";
 import { prisma } from "@paper-viewer/db";
 import { redirect } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
+import { bodyErrorResponse, readFormDataBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await requireCurrentUser();
 
   if (!canManageWorkspaceSettings(user.role)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const formData = await request.formData();
+  const body = await readFormDataBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!body.ok) return bodyErrorResponse(body);
+  const formData = body.value;
 
   const topics = (formData.get("topics")?.toString() ?? "")
     .split("\n")
@@ -49,3 +54,5 @@ export async function POST(request: Request) {
 
   redirect("/settings/preferences");
 }
+
+export const POST = withApiCorrelation(POSTHandler);

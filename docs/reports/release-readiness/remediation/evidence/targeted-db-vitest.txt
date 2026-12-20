@@ -1,0 +1,10 @@
+Command: PAPER_FILE_REPLACEMENT_TEST_DATABASE_URL=postgresql://mehd@localhost:5432/p0_live_evidence_test_1797775666 ADMIN_QA_TEST_DATABASE_URL=postgresql://mehd@localhost:5432/p0_live_evidence_test_1797775666 pnpm --filter @paper-viewer/web exec vitest run lib/paper-file-replacement.db.test.ts lib/admin/invitation-concurrency.db.test.ts lib/admin/service.test.ts --reporter=dot
+
+ RUN  v4.1.12 /home/mehd/Researcher_Lab/ResearchFlow/apps/web
+
+··································
+
+ Test Files  3 passed (3)
+      Tests  34 passed (34)
+   Start at  17:41:19
+   Duration  3.10s (transform 3.06s, setup 0ms, import 4.59s, tests 2.16s, environment 1ms)

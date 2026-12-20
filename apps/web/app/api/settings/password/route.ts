@@ -1,9 +1,11 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { requireCurrentUser } from "@/lib/auth";
 import { BCRYPT_COST, MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { getSessionPayload, revokeOtherSessions } from "@/lib/session";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const changeSchema = z.object({
   currentPassword: z.string().min(1),
@@ -23,7 +25,7 @@ const changeSchema = z.object({
  * Closing that needs a counter in the token checked against the user row, and
  * it would have to cover the reset flow too, so it is not smuggled in here.
  */
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   let user;
   try {
     user = await requireCurrentUser();
@@ -31,7 +33,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "unauthenticated" }, { status: 401 });
   }
 
-  const parsed = changeSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = changeSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "invalid" }, { status: 400 });
   }
@@ -70,3 +74,5 @@ export async function POST(request: Request) {
 
   return Response.json({ ok: true });
 }
+
+export const POST = withApiCorrelation(POSTHandler);

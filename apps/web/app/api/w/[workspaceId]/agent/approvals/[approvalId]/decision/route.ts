@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -7,6 +8,7 @@ import {
   decideApproval,
   serializeApproval
 } from "@/lib/agent/actions/approvals";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +22,7 @@ const decisionSchema = z
   })
   .strict();
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, approvalId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -31,7 +33,9 @@ export async function POST(request: Request, { params }: Params) {
       { status: 404 }
     );
   }
-  const parsed = decisionSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = decisionSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json(
       { error: { code: "INVALID_ARGUMENT", message: "Decision is invalid" } },
@@ -60,3 +64,5 @@ export async function POST(request: Request, { params }: Params) {
     return agentErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

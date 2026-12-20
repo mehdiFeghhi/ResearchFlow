@@ -1,9 +1,11 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canCreateTopic, canReadTopics } from "@paper-viewer/core/permissions";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { booleanParam, forbiddenError, validationError } from "@/lib/topic-api";
 import { listTopics, createTopic, topicErrorResponse } from "@/lib/topic-service";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -14,7 +16,7 @@ const createTopicSchema = z.object({
   sortOrder: z.number().int().min(0).max(1_000_000).optional()
 });
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -38,7 +40,7 @@ export async function GET(request: Request, { params }: Params) {
   return Response.json({ topics });
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -48,7 +50,9 @@ export async function POST(request: Request, { params }: Params) {
     return forbiddenError();
   }
 
-  const parsed = createTopicSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = createTopicSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return validationError();
   }
@@ -67,3 +71,6 @@ export async function POST(request: Request, { params }: Params) {
     return topicErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

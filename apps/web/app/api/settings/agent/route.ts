@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * M10-C — Workspace external-research consent settings.
  *
@@ -19,6 +20,7 @@ import {
   getExternalResearchConsent,
   setExternalResearchConsent
 } from "@/lib/agent/consent";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 const putSchema = z
   .object({
@@ -39,7 +41,7 @@ async function resolve() {
   return { context } as const;
 }
 
-export async function GET() {
+async function GETHandler() {
   const resolved = await resolve();
   if ("error" in resolved) return resolved.error;
   const { context } = resolved;
@@ -54,7 +56,7 @@ export async function GET() {
   });
 }
 
-export async function PUT(request: Request) {
+async function PUTHandler(request: Request) {
   const resolved = await resolve();
   if ("error" in resolved) return resolved.error;
   const { context } = resolved;
@@ -65,7 +67,9 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Workspace is archived and read-only" }, { status: 403 });
   }
 
-  const parsed = putSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = putSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", details: parsed.error.issues }, { status: 400 });
   }
@@ -84,3 +88,6 @@ export async function PUT(request: Request) {
     updatedAt: consent.updatedAt?.toISOString() ?? null
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PUT = withApiCorrelation(PUTHandler);

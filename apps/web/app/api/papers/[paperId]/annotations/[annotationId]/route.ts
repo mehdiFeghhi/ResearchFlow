@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { canDeleteAnnotation } from "@paper-viewer/core/permissions";
@@ -7,6 +8,8 @@ import { annotationInclude, toAnnotationView } from "@/lib/annotation-view";
 import { libraryResourceReadScopeWhere } from "@/lib/library-access";
 import { canMutatePaperForUser } from "@/lib/paper-access";
 import { recordContributionActivity } from "@/lib/background/activities";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 const updateAnnotationSchema = z.object({
   labelIds: z.array(z.string()).max(10)
@@ -52,7 +55,7 @@ async function findAnnotation(
   });
 }
 
-export async function PATCH(
+async function PATCHHandler(
   request: Request,
   { params }: { params: Promise<{ paperId: string; annotationId: string }> }
 ) {
@@ -74,7 +77,13 @@ export async function PATCH(
     return Response.json({ error: "Only the author can edit labels" }, { status: 403 });
   }
 
-  const input = updateAnnotationSchema.parse(await request.json());
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedInput = updateAnnotationSchema.safeParse(jsonBody.value);
+  if (!parsedInput.success) {
+    return Response.json({ error: "Validation failed" }, { status: 400 });
+  }
+  const input = parsedInput.data;
   const labelIds = [...new Set(input.labelIds)];
 
   if (labelIds.length > 0) {
@@ -122,7 +131,7 @@ export async function PATCH(
   return Response.json({ annotation: toAnnotationView(updated) });
 }
 
-export async function DELETE(
+async function DELETEHandler(
   _request: Request,
   { params }: { params: Promise<{ paperId: string; annotationId: string }> }
 ) {
@@ -164,3 +173,6 @@ export async function DELETE(
 
   return Response.json({ ok: true, deletedComments: annotation._count.comments });
 }
+
+export const PATCH = withApiCorrelation(PATCHHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

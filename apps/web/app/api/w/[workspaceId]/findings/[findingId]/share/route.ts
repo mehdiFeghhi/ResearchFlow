@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import {
   researchOutputErrorResponse,
@@ -6,7 +7,7 @@ import {
 
 type Params = { params: Promise<{ workspaceId: string; findingId: string }> };
 
-export async function POST(_request: Request, { params }: Params) {
+async function POSTHandler(_request: Request, { params }: Params) {
   const { workspaceId, findingId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -22,3 +23,5 @@ export async function POST(_request: Request, { params }: Params) {
     return researchOutputErrorResponse(error);
   }
 }
+
+export const POST = withApiCorrelation(POSTHandler);

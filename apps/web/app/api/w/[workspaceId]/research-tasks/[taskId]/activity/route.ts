@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { canReadResearchTasks } from "@paper-viewer/core/research-tasks";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
@@ -20,7 +21,7 @@ const querySchema = z.object({
  * This endpoint takes the route Workspace and the task id, re-verifies both,
  * and only then returns the bounded human-task activity history.
  */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -51,3 +52,5 @@ export async function GET(request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

@@ -1,13 +1,12 @@
 type UploadInput = {
   fileName: string;
   contentType: string;
-  byteLength: number;
   maxBytes: number;
   /**
-   * Actual uploaded bytes. When supplied, the PDF signature is verified here;
-   * callers that only have metadata keep the legacy extension/MIME/size check.
+   * Actual uploaded bytes. Required: metadata-only acceptance is not supported,
+   * because extension/MIME/size alone cannot establish PDF content.
    */
-  bytes?: Uint8Array;
+  bytes: Uint8Array;
 };
 
 type PdfBytesInput = {
@@ -23,16 +22,31 @@ type UploadValidationResult =
     };
 
 const PDF_SIGNATURE = "%PDF-";
+/** `%PDF-` followed by a `digit.digit` version, e.g. `%PDF-1.7`. */
+const PDF_HEADER_MIN_LENGTH = PDF_SIGNATURE.length + 3;
 /** PDF readers tolerate a small amount of leading junk before the header. */
 const PDF_SIGNATURE_SEARCH_LIMIT = 1024;
+const DOT = ".".charCodeAt(0);
 
-/** True when the byte stream contains a PDF header near its start. */
+function isAsciiDigit(byte: number): boolean {
+  return byte >= 0x30 && byte <= 0x39;
+}
+
+/**
+ * True when the byte stream contains a syntactically valid PDF header near its
+ * start: `%PDF-` followed by a version of the form `digit.digit` (for example
+ * `%PDF-1.7` or `%PDF-2.0`). The header may start within the first KiB, which
+ * matches the tolerance of common PDF readers and the existing upload path.
+ *
+ * This is a signature gate, not a full PDF parser: a file that merely embeds a
+ * PDF header inside otherwise non-PDF content is not distinguished here.
+ */
 export function hasPdfSignature(bytes: Uint8Array): boolean {
-  if (bytes.byteLength < PDF_SIGNATURE.length) {
+  if (bytes.byteLength < PDF_HEADER_MIN_LENGTH) {
     return false;
   }
   const lastStart = Math.min(
-    bytes.byteLength - PDF_SIGNATURE.length,
+    bytes.byteLength - PDF_HEADER_MIN_LENGTH,
     PDF_SIGNATURE_SEARCH_LIMIT
   );
   for (let start = 0; start <= lastStart; start += 1) {
@@ -43,7 +57,13 @@ export function hasPdfSignature(bytes: Uint8Array): boolean {
         break;
       }
     }
-    if (matches) {
+    if (!matches) continue;
+    const versionStart = start + PDF_SIGNATURE.length;
+    if (
+      isAsciiDigit(bytes[versionStart]!) &&
+      bytes[versionStart + 1] === DOT &&
+      isAsciiDigit(bytes[versionStart + 2]!)
+    ) {
       return true;
     }
   }
@@ -64,20 +84,22 @@ export function validatePdfBytes(input: PdfBytesInput): UploadValidationResult {
   return { ok: true };
 }
 
+/**
+ * Validate upload metadata (`.pdf` filename + `application/pdf` MIME type) and
+ * the actual PDF header/version signature. Bytes are mandatory; there is no
+ * metadata-only acceptance path.
+ *
+ * This is a signature gate, not a structural PDF parser (see `hasPdfSignature`).
+ * Other ingestion paths (arXiv download, snapshot fetch, legacy migration) are
+ * tracked separately as F-05 and do not call this validator yet.
+ */
 export function validatePdfUpload(input: UploadInput): UploadValidationResult {
   const lowerName = input.fileName.toLowerCase();
   if (!lowerName.endsWith(".pdf") || input.contentType !== "application/pdf") {
     return { ok: false, reason: "Only PDF files are supported." };
   }
-
-  const byteLength = input.bytes?.byteLength ?? input.byteLength;
-  if (byteLength > input.maxBytes) {
-    return { ok: false, reason: "PDF exceeds the configured size limit." };
+  if (!(input.bytes instanceof Uint8Array)) {
+    return { ok: false, reason: "PDF content is required." };
   }
-
-  if (input.bytes) {
-    return validatePdfBytes({ bytes: input.bytes, maxBytes: input.maxBytes });
-  }
-
-  return { ok: true };
+  return validatePdfBytes({ bytes: input.bytes, maxBytes: input.maxBytes });
 }

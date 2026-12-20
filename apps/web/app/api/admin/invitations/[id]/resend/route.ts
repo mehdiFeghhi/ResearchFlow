@@ -1,10 +1,11 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resendAdminInvitation } from "@/lib/admin/service";
 import { rejectCrossOriginRequest } from "@/lib/admin/csrf";
 import { requirePlatformAdminApi } from "@/lib/platform-admin";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function POSTHandler(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const crossOrigin = rejectCrossOriginRequest(request);
@@ -22,3 +23,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     { status: 201, headers: { "cache-control": "no-store" } }
   );
 }
+
+export const POST = withApiCorrelation(POSTHandler);

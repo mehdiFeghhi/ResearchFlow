@@ -5,6 +5,7 @@ export type AgentErrorCode =
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "INVALID_ARGUMENT"
+  | "PAYLOAD_TOO_LARGE"
   | "CONFLICT"
   | "BUDGET_EXCEEDED"
   | "UNAVAILABLE"
@@ -17,6 +18,7 @@ const STATUS: Record<AgentErrorCode, number> = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   INVALID_ARGUMENT: 400,
+  PAYLOAD_TOO_LARGE: 413,
   CONFLICT: 409,
   BUDGET_EXCEEDED: 429,
   UNAVAILABLE: 503,

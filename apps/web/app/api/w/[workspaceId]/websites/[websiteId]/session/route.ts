@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { websiteErrorResponse } from "@/lib/websites/http";
 import { assertWebsiteForSession } from "@/lib/websites/session-http";
@@ -6,10 +7,11 @@ import {
   revokeWebsiteSession,
   saveWebsiteSession
 } from "@/lib/websites/sessions";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; websiteId: string }> };
 
-export async function GET(_request: Request, { params }: Params) {
+async function GETHandler(_request: Request, { params }: Params) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -26,11 +28,13 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-export async function PUT(request: Request, { params }: Params) {
+async function PUTHandler(request: Request, { params }: Params) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
-  const body = (await request.json().catch(() => null)) as { headerName?: unknown; value?: unknown } | null;
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const body = jsonBody.value as { headerName?: unknown; value?: unknown } | null;
   try {
     const resource = await assertWebsiteForSession(workspaceId, websiteId);
     const session = await saveWebsiteSession({
@@ -47,7 +51,7 @@ export async function PUT(request: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_request: Request, { params }: Params) {
+async function DELETEHandler(_request: Request, { params }: Params) {
   const { workspaceId, websiteId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
@@ -69,3 +73,7 @@ export async function DELETE(_request: Request, { params }: Params) {
     return websiteErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const PUT = withApiCorrelation(PUTHandler);
+export const DELETE = withApiCorrelation(DELETEHandler);

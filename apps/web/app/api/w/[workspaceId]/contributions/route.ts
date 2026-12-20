@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import {
   ContributionValidationError,
@@ -15,7 +16,7 @@ type Params = { params: Promise<{ workspaceId: string }> };
  * `resolveApiWorkspace(..., { writable: true })` elsewhere). A non-member gets
  * 404 from the resolver without any existence leak.
  */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -40,3 +41,5 @@ export async function GET(request: Request, { params }: Params) {
     throw error;
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

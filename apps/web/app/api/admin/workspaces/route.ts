@@ -1,9 +1,10 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { listAdminWorkspaces } from "@/lib/admin/service";
 import { requirePlatformAdminApi } from "@/lib/platform-admin";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const auth = await requirePlatformAdminApi(request);
   if (!auth.ok) return auth.response;
   const params = new URL(request.url).searchParams;
@@ -15,3 +16,5 @@ export async function GET(request: Request) {
   });
   return Response.json(result, { headers: { "cache-control": "no-store" } });
 }
+
+export const GET = withApiCorrelation(GETHandler);

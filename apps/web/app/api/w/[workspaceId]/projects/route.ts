@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
 import { canManageProjects, canViewProjects } from "@paper-viewer/core/permissions";
@@ -10,6 +11,7 @@ import {
 } from "@/lib/projects";
 import { resolveApiWorkspace } from "@/lib/api-workspace";
 import { forbiddenError, projectErrorResponse, validationError } from "@/lib/project-api";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string }> };
 
@@ -28,7 +30,7 @@ const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional()
 });
 
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) return resolved.error;
@@ -60,13 +62,15 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) return resolved.error;
   if (!canManageProjects(resolved.context.role)) return forbiddenError();
 
-  const parsed = createProjectSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = createProjectSchema.safeParse(jsonBody.value);
   if (!parsed.success) return validationError();
 
   try {
@@ -85,3 +89,6 @@ export async function POST(request: Request, { params }: Params) {
     return projectErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

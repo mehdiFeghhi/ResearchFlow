@@ -1,9 +1,12 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { prisma } from "@paper-viewer/db";
 import { z } from "zod";
 import { labelScopes } from "@paper-viewer/core/labels";
 import { visibleAnnotationWhere } from "@paper-viewer/core/visibility";
 import { requireCurrentUser, type CurrentUser } from "@/lib/auth";
 import type { LabelListItem, LabelView } from "@/lib/annotation-types";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
+import { SMALL_FORM_MAX_BYTES } from "@/lib/http/body-limits";
 
 const createLabelSchema = z.object({
   name: z.string().trim().min(1).max(50),
@@ -30,7 +33,7 @@ async function resolveCurrentUser(): Promise<CurrentUser | null> {
   }
 }
 
-export async function GET() {
+async function GETHandler() {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
@@ -61,14 +64,20 @@ export async function GET() {
   });
 }
 
-export async function POST(request: Request) {
+async function POSTHandler(request: Request) {
   const user = await resolveCurrentUser();
   if (!user) {
     return Response.json({ error: "Authentication required" }, { status: 401 });
   }
 
   // Any workspace member may curate labels; they are shared vocabulary, not settings.
-  const input = createLabelSchema.parse(await request.json());
+  const jsonBody = await readJsonBody(request, { maxBytes: SMALL_FORM_MAX_BYTES });
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsedInput = createLabelSchema.safeParse(jsonBody.value);
+  if (!parsedInput.success) {
+    return Response.json({ error: "Validation failed" }, { status: 400 });
+  }
+  const input = parsedInput.data;
 
   try {
     const label = await prisma.label.create({
@@ -82,3 +91,6 @@ export async function POST(request: Request) {
     throw error;
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

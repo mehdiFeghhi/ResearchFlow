@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 import { z } from "zod";
 import {
   TASK_DELIVERABLE_KINDS,
@@ -11,6 +12,7 @@ import {
   listResearchTaskDeliverables,
   researchTaskErrorResponse
 } from "@/lib/research-tasks";
+import { bodyErrorResponse, readJsonBody } from "@/lib/http/request-body";
 
 type Params = { params: Promise<{ workspaceId: string; taskId: string }> };
 
@@ -60,7 +62,7 @@ const pageQuerySchema = z.object({
 });
 
 /** P4-T04/WF-3A — read one bounded deliverable page for a task. */
-export async function GET(request: Request, { params }: Params) {
+async function GETHandler(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId);
   if (resolved.error) {
@@ -96,7 +98,7 @@ export async function GET(request: Request, { params }: Params) {
  * P4-T04 — submit a typed deliverable.
  * Submission: task creator, current assignee, or OWNER/ADMIN.
  */
-export async function POST(request: Request, { params }: Params) {
+async function POSTHandler(request: Request, { params }: Params) {
   const { workspaceId, taskId } = await params;
   const resolved = await resolveApiWorkspace(workspaceId, { writable: true });
   if (resolved.error) {
@@ -123,7 +125,9 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ error: "Task is archived", code: "TASK_ARCHIVED" }, { status: 409 });
   }
 
-  const parsed = deliverableSchema.safeParse(await request.json().catch(() => null));
+  const jsonBody = await readJsonBody(request);
+  if (!jsonBody.ok) return bodyErrorResponse(jsonBody);
+  const parsed = deliverableSchema.safeParse(jsonBody.value);
   if (!parsed.success) {
     return Response.json({ error: "Validation failed", code: "INVALID_INPUT" }, { status: 400 });
   }
@@ -144,3 +148,6 @@ export async function POST(request: Request, { params }: Params) {
     return researchTaskErrorResponse(error);
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);
+export const POST = withApiCorrelation(POSTHandler);

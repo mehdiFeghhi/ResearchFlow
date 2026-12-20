@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * T3-6/D-T36-03 — scheduled bounded lazy backfill.
  *
@@ -18,7 +19,7 @@ export const maxDuration = 60;
 
 const BACKFILL_BATCH_LIMIT = 25;
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const secret = getEnv().CRON_SECRET;
   if (!secret) {
     return new Response("Not Found", { status: 404 });
@@ -97,3 +98,5 @@ export async function GET(request: Request) {
     limit: BACKFILL_BATCH_LIMIT
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);

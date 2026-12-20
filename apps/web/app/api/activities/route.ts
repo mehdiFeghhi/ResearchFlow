@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /** P1-T05 — workspace activity feed (general application events, not an audit log). */
 import { z } from "zod";
 import { prisma } from "@paper-viewer/db";
@@ -43,7 +44,7 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional()
 });
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Authentication required" }, { status: 401 });
 
@@ -105,3 +106,5 @@ export async function GET(request: Request) {
     throw error;
   }
 }
+
+export const GET = withApiCorrelation(GETHandler);

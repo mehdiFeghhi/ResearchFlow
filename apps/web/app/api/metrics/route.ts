@@ -1,3 +1,4 @@
+import { withApiCorrelation } from "@/lib/logging/http";
 /**
  * M12 — minimal Prometheus text endpoint for a self-hosted deployment.
  *
@@ -54,7 +55,7 @@ async function backupAgeSeconds(): Promise<number | null> {
   }
 }
 
-export async function GET(request: Request) {
+async function GETHandler(request: Request) {
   if (!authorized(request)) {
     return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
   }
@@ -130,3 +131,5 @@ export async function GET(request: Request) {
     }
   });
 }
+
+export const GET = withApiCorrelation(GETHandler);
